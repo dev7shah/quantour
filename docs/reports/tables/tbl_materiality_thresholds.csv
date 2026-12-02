@@ -1,0 +1,17 @@
+﻿Dimension,Basis,Medium Trigger,High Trigger,Analytical Rationale
+Operating Revenue,qoq_pct,2.0 %,5.0 %,Sequential quarterly revenue swing >=2.0% (5.0% high) highlights topline acceleration or contraction.
+Operating Revenue,yoy_pct,5.0 %,10.0 %,Year-over-year revenue shift >=5.0% (10.0% high) captures structural scale expansion above tariff inflation.
+EBITDA,qoq_pct,3.0 %,6.0 %,Sequential EBITDA change >=3.0% (6.0% high) flags operating leverage or cost-base inflection.
+EBITDA,yoy_pct,6.0 %,12.0 %,Annual EBITDA growth >=6.0% (12.0% high) captures sustained cash-earnings momentum.
+EBITDA Margin,qoq_pp,0.5 pp,1.5 pp,Sequential margin move >=0.50 pp (50 bps; 150 bps high) reflects meaningful profitability shift.
+EBITDA Margin,yoy_pp,1.0 pp,2.5 pp,Annual margin expansion/compression >=1.00 pp (250 bps high) tracks multi-quarter operating efficiency.
+CAPEX Intensity,qoq_pp,2.0 pp,5.0 pp,Quarterly capex-to-revenue swing >=2.00 pp (5.00 pp high) tracks 5G deployment phasing.
+CAPEX Intensity,yoy_pp,3.0 pp,6.0 pp,Year-over-year capex intensity move >=3.00 pp (6.00 pp high) signals investment cycle step-ups or moderation.
+Monthly ARPU,qoq_pct,1.5 %,4.0 %,Sequential ARPU move >=1.5% (4.0% high) isolates tariff pass-through and subscriber mix upgrades.
+Monthly ARPU,yoy_pct,4.0 %,8.0 %,Annual ARPU shift >=4.0% (8.0% high) measures monetization durability.
+Total Subscribers,qoq_pct,1.0 %,2.5 %,Sequential customer base change >=1.0% (2.5% high) highlights churn/acquisition shifts.
+Total Subscribers,yoy_pct,2.5 %,5.0 %,Annual subscriber swing >=2.5% (5.0% high) identifies persistent net additions or losses.
+TRAI Wireless Share,qoq_pp,0.25 pp,0.75 pp,Quarterly regulatory share shift >=0.25 pp (0.75 pp high) reflects meaningful subscriber reallocation.
+TRAI Wireless Share,yoy_pp,0.5 pp,1.5 pp,Annual regulatory share move >=0.50 pp (1.50 pp high) captures competitive share drift.
+Peer Rank Shift,rank_shift,1.0 rank,2.0 rank,Any change in ordinal competition rank within an identical scope_group.
+Data Integrity & Quarantine,data_quality,1.0 event,1.0 event,"Quarantined observations, structural breaks, or newly unreported required disclosures in target period."

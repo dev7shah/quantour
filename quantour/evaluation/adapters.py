@@ -123,6 +123,16 @@ def _from_analyst_response(
     )
 
 
+def _is_external_live_provider(prov: Any) -> bool:
+    """Return True strictly for non-mock external LLM providers (never mock simulations)."""
+    return bool(
+        prov is not None
+        and prov.is_available()
+        and getattr(prov, "is_external", False)
+        and str(getattr(prov, "provider_name", "")).strip().lower() != "mock"
+    )
+
+
 class LLMNoToolsBaselineAdapter:
     """Ungrounded LLM baseline WITHOUT SQL or RAG tools (explicitly marked live vs mock simulation)."""
 
@@ -146,7 +156,7 @@ class LLMNoToolsBaselineAdapter:
                 gemini_api_key=self.settings.gemini_api_key,
                 groq_api_key=self.settings.groq_api_key,
             )
-            if prov.is_available():
+            if _is_external_live_provider(prov):
                 self._live_provider = prov
 
         if self._live_provider is not None:
@@ -164,6 +174,9 @@ class LLMNoToolsBaselineAdapter:
         del db
         t0 = time.perf_counter()
         if self._live_provider is not None:
+            call_kind: ProviderKind = (
+                "live_llm" if _is_external_live_provider(self._live_provider) else "mock_llm_simulation"
+            )
             try:
                 res = self._live_provider.generate_structured(
                     system_prompt=(
@@ -178,7 +191,7 @@ class LLMNoToolsBaselineAdapter:
                 return AdapterExecutionOutput(
                     system_id=self.system_id,
                     system_label=self.system_label,
-                    provider_kind="live_llm",
+                    provider_kind=call_kind,
                     provider_name=res.provider,
                     model_id=res.model,
                     status="abstained" if "abstain" in parsed.status_guess.lower() else "answered",
@@ -195,9 +208,9 @@ class LLMNoToolsBaselineAdapter:
                 return AdapterExecutionOutput(
                     system_id=self.system_id,
                     system_label=self.system_label,
-                    provider_kind="live_llm",
-                    provider_name=self.provider_name,
-                    model_id=self.model_id,
+                    provider_kind=call_kind,
+                    provider_name=self._live_provider.provider_name,
+                    model_id=self._live_provider.model_name,
                     status="error",
                     intent="none",
                     tool_or_path="none",

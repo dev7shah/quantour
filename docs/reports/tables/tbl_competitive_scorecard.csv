@@ -1,0 +1,14 @@
+﻿Metric,Rank,Operator,Scope,Value,Unit,Peer Mean,vs Mean % (PERCENT)
+revenue,1,Reliance Jio,rjil_standalone,35307.0,INR_CRORE,26044.7,35.56
+revenue,2,Bharti Airtel,india_mobile,30943.1,INR_CRORE,26044.7,18.81
+revenue,3,Vodafone Idea,consolidated_india,11884.0,INR_CRORE,26044.7,-54.37
+ebitda,1,Reliance Jio,rjil_standalone,20505.0,INR_CRORE,14786.5,38.67
+ebitda,2,Bharti Airtel,india_mobile,18873.5,INR_CRORE,14786.5,27.64
+ebitda,3,Vodafone Idea,consolidated_india,4981.0,INR_CRORE,14786.5,-66.31
+ebitda_margin,1,Bharti Airtel,india_mobile,61.0,PERCENT,53.67,13.66
+ebitda_margin,2,Reliance Jio,rjil_standalone,58.1,PERCENT,53.67,8.26
+ebitda_margin,3,Vodafone Idea,consolidated_india,41.9,PERCENT,53.67,-21.93
+arpu,1,Bharti Airtel,india_mobile,271.0,INR_PER_USER_MONTH,234.5,15.57
+arpu,2,Vodafone Idea,consolidated_india,198.0,INR_PER_USER_MONTH,234.5,-15.57
+subscribers,1,Bharti Airtel,india_mobile,377.22,MILLION_SUBSCRIBERS,285.81,31.98
+subscribers,2,Vodafone Idea,consolidated_india,194.4,MILLION_SUBSCRIBERS,285.81,-31.98

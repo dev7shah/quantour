@@ -1,0 +1,10 @@
+﻿Company,Reporting Scope,Scope Group,Valid,Quarantined,NULL Gaps,Total
+Bharti Airtel,consolidated_group,airtel_consolidated_group,30,0,6,36
+Bharti Airtel,india_mobile,india_operator_reported,36,0,0,36
+Bharti Airtel,trai_wireless_total,trai_regulatory_wireless,8,4,0,12
+Reliance Jio,digital_services_jpl,jpl_digital_consolidated,30,0,6,36
+Reliance Jio,rjil_standalone,india_operator_reported,15,0,3,18
+Reliance Jio,trai_wireless_total,trai_regulatory_wireless,10,2,0,12
+Vodafone Idea,cash_ebitda_pre_indas116,pre_indas116_cash,12,0,0,12
+Vodafone Idea,consolidated_india,india_operator_reported,35,2,1,38
+Vodafone Idea,trai_wireless_total,trai_regulatory_wireless,10,2,0,12

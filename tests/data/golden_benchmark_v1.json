@@ -1,8 +1,9 @@
 {
-  "benchmark_version": "phase7-eval-v1",
+  "schema_version": "phase7-eval-v1",
+  "benchmark_version": "phase7-bench-v2-a4598a0e",
   "dataset_version": "8b40f7b0941d0636",
   "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
-  "generated_at": "2026-12-02T09:44:34.298715+00:00",
+  "generated_at": "2026-12-02T16:21:57.790492+00:00",
   "total_cases": 68,
   "split_counts": {
     "dev": 37,

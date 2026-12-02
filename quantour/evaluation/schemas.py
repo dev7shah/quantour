@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, Sequence
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -11,6 +13,7 @@ _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_RESULTS_PATH = _PROJECT_ROOT / "data" / "evaluation" / "phase7_benchmark_results.json"
 
 EVAL_SCHEMA_VERSION = "phase7-eval-v1"
+BENCHMARK_SUITE_REVISION = "phase7-bench-v2"
 
 BenchmarkSplit = Literal["dev", "heldout"]
 DifficultyLevel = Literal["easy", "medium", "hard", "adversarial"]
@@ -128,12 +131,24 @@ class GoldenBenchmarkCase(BaseModel):
     applicable_systems: list[SystemConfigId] = Field(default_factory=list)
 
 
+def compute_benchmark_version(cases: Sequence[GoldenBenchmarkCase]) -> str:
+    """Compute revision-prefixed SHA-256 fingerprint across all fields of every benchmark case."""
+    canonical = [
+        c.model_dump(mode="json")
+        for c in sorted(cases, key=lambda x: x.benchmark_id)
+    ]
+    payload = json.dumps(canonical, sort_keys=True, separators=(",", ":"))
+    digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()[:8]
+    return f"{BENCHMARK_SUITE_REVISION}-{digest}"
+
+
 class GoldenBenchmarkDataset(BaseModel):
     """Versioned golden evaluation suite split into disjoint leakage-free dev & held-out subsets."""
 
     model_config = ConfigDict(extra="forbid")
 
-    benchmark_version: str = EVAL_SCHEMA_VERSION
+    schema_version: str = EVAL_SCHEMA_VERSION
+    benchmark_version: str = BENCHMARK_SUITE_REVISION
     dataset_version: str
     index_version: str
     generated_at: str

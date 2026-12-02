@@ -232,18 +232,81 @@ def evidence_to_source_references(evidence: Sequence[RetrievedEvidenceChunk]) ->
     return refs
 
 
+_SALIENT_ABBREV_RE = re.compile(
+    r"(?:\b(?:Rs|Cr|Mn|Bn|pp?|w\.e\.f)\.(?=\s*(?:[-+\u2212]?\d|₹|\$))|\b(?:(?:Sl|Sr|Serial|S)\.?\s*)?No\.(?=\s*(?:of\b|[A-Z]?/?\d|[-+\u2212]?\d|₹|\$))|\b(?:vs|Mr|Ms|Dr|Ltd|Inc|Pvt|etc|e\.g|i\.e|viz)\.)",
+    re.IGNORECASE,
+)
+
+
+_DANGLING_UNIT_FOLLOW_RE = re.compile(
+    r"^\s*(?:%|percent\b|pct\b|percentage\s+points?\b|pp\b|basis\s+points?\b|bps?\b|"
+    r"cr\b|crores?\b|mn\b|millions?\b|bn\b|billions?\b|lakhs?\b|lacs?\b|thousands?\b|"
+    r"trillions?\b|tn\b|per\s+[A-Za-z]+)",
+    re.IGNORECASE,
+)
+
+
+def _safe_excerpt_truncate(text: str, limit: int) -> str:
+    """Truncate excerpt cleanly without severing a number from its trailing scale, currency unit, or denominator."""
+    if len(text) <= limit:
+        return text
+    min_cut = max(80, limit // 2)
+    masked = _SALIENT_ABBREV_RE.sub(lambda m: m.group(0).replace(".", "\uffff"), text)
+    # Prefer a complete bullet / table-cell / sentence boundary cleanly inside [min_cut, limit]
+    for sep in (". ", "; ", " | ", " • ", "\n"):
+        pos = masked.rfind(sep, min_cut, limit)
+        if pos >= min_cut:
+            return text[:pos].rstrip(" ,;:-|•") + "…"
+
+    cut = text.rfind(" ", 0, limit)
+    if cut < min_cut:
+        cut = limit
+
+    # Keep a number and its following unit together.
+    m_unit = _DANGLING_UNIT_FOLLOW_RE.match(text[cut:])
+    if m_unit and (cut + m_unit.end()) <= limit + 40:
+        cut += m_unit.end()
+    else:
+        prefix = text[:cut].rstrip(" ,;:-|•")
+        while cut > min_cut and (
+            re.search(r"(?:₹|\bRs\.?|\bINR|\$|US\$|\bUSD)?\s*[-+]?(?:\d[\d,]*(?:\.\d+)?|\.\d+)$", prefix, re.IGNORECASE)
+            or _DANGLING_UNIT_FOLLOW_RE.match(text[cut:])
+        ):
+            prev = prefix.rfind(" ")
+            if prev < min_cut:
+                break
+            cut = prev
+            prefix = text[:cut].rstrip(" ,;:-|•")
+
+    # An abbreviation followed by a word or figure belongs with that continuation.
+    for abbreviation in _SALIENT_ABBREV_RE.finditer(text):
+        if abbreviation.start() >= cut:
+            break
+        continuation = re.match(r"\s*(?:of\s+)?[^\s,;|•]+", text[abbreviation.end():], re.IGNORECASE)
+        if continuation and cut < abbreviation.end() + continuation.end():
+            cut = abbreviation.start()
+            break
+    return text[:cut].rstrip(" ,;:-|•\n\t") + "…"
+
+
 def _extract_salient_sentences(query: str, text: str, max_sentences: int = 2) -> str:
-    """Pick clean high-signal sentences from a chunk matching the query without truncating mid-number."""
+    """Pick clean high-signal sentences from a chunk matching the query without splitting mid-number, unit, or currency."""
     clean = re.sub(r"\s+", " ", text).strip()
     if "| --- |" in clean or clean.startswith("Table:"):
-        # For Markdown tables, return compact summary slice cleanly without breaking row boundaries
+        # For Markdown tables, keep complete rows/cells cleanly without cutting mid-unit or mid-%
         lines = [ln.strip() for ln in text.splitlines() if ln.strip() and not re.fullmatch(r"\|[\s:-]+\|.*", ln.strip())]
-        return " | ".join(lines[:4])[:380]
+        joined_tbl = " | ".join(lines[:4])
+        return _safe_excerpt_truncate(joined_tbl, 380)
 
     q_toks = set(tokenize_financial_text(query))
-    parts = [s.strip() for s in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9•])", clean) if len(s.strip()) >= 20]
+    masked = _SALIENT_ABBREV_RE.sub(lambda m: m.group(0).replace(".", "_DOT_"), clean)
+    parts = [
+        s.replace("_DOT_", ".").strip()
+        for s in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9•])|\s+[•\u2022]\s+|\s*;\s+", masked)
+        if len(s.strip()) >= 20
+    ]
     if not parts:
-        return clean[:320]
+        return _safe_excerpt_truncate(clean, 320)
 
     scored: list[tuple[int, int, str]] = []
     for idx, sent in enumerate(parts):
@@ -252,13 +315,17 @@ def _extract_salient_sentences(query: str, text: str, max_sentences: int = 2) ->
         scored.append((overlap, -idx, sent))
     scored.sort(reverse=True)
     chosen = [item[2] for item in scored[:max_sentences]]
-    # Preserve document order among selected sentences
+    # Preserve document order among selected sentences, keeping bullet breaks intact without slicing units
     ordered = [s for s in parts if s in chosen][:max_sentences]
-    joined = " ".join(ordered)
-    if len(joined) > 420:
-        cut = joined.rfind(" ", 0, 420)
-        joined = joined[: cut if cut > 220 else 420].rstrip(" ,;:-") + "…"
-    return joined
+    joined = ""
+    for sent in ordered:
+        if not joined:
+            joined = sent
+        elif joined[-1] in ".!?;":
+            joined = f"{joined} {sent}"
+        else:
+            joined = f"{joined}; {sent}"
+    return _safe_excerpt_truncate(joined, 420)
 
 
 def _collect_doc_numbers(evidence: Sequence[RetrievedEvidenceChunk]) -> dict[str, set[float]]:

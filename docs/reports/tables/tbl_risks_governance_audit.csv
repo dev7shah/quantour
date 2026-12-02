@@ -1,0 +1,27 @@
+﻿Entity,Quarter,Metric,Scope,Audit Status,Audit Reason
+Bharti Airtel,2025-Q4,market_share,trai_wireless_total,quarantined,Structural break in Dec 2025: TRAI marked *Bharti Airtel (+71.72M) after M2M cellular connections consolidation.
+Bharti Airtel,2026-Q3,market_share,trai_wireless_total,quarantined,Calculated market share pending Q2 FY27 QPIR.
+Bharti Airtel,2025-Q4,subscribers,trai_wireless_total,quarantined,Structural break in Dec 2025: TRAI marked *Bharti Airtel (+71.72M) after M2M cellular connections consolidation.
+Bharti Airtel,2026-Q3,subscribers,trai_wireless_total,quarantined,Annexure totals pending Q2 FY27 QPIR.
+Reliance Jio,2026-Q3,market_share,trai_wireless_total,quarantined,Calculated market share pending Q2 FY27 QPIR.
+Reliance Jio,2026-Q3,subscribers,trai_wireless_total,quarantined,Annexure totals pending Q2 FY27 QPIR.
+Vodafone Idea,2025-Q4,ebitda,consolidated_india,quarantined,Superseded by authoritative restatement in vi_bse_qr_2026_q3 (4816.0 -> 4818.0)
+Vodafone Idea,2025-Q4,ebitda_margin,consolidated_india,quarantined,Superseded by authoritative restatement in vi_bse_qr_2026_q3 (42.5 -> 42.6)
+Vodafone Idea,2026-Q3,market_share,trai_wireless_total,quarantined,Calculated market share pending Q2 FY27 QPIR.
+Vodafone Idea,2026-Q3,subscribers,trai_wireless_total,quarantined,Annexure totals pending Q2 FY27 QPIR.
+Bharti Airtel,2025-Q2,arpu,consolidated_group,missing (not_applicable),Structurally N/A: Bharti Airtel does not compute a single multi-currency global consolidated ARPU across India + 14 African markets.
+Bharti Airtel,2025-Q3,arpu,consolidated_group,missing (not_applicable),Structurally N/A: Bharti Airtel does not compute a single multi-currency global consolidated ARPU across India + 14 African markets.
+Bharti Airtel,2025-Q4,arpu,consolidated_group,missing (not_applicable),Structurally N/A: Bharti Airtel does not compute a single multi-currency global consolidated ARPU across India + 14 African markets.
+Bharti Airtel,2026-Q1,arpu,consolidated_group,missing (not_applicable),Structurally N/A: Bharti Airtel does not compute a single multi-currency global consolidated ARPU across India + 14 African markets.
+Bharti Airtel,2026-Q2,arpu,consolidated_group,missing (not_applicable),Structurally N/A: Bharti Airtel does not compute a single multi-currency global consolidated ARPU across India + 14 African markets.
+Bharti Airtel,2026-Q3,arpu,consolidated_group,missing (not_applicable),Structurally N/A: Bharti Airtel does not compute a single multi-currency global consolidated ARPU across India + 14 African markets.
+Reliance Jio,2025-Q2,capex,digital_services_jpl,missing (unknown_not_disclosed),Jio Platforms quarterly standalone capex is not broken out in RIL quarterly Media Releases (only RIL Group Capex is reported).
+Reliance Jio,2025-Q3,capex,digital_services_jpl,missing (unknown_not_disclosed),Jio Platforms quarterly standalone capex is not broken out in RIL quarterly Media Releases (only RIL Group Capex is reported).
+Reliance Jio,2025-Q4,capex,digital_services_jpl,missing (unknown_not_disclosed),Jio Platforms quarterly standalone capex is not broken out in RIL quarterly Media Releases (only RIL Group Capex is reported).
+Reliance Jio,2026-Q1,capex,digital_services_jpl,missing (unknown_not_disclosed),Jio Platforms quarterly standalone capex is not broken out in RIL quarterly Media Releases (only RIL Group Capex is reported).
+Reliance Jio,2026-Q2,capex,digital_services_jpl,missing (unknown_not_disclosed),Jio Platforms quarterly standalone capex is not broken out in RIL quarterly Media Releases (only RIL Group Capex is reported).
+Reliance Jio,2026-Q3,capex,digital_services_jpl,missing (unknown_not_disclosed),Jio Platforms quarterly standalone capex is not broken out in RIL quarterly Media Releases (only RIL Group Capex is reported).
+Reliance Jio,2025-Q4,ebitda_margin,rjil_standalone,missing (unknown_not_disclosed),Slide 16 bar chart prints RJIL EBITDA margin percentage only for Sep-25 (56.1%) and Sep-26 (58.1%); Jun-25 (56.0%) comes from Q1 FY26 presentation.
+Reliance Jio,2026-Q1,ebitda_margin,rjil_standalone,missing (unknown_not_disclosed),Slide 16 bar chart prints RJIL EBITDA margin percentage only for Sep-25 (56.1%) and Sep-26 (58.1%); Jun-25 (56.0%) comes from Q1 FY26 presentation.
+Reliance Jio,2026-Q2,ebitda_margin,rjil_standalone,missing (unknown_not_disclosed),Slide 16 bar chart prints RJIL EBITDA margin percentage only for Sep-25 (56.1%) and Sep-26 (58.1%); Jun-25 (56.0%) comes from Q1 FY26 presentation.
+Vodafone Idea,2026-Q2,capex,consolidated_india,missing (unknown_not_disclosed),Primary BSE Reg 33 filing omits Capex; Q1 FY27 standalone Quarterly Report PDF is not statically exposed on portal.

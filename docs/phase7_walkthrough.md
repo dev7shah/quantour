@@ -24,7 +24,7 @@ Before building the Phase 7 evaluation suite, the existing codebase (`quantour/i
 
 | Module / File | Role |
 |---|---|
-| [`quantour/evaluation/schemas.py`](../quantour/evaluation/schemas.py) | Pydantic v2 contracts (`EVAL_SCHEMA_VERSION = "phase7-eval-v1"`) + `load_phase7_results` read-only loader |
+| [`quantour/evaluation/schemas.py`](../quantour/evaluation/schemas.py) | Pydantic v2 contracts (`EVAL_SCHEMA_VERSION = "phase7-eval-v1"`, `BENCHMARK_SUITE_REVISION = "phase7-bench-v2"` + `compute_benchmark_version`) + `load_phase7_results` read-only loader |
 | [`quantour/evaluation/benchmark_builder.py`](../quantour/evaluation/benchmark_builder.py) | Builds & verifies `68`-case [`tests/data/golden_benchmark_v1.json`](../tests/data/golden_benchmark_v1.json) live against DuckDB SQL oracles & chunk IDs, asserting disjoint `leakage_group` sets (`34` dev groups, `31` heldout groups) |
 | [`quantour/evaluation/metrics.py`](../quantour/evaluation/metrics.py) | Manual-math-verified retrieval metrics (`P@K`, `R@K`, `Hit@K`, `MRR`, graded `nDCG@K` + `unannotated_in_topk`), strict numerical/scope/period/unit/`pp`-vs-`%`/ranking gates, grounding/citation validators, security checks, confusion matrix (with clarification separation & infra-error exclusion), latency percentiles, and category aggregation |
 | [`quantour/evaluation/adapters.py`](../quantour/evaluation/adapters.py) | Uniform evaluation harness wrapping the 6 configurations (`llm_no_tools`, `sql_and_tools_only`, `rag_bm25_only`, `rag_vector_only`, `rag_hybrid`, `full_sql_rag`) with explicit `provider_kind` tags |

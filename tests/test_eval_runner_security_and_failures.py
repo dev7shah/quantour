@@ -34,6 +34,7 @@ from quantour.evaluation.schemas import (
     RetrievalEvalDetail,
     SecurityEvalDetail,
 )
+import quantour.evaluation.adapters as adapters_mod
 import quantour.evaluation.judge as judge_mod
 from quantour.intelligence.analyst import AnalystOrchestrator
 from quantour.intelligence.llm import LLMUsage, MockLLMProvider, LLMStructuredResult
@@ -169,8 +170,12 @@ def test_supplementary_judge_never_overrides_deterministic_failure(monkeypatch: 
         rationale="Judge mistakenly voted pass despite failed deterministic numeric tolerance check.",
     )
 
+    class _BiasedExternalJudge(MockLLMProvider):
+        provider_name = "gemini"
+        is_external = True
+
     def _fake_builder(**_kwargs):
-        return MockLLMProvider(model_name="mock-biased-judge", queued_responses=[verdict, verdict, verdict])
+        return _BiasedExternalJudge(model_name="gemini-biased-judge", queued_responses=[verdict, verdict, verdict])
 
     monkeypatch.setattr(judge_mod, "build_llm_provider", _fake_builder)
 
@@ -224,14 +229,50 @@ def test_runner_executes_reproducible_subset_and_preserves_duckdb_hash(tmp_path:
     assert after_sha == before_sha
 
 
-def test_live_mode_provider_initialization_baseline_and_judge_without_credentials() -> None:
-    """Exercise allow_live_llm=True in both LLMNoToolsBaselineAdapter and run_supplementary_judge via build_llm_provider('mock')."""
+def test_live_mode_provider_initialization_baseline_and_judge_without_credentials(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Mock providers MUST stay mock_llm_simulation; only executed external providers mark evaluated=True."""
 
-    class _RecordingMockProvider(MockLLMProvider):
-        provider_name = "mock"
+    # 1. Mock provider with allow_live_llm=True stays explicitly labeled mock_llm_simulation
+    mock_cfg = ApiSettings(llm_provider="mock", llm_model="stub-mock-v1")
+    mock_baseline = LLMNoToolsBaselineAdapter(settings=mock_cfg, allow_live_llm=True)
+    assert mock_baseline.provider_kind == "mock_llm_simulation"
+
+    case = _mk_case()
+    with QuantourDatabase(REPO_DB, read_only=True) as ro_db:
+        mock_out = mock_baseline.run_case(case, db=ro_db)
+        assert mock_out.provider_kind == "mock_llm_simulation"
+
+    judge_out = _mk_outcome(benchmark_id="J_MOCK", passed=True, failure_category="none")
+    mock_judge_records = run_supplementary_judge(
+        [(case, judge_out)],
+        settings=mock_cfg,
+        allow_live_llm=True,
+        max_judge_cases=1,
+    )
+    assert len(mock_judge_records) == 1
+    assert mock_judge_records[0].provider_kind == "mock_llm_simulation"
+
+    # 2. SQL-only run with LLM disabled, judge off, and placeholder Gemini key MUST NOT claim evaluated=True
+    sql_placeholder = run_phase7_evaluation(
+        systems=["sql_and_tools_only"],
+        split="dev",
+        output_path=None,
+        include_judge=False,
+        include_live_llm=True,
+        settings=ApiSettings(llm_provider="disabled", gemini_api_key="placeholder-key-unused"),
+    )
+    assert sql_placeholder.live_provider_status["gemini"]["configured"] is True
+    assert sql_placeholder.live_provider_status["gemini"]["evaluated"] is False
+    assert sql_placeholder.live_provider_status["gemini"]["calls_recorded"] == 0
+
+    # 3. Genuine non-mock external provider executes live_llm and records evaluated=True from execution records
+    class _ExternalGeminiStubProvider(MockLLMProvider):
+        provider_name = "gemini"
         is_external = True
 
-        def __init__(self, model_name: str = "stub-live-v1") -> None:
+        def __init__(self, model_name: str = "gemini-stub-v1") -> None:
             super().__init__(model_name=model_name)
 
         def is_available(self) -> bool:
@@ -245,43 +286,48 @@ def test_live_mode_provider_initialization_baseline_and_judge_without_credential
                     scope_awareness=5,
                     answer_completeness=5,
                     overall_verdict="pass",
-                    rationale="Verified stub live judge path without external API credentials.",
+                    rationale="Verified stub external Gemini judge path without network calls.",
                 )
             else:
                 parsed = response_model(answer="259.0", status_guess="answered", numeric_guess=259.0)
             return LLMStructuredResult(
                 parsed=parsed,
                 raw_text=parsed.model_dump_json(),
-                provider="stub-live",
+                provider="gemini",
                 model=self.model_name,
                 latency_ms=1.5,
                 usage=LLMUsage(prompt_tokens=10, completion_tokens=10, total_tokens=20),
             )
 
-    cfg = ApiSettings(llm_provider="mock", llm_model="stub-live-v1")
-    # Real build_llm_provider call MUST succeed cleanly without TypeError on invalid kwargs
-    baseline = LLMNoToolsBaselineAdapter(settings=cfg, allow_live_llm=True)
-    # MockLLMProvider reports is_external=False so provider factory returns MockLLMProvider -> adapter treats provider as available!
-    assert baseline.provider_kind == "live_llm"
+    monkeypatch.setattr(adapters_mod, "build_llm_provider", lambda **_: _ExternalGeminiStubProvider())
+    monkeypatch.setattr(judge_mod, "build_llm_provider", lambda **_: _ExternalGeminiStubProvider())
 
-    case = _mk_case()
+    live_cfg = ApiSettings(llm_provider="gemini", gemini_api_key="stub-key", llm_model="gemini-stub-v1")
+    live_baseline = LLMNoToolsBaselineAdapter(settings=live_cfg, allow_live_llm=True)
+    assert live_baseline.provider_kind == "live_llm"
+
     with QuantourDatabase(REPO_DB, read_only=True) as ro_db:
-        # Inject structured stub response through real adapter initialized with live path
-        baseline._live_provider = _RecordingMockProvider("stub-live-v1")
-        out = baseline.run_case(case, db=ro_db)
+        out = live_baseline.run_case(case, db=ro_db)
         assert out.status == "answered"
         assert out.provider_kind == "live_llm"
         assert out.tokens_used == 20
 
-    # Also verify real build_llm_provider call inside run_supplementary_judge(allow_live_llm=True) does NOT raise TypeError!
-    judge_out = _mk_outcome(benchmark_id="J_LIVE", passed=True, failure_category="none")
-    records = run_supplementary_judge([(case, judge_out)], settings=cfg, allow_live_llm=True, max_judge_cases=1)
-    assert len(records) == 1
-    assert records[0].provider_kind == "live_llm"
+    live_bundle = run_phase7_evaluation(
+        systems=["llm_no_tools"],
+        split="dev",
+        output_path=None,
+        include_judge=True,
+        include_live_llm=True,
+        settings=live_cfg,
+    )
+    assert live_bundle.runs[0].provider_kind == "live_llm"
+    assert live_bundle.live_provider_status["gemini"]["evaluated"] is True
+    assert live_bundle.live_provider_status["gemini"]["calls_recorded"] > 0
+    assert live_bundle.live_provider_status["groq"]["evaluated"] is False
 
 
 def test_runner_rejects_stale_benchmark_versions_and_enforces_required_tool(tmp_path: Path) -> None:
-    """Stale DB/index versions in benchmark fail cleanly, and wrong tool fails overall pass even with exact value."""
+    """Stale DB/index/question-set versions fail cleanly, and wrong tool fails overall pass."""
     raw = json.loads(DEFAULT_BENCHMARK_PATH.read_text(encoding="utf-8"))
     raw_bad_db = dict(raw, dataset_version="stale_db_hash_0000")
     stale_db_bench = tmp_path / "stale_db_bench.json"
@@ -302,6 +348,20 @@ def test_runner_rejects_stale_benchmark_versions_and_enforces_required_tool(tmp_
     with pytest.raises(ValueError, match="Benchmark artifact version mismatch"):
         run_phase7_evaluation(
             benchmark_path=stale_idx_bench,
+            output_path=None,
+            systems=["sql_and_tools_only"],
+            include_judge=False,
+        )
+
+    # Question edited without bumping benchmark_version (or still stamped phase7-eval-v1) MUST be rejected
+    raw_edited_q = json.loads(json.dumps(raw))
+    raw_edited_q["cases"][0]["question"] = "Edited question text missing version bump?"
+    unversioned_bench = tmp_path / "unversioned_q_bench.json"
+    unversioned_bench.write_text(json.dumps(raw_edited_q), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Benchmark question set version mismatch"):
+        run_phase7_evaluation(
+            benchmark_path=unversioned_bench,
             output_path=None,
             systems=["sql_and_tools_only"],
             include_judge=False,

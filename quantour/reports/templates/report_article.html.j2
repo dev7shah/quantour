@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ artifact.report_title }} — {{ artifact.config.reporting_period }}</title>
+  <style>
+    :root {
+      --ink: #0F172A;
+      --ink-muted: #475569;
+      --border: #CBD5E1;
+      --border-soft: #E2E8F0;
+      --bg-paper: #FFFFFF;
+      --bg-tint: #F8FAFC;
+      --accent: #1D4ED8;
+      --emerald: #047857;
+      --amber: #B45309;
+      --rose: #B91C1C;
+    }
+    @page {
+      size: A4;
+      margin: 14mm 15mm 16mm 15mm;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #F1F5F9;
+      color: var(--ink);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 13.5px;
+      line-height: 1.58;
+      -webkit-font-smoothing: antialiased;
+    }
+    .page-container {
+      max-width: 960px;
+      margin: 24px auto;
+      background: var(--bg-paper);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 36px 44px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+    @media print {
+      body { background: #FFFFFF; font-size: 10.5pt; }
+      .page-container {
+        max-width: none;
+        margin: 0;
+        border: none;
+        box-shadow: none;
+        padding: 0;
+      }
+      .no-print { display: none !important; }
+      section.report-section { break-inside: avoid-page; }
+      .chart-card, table, .callout { break-inside: avoid; }
+    }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-soft);
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+    .print-btn {
+      background: var(--accent);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 4px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    header.masthead {
+      border-bottom: 2px solid var(--ink);
+      padding-bottom: 18px;
+      margin-bottom: 24px;
+    }
+    .kicker {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+    h1 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 27px;
+      line-height: 1.2;
+      margin: 0 0 8px 0;
+      color: var(--ink);
+    }
+    .subtitle {
+      font-size: 14px;
+      color: var(--ink-muted);
+      margin: 0 0 14px 0;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 8px 14px;
+      background: var(--bg-tint);
+      border: 1px solid var(--border-soft);
+      border-radius: 4px;
+      padding: 10px 14px;
+      font-size: 11.5px;
+    }
+    .meta-item strong {
+      display: block;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+    }
+    .mono {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 3px;
+      font-size: 10.5px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #F8FAFC;
+    }
+    .badge-ok { background: #ECFDF5; color: #065F46; border-color: #A7F3D0; }
+    .badge-warn { background: #FFFBEB; color: #92400E; border-color: #FDE68A; }
+    .badge-fail { background: #FEF2F2; color: #991B1B; border-color: #FECACA; }
+    .badge-info { background: #EFF6FF; color: #1E40AF; border-color: #BFDBFE; }
+    .exec-box {
+      border-left: 4px solid var(--accent);
+      background: #F8FAFC;
+      padding: 14px 18px;
+      margin-bottom: 22px;
+      border-radius: 0 4px 4px 0;
+    }
+    .exec-box h2 {
+      margin: 0 0 6px 0;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+    }
+    .material-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px;
+      margin: 12px 0 24px 0;
+    }
+    .material-card {
+      border: 1px solid var(--border-soft);
+      border-radius: 4px;
+      padding: 10px 12px;
+      background: #FFFFFF;
+    }
+    .material-card .mc-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    section.report-section {
+      margin-top: 26px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-soft);
+    }
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+    .section-header h2 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 18px;
+      margin: 0;
+    }
+    .claim-block { margin: 10px 0; }
+    .claim-block h3 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      margin: 0 0 6px 0;
+    }
+    ul.claims { margin: 0; padding-left: 18px; }
+    ul.claims li { margin-bottom: 5px; }
+    .callout {
+      border-radius: 4px;
+      padding: 10px 14px;
+      margin: 10px 0;
+      font-size: 12.5px;
+    }
+    .callout-commentary { background: #F0FDF4; border: 1px solid #BBF7D0; }
+    .callout-limitation { background: #FFFBEB; border: 1px solid #FDE68A; color: #78350F; }
+    .callout-insufficient { background: #FEF2F2; border: 1px solid #FECACA; color: #7F1D1D; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 11.5px;
+    }
+    th, td {
+      border-bottom: 1px solid var(--border-soft);
+      padding: 6px 8px;
+      vertical-align: top;
+    }
+    th {
+      background: var(--bg-tint);
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-muted);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+    td.num, th.num {
+      text-align: right;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .table-caption {
+      font-size: 12px;
+      font-weight: 700;
+      margin-top: 12px;
+      color: var(--ink);
+    }
+    .table-sub {
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+    .chart-card {
+      border: 1px solid var(--border-soft);
+      border-radius: 4px;
+      padding: 12px 14px;
+      margin: 12px 0;
+      background: #FFFFFF;
+    }
+    .chart-card svg { width: 100%; height: auto; display: block; }
+    footer.doc-footer {
+      margin-top: 30px;
+      padding-top: 14px;
+      border-top: 2px solid var(--ink);
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="page-container">
+    <div class="toolbar no-print">
+      <span>Quantour Phase 8 Institutional Research Deliverable</span>
+      <button class="print-btn" onclick="window.print()">Print / Save PDF</button>
+    </div>
+
+    <header class="masthead">
+      <div class="kicker">QUANTOUR COMPETITIVE INTELLIGENCE &middot; {{ artifact.report_type.replace('_', ' ') }}</div>
+      <h1>{{ artifact.report_title }}</h1>
+      <p class="subtitle">{{ artifact.subtitle }}</p>
+      <div class="meta-grid">
+        <div class="meta-item">
+          <strong>Report ID</strong>
+          <span class="mono">{{ artifact.report_id }}</span>
+        </div>
+        <div class="meta-item">
+          <strong>Dataset Fingerprint</strong>
+          <span class="mono">{{ artifact.dataset_version }}</span>
+        </div>
+        <div class="meta-item">
+          <strong>RAG Index Version</strong>
+          <span class="mono">{{ artifact.index_version or 'Not Applicable' }}</span>
+        </div>
+        <div class="meta-item">
+          <strong>Synthesis Mode</strong>
+          <span>{{ artifact.generation_metadata.synthesis_mode_effective }} ({{ artifact.generation_metadata.provider_name }})</span>
+        </div>
+        <div class="meta-item">
+          <strong>Verification &amp; Review State</strong>
+          {% if artifact.validation.review_state == 'reviewed' %}
+            <span class="badge badge-ok">Reviewed &amp; Validated</span>
+          {% elif artifact.validation.review_state == 'validated' %}
+            <span class="badge badge-info">Automated Validation Passed (Not Human-Reviewed)</span>
+          {% elif artifact.validation.review_state == 'validation_failed' %}
+            <span class="badge badge-fail">Validation Failed</span>
+          {% else %}
+            <span class="badge badge-warn">{{ artifact.validation.review_state }}</span>
+          {% endif %}
+        </div>
+        <div class="meta-item">
+          <strong>Generated (UTC)</strong>
+          <span class="mono">{{ artifact.generated_at[:19].replace('T', ' ') }} UTC</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="exec-box">
+      <h2>Executive Briefing</h2>
+      <p style="margin:0;">{{ artifact.executive_summary_text }}</p>
+    </div>
+
+    {% if artifact.material_changes %}
+    <div>
+      <div class="table-caption">Prioritized Material Changes ({{ artifact.material_changes|length }} Triggers)</div>
+      <div class="table-sub">{{ statistical_note }}</div>
+      <div class="material-grid">
+        {% for mc in artifact.material_changes[:8] %}
+        <div class="material-card">
+          <div class="mc-head">
+            <span>{{ mc.company_name }} &middot; {{ mc.metric_name }}</span>
+            {% if mc.severity == 'high' %}
+              <span class="badge badge-fail">HIGH ({{ mc.priority_score }})</span>
+            {% elif mc.severity == 'medium' %}
+              <span class="badge badge-warn">MED ({{ mc.priority_score }})</span>
+            {% else %}
+              <span class="badge">LOW ({{ mc.priority_score }})</span>
+            {% endif %}
+          </div>
+          <div style="font-size:12px;">{{ mc.summary }}</div>
+          <div class="mono" style="font-size:10.5px; color:#64748B; margin-top:4px;">
+            {{ mc.comparison_period }} &rarr; {{ mc.current_period }} &middot; Rule: {{ mc.threshold_applied }}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% for sec in artifact.sections %}
+    <section class="report-section" id="sec-{{ sec.section_key }}">
+      <div class="section-header">
+        <h2>{{ "%02d"|format(sec.order) }}. {{ sec.title }}</h2>
+        {% if sec.status == 'ok' %}
+          <span class="badge badge-ok">Verified Coverage</span>
+        {% elif sec.status == 'partial_data' %}
+          <span class="badge badge-warn">Partial Coverage</span>
+        {% else %}
+          <span class="badge badge-fail">{{ sec.status.replace('_', ' ') }}</span>
+        {% endif %}
+      </div>
+      <p>{{ sec.summary }}</p>
+
+      {% if sec.status in ['insufficient_data', 'not_applicable'] %}
+        <div class="callout callout-insufficient">
+          <strong>Explicit Insufficient-Data Diagnostic:</strong> {{ sec.summary }}
+        </div>
+      {% endif %}
+
+      {% if sec.observed_facts %}
+      <div class="claim-block">
+        <h3>Observed Financial Facts</h3>
+        <ul class="claims">
+          {% for cl in sec.observed_facts %}
+          <li>
+            {{ cl.statement }}
+            {% if cl.cited_source_ids %}
+              <span class="mono" style="font-size:10.5px; color:#475569;">[{{ cl.cited_source_ids|join(', ') }}]</span>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      {% if sec.management_commentary %}
+      <div class="callout callout-commentary">
+        <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#065F46; margin-bottom:4px;">
+          Attributed Management &amp; Regulatory Disclosures (RAG Evidence)
+        </div>
+        <ul class="claims">
+          {% for cl in sec.management_commentary %}
+          <li>{{ cl.statement }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      {% if sec.analytical_interpretation %}
+      <div class="claim-block">
+        <h3>Analytical Interpretations &amp; Scope Qualifications</h3>
+        <ul class="claims">
+          {% for cl in sec.analytical_interpretation %}
+          <li>{{ cl.statement }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      {% for chart in sec.charts %}
+      <div class="chart-card">
+        <div class="table-caption" style="margin-top:0;">{{ chart.title }}</div>
+        <div class="table-sub">{{ chart.subtitle }}{% if chart.scope_note %} &mdash; {{ chart.scope_note }}{% endif %}</div>
+        {{ render_svg(chart) }}
+      </div>
+      {% endfor %}
+
+      {% for tbl in sec.tables %}
+      <div class="table-caption">{{ tbl.title }}</div>
+      {% if tbl.subtitle %}<div class="table-sub">{{ tbl.subtitle }}</div>{% endif %}
+      <table>
+        <thead>
+          <tr>
+            {% for col in tbl.columns %}
+              <th class="{% if col.align == 'right' %}num{% endif %}">{{ col.label }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in tbl.rows %}
+          <tr>
+            {% for col in tbl.columns %}
+              <td class="{% if col.align == 'right' %}num{% endif %}">{{ fmt_cell(row.get(col.key), col.format_hint) }}</td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endfor %}
+
+      {% if sec.limitations %}
+      <div class="callout callout-limitation">
+        <strong>Section Caveats &amp; Limitations:</strong>
+        <ul class="claims" style="margin-top:4px;">
+          {% for lim in sec.limitations %}
+          <li>{{ lim }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+    </section>
+    {% endfor %}
+
+    {% if artifact.rag_citations and not has_commentary_section %}
+    <section class="report-section" id="sec-doc-evidence">
+      <div class="section-header">
+        <h2>Cited Filing &amp; Regulatory Evidence ([DOC-k])</h2>
+        <span class="badge badge-info">{{ artifact.rag_citations|length }} Passages</span>
+      </div>
+      <div class="table-sub">Retrieved verbatim disclosure excerpts anchored to primary PDFs and page numbers cited above.</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Ref</th>
+            <th>Publisher</th>
+            <th>Period</th>
+            <th>Source ID</th>
+            <th>Pages</th>
+            <th>Verified Excerpt</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for cit in artifact.rag_citations %}
+          <tr>
+            <td class="mono">{{ cit.citation_id }}</td>
+            <td>{{ cit.publisher }}</td>
+            <td class="mono">{{ cit.reporting_period }}</td>
+            <td class="mono">{{ cit.source_id }}</td>
+            <td class="mono">{{ cit.page_range_label }}</td>
+            <td>{{ cit.excerpt }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    {% endif %}
+
+    <section class="report-section">
+      <div class="section-header">
+        <h2>Validation &amp; Grounding Audit Summary</h2>
+        <span class="badge {% if artifact.validation.validation_passed %}badge-info{% else %}badge-fail{% endif %}">
+          {% if artifact.validation.validation_passed %}Checks Passed ({{ artifact.validation.verified_claims_count }}/{{ artifact.validation.total_claims_checked }} claims){% else %}Checks Failed{% endif %}
+        </span>
+      </div>
+      <p style="font-size:12px; color:#475569;">
+        Automated numeric checks passed: <strong class="mono">{{ artifact.validation.numeric_checks_passed }}/{{ artifact.validation.numeric_checks_total }}</strong> |
+        Citations valid: <strong class="mono">{{ artifact.validation.citation_checks_valid }}/{{ artifact.validation.citation_checks_total }}</strong> |
+        Unsupported claims: <strong class="mono">{{ artifact.validation.unsupported_claims_count }}</strong> |
+        Causal violations: <strong class="mono">{{ artifact.validation.causal_violations_count }}</strong> |
+        Automated validation does not substitute for human analyst sign-off.
+      </p>
+      {% if artifact.validation.human_review %}
+      <p style="font-size:12px;">
+        <strong>Human Analyst Review:</strong> {{ artifact.validation.human_review.reviewer_name }}
+        ({{ artifact.validation.human_review.reviewed_at[:19] }} UTC) &mdash; {{ artifact.validation.human_review.notes }}
+      </p>
+      {% endif %}
+    </section>
+
+    <footer class="doc-footer">
+      <div><strong>Quantour Research Artifact Integrity Hash (SHA-256):</strong> <span class="mono">{{ artifact.content_sha256 }}</span></div>
+      <div style="margin-top:4px;">Read-only analytical warehouse &middot; Zero fabricated values or synthetic interpolations &middot; Primary official filings cited per section.</div>
+    </footer>
+  </div>
+</body>
+</html>

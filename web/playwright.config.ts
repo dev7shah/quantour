@@ -20,6 +20,10 @@ function resolveChromiumExecutable(): string | undefined {
 
 const executablePath = resolveChromiumExecutable();
 const repoRoot = path.resolve(__dirname, "..");
+const webPort = process.env.QUANTOUR_E2E_WEB_PORT ?? "3000";
+const apiPort = process.env.QUANTOUR_E2E_API_PORT ?? "8000";
+const webBaseUrl = `http://127.0.0.1:${webPort}`;
+const apiBaseUrl = `http://127.0.0.1:${apiPort}`;
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -32,7 +36,7 @@ export default defineConfig({
   },
   reporter: [["list"]],
   use: {
-    baseURL: "http://127.0.0.1:3000",
+    baseURL: webBaseUrl,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     viewport: { width: 1440, height: 900 },
@@ -49,14 +53,21 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command:
-        "../.venv/bin/uvicorn quantour.api.main:app --host 127.0.0.1 --port 8000",
+      command: `../.venv/bin/uvicorn quantour.api.main:app --host 127.0.0.1 --port ${apiPort}`,
       cwd: __dirname,
-      url: "http://127.0.0.1:8000/api/v1/health",
+      url: `${apiBaseUrl}/api/v1/health`,
       reuseExistingServer: !process.env.CI,
       timeout: 30_000,
       env: {
         ...process.env,
+        QUANTOUR_CORS_ORIGINS:
+          process.env.QUANTOUR_CORS_ORIGINS ??
+          JSON.stringify([
+            "http://127.0.0.1:3000",
+            "http://localhost:3000",
+            webBaseUrl,
+            `http://localhost:${webPort}`,
+          ]),
         QUANTOUR_DB_PATH: path.join(
           repoRoot,
           "data",
@@ -66,14 +77,14 @@ export default defineConfig({
       },
     },
     {
-      command: "npm run start -- --hostname 127.0.0.1 --port 3000",
+      command: `npm run start -- --hostname 127.0.0.1 --port ${webPort}`,
       cwd: __dirname,
-      url: "http://127.0.0.1:3000",
+      url: webBaseUrl,
       reuseExistingServer: !process.env.CI,
       timeout: 45_000,
       env: {
         ...process.env,
-        NEXT_PUBLIC_API_BASE_URL: "http://127.0.0.1:8000",
+        NEXT_PUBLIC_API_BASE_URL: apiBaseUrl,
       },
     },
   ],

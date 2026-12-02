@@ -2580,6 +2580,364 @@
         }
       }
     },
+    "/api/v1/reports/config": {
+      "get": {
+        "tags": [
+          "Research Reports"
+        ],
+        "summary": "Discover supported report templates, catalog dimensions, thresholds, and runtime capabilities",
+        "description": "Return available report configurations grounded strictly in live DuckDB and RAG/LLM readiness.",
+        "operationId": "get_report_config_options_api_v1_reports_config_get",
+        "parameters": [
+          {
+            "name": "industry_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Supported industry vertical ID.",
+              "default": "telecom",
+              "title": "Industry Id"
+            },
+            "description": "Supported industry vertical ID."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportConfigOptionsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/templates": {
+      "get": {
+        "tags": [
+          "Research Reports"
+        ],
+        "summary": "List supported report templates and their comparability constraints",
+        "description": "Return metadata for the 4 implemented research report templates.",
+        "operationId": "get_report_templates_api_v1_reports_templates_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportTemplatesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/artifacts": {
+      "get": {
+        "tags": [
+          "Research Reports"
+        ],
+        "summary": "List pre-generated or saved report artifacts",
+        "description": "List persisted JSON report artifacts cleanly without touching verified historical data.",
+        "operationId": "list_report_artifacts_api_v1_reports_artifacts_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportArtifactListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/artifacts/{report_id}": {
+      "get": {
+        "tags": [
+          "Research Reports"
+        ],
+        "summary": "Retrieve a pre-generated or saved report artifact by ID",
+        "description": "Load one saved `ReportArtifact` safely with path-traversal protection.",
+        "operationId": "get_report_artifact_api_v1_reports_artifacts__report_id__get",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Report Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportArtifact"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/artifacts/{report_id}/export": {
+      "get": {
+        "tags": [
+          "Research Reports"
+        ],
+        "summary": "Export a saved report artifact in HTML, Markdown, CSV, or JSON format",
+        "description": "Export an existing saved report artifact using reproducible Jinja2/CSV formatters.",
+        "operationId": "export_saved_report_artifact_api_v1_reports_artifacts__report_id__export_get",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Report Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "html",
+                "markdown",
+                "csv",
+                "json"
+              ],
+              "type": "string",
+              "description": "Export format.",
+              "default": "markdown",
+              "title": "Format"
+            },
+            "description": "Export format."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/generate": {
+      "post": {
+        "tags": [
+          "Research Reports"
+        ],
+        "summary": "Generate and verify a structured Quantour research briefing over read-only DuckDB & RAG",
+        "description": "Execute Phase 8 report orchestration without mutating raw files or verified observations.",
+        "operationId": "generate_report_endpoint_api_v1_reports_generate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportGenerateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportArtifact"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/validate": {
+      "post": {
+        "tags": [
+          "Research Reports"
+        ],
+        "summary": "Run independent claim, unit, period, scope, and citation verification on a report artifact",
+        "description": "Re-verify every numeric figure, formula, scope tag, and `[DOC-k]` citation deterministically.",
+        "operationId": "validate_report_endpoint_api_v1_reports_validate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportValidateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportArtifact"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/review": {
+      "post": {
+        "tags": [
+          "Research Reports"
+        ],
+        "summary": "Record explicit human analyst review after passing automated verification (blocked if failed)",
+        "description": "Record explicit analyst review state while blocking any report whose automated checks fail.",
+        "operationId": "review_report_endpoint_api_v1_reports_review_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportArtifact"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/export": {
+      "post": {
+        "tags": [
+          "Research Reports"
+        ],
+        "summary": "Render a stateless HTML, Markdown, CSV, or JSON export directly from a submitted artifact",
+        "description": "Render export format without requiring server-side writable storage (R12 free-hosting safe).",
+        "operationId": "export_stateless_report_api_v1_reports_export_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/": {
       "get": {
         "tags": [
@@ -4075,6 +4433,94 @@
         "title": "CAGRResultModel",
         "description": "Compound Annual Growth Rate gated by minimum historical coverage."
       },
+      "CalculatedMetricRecord": {
+        "properties": {
+          "calc_id": {
+            "type": "string",
+            "title": "Calc Id"
+          },
+          "operation": {
+            "type": "string",
+            "title": "Operation"
+          },
+          "metric_id": {
+            "type": "string",
+            "title": "Metric Id"
+          },
+          "company_id": {
+            "type": "string",
+            "title": "Company Id"
+          },
+          "period": {
+            "type": "string",
+            "title": "Period"
+          },
+          "reporting_scope": {
+            "type": "string",
+            "title": "Reporting Scope"
+          },
+          "scope_group": {
+            "type": "string",
+            "title": "Scope Group"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency",
+            "default": "INR"
+          },
+          "formula": {
+            "type": "string",
+            "title": "Formula"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "ok"
+          },
+          "source_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Source Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "calc_id",
+          "operation",
+          "metric_id",
+          "company_id",
+          "period",
+          "reporting_scope",
+          "scope_group",
+          "label",
+          "unit",
+          "formula"
+        ],
+        "title": "CalculatedMetricRecord",
+        "description": "Phase 3 calculated analytical figure paired with formula, period, scope, and sources."
+      },
       "CapexIntensityItem": {
         "properties": {
           "metric_id": {
@@ -4250,6 +4696,115 @@
         ],
         "title": "CapexIntensityValuesModel",
         "description": "Structured CAPEX intensity numerator, denominator, and percentage ratio."
+      },
+      "ClaimCitation": {
+        "properties": {
+          "citation_id": {
+            "type": "string",
+            "title": "Citation Id"
+          },
+          "chunk_id": {
+            "type": "string",
+            "title": "Chunk Id"
+          },
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "page_range_label": {
+            "type": "string",
+            "title": "Page Range Label"
+          },
+          "page_numbers": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Page Numbers"
+          },
+          "document_title": {
+            "type": "string",
+            "title": "Document Title"
+          },
+          "document_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Url"
+          },
+          "publisher": {
+            "type": "string",
+            "title": "Publisher"
+          },
+          "company_id": {
+            "type": "string",
+            "title": "Company Id"
+          },
+          "reporting_period": {
+            "type": "string",
+            "title": "Reporting Period"
+          },
+          "publication_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publication Date"
+          },
+          "reporting_scope": {
+            "type": "string",
+            "title": "Reporting Scope"
+          },
+          "section_heading": {
+            "type": "string",
+            "title": "Section Heading"
+          },
+          "extraction_quality_status": {
+            "type": "string",
+            "title": "Extraction Quality Status"
+          },
+          "is_management_commentary": {
+            "type": "boolean",
+            "title": "Is Management Commentary",
+            "default": false
+          },
+          "contains_forward_looking": {
+            "type": "boolean",
+            "title": "Contains Forward Looking",
+            "default": false
+          },
+          "excerpt": {
+            "type": "string",
+            "title": "Excerpt"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "citation_id",
+          "chunk_id",
+          "source_id",
+          "page_range_label",
+          "document_title",
+          "publisher",
+          "company_id",
+          "reporting_period",
+          "reporting_scope",
+          "section_heading",
+          "extraction_quality_status",
+          "excerpt"
+        ],
+        "title": "ClaimCitation",
+        "description": "Stable evidence citation entry returned alongside grounded analyst answers."
       },
       "ClaimCitationModel": {
         "properties": {
@@ -6579,6 +7134,39 @@
         "title": "HistoricalComparisonModel",
         "description": "Pairwise comparison between two periods or two comparable companies."
       },
+      "HumanReviewRecord": {
+        "properties": {
+          "reviewer_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Reviewer Name"
+          },
+          "reviewed_at": {
+            "type": "string",
+            "title": "Reviewed At"
+          },
+          "approved": {
+            "type": "boolean",
+            "title": "Approved",
+            "default": true
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 1500,
+            "title": "Notes",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reviewer_name",
+          "reviewed_at"
+        ],
+        "title": "HumanReviewRecord",
+        "description": "Explicit human analyst review metadata kept distinct from automated verification (R8)."
+      },
       "IndAs116ReconciliationItem": {
         "properties": {
           "metric_id": {
@@ -7472,6 +8060,286 @@
         ],
         "title": "MarketShareHHIResponse",
         "description": "TRAI wireless subscriber market share trends alongside gated HHI concentration."
+      },
+      "MaterialChangeItem": {
+        "properties": {
+          "change_id": {
+            "type": "string",
+            "title": "Change Id"
+          },
+          "metric_id": {
+            "type": "string",
+            "title": "Metric Id"
+          },
+          "metric_name": {
+            "type": "string",
+            "title": "Metric Name"
+          },
+          "company_id": {
+            "type": "string",
+            "title": "Company Id"
+          },
+          "company_name": {
+            "type": "string",
+            "title": "Company Name"
+          },
+          "reporting_scope": {
+            "type": "string",
+            "title": "Reporting Scope"
+          },
+          "scope_group": {
+            "type": "string",
+            "title": "Scope Group"
+          },
+          "current_period": {
+            "type": "string",
+            "title": "Current Period"
+          },
+          "comparison_period": {
+            "type": "string",
+            "title": "Comparison Period"
+          },
+          "comparison_kind": {
+            "type": "string",
+            "enum": [
+              "qoq",
+              "yoy",
+              "rank_shift",
+              "data_quality",
+              "structural"
+            ],
+            "title": "Comparison Kind"
+          },
+          "current_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Value"
+          },
+          "previous_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Value"
+          },
+          "abs_delta": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Abs Delta"
+          },
+          "pct_delta": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pct Delta"
+          },
+          "pp_delta": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pp Delta"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "flat",
+              "shift",
+              "alert"
+            ],
+            "title": "Direction"
+          },
+          "threshold_applied": {
+            "type": "string",
+            "title": "Threshold Applied"
+          },
+          "priority_score": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Priority Score"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Severity"
+          },
+          "statistical_note": {
+            "type": "string",
+            "title": "Statistical Note"
+          },
+          "formula": {
+            "type": "string",
+            "title": "Formula"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ReportSourceReference"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "caveats": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Caveats"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "change_id",
+          "metric_id",
+          "metric_name",
+          "company_id",
+          "company_name",
+          "reporting_scope",
+          "scope_group",
+          "current_period",
+          "comparison_period",
+          "comparison_kind",
+          "unit",
+          "direction",
+          "threshold_applied",
+          "priority_score",
+          "severity",
+          "statistical_note",
+          "formula",
+          "summary"
+        ],
+        "title": "MaterialChangeItem",
+        "description": "Detected and prioritized material period change or governance alert (R6)."
+      },
+      "MaterialityThresholdRule": {
+        "properties": {
+          "metric_id": {
+            "type": "string",
+            "title": "Metric Id"
+          },
+          "metric_label": {
+            "type": "string",
+            "title": "Metric Label"
+          },
+          "comparison_basis": {
+            "type": "string",
+            "enum": [
+              "qoq_pct",
+              "yoy_pct",
+              "qoq_pp",
+              "yoy_pp",
+              "rank_shift",
+              "data_quality"
+            ],
+            "title": "Comparison Basis"
+          },
+          "medium_threshold": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Medium Threshold"
+          },
+          "high_threshold": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "High Threshold"
+          },
+          "unit_label": {
+            "type": "string",
+            "title": "Unit Label"
+          },
+          "rationale": {
+            "type": "string",
+            "title": "Rationale"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "metric_id",
+          "metric_label",
+          "comparison_basis",
+          "medium_threshold",
+          "high_threshold",
+          "unit_label",
+          "rationale"
+        ],
+        "title": "MaterialityThresholdRule",
+        "description": "Configurable, documented heuristic threshold used to prioritize period changes."
+      },
+      "MethodologyEntry": {
+        "properties": {
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "formula": {
+            "type": "string",
+            "title": "Formula"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "scope_rule": {
+            "type": "string",
+            "title": "Scope Rule"
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "topic",
+          "formula",
+          "unit",
+          "scope_rule",
+          "notes"
+        ],
+        "title": "MethodologyEntry",
+        "description": "Documented formula, unit, comparability boundary, and limitation for the methodology appendix."
       },
       "MetricListResponse": {
         "properties": {
@@ -9251,6 +10119,2082 @@
         ],
         "title": "RagStatusResponse",
         "description": "Version, compatibility, checksum, and artifact footprint telemetry for RAG index."
+      },
+      "ReportArtifact": {
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "title": "Schema Version",
+            "default": "phase8-reports-v1"
+          },
+          "report_id": {
+            "type": "string",
+            "title": "Report Id"
+          },
+          "report_title": {
+            "type": "string",
+            "title": "Report Title"
+          },
+          "subtitle": {
+            "type": "string",
+            "title": "Subtitle"
+          },
+          "report_type": {
+            "type": "string",
+            "enum": [
+              "quarterly_industry_benchmark",
+              "company_intelligence_briefing",
+              "competitive_benchmarking_report",
+              "data_integrity_coverage_report"
+            ],
+            "title": "Report Type"
+          },
+          "template_version": {
+            "type": "string",
+            "title": "Template Version"
+          },
+          "dataset_version": {
+            "type": "string",
+            "title": "Dataset Version"
+          },
+          "index_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index Version"
+          },
+          "generated_at": {
+            "type": "string",
+            "title": "Generated At"
+          },
+          "content_sha256": {
+            "type": "string",
+            "title": "Content Sha256"
+          },
+          "config": {
+            "$ref": "#/components/schemas/ReportConfig"
+          },
+          "executive_summary_text": {
+            "type": "string",
+            "title": "Executive Summary Text"
+          },
+          "executive_takeaways": {
+            "items": {
+              "$ref": "#/components/schemas/ReportClaimRecord"
+            },
+            "type": "array",
+            "title": "Executive Takeaways"
+          },
+          "material_changes": {
+            "items": {
+              "$ref": "#/components/schemas/MaterialChangeItem"
+            },
+            "type": "array",
+            "title": "Material Changes"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/ReportSectionArtifact"
+            },
+            "type": "array",
+            "title": "Sections"
+          },
+          "financial_observations": {
+            "items": {
+              "$ref": "#/components/schemas/ReportObservationRecord"
+            },
+            "type": "array",
+            "title": "Financial Observations"
+          },
+          "calculated_metrics": {
+            "items": {
+              "$ref": "#/components/schemas/CalculatedMetricRecord"
+            },
+            "type": "array",
+            "title": "Calculated Metrics"
+          },
+          "methodology_appendix": {
+            "items": {
+              "$ref": "#/components/schemas/MethodologyEntry"
+            },
+            "type": "array",
+            "title": "Methodology Appendix"
+          },
+          "source_references": {
+            "items": {
+              "$ref": "#/components/schemas/ReportSourceReference"
+            },
+            "type": "array",
+            "title": "Source References"
+          },
+          "rag_citations": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimCitation"
+            },
+            "type": "array",
+            "title": "Rag Citations"
+          },
+          "diagnostics": {
+            "items": {
+              "$ref": "#/components/schemas/ReportDiagnostic"
+            },
+            "type": "array",
+            "title": "Diagnostics"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Limitations"
+          },
+          "generation_metadata": {
+            "$ref": "#/components/schemas/ReportGenerationTelemetry"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/ReportValidationSummary"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "report_id",
+          "report_title",
+          "subtitle",
+          "report_type",
+          "template_version",
+          "dataset_version",
+          "generated_at",
+          "content_sha256",
+          "config",
+          "executive_summary_text",
+          "generation_metadata",
+          "validation"
+        ],
+        "title": "ReportArtifact",
+        "description": "Complete versioned, verifiable Quantour Phase 8 research report artifact."
+      },
+      "ReportArtifactListResponse": {
+        "properties": {
+          "reports_dir": {
+            "type": "string",
+            "title": "Reports Dir"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReportArtifactSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reports_dir",
+          "total",
+          "items"
+        ],
+        "title": "ReportArtifactListResponse"
+      },
+      "ReportArtifactSummary": {
+        "properties": {
+          "report_id": {
+            "type": "string",
+            "title": "Report Id"
+          },
+          "report_title": {
+            "type": "string",
+            "title": "Report Title"
+          },
+          "subtitle": {
+            "type": "string",
+            "title": "Subtitle"
+          },
+          "report_type": {
+            "type": "string",
+            "enum": [
+              "quarterly_industry_benchmark",
+              "company_intelligence_briefing",
+              "competitive_benchmarking_report",
+              "data_integrity_coverage_report"
+            ],
+            "title": "Report Type"
+          },
+          "industry_id": {
+            "type": "string",
+            "title": "Industry Id"
+          },
+          "reporting_period": {
+            "type": "string",
+            "title": "Reporting Period"
+          },
+          "comparison_period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comparison Period"
+          },
+          "company_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Company Ids"
+          },
+          "reporting_scope": {
+            "type": "string",
+            "title": "Reporting Scope"
+          },
+          "synthesis_mode": {
+            "type": "string",
+            "enum": [
+              "deterministic",
+              "ai_assisted"
+            ],
+            "title": "Synthesis Mode"
+          },
+          "dataset_version": {
+            "type": "string",
+            "title": "Dataset Version"
+          },
+          "index_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index Version"
+          },
+          "generated_at": {
+            "type": "string",
+            "title": "Generated At"
+          },
+          "content_sha256": {
+            "type": "string",
+            "title": "Content Sha256"
+          },
+          "review_state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "validated",
+              "validation_failed",
+              "reviewed"
+            ],
+            "title": "Review State"
+          },
+          "validation_passed": {
+            "type": "boolean",
+            "title": "Validation Passed"
+          },
+          "material_changes_count": {
+            "type": "integer",
+            "title": "Material Changes Count",
+            "default": 0
+          },
+          "sections_count": {
+            "type": "integer",
+            "title": "Sections Count",
+            "default": 0
+          },
+          "sources_count": {
+            "type": "integer",
+            "title": "Sources Count",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "report_id",
+          "report_title",
+          "subtitle",
+          "report_type",
+          "industry_id",
+          "reporting_period",
+          "reporting_scope",
+          "synthesis_mode",
+          "dataset_version",
+          "generated_at",
+          "content_sha256",
+          "review_state",
+          "validation_passed"
+        ],
+        "title": "ReportArtifactSummary",
+        "description": "Lightweight summary record returned in artifact listings (no heavy tables/passages)."
+      },
+      "ReportCatalogCompanyItem": {
+        "properties": {
+          "company_id": {
+            "type": "string",
+            "title": "Company Id"
+          },
+          "company_name": {
+            "type": "string",
+            "title": "Company Name"
+          },
+          "default_reporting_scope": {
+            "type": "string",
+            "title": "Default Reporting Scope"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "company_id",
+          "company_name",
+          "default_reporting_scope"
+        ],
+        "title": "ReportCatalogCompanyItem"
+      },
+      "ReportCatalogMetricItem": {
+        "properties": {
+          "metric_id": {
+            "type": "string",
+            "title": "Metric Id"
+          },
+          "metric_name": {
+            "type": "string",
+            "title": "Metric Name"
+          },
+          "canonical_unit": {
+            "type": "string",
+            "title": "Canonical Unit"
+          },
+          "aggregation_method": {
+            "type": "string",
+            "title": "Aggregation Method"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "metric_id",
+          "metric_name",
+          "canonical_unit",
+          "aggregation_method"
+        ],
+        "title": "ReportCatalogMetricItem"
+      },
+      "ReportCatalogPeriodItem": {
+        "properties": {
+          "period_id": {
+            "type": "string",
+            "title": "Period Id"
+          },
+          "fiscal_period_code": {
+            "type": "string",
+            "title": "Fiscal Period Code"
+          },
+          "period_label": {
+            "type": "string",
+            "title": "Period Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "period_id",
+          "fiscal_period_code",
+          "period_label"
+        ],
+        "title": "ReportCatalogPeriodItem"
+      },
+      "ReportCatalogScopeItem": {
+        "properties": {
+          "scope_group": {
+            "type": "string",
+            "title": "Scope Group"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scope_group",
+          "label"
+        ],
+        "title": "ReportCatalogScopeItem"
+      },
+      "ReportChartSeries": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "company_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "data": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "secondary_data": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Secondary Data",
+            "description": "Optional paired values (e.g., upper bound for HHI bands or comparison period bars)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "ReportChartSeries",
+        "description": "Series specification used both for Next.js ECharts and Jinja2 SVG charts."
+      },
+      "ReportChartSpec": {
+        "properties": {
+          "chart_id": {
+            "type": "string",
+            "title": "Chart Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "subtitle": {
+            "type": "string",
+            "title": "Subtitle",
+            "default": ""
+          },
+          "section_key": {
+            "type": "string",
+            "enum": [
+              "executive_summary",
+              "industry_overview",
+              "revenue_performance",
+              "ebitda_profitability",
+              "capex_intensity",
+              "arpu_subscribers",
+              "market_share_hhi",
+              "competitive_benchmarking",
+              "revenue_growth_decomposition",
+              "strategic_commentary",
+              "risks_limitations",
+              "calculation_methodology",
+              "source_references"
+            ],
+            "title": "Section Key"
+          },
+          "chart_type": {
+            "type": "string",
+            "enum": [
+              "bar",
+              "grouped_bar",
+              "line",
+              "stacked_bar",
+              "waterfall",
+              "hhi_band"
+            ],
+            "title": "Chart Type"
+          },
+          "x_label": {
+            "type": "string",
+            "title": "X Label",
+            "default": ""
+          },
+          "y_label": {
+            "type": "string",
+            "title": "Y Label",
+            "default": ""
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit",
+            "default": ""
+          },
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/ReportChartSeries"
+            },
+            "type": "array",
+            "title": "Series"
+          },
+          "scope_note": {
+            "type": "string",
+            "title": "Scope Note",
+            "default": ""
+          },
+          "annotations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Annotations"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ReportSourceReference"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "chart_id",
+          "title",
+          "section_key",
+          "chart_type"
+        ],
+        "title": "ReportChartSpec",
+        "description": "Portable visualization specification rendered to ECharts (UI) and inline SVG (HTML/PDF)."
+      },
+      "ReportClaimRecord": {
+        "properties": {
+          "claim_id": {
+            "type": "string",
+            "title": "Claim Id"
+          },
+          "section_key": {
+            "type": "string",
+            "enum": [
+              "executive_summary",
+              "industry_overview",
+              "revenue_performance",
+              "ebitda_profitability",
+              "capex_intensity",
+              "arpu_subscribers",
+              "market_share_hhi",
+              "competitive_benchmarking",
+              "revenue_growth_decomposition",
+              "strategic_commentary",
+              "risks_limitations",
+              "calculation_methodology",
+              "source_references"
+            ],
+            "title": "Section Key"
+          },
+          "claim_type": {
+            "type": "string",
+            "enum": [
+              "observed_fact",
+              "management_commentary",
+              "analytical_interpretation",
+              "limitation"
+            ],
+            "title": "Claim Type"
+          },
+          "statement": {
+            "type": "string",
+            "title": "Statement"
+          },
+          "company_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Company Ids"
+          },
+          "period_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Id"
+          },
+          "scope_group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope Group"
+          },
+          "cited_source_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Cited Source Ids"
+          },
+          "cited_doc_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Cited Doc Ids"
+          },
+          "numeric_tokens_checked": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Numeric Tokens Checked"
+          },
+          "verified": {
+            "type": "boolean",
+            "title": "Verified",
+            "default": true
+          },
+          "issues": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Issues"
+          },
+          "evidence_chunk_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Chunk Ids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "claim_id",
+          "section_key",
+          "claim_type",
+          "statement"
+        ],
+        "title": "ReportClaimRecord",
+        "description": "Single auditable claim distinguishing observed facts, management commentary, and interpretation."
+      },
+      "ReportConfig": {
+        "properties": {
+          "industry_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Industry Id",
+            "default": "telecom"
+          },
+          "report_type": {
+            "type": "string",
+            "enum": [
+              "quarterly_industry_benchmark",
+              "company_intelligence_briefing",
+              "competitive_benchmarking_report",
+              "data_integrity_coverage_report"
+            ],
+            "title": "Report Type",
+            "default": "quarterly_industry_benchmark"
+          },
+          "company_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Company Ids"
+          },
+          "reporting_period": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Reporting Period",
+            "default": "2026-Q3"
+          },
+          "comparison_period": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comparison Period",
+            "default": "2026-Q2"
+          },
+          "selected_sections": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "executive_summary",
+                "industry_overview",
+                "revenue_performance",
+                "ebitda_profitability",
+                "capex_intensity",
+                "arpu_subscribers",
+                "market_share_hhi",
+                "competitive_benchmarking",
+                "revenue_growth_decomposition",
+                "strategic_commentary",
+                "risks_limitations",
+                "calculation_methodology",
+                "source_references"
+              ]
+            },
+            "type": "array",
+            "title": "Selected Sections"
+          },
+          "metrics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Metrics"
+          },
+          "reporting_scope": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Reporting Scope",
+            "default": "india_operator_reported"
+          },
+          "research_depth": {
+            "type": "string",
+            "enum": [
+              "executive",
+              "standard",
+              "deep_dive"
+            ],
+            "title": "Research Depth",
+            "default": "standard"
+          },
+          "synthesis_mode": {
+            "type": "string",
+            "enum": [
+              "deterministic",
+              "ai_assisted"
+            ],
+            "title": "Synthesis Mode",
+            "default": "deterministic"
+          },
+          "include_rag_evidence": {
+            "type": "boolean",
+            "title": "Include Rag Evidence",
+            "default": true
+          },
+          "materiality_overrides": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Materiality Overrides",
+            "description": "Optional override mapping `<metric_id>_<basis>` or `<metric_id>` -> medium threshold."
+          },
+          "max_rag_passages_per_topic": {
+            "type": "integer",
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Max Rag Passages Per Topic",
+            "default": 4
+          },
+          "max_charts": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Max Charts",
+            "default": 6
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ReportConfig",
+        "description": "Typed request & artifact configuration governing reproducible report generation."
+      },
+      "ReportConfigOptionsResponse": {
+        "properties": {
+          "supported_industries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Supported Industries"
+          },
+          "industry_id": {
+            "type": "string",
+            "title": "Industry Id"
+          },
+          "dataset_version": {
+            "type": "string",
+            "title": "Dataset Version"
+          },
+          "companies": {
+            "items": {
+              "$ref": "#/components/schemas/ReportCatalogCompanyItem"
+            },
+            "type": "array",
+            "title": "Companies"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/ReportCatalogPeriodItem"
+            },
+            "type": "array",
+            "title": "Periods"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/ReportCatalogMetricItem"
+            },
+            "type": "array",
+            "title": "Metrics"
+          },
+          "scope_groups": {
+            "items": {
+              "$ref": "#/components/schemas/ReportCatalogScopeItem"
+            },
+            "type": "array",
+            "title": "Scope Groups"
+          },
+          "templates": {
+            "items": {
+              "$ref": "#/components/schemas/ReportTemplateMetadata"
+            },
+            "type": "array",
+            "title": "Templates"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/ReportSectionOptionItem"
+            },
+            "type": "array",
+            "title": "Sections"
+          },
+          "default_materiality_rules": {
+            "items": {
+              "$ref": "#/components/schemas/MaterialityThresholdRule"
+            },
+            "type": "array",
+            "title": "Default Materiality Rules"
+          },
+          "rag_ready": {
+            "type": "boolean",
+            "title": "Rag Ready"
+          },
+          "rag_mode": {
+            "type": "string",
+            "title": "Rag Mode"
+          },
+          "index_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index Version"
+          },
+          "llm_enabled": {
+            "type": "boolean",
+            "title": "Llm Enabled"
+          },
+          "configured_provider": {
+            "type": "string",
+            "title": "Configured Provider"
+          },
+          "rate_limit_rpm": {
+            "type": "integer",
+            "title": "Rate Limit Rpm"
+          },
+          "max_sections": {
+            "type": "integer",
+            "title": "Max Sections"
+          },
+          "generation_timeout_seconds": {
+            "type": "number",
+            "title": "Generation Timeout Seconds"
+          },
+          "disk_save_enabled": {
+            "type": "boolean",
+            "title": "Disk Save Enabled"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "supported_industries",
+          "industry_id",
+          "dataset_version",
+          "companies",
+          "periods",
+          "metrics",
+          "scope_groups",
+          "templates",
+          "sections",
+          "default_materiality_rules",
+          "rag_ready",
+          "rag_mode",
+          "llm_enabled",
+          "configured_provider",
+          "rate_limit_rpm",
+          "max_sections",
+          "generation_timeout_seconds",
+          "disk_save_enabled"
+        ],
+        "title": "ReportConfigOptionsResponse"
+      },
+      "ReportDiagnostic": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "INFO",
+              "WARNING",
+              "ERROR"
+            ],
+            "title": "Severity"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "details": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Details"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "severity",
+          "message"
+        ],
+        "title": "ReportDiagnostic",
+        "description": "Structured diagnostic emitted during orchestration, comparability gating, or RAG loading."
+      },
+      "ReportExportRequest": {
+        "properties": {
+          "artifact": {
+            "$ref": "#/components/schemas/ReportArtifact"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "html",
+              "markdown",
+              "csv",
+              "json"
+            ],
+            "title": "Format",
+            "default": "markdown"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "artifact"
+        ],
+        "title": "ReportExportRequest"
+      },
+      "ReportGenerateRequest": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/ReportConfig"
+          },
+          "save_artifact": {
+            "type": "boolean",
+            "title": "Save Artifact",
+            "description": "Persist JSON into configured reports_dir only when QUANTOUR_REPORTS_ALLOW_DISK_SAVE=true.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ReportGenerateRequest"
+      },
+      "ReportGenerationTelemetry": {
+        "properties": {
+          "synthesis_mode_requested": {
+            "type": "string",
+            "enum": [
+              "deterministic",
+              "ai_assisted"
+            ],
+            "title": "Synthesis Mode Requested"
+          },
+          "synthesis_mode_effective": {
+            "type": "string",
+            "enum": [
+              "deterministic",
+              "ai_assisted"
+            ],
+            "title": "Synthesis Mode Effective"
+          },
+          "provider_name": {
+            "type": "string",
+            "title": "Provider Name",
+            "default": "deterministic"
+          },
+          "model_name": {
+            "type": "string",
+            "title": "Model Name",
+            "default": "none"
+          },
+          "llm_used": {
+            "type": "boolean",
+            "title": "Llm Used",
+            "default": false
+          },
+          "llm_fallback_used": {
+            "type": "boolean",
+            "title": "Llm Fallback Used",
+            "default": false
+          },
+          "llm_fallback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Llm Fallback Reason"
+          },
+          "llm_tokens_used": {
+            "type": "integer",
+            "title": "Llm Tokens Used",
+            "default": 0
+          },
+          "rag_enabled": {
+            "type": "boolean",
+            "title": "Rag Enabled",
+            "default": false
+          },
+          "rag_retrieval_mode": {
+            "type": "string",
+            "title": "Rag Retrieval Mode",
+            "default": "unavailable"
+          },
+          "rag_passages_used": {
+            "type": "integer",
+            "title": "Rag Passages Used",
+            "default": 0
+          },
+          "generation_latency_ms": {
+            "type": "number",
+            "title": "Generation Latency Ms",
+            "default": 0.0
+          },
+          "reproducible_deterministic_mode": {
+            "type": "boolean",
+            "title": "Reproducible Deterministic Mode",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "synthesis_mode_requested",
+          "synthesis_mode_effective"
+        ],
+        "title": "ReportGenerationTelemetry",
+        "description": "Execution telemetry and provider fallback audit record."
+      },
+      "ReportObservationRecord": {
+        "properties": {
+          "company_id": {
+            "type": "string",
+            "title": "Company Id"
+          },
+          "company_name": {
+            "type": "string",
+            "title": "Company Name"
+          },
+          "metric_id": {
+            "type": "string",
+            "title": "Metric Id"
+          },
+          "metric_name": {
+            "type": "string",
+            "title": "Metric Name"
+          },
+          "period_id": {
+            "type": "string",
+            "title": "Period Id"
+          },
+          "fiscal_period_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fiscal Period Code"
+          },
+          "reporting_scope": {
+            "type": "string",
+            "title": "Reporting Scope"
+          },
+          "scope_group": {
+            "type": "string",
+            "title": "Scope Group"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "validation_status": {
+            "type": "string",
+            "title": "Validation Status"
+          },
+          "null_reason_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Null Reason Type"
+          },
+          "review_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Reason"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "page_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Number"
+          },
+          "document_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "company_id",
+          "company_name",
+          "metric_id",
+          "metric_name",
+          "period_id",
+          "reporting_scope",
+          "scope_group",
+          "unit",
+          "currency",
+          "validation_status"
+        ],
+        "title": "ReportObservationRecord",
+        "description": "Exact DuckDB observation preserved inside the report artifact for independent audit."
+      },
+      "ReportReviewRequest": {
+        "properties": {
+          "artifact": {
+            "$ref": "#/components/schemas/ReportArtifact"
+          },
+          "reviewer_name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Reviewer Name"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 1500,
+            "title": "Notes",
+            "default": ""
+          },
+          "approved": {
+            "type": "boolean",
+            "title": "Approved",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "artifact",
+          "reviewer_name"
+        ],
+        "title": "ReportReviewRequest"
+      },
+      "ReportSectionArtifact": {
+        "properties": {
+          "section_key": {
+            "type": "string",
+            "enum": [
+              "executive_summary",
+              "industry_overview",
+              "revenue_performance",
+              "ebitda_profitability",
+              "capex_intensity",
+              "arpu_subscribers",
+              "market_share_hhi",
+              "competitive_benchmarking",
+              "revenue_growth_decomposition",
+              "strategic_commentary",
+              "risks_limitations",
+              "calculation_methodology",
+              "source_references"
+            ],
+            "title": "Section Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "order": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Order"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "partial_data",
+              "insufficient_data",
+              "not_applicable"
+            ],
+            "title": "Status",
+            "default": "ok"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "observed_facts": {
+            "items": {
+              "$ref": "#/components/schemas/ReportClaimRecord"
+            },
+            "type": "array",
+            "title": "Observed Facts"
+          },
+          "management_commentary": {
+            "items": {
+              "$ref": "#/components/schemas/ReportClaimRecord"
+            },
+            "type": "array",
+            "title": "Management Commentary"
+          },
+          "analytical_interpretation": {
+            "items": {
+              "$ref": "#/components/schemas/ReportClaimRecord"
+            },
+            "type": "array",
+            "title": "Analytical Interpretation"
+          },
+          "tables": {
+            "items": {
+              "$ref": "#/components/schemas/ReportTableSpec"
+            },
+            "type": "array",
+            "title": "Tables"
+          },
+          "charts": {
+            "items": {
+              "$ref": "#/components/schemas/ReportChartSpec"
+            },
+            "type": "array",
+            "title": "Charts"
+          },
+          "methodology_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Methodology Note"
+          },
+          "formulas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Formulas"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Limitations"
+          },
+          "diagnostics": {
+            "items": {
+              "$ref": "#/components/schemas/ReportDiagnostic"
+            },
+            "type": "array",
+            "title": "Diagnostics"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ReportSourceReference"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "rag_citations": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimCitation"
+            },
+            "type": "array",
+            "title": "Rag Citations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "section_key",
+          "title",
+          "order",
+          "summary"
+        ],
+        "title": "ReportSectionArtifact",
+        "description": "Single assembled, verified section inside a Quantour research report."
+      },
+      "ReportSectionOptionItem": {
+        "properties": {
+          "section_key": {
+            "type": "string",
+            "enum": [
+              "executive_summary",
+              "industry_overview",
+              "revenue_performance",
+              "ebitda_profitability",
+              "capex_intensity",
+              "arpu_subscribers",
+              "market_share_hhi",
+              "competitive_benchmarking",
+              "revenue_growth_decomposition",
+              "strategic_commentary",
+              "risks_limitations",
+              "calculation_methodology",
+              "source_references"
+            ],
+            "title": "Section Key"
+          },
+          "order": {
+            "type": "integer",
+            "title": "Order"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "section_key",
+          "order",
+          "title",
+          "description"
+        ],
+        "title": "ReportSectionOptionItem"
+      },
+      "ReportSourceReference": {
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "default": ""
+          },
+          "publisher": {
+            "type": "string",
+            "title": "Publisher",
+            "default": ""
+          },
+          "publication_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publication Date"
+          },
+          "page_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Number"
+          },
+          "document_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Url"
+          },
+          "landing_page_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landing Page Url"
+          },
+          "sha256_checksum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256 Checksum"
+          },
+          "evidence_snippet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Snippet"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source_id"
+        ],
+        "title": "ReportSourceReference",
+        "description": "Traceable primary disclosure or regulatory citation attached to report artifacts."
+      },
+      "ReportTableColumn": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "format_hint": {
+            "type": "string",
+            "enum": [
+              "text",
+              "inr_cr",
+              "inr",
+              "pct",
+              "pp",
+              "millions",
+              "integer",
+              "hhi",
+              "badge"
+            ],
+            "title": "Format Hint",
+            "default": "text"
+          },
+          "align": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right",
+              "center"
+            ],
+            "title": "Align",
+            "default": "left"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "ReportTableColumn",
+        "description": "Column specification for structured report tables across HTML, Markdown, CSV, and React."
+      },
+      "ReportTableSpec": {
+        "properties": {
+          "table_id": {
+            "type": "string",
+            "title": "Table Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "subtitle": {
+            "type": "string",
+            "title": "Subtitle",
+            "default": ""
+          },
+          "section_key": {
+            "type": "string",
+            "enum": [
+              "executive_summary",
+              "industry_overview",
+              "revenue_performance",
+              "ebitda_profitability",
+              "capex_intensity",
+              "arpu_subscribers",
+              "market_share_hhi",
+              "competitive_benchmarking",
+              "revenue_growth_decomposition",
+              "strategic_commentary",
+              "risks_limitations",
+              "calculation_methodology",
+              "source_references"
+            ],
+            "title": "Section Key"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/ReportTableColumn"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "rows": {
+            "items": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ReportSourceReference"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "table_id",
+          "title",
+          "section_key"
+        ],
+        "title": "ReportTableSpec",
+        "description": "Deterministic structured analytical table backing a report section."
+      },
+      "ReportTemplateMetadata": {
+        "properties": {
+          "report_type": {
+            "type": "string",
+            "enum": [
+              "quarterly_industry_benchmark",
+              "company_intelligence_briefing",
+              "competitive_benchmarking_report",
+              "data_integrity_coverage_report"
+            ],
+            "title": "Report Type"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "template_version": {
+            "type": "string",
+            "title": "Template Version"
+          },
+          "is_flagship": {
+            "type": "boolean",
+            "title": "Is Flagship",
+            "default": false
+          },
+          "min_companies": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Min Companies"
+          },
+          "max_companies": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Max Companies"
+          },
+          "default_companies": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Default Companies"
+          },
+          "default_scope_group": {
+            "type": "string",
+            "title": "Default Scope Group",
+            "default": "india_operator_reported"
+          },
+          "supported_sections": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "executive_summary",
+                "industry_overview",
+                "revenue_performance",
+                "ebitda_profitability",
+                "capex_intensity",
+                "arpu_subscribers",
+                "market_share_hhi",
+                "competitive_benchmarking",
+                "revenue_growth_decomposition",
+                "strategic_commentary",
+                "risks_limitations",
+                "calculation_methodology",
+                "source_references"
+              ]
+            },
+            "type": "array",
+            "title": "Supported Sections"
+          },
+          "default_sections_by_depth": {
+            "additionalProperties": {
+              "items": {
+                "type": "string",
+                "enum": [
+                  "executive_summary",
+                  "industry_overview",
+                  "revenue_performance",
+                  "ebitda_profitability",
+                  "capex_intensity",
+                  "arpu_subscribers",
+                  "market_share_hhi",
+                  "competitive_benchmarking",
+                  "revenue_growth_decomposition",
+                  "strategic_commentary",
+                  "risks_limitations",
+                  "calculation_methodology",
+                  "source_references"
+                ]
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "enum": [
+                "executive",
+                "standard",
+                "deep_dive"
+              ]
+            },
+            "type": "object",
+            "title": "Default Sections By Depth"
+          },
+          "default_metrics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Default Metrics"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "report_type",
+          "title",
+          "description",
+          "template_version",
+          "min_companies",
+          "max_companies"
+        ],
+        "title": "ReportTemplateMetadata",
+        "description": "Metadata describing one supported report template (R3)."
+      },
+      "ReportTemplatesResponse": {
+        "properties": {
+          "templates": {
+            "items": {
+              "$ref": "#/components/schemas/ReportTemplateMetadata"
+            },
+            "type": "array",
+            "title": "Templates"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "templates",
+          "total"
+        ],
+        "title": "ReportTemplatesResponse"
+      },
+      "ReportValidateRequest": {
+        "properties": {
+          "artifact": {
+            "$ref": "#/components/schemas/ReportArtifact"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "artifact"
+        ],
+        "title": "ReportValidateRequest"
+      },
+      "ReportValidationFinding": {
+        "properties": {
+          "severity": {
+            "type": "string",
+            "enum": [
+              "INFO",
+              "WARNING",
+              "ERROR"
+            ],
+            "title": "Severity"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "section_key": {
+            "type": "string",
+            "title": "Section Key"
+          },
+          "claim_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claim Id"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "details": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Details"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "severity",
+          "code",
+          "section_key",
+          "message"
+        ],
+        "title": "ReportValidationFinding",
+        "description": "Detailed automated validation or claim-audit issue attached to a report."
+      },
+      "ReportValidationSummary": {
+        "properties": {
+          "validation_passed": {
+            "type": "boolean",
+            "title": "Validation Passed"
+          },
+          "review_state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "validated",
+              "validation_failed",
+              "reviewed"
+            ],
+            "title": "Review State"
+          },
+          "automated_validation_is_not_human_review": {
+            "type": "boolean",
+            "title": "Automated Validation Is Not Human Review",
+            "default": true
+          },
+          "total_claims_checked": {
+            "type": "integer",
+            "title": "Total Claims Checked",
+            "default": 0
+          },
+          "verified_claims_count": {
+            "type": "integer",
+            "title": "Verified Claims Count",
+            "default": 0
+          },
+          "numeric_checks_total": {
+            "type": "integer",
+            "title": "Numeric Checks Total",
+            "default": 0
+          },
+          "numeric_checks_passed": {
+            "type": "integer",
+            "title": "Numeric Checks Passed",
+            "default": 0
+          },
+          "unit_checks_passed": {
+            "type": "boolean",
+            "title": "Unit Checks Passed",
+            "default": true
+          },
+          "period_alignment_passed": {
+            "type": "boolean",
+            "title": "Period Alignment Passed",
+            "default": true
+          },
+          "scope_compatibility_passed": {
+            "type": "boolean",
+            "title": "Scope Compatibility Passed",
+            "default": true
+          },
+          "formula_checks_passed": {
+            "type": "boolean",
+            "title": "Formula Checks Passed",
+            "default": true
+          },
+          "citation_checks_total": {
+            "type": "integer",
+            "title": "Citation Checks Total",
+            "default": 0
+          },
+          "citation_checks_valid": {
+            "type": "integer",
+            "title": "Citation Checks Valid",
+            "default": 0
+          },
+          "unsupported_claims_count": {
+            "type": "integer",
+            "title": "Unsupported Claims Count",
+            "default": 0
+          },
+          "contradicted_claims_count": {
+            "type": "integer",
+            "title": "Contradicted Claims Count",
+            "default": 0
+          },
+          "causal_violations_count": {
+            "type": "integer",
+            "title": "Causal Violations Count",
+            "default": 0
+          },
+          "insufficient_data_sections": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Insufficient Data Sections"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/ReportValidationFinding"
+            },
+            "type": "array",
+            "title": "Findings"
+          },
+          "human_review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HumanReviewRecord"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "validation_passed",
+          "review_state"
+        ],
+        "title": "ReportValidationSummary",
+        "description": "Verification outcome and review-state governance envelope (R8)."
       },
       "RetrievalConflictModel": {
         "properties": {
@@ -11070,6 +14014,10 @@
     {
       "name": "Evaluation Lab",
       "description": "Read-only persisted Phase 7 benchmark scorecards, ablation comparisons, failure taxonomy, and golden dataset metadata."
+    },
+    {
+      "name": "Research Reports",
+      "description": "Automated Phase 8 research briefing generation, claim verification, human review governance, and multi-format exports."
     }
   ]
 }

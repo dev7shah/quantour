@@ -11,7 +11,12 @@ from typing import Any
 
 from quantour.core.database import QuantourDatabase
 from quantour.core.sql_queries import DEFAULT_DB_PATH, execute_readonly_sql
-from quantour.evaluation.schemas import EVAL_SCHEMA_VERSION, GoldenBenchmarkCase, GoldenBenchmarkDataset
+from quantour.evaluation.schemas import (
+    EVAL_SCHEMA_VERSION,
+    GoldenBenchmarkCase,
+    GoldenBenchmarkDataset,
+    compute_benchmark_version,
+)
 from quantour.intelligence.benchmark import BENCHMARK_CASES
 from quantour.intelligence.semantic_catalog import _compute_dataset_fingerprint
 
@@ -1650,7 +1655,8 @@ def build_and_verify_golden_benchmark(
     split_counts = dict(Counter(c.split for c in validated_cases))
     cat_counts = dict(Counter(c.category for c in validated_cases))
     dataset = GoldenBenchmarkDataset(
-        benchmark_version=EVAL_SCHEMA_VERSION,
+        schema_version=EVAL_SCHEMA_VERSION,
+        benchmark_version=compute_benchmark_version(validated_cases),
         dataset_version=ds_version,
         index_version=manifest_version,
         generated_at=datetime.now(timezone.utc).isoformat(),

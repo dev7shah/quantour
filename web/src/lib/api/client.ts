@@ -47,6 +47,14 @@ import type {
   RagSearchRequest,
   RagSearchResponse,
   RagStatusResponse,
+  ReportArtifactListResponse,
+  ReportArtifactModel,
+  ReportConfigOptionsResponse,
+  ReportExportRequest,
+  ReportGenerateRequest,
+  ReportReviewRequest,
+  ReportTemplatesResponse,
+  ReportValidateRequest,
   ScopeCatalogResponse,
   SourceDetailResponse,
   SourceProvenanceListResponse,
@@ -232,6 +240,30 @@ export async function apiFetch<T>(
   }
 
   return (await response.json()) as T;
+}
+
+export async function apiFetchText(
+  path: string,
+  options?: ApiFetchOptions,
+): Promise<string> {
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const queryString = buildQueryString(options?.params);
+  const url = `${getApiBaseUrl()}${normalizedPath}${queryString}`;
+
+  const response = await fetch(url, {
+    method: "GET",
+    ...options?.init,
+    signal: options?.signal,
+    headers: {
+      ...(options?.init?.headers ?? {}),
+    },
+  });
+
+  if (!response.ok) {
+    throw await parseErrorResponse(response, normalizedPath);
+  }
+
+  return await response.text();
 }
 
 // ---------------------------------------------------------------------------
@@ -584,4 +616,100 @@ export function fetchEvaluationBenchmarkMeta(
     "/api/v1/evaluation/benchmark-meta",
     { signal },
   );
+}
+
+// ---------------------------------------------------------------------------
+// Phase 8: Research Studio & Automated Report Generation
+// ---------------------------------------------------------------------------
+
+export function fetchReportConfig(
+  industryId = "telecom",
+  signal?: AbortSignal,
+): Promise<ReportConfigOptionsResponse> {
+  return apiFetch<ReportConfigOptionsResponse>("/api/v1/reports/config", {
+    params: { industry_id: industryId },
+    signal,
+  });
+}
+
+export function fetchReportTemplates(
+  signal?: AbortSignal,
+): Promise<ReportTemplatesResponse> {
+  return apiFetch<ReportTemplatesResponse>("/api/v1/reports/templates", {
+    signal,
+  });
+}
+
+export function fetchReportArtifacts(
+  signal?: AbortSignal,
+): Promise<ReportArtifactListResponse> {
+  return apiFetch<ReportArtifactListResponse>("/api/v1/reports/artifacts", {
+    signal,
+  });
+}
+
+export function fetchReportArtifact(
+  reportId: string,
+  signal?: AbortSignal,
+): Promise<ReportArtifactModel> {
+  return apiFetch<ReportArtifactModel>(
+    `/api/v1/reports/artifacts/${encodeURIComponent(reportId)}`,
+    { signal },
+  );
+}
+
+export function postGenerateReport(
+  payload: ReportGenerateRequest,
+  signal?: AbortSignal,
+): Promise<ReportArtifactModel> {
+  return apiFetch<ReportArtifactModel>("/api/v1/reports/generate", {
+    signal,
+    init: {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+  });
+}
+
+export function postValidateReport(
+  payload: ReportValidateRequest,
+  signal?: AbortSignal,
+): Promise<ReportArtifactModel> {
+  return apiFetch<ReportArtifactModel>("/api/v1/reports/validate", {
+    signal,
+    init: {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+  });
+}
+
+export function postReviewReport(
+  payload: ReportReviewRequest,
+  signal?: AbortSignal,
+): Promise<ReportArtifactModel> {
+  return apiFetch<ReportArtifactModel>("/api/v1/reports/review", {
+    signal,
+    init: {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+  });
+}
+
+export function postExportReport(
+  payload: ReportExportRequest,
+  signal?: AbortSignal,
+): Promise<string> {
+  return apiFetchText("/api/v1/reports/export", {
+    signal,
+    init: {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+  });
 }

@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from quantour.api.config import ApiSettings, get_settings
 from quantour.api.errors import register_exception_handlers
-from quantour.api.routers import analyst, analytics, catalog, evaluation, evidence, intelligence, quality, rag, system
+from quantour.api.routers import analyst, analytics, catalog, evaluation, evidence, intelligence, quality, rag, reports, system
 from quantour.api.schemas import ApiRootLinksModel, ApiRootResponse
 
 OPENAPI_TAGS = [
@@ -48,6 +48,10 @@ OPENAPI_TAGS = [
     {
         "name": "Evaluation Lab",
         "description": "Read-only persisted Phase 7 benchmark scorecards, ablation comparisons, failure taxonomy, and golden dataset metadata.",
+    },
+    {
+        "name": "Research Reports",
+        "description": "Automated Phase 8 research briefing generation, claim verification, human review governance, and multi-format exports.",
     },
 ]
 
@@ -93,6 +97,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     application.include_router(analyst.router, prefix=prefix)
     application.include_router(rag.router, prefix=prefix)
     application.include_router(evaluation.router, prefix=prefix)
+    application.include_router(reports.router, prefix=prefix)
 
     @application.get(
         "/",

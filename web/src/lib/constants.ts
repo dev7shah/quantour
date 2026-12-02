@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   BarChart3,
+  BookOpenCheck,
   Building2,
   FileSearch,
   FlaskConical,
@@ -255,5 +256,12 @@ export const NAV_ITEMS: NavItem[] = [
     shortLabel: "Eval Lab",
     description: "Phase 7 AI benchmarks, ablations & failure analysis",
     icon: FlaskConical,
+  },
+  {
+    href: "/reports",
+    label: "Research Studio",
+    shortLabel: "Reports",
+    description: "Automated quarterly briefings, verification & exports",
+    icon: BookOpenCheck,
   },
 ];

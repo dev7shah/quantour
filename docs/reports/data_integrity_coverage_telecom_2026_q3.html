@@ -1,0 +1,1652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Indian Telecom Data Integrity & Coverage Report — 2026-Q3</title>
+  <style>
+    :root {
+      --ink: #0F172A;
+      --ink-muted: #475569;
+      --border: #CBD5E1;
+      --border-soft: #E2E8F0;
+      --bg-paper: #FFFFFF;
+      --bg-tint: #F8FAFC;
+      --accent: #1D4ED8;
+      --emerald: #047857;
+      --amber: #B45309;
+      --rose: #B91C1C;
+    }
+    @page {
+      size: A4;
+      margin: 14mm 15mm 16mm 15mm;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #F1F5F9;
+      color: var(--ink);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 13.5px;
+      line-height: 1.58;
+      -webkit-font-smoothing: antialiased;
+    }
+    .page-container {
+      max-width: 960px;
+      margin: 24px auto;
+      background: var(--bg-paper);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 36px 44px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+    @media print {
+      body { background: #FFFFFF; font-size: 10.5pt; }
+      .page-container {
+        max-width: none;
+        margin: 0;
+        border: none;
+        box-shadow: none;
+        padding: 0;
+      }
+      .no-print { display: none !important; }
+      section.report-section { break-inside: avoid-page; }
+      .chart-card, table, .callout { break-inside: avoid; }
+    }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-soft);
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+    .print-btn {
+      background: var(--accent);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 4px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    header.masthead {
+      border-bottom: 2px solid var(--ink);
+      padding-bottom: 18px;
+      margin-bottom: 24px;
+    }
+    .kicker {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+    h1 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 27px;
+      line-height: 1.2;
+      margin: 0 0 8px 0;
+      color: var(--ink);
+    }
+    .subtitle {
+      font-size: 14px;
+      color: var(--ink-muted);
+      margin: 0 0 14px 0;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 8px 14px;
+      background: var(--bg-tint);
+      border: 1px solid var(--border-soft);
+      border-radius: 4px;
+      padding: 10px 14px;
+      font-size: 11.5px;
+    }
+    .meta-item strong {
+      display: block;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+    }
+    .mono {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 3px;
+      font-size: 10.5px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #F8FAFC;
+    }
+    .badge-ok { background: #ECFDF5; color: #065F46; border-color: #A7F3D0; }
+    .badge-warn { background: #FFFBEB; color: #92400E; border-color: #FDE68A; }
+    .badge-fail { background: #FEF2F2; color: #991B1B; border-color: #FECACA; }
+    .badge-info { background: #EFF6FF; color: #1E40AF; border-color: #BFDBFE; }
+    .exec-box {
+      border-left: 4px solid var(--accent);
+      background: #F8FAFC;
+      padding: 14px 18px;
+      margin-bottom: 22px;
+      border-radius: 0 4px 4px 0;
+    }
+    .exec-box h2 {
+      margin: 0 0 6px 0;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+    }
+    .material-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px;
+      margin: 12px 0 24px 0;
+    }
+    .material-card {
+      border: 1px solid var(--border-soft);
+      border-radius: 4px;
+      padding: 10px 12px;
+      background: #FFFFFF;
+    }
+    .material-card .mc-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    section.report-section {
+      margin-top: 26px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-soft);
+    }
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+    .section-header h2 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 18px;
+      margin: 0;
+    }
+    .claim-block { margin: 10px 0; }
+    .claim-block h3 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      margin: 0 0 6px 0;
+    }
+    ul.claims { margin: 0; padding-left: 18px; }
+    ul.claims li { margin-bottom: 5px; }
+    .callout {
+      border-radius: 4px;
+      padding: 10px 14px;
+      margin: 10px 0;
+      font-size: 12.5px;
+    }
+    .callout-commentary { background: #F0FDF4; border: 1px solid #BBF7D0; }
+    .callout-limitation { background: #FFFBEB; border: 1px solid #FDE68A; color: #78350F; }
+    .callout-insufficient { background: #FEF2F2; border: 1px solid #FECACA; color: #7F1D1D; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 11.5px;
+    }
+    th, td {
+      border-bottom: 1px solid var(--border-soft);
+      padding: 6px 8px;
+      vertical-align: top;
+    }
+    th {
+      background: var(--bg-tint);
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-muted);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+    td.num, th.num {
+      text-align: right;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .table-caption {
+      font-size: 12px;
+      font-weight: 700;
+      margin-top: 12px;
+      color: var(--ink);
+    }
+    .table-sub {
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+    .chart-card {
+      border: 1px solid var(--border-soft);
+      border-radius: 4px;
+      padding: 12px 14px;
+      margin: 12px 0;
+      background: #FFFFFF;
+    }
+    .chart-card svg { width: 100%; height: auto; display: block; }
+    footer.doc-footer {
+      margin-top: 30px;
+      padding-top: 14px;
+      border-top: 2px solid var(--ink);
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="page-container">
+    <div class="toolbar no-print">
+      <span>Quantour Phase 8 Institutional Research Deliverable</span>
+      <button class="print-btn" onclick="window.print()">Print / Save PDF</button>
+    </div>
+
+    <header class="masthead">
+      <div class="kicker">QUANTOUR COMPETITIVE INTELLIGENCE &middot; data integrity coverage report</div>
+      <h1>Indian Telecom Data Integrity & Coverage Report</h1>
+      <p class="subtitle">2026-Q3 (Q2_FY27) vs. 2026-Q2 (Q1_FY27) | India Operator Reported (Ind AS 116) | Reliance Jio, Bharti Airtel, Vodafone Idea</p>
+      <div class="meta-grid">
+        <div class="meta-item">
+          <strong>Report ID</strong>
+          <span class="mono">rpt_dic_telecom_2026q3_a7f9617d70</span>
+        </div>
+        <div class="meta-item">
+          <strong>Dataset Fingerprint</strong>
+          <span class="mono">8b40f7b0941d0636</span>
+        </div>
+        <div class="meta-item">
+          <strong>RAG Index Version</strong>
+          <span class="mono">phase6-rag-v1-8b40f7b0-a21ce720</span>
+        </div>
+        <div class="meta-item">
+          <strong>Synthesis Mode</strong>
+          <span>deterministic (deterministic)</span>
+        </div>
+        <div class="meta-item">
+          <strong>Verification &amp; Review State</strong>
+            <span class="badge badge-info">Automated Validation Passed (Not Human-Reviewed)</span>
+        </div>
+        <div class="meta-item">
+          <strong>Generated (UTC)</strong>
+          <span class="mono">2026-12-02 11:54:26 UTC</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="exec-box">
+      <h2>Executive Briefing</h2>
+      <p style="margin:0;">This data integrity coverage report evaluates Reliance Jio, Bharti Airtel, Vodafone Idea in 2026-Q3 (Q2_FY27) under india_operator_reported. Across 3 covered operators under india_operator_reported in 2026-Q3 (Q2_FY27), combined operating revenue totaled INR 78,134.1 Cr (peer mean INR 26,044.7 Cr) and revenue-weighted EBITDA margin averaged 56.78%.</p>
+    </div>
+
+    <div>
+      <div class="table-caption">Prioritized Material Changes (23 Triggers)</div>
+      <div class="table-sub">Operational prioritization via configured business materiality thresholds, not a statistical hypothesis test (short horizon n<=6 quarters); co-movement does not imply causation.</div>
+      <div class="material-grid">
+        <div class="material-card">
+          <div class="mc-head">
+            <span>Bharti Airtel, Reliance Jio, Vodafone Idea &middot; Quarantined TRAI Wireless Market Share</span>
+              <span class="badge badge-fail">HIGH (86.0)</span>
+          </div>
+          <div style="font-size:12px;">3 market_share observation(s) in 2026-Q3 (airtel, jio, vi / trai_wireless_total) are quarantined: Calculated market share pending Q2 FY27 QPIR.</div>
+          <div class="mono" style="font-size:10.5px; color:#64748B; margin-top:4px;">
+            2026-Q2 &rarr; 2026-Q3 &middot; Rule: quarantined_records >= 1 in reporting_period
+          </div>
+        </div>
+        <div class="material-card">
+          <div class="mc-head">
+            <span>Vodafone Idea &middot; Monthly ARPU</span>
+              <span class="badge badge-fail">HIGH (80.5)</span>
+          </div>
+          <div style="font-size:12px;">Vodafone Idea (consolidated_india) Monthly ARPU shifted +10.00% (+18.00) YoY from 2025-Q3 (180.00) to 2026-Q3 (198.00).</div>
+          <div class="mono" style="font-size:10.5px; color:#64748B; margin-top:4px;">
+            2025-Q3 &rarr; 2026-Q3 &middot; Rule: |yoy_pct| >= 4.0% (high >= 8.0%)
+          </div>
+        </div>
+        <div class="material-card">
+          <div class="mc-head">
+            <span>Reliance Jio &middot; EBITDA</span>
+              <span class="badge badge-fail">HIGH (80.2)</span>
+          </div>
+          <div style="font-size:12px;">Reliance Jio (rjil_standalone) EBITDA shifted +14.72% (+2631.00) YoY from 2025-Q3 (17874.00) to 2026-Q3 (20505.00).</div>
+          <div class="mono" style="font-size:10.5px; color:#64748B; margin-top:4px;">
+            2025-Q3 &rarr; 2026-Q3 &middot; Rule: |yoy_pct| >= 6.0% (high >= 12.0%)
+          </div>
+        </div>
+        <div class="material-card">
+          <div class="mc-head">
+            <span>Reliance Jio &middot; Operating Revenue</span>
+              <span class="badge badge-fail">HIGH (78.2)</span>
+          </div>
+          <div style="font-size:12px;">Reliance Jio (rjil_standalone) Operating Revenue shifted +10.83% (+3450.00) YoY from 2025-Q3 (31857.00) to 2026-Q3 (35307.00).</div>
+          <div class="mono" style="font-size:10.5px; color:#64748B; margin-top:4px;">
+            2025-Q3 &rarr; 2026-Q3 &middot; Rule: |yoy_pct| >= 5.0% (high >= 10.0%)
+          </div>
+        </div>
+        <div class="material-card">
+          <div class="mc-head">
+            <span>Bharti Airtel &middot; Operating Revenue</span>
+              <span class="badge badge-fail">HIGH (77.1)</span>
+          </div>
+          <div style="font-size:12px;">Bharti Airtel (india_mobile) Operating Revenue shifted +10.05% (+2826.40) YoY from 2025-Q3 (28116.70) to 2026-Q3 (30943.10).</div>
+          <div class="mono" style="font-size:10.5px; color:#64748B; margin-top:4px;">
+            2025-Q3 &rarr; 2026-Q3 &middot; Rule: |yoy_pct| >= 5.0% (high >= 10.0%)
+          </div>
+        </div>
+        <div class="material-card">
+          <div class="mc-head">
+            <span>Vodafone Idea &middot; EBITDA Margin Peer Rank</span>
+              <span class="badge badge-warn">MED (76.0)</span>
+          </div>
+          <div style="font-size:12px;">Vodafone Idea moved from peer rank #2 (2026-Q2) to #3 (2026-Q3) on EBITDA Margin.</div>
+          <div class="mono" style="font-size:10.5px; color:#64748B; margin-top:4px;">
+            2026-Q2 &rarr; 2026-Q3 &middot; Rule: |rank_shift| >= 1
+          </div>
+        </div>
+        <div class="material-card">
+          <div class="mc-head">
+            <span>Bharti Airtel, Reliance Jio, Vodafone Idea &middot; Quarantined Subscribers</span>
+              <span class="badge badge-warn">MED (72.0)</span>
+          </div>
+          <div style="font-size:12px;">3 subscribers observation(s) in 2026-Q3 (airtel, jio, vi / trai_wireless_total) are quarantined: Annexure totals pending Q2 FY27 QPIR.</div>
+          <div class="mono" style="font-size:10.5px; color:#64748B; margin-top:4px;">
+            2026-Q2 &rarr; 2026-Q3 &middot; Rule: quarantined_records >= 1 in reporting_period
+          </div>
+        </div>
+        <div class="material-card">
+          <div class="mc-head">
+            <span>Vodafone Idea &middot; EBITDA Margin</span>
+              <span class="badge badge-warn">MED (72.0)</span>
+          </div>
+          <div style="font-size:12px;">Vodafone Idea (consolidated_india) EBITDA Margin shifted -1.20 pp QoQ from 2026-Q2 (43.10) to 2026-Q3 (41.90).</div>
+          <div class="mono" style="font-size:10.5px; color:#64748B; margin-top:4px;">
+            2026-Q2 &rarr; 2026-Q3 &middot; Rule: |qoq_pp| >= 0.5pp (high >= 1.5pp)
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section class="report-section" id="sec-executive_summary">
+      <div class="section-header">
+        <h2>01. Executive Summary</h2>
+          <span class="badge badge-ok">Verified Coverage</span>
+      </div>
+      <p>This data integrity coverage report evaluates Reliance Jio, Bharti Airtel, Vodafone Idea in 2026-Q3 (Q2_FY27) under india_operator_reported. Across 3 covered operators under india_operator_reported in 2026-Q3 (Q2_FY27), combined operating revenue totaled INR 78,134.1 Cr (peer mean INR 26,044.7 Cr) and revenue-weighted EBITDA margin averaged 56.78%.</p>
+
+
+      <div class="claim-block">
+        <h3>Observed Financial Facts</h3>
+        <ul class="claims">
+          <li>
+            Across 3 covered operators under india_operator_reported in 2026-Q3 (Q2_FY27), combined operating revenue totaled INR 78,134.1 Cr (peer mean INR 26,044.7 Cr) and revenue-weighted EBITDA margin averaged 56.78%.
+              <span class="mono" style="font-size:10.5px; color:#475569;">[airtel_ir_pack_2026_q3, jio_presentation_2026_q3, vi_bse_qr_2026_q3]</span>
+          </li>
+          <li>
+            Reliance Jio (rjil_standalone) led operating revenue in 2026-Q3 at INR 35,307.0 Cr (#1 among 3 comparable peers).
+              <span class="mono" style="font-size:10.5px; color:#475569;">[airtel_ir_pack_2026_q3, jio_presentation_2026_q3, vi_bse_qr_2026_q3]</span>
+          </li>
+          <li>
+            Vodafone Idea (consolidated_india) Monthly ARPU shifted +10.00% (+18.00) YoY from 2025-Q3 (180.00) to 2026-Q3 (198.00).
+              <span class="mono" style="font-size:10.5px; color:#475569;">[vi_bse_qr_2026_q3, vi_bse_qr_2026_q3, vi_qr_2025_q3]</span>
+          </li>
+          <li>
+            Reliance Jio (rjil_standalone) EBITDA shifted +14.72% (+2631.00) YoY from 2025-Q3 (17874.00) to 2026-Q3 (20505.00).
+              <span class="mono" style="font-size:10.5px; color:#475569;">[jio_presentation_2026_q3, jio_presentation_2026_q3, jio_presentation_2026_q3]</span>
+          </li>
+          <li>
+            Reliance Jio (rjil_standalone) Operating Revenue shifted +10.83% (+3450.00) YoY from 2025-Q3 (31857.00) to 2026-Q3 (35307.00).
+              <span class="mono" style="font-size:10.5px; color:#475569;">[jio_presentation_2026_q3, jio_presentation_2026_q3, jio_presentation_2026_q3]</span>
+          </li>
+          <li>
+            Evidence base covers 186 valid, 10 quarantined, and 16 preserved NULL observations (212 total records through 2026-Q3); missing disclosures are never interpolated.
+          </li>
+        </ul>
+      </div>
+
+
+      <div class="claim-block">
+        <h3>Analytical Interpretations &amp; Scope Qualifications</h3>
+        <ul class="claims">
+          <li>VI grew India revenue +6.16% YoY in 2026-Q3 despite -1.17% YoY subscriber contraction.</li>
+          <li>AIRTEL ARPU growth (+5.86% YoY) outpaced subscriber growth (+3.58% YoY) in 2026-Q3.</li>
+        </ul>
+      </div>
+
+      <div class="chart-card">
+        <div class="table-caption" style="margin-top:0;">Operating Revenue Comparison (2026-Q2 vs. 2026-Q3)</div>
+        <div class="table-sub">Comparable scope_group=india_operator_reported (INR Crore) &mdash; Isolated strictly within india_operator_reported.</div>
+        <svg viewBox="0 0 760 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Operating Revenue Comparison (2026-Q2 vs. 2026-Q3)">
+<rect x="0" y="0" width="760" height="240" fill="#FFFFFF"/>
+<line x1="64" y1="196.0" x2="736" y2="196.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="199.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">0.0</text>
+<line x1="64" y1="154.0" x2="736" y2="154.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="157.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">9,709.4</text>
+<line x1="64" y1="112.0" x2="736" y2="112.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="115.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">19,418.8</text>
+<line x1="64" y1="70.0" x2="736" y2="70.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="73.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">29,128.3</text>
+<line x1="64" y1="28.0" x2="736" y2="28.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="31.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">38,837.7</text>
+<text x="176.0" y="220" text-anchor="middle" fill="#475569" font-size="10.5">Reliance Jio</text>
+<text x="400.0" y="220" text-anchor="middle" fill="#475569" font-size="10.5">Bharti Airtel</text>
+<text x="624.0" y="220" text-anchor="middle" fill="#475569" font-size="10.5">Vodafone Idea</text>
+<rect x="140.0" y="48.0" width="34.0" height="148.0" rx="1.5" fill="#94A3B8"/>
+<rect x="364.0" y="66.5" width="34.0" height="129.5" rx="1.5" fill="#94A3B8"/>
+<rect x="588.0" y="145.4" width="34.0" height="50.6" rx="1.5" fill="#94A3B8"/>
+<rect x="176.0" y="43.3" width="34.0" height="152.7" rx="1.5" fill="#1D4ED8"/>
+<rect x="400.0" y="62.1" width="34.0" height="133.9" rx="1.5" fill="#1D4ED8"/>
+<rect x="624.0" y="144.6" width="34.0" height="51.4" rx="1.5" fill="#1D4ED8"/>
+<rect x="64" y="6" width="10" height="10" rx="2" fill="#94A3B8"/>
+<text x="78" y="14.5" fill="#0F172A" font-size="10.5">2026-Q2</text>
+<rect x="149" y="6" width="10" height="10" rx="2" fill="#1D4ED8"/>
+<text x="163" y="14.5" fill="#0F172A" font-size="10.5">2026-Q3</text>
+</svg>
+      </div>
+
+      <div class="table-caption">Operator KPI Snapshot — 2026-Q3 (Q2_FY27)</div>
+<div class="table-sub">Primary perimeter: India Operator Reported (Ind AS 116); N/A marks unreported or isolated-scope metrics</div>      <table>
+        <thead>
+          <tr>
+              <th class="">Company</th>
+              <th class="">Reporting Scope</th>
+              <th class="num">Revenue</th>
+              <th class="num">EBITDA</th>
+              <th class="num">EBITDA Margin</th>
+              <th class="num">CAPEX Intensity</th>
+              <th class="num">ARPU</th>
+              <th class="num">Subscribers</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">rjil_standalone</td>
+              <td class="num">₹35,307.0 Cr</td>
+              <td class="num">₹20,505.0 Cr</td>
+              <td class="num">58.10%</td>
+              <td class="num">N/A</td>
+              <td class="num">N/A</td>
+              <td class="num">N/A</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="num">₹30,943.1 Cr</td>
+              <td class="num">₹18,873.5 Cr</td>
+              <td class="num">61.00%</td>
+              <td class="num">11.63%</td>
+              <td class="num">₹271.0</td>
+              <td class="num">377.22M</td>
+          </tr>
+          <tr>
+              <td class="">Vodafone Idea</td>
+              <td class="">consolidated_india</td>
+              <td class="num">₹11,884.0 Cr</td>
+              <td class="num">₹4,981.0 Cr</td>
+              <td class="num">41.90%</td>
+              <td class="num">33.20%</td>
+              <td class="num">₹198.0</td>
+              <td class="num">194.40M</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-limitation">
+        <strong>Section Caveats &amp; Limitations:</strong>
+        <ul class="claims" style="margin-top:4px;">
+          <li>Short historical sample (6 quarters) precludes statistical hypothesis testing; insights are strictly descriptive.</li>
+        </ul>
+      </div>
+    </section>
+    <section class="report-section" id="sec-industry_overview">
+      <div class="section-header">
+        <h2>02. Industry Overview</h2>
+          <span class="badge badge-ok">Verified Coverage</span>
+      </div>
+      <p>Overview of Indian telecommunications reporting perimeters (india_operator_reported primary) across 21 company-metric series.</p>
+
+
+      <div class="claim-block">
+        <h3>Observed Financial Facts</h3>
+        <ul class="claims">
+          <li>
+            Quantour's verified telecom store holds 212 audited observations (186 valid, 10 quarantined, 16 explicit NULLs) across 32 audit log entries.
+          </li>
+        </ul>
+      </div>
+
+
+
+
+      <div class="table-caption">Entity Perimeter & Observation Coverage Audit</div>
+<div class="table-sub">Partition of valid, quarantined, and preserved NULL disclosures per operator and reporting perimeter</div>      <table>
+        <thead>
+          <tr>
+              <th class="">Company</th>
+              <th class="">Reporting Scope</th>
+              <th class="">Scope Group</th>
+              <th class="num">Valid</th>
+              <th class="num">Quarantined</th>
+              <th class="num">NULL Gaps</th>
+              <th class="num">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">consolidated_group</td>
+              <td class="">airtel_consolidated_group</td>
+              <td class="num">30</td>
+              <td class="num">0</td>
+              <td class="num">6</td>
+              <td class="num">36</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">india_operator_reported</td>
+              <td class="num">36</td>
+              <td class="num">0</td>
+              <td class="num">0</td>
+              <td class="num">36</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">trai_wireless_total</td>
+              <td class="">trai_regulatory_wireless</td>
+              <td class="num">8</td>
+              <td class="num">4</td>
+              <td class="num">0</td>
+              <td class="num">12</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">digital_services_jpl</td>
+              <td class="">jpl_digital_consolidated</td>
+              <td class="num">30</td>
+              <td class="num">0</td>
+              <td class="num">6</td>
+              <td class="num">36</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">rjil_standalone</td>
+              <td class="">india_operator_reported</td>
+              <td class="num">15</td>
+              <td class="num">0</td>
+              <td class="num">3</td>
+              <td class="num">18</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">trai_wireless_total</td>
+              <td class="">trai_regulatory_wireless</td>
+              <td class="num">10</td>
+              <td class="num">2</td>
+              <td class="num">0</td>
+              <td class="num">12</td>
+          </tr>
+          <tr>
+              <td class="">Vodafone Idea</td>
+              <td class="">cash_ebitda_pre_indas116</td>
+              <td class="">pre_indas116_cash</td>
+              <td class="num">12</td>
+              <td class="num">0</td>
+              <td class="num">0</td>
+              <td class="num">12</td>
+          </tr>
+          <tr>
+              <td class="">Vodafone Idea</td>
+              <td class="">consolidated_india</td>
+              <td class="">india_operator_reported</td>
+              <td class="num">35</td>
+              <td class="num">2</td>
+              <td class="num">1</td>
+              <td class="num">38</td>
+          </tr>
+          <tr>
+              <td class="">Vodafone Idea</td>
+              <td class="">trai_wireless_total</td>
+              <td class="">trai_regulatory_wireless</td>
+              <td class="num">10</td>
+              <td class="num">2</td>
+              <td class="num">0</td>
+              <td class="num">12</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-limitation">
+        <strong>Section Caveats &amp; Limitations:</strong>
+        <ul class="claims" style="margin-top:4px;">
+          <li>Quarantined and missing cells are surfaced explicitly and never imputed.</li>
+        </ul>
+      </div>
+    </section>
+    <section class="report-section" id="sec-market_share_hhi">
+      <div class="section-header">
+        <h2>07. Market Share & Concentration</h2>
+          <span class="badge badge-warn">Partial Coverage</span>
+      </div>
+      <p>TRAI regulatory wireless market share positioning and bounded HHI (4 clean quarters, 4 quarantined records).</p>
+
+
+      <div class="claim-block">
+        <h3>Observed Financial Facts</h3>
+        <ul class="claims">
+          <li>
+            In the latest clean TRAI quarter (2026-Q2), bounded HHI stood between 3,242.17 and 3,293.58 across 92.83% covered wireless share (Reliance Jio 39.81%, Bharti Airtel 37.73%, Vodafone Idea 15.29%; 7.17% uncovered residual).
+              <span class="mono" style="font-size:10.5px; color:#475569;">[trai_qpir_2026_q2, trai_qpir_2026_q2, trai_qpir_2026_q2]</span>
+          </li>
+          <li>
+            TRAI HHI concentration for 2026-Q3 is blocked (3 quarantined observations): Calculated market share pending Q2 FY27 QPIR.
+          </li>
+        </ul>
+      </div>
+
+      <div class="callout callout-commentary">
+        <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#065F46; margin-bottom:4px;">
+          Attributed Management &amp; Regulatory Disclosures (RAG Evidence)
+        </div>
+        <ul class="claims">
+          <li>According to TRAI disclosures (2026-Q3, p.10) [DOC-2]: "(B) Wireless (FWA) subscriber Base • At present, fixed wireless access (FWA) based services are being provided under two categories viz. a) 5G FWA i.e. • LSA wise information on the wireless (5G FWA) subscriber base is available at Annexure-V."</li>
+          <li>According to TRAI disclosures (2026-Q3, p.25) [DOC-7]: "Annexure-VI Fixed-Wireless (UBR) Subscribers Base UBR- Fixed Wireless Subscribers TSPs Name → ↓Telecom Service Area August-26 September-26 *Only Reliance Jio Infocomm Limited has reported the information on the number of UBR FWA subscribers."</li>
+        </ul>
+      </div>
+
+
+      <div class="chart-card">
+        <div class="table-caption" style="margin-top:0;">TRAI Wireless HHI Concentration Bounds (0–10,000)</div>
+        <div class="table-sub">Valid quarters only (quarantined M2M/provisional quarters explicitly omitted) &mdash; Uses full TRAI wireless denominator; never re-normalizes covered operators to 100%.</div>
+        <svg viewBox="0 0 760 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TRAI Wireless HHI Concentration Bounds (0–10,000)">
+<rect x="0" y="0" width="760" height="240" fill="#FFFFFF"/>
+<line x1="64" y1="196.0" x2="736" y2="196.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="199.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">0.0</text>
+<line x1="64" y1="154.0" x2="736" y2="154.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="157.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">905.7</text>
+<line x1="64" y1="112.0" x2="736" y2="112.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="115.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">1,811.5</text>
+<line x1="64" y1="70.0" x2="736" y2="70.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="73.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">2,717.2</text>
+<line x1="64" y1="28.0" x2="736" y2="28.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="31.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">3,622.9</text>
+<text x="148.0" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2025-Q2</text>
+<text x="316.0" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2025-Q3</text>
+<text x="484.0" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2026-Q1</text>
+<text x="652.0" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2026-Q2</text>
+<rect x="112.0" y="50.8" width="34.0" height="145.2" rx="1.5" fill="#1D4ED8"/>
+<rect x="280.0" y="50.3" width="34.0" height="145.7" rx="1.5" fill="#1D4ED8"/>
+<rect x="448.0" y="46.4" width="34.0" height="149.6" rx="1.5" fill="#1D4ED8"/>
+<rect x="616.0" y="45.7" width="34.0" height="150.3" rx="1.5" fill="#1D4ED8"/>
+<rect x="148.0" y="48.0" width="34.0" height="148.0" rx="1.5" fill="#64748B"/>
+<rect x="316.0" y="47.4" width="34.0" height="148.6" rx="1.5" fill="#64748B"/>
+<rect x="484.0" y="43.9" width="34.0" height="152.1" rx="1.5" fill="#64748B"/>
+<rect x="652.0" y="43.3" width="34.0" height="152.7" rx="1.5" fill="#64748B"/>
+<rect x="64" y="6" width="10" height="10" rx="2" fill="#1D4ED8"/>
+<text x="78" y="14.5" fill="#0F172A" font-size="10.5">HHI Lower Bound</text>
+<rect x="192.0" y="6" width="10" height="10" rx="2" fill="#64748B"/>
+<text x="206.0" y="14.5" fill="#0F172A" font-size="10.5">HHI Upper Bound</text>
+</svg>
+      </div>
+
+      <div class="table-caption">TRAI Wireless Market Shares & Coverage-Gated HHI Bounds</div>
+<div class="table-sub">trai_regulatory_wireless (full market denominator; never re-normalized)</div>      <table>
+        <thead>
+          <tr>
+              <th class="">Quarter</th>
+              <th class="">Gate Status</th>
+              <th class="num">Jio %</th>
+              <th class="num">Airtel %</th>
+              <th class="num">Vi %</th>
+              <th class="num">Uncovered %</th>
+              <th class="num">HHI Lower</th>
+              <th class="num">HHI Upper</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+              <td class="">2025-Q2</td>
+              <td class="">ok</td>
+              <td class="num">41.26%</td>
+              <td class="num">33.54%</td>
+              <td class="num">17.44%</td>
+              <td class="num">7.76%</td>
+              <td class="num">3,131.5</td>
+              <td class="num">3,191.7</td>
+          </tr>
+          <tr>
+              <td class="">2025-Q3</td>
+              <td class="">ok</td>
+              <td class="num">41.64%</td>
+              <td class="num">33.39%</td>
+              <td class="num">17.15%</td>
+              <td class="num">7.82%</td>
+              <td class="num">3,142.9</td>
+              <td class="num">3,204.1</td>
+          </tr>
+          <tr>
+              <td class="">2025-Q4</td>
+              <td class="">insufficient_data</td>
+              <td class="num">39.77%</td>
+              <td class="num">N/A</td>
+              <td class="num">15.79%</td>
+              <td class="num">44.44%</td>
+              <td class="num">N/A</td>
+              <td class="num">N/A</td>
+          </tr>
+          <tr>
+              <td class="">2026-Q1</td>
+              <td class="">ok</td>
+              <td class="num">39.71%</td>
+              <td class="num">37.55%</td>
+              <td class="num">15.48%</td>
+              <td class="num">7.26%</td>
+              <td class="num">3,226.5</td>
+              <td class="num">3,279.2</td>
+          </tr>
+          <tr>
+              <td class="">2026-Q2</td>
+              <td class="">ok</td>
+              <td class="num">39.81%</td>
+              <td class="num">37.73%</td>
+              <td class="num">15.29%</td>
+              <td class="num">7.17%</td>
+              <td class="num">3,242.2</td>
+              <td class="num">3,293.6</td>
+          </tr>
+          <tr>
+              <td class="">2026-Q3</td>
+              <td class="">insufficient_data</td>
+              <td class="num">N/A</td>
+              <td class="num">N/A</td>
+              <td class="num">N/A</td>
+              <td class="num">100.00%</td>
+              <td class="num">N/A</td>
+              <td class="num">N/A</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-limitation">
+        <strong>Section Caveats &amp; Limitations:</strong>
+        <ul class="claims" style="margin-top:4px;">
+          <li>TRAI market shares use full-market wireless subscriber totals (top-3 covered ~92.2%–92.8%); never re-normalized to 100%.</li>
+          <li>Dec-2025 (2025-Q4) Airtel +71.72M M2M consolidation is quarantined; post-2025-Q4 share levels and YoY shifts carry STRUCTURAL_BREAK_CAVEAT.</li>
+          <li>2026-Q3 provisional Press Release 140 shares remain quarantined pending Q2 FY27 QPIR publication.</li>
+        </ul>
+      </div>
+    </section>
+    <section class="report-section" id="sec-risks_limitations">
+      <div class="section-header">
+        <h2>11. Risks, Uncertainties & Analytical Limitations</h2>
+          <span class="badge badge-ok">Verified Coverage</span>
+      </div>
+      <p>Comprehensive inventory of quarantined series, structural breaks, explicit NULL disclosures, and methodological constraints.</p>
+
+
+      <div class="claim-block">
+        <h3>Observed Financial Facts</h3>
+        <ul class="claims">
+          <li>
+            Within the audited history through 2026-Q3, 10 observations are quarantined and 16 cells remain explicit SQL NULLs across 32 validation log entries.
+          </li>
+          <li>
+            Document corpus processed 28 manifest documents; 1 source(s) inaccessible (trai_qpir_2026_q3).
+          </li>
+        </ul>
+      </div>
+
+
+
+
+      <div class="table-caption">Quarantined Observations & Preserved Disclosure Gaps</div>
+<div class="table-sub">Preserved cleanly in audit storage rather than overwritten or interpolated</div>      <table>
+        <thead>
+          <tr>
+              <th class="">Entity</th>
+              <th class="">Quarter</th>
+              <th class="">Metric</th>
+              <th class="">Scope</th>
+              <th class="">Audit Status</th>
+              <th class="">Audit Reason</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">2025-Q4</td>
+              <td class="">market_share</td>
+              <td class="">trai_wireless_total</td>
+              <td class="">quarantined</td>
+              <td class="">Structural break in Dec 2025: TRAI marked *Bharti Airtel (+71.72M) after M2M cellular connections consolidation.</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">2026-Q3</td>
+              <td class="">market_share</td>
+              <td class="">trai_wireless_total</td>
+              <td class="">quarantined</td>
+              <td class="">Calculated market share pending Q2 FY27 QPIR.</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">2025-Q4</td>
+              <td class="">subscribers</td>
+              <td class="">trai_wireless_total</td>
+              <td class="">quarantined</td>
+              <td class="">Structural break in Dec 2025: TRAI marked *Bharti Airtel (+71.72M) after M2M cellular connections consolidation.</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">2026-Q3</td>
+              <td class="">subscribers</td>
+              <td class="">trai_wireless_total</td>
+              <td class="">quarantined</td>
+              <td class="">Annexure totals pending Q2 FY27 QPIR.</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">2026-Q3</td>
+              <td class="">market_share</td>
+              <td class="">trai_wireless_total</td>
+              <td class="">quarantined</td>
+              <td class="">Calculated market share pending Q2 FY27 QPIR.</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">2026-Q3</td>
+              <td class="">subscribers</td>
+              <td class="">trai_wireless_total</td>
+              <td class="">quarantined</td>
+              <td class="">Annexure totals pending Q2 FY27 QPIR.</td>
+          </tr>
+          <tr>
+              <td class="">Vodafone Idea</td>
+              <td class="">2025-Q4</td>
+              <td class="">ebitda</td>
+              <td class="">consolidated_india</td>
+              <td class="">quarantined</td>
+              <td class="">Superseded by authoritative restatement in vi_bse_qr_2026_q3 (4816.0 -> 4818.0)</td>
+          </tr>
+          <tr>
+              <td class="">Vodafone Idea</td>
+              <td class="">2025-Q4</td>
+              <td class="">ebitda_margin</td>
+              <td class="">consolidated_india</td>
+              <td class="">quarantined</td>
+              <td class="">Superseded by authoritative restatement in vi_bse_qr_2026_q3 (42.5 -> 42.6)</td>
+          </tr>
+          <tr>
+              <td class="">Vodafone Idea</td>
+              <td class="">2026-Q3</td>
+              <td class="">market_share</td>
+              <td class="">trai_wireless_total</td>
+              <td class="">quarantined</td>
+              <td class="">Calculated market share pending Q2 FY27 QPIR.</td>
+          </tr>
+          <tr>
+              <td class="">Vodafone Idea</td>
+              <td class="">2026-Q3</td>
+              <td class="">subscribers</td>
+              <td class="">trai_wireless_total</td>
+              <td class="">quarantined</td>
+              <td class="">Annexure totals pending Q2 FY27 QPIR.</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">2025-Q2</td>
+              <td class="">arpu</td>
+              <td class="">consolidated_group</td>
+              <td class="">missing (not_applicable)</td>
+              <td class="">Structurally N/A: Bharti Airtel does not compute a single multi-currency global consolidated ARPU across India + 14 African markets.</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">2025-Q3</td>
+              <td class="">arpu</td>
+              <td class="">consolidated_group</td>
+              <td class="">missing (not_applicable)</td>
+              <td class="">Structurally N/A: Bharti Airtel does not compute a single multi-currency global consolidated ARPU across India + 14 African markets.</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">2025-Q4</td>
+              <td class="">arpu</td>
+              <td class="">consolidated_group</td>
+              <td class="">missing (not_applicable)</td>
+              <td class="">Structurally N/A: Bharti Airtel does not compute a single multi-currency global consolidated ARPU across India + 14 African markets.</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">2026-Q1</td>
+              <td class="">arpu</td>
+              <td class="">consolidated_group</td>
+              <td class="">missing (not_applicable)</td>
+              <td class="">Structurally N/A: Bharti Airtel does not compute a single multi-currency global consolidated ARPU across India + 14 African markets.</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">2026-Q2</td>
+              <td class="">arpu</td>
+              <td class="">consolidated_group</td>
+              <td class="">missing (not_applicable)</td>
+              <td class="">Structurally N/A: Bharti Airtel does not compute a single multi-currency global consolidated ARPU across India + 14 African markets.</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">2026-Q3</td>
+              <td class="">arpu</td>
+              <td class="">consolidated_group</td>
+              <td class="">missing (not_applicable)</td>
+              <td class="">Structurally N/A: Bharti Airtel does not compute a single multi-currency global consolidated ARPU across India + 14 African markets.</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">2025-Q2</td>
+              <td class="">capex</td>
+              <td class="">digital_services_jpl</td>
+              <td class="">missing (unknown_not_disclosed)</td>
+              <td class="">Jio Platforms quarterly standalone capex is not broken out in RIL quarterly Media Releases (only RIL Group Capex is reported).</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">2025-Q3</td>
+              <td class="">capex</td>
+              <td class="">digital_services_jpl</td>
+              <td class="">missing (unknown_not_disclosed)</td>
+              <td class="">Jio Platforms quarterly standalone capex is not broken out in RIL quarterly Media Releases (only RIL Group Capex is reported).</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">2025-Q4</td>
+              <td class="">capex</td>
+              <td class="">digital_services_jpl</td>
+              <td class="">missing (unknown_not_disclosed)</td>
+              <td class="">Jio Platforms quarterly standalone capex is not broken out in RIL quarterly Media Releases (only RIL Group Capex is reported).</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">2026-Q1</td>
+              <td class="">capex</td>
+              <td class="">digital_services_jpl</td>
+              <td class="">missing (unknown_not_disclosed)</td>
+              <td class="">Jio Platforms quarterly standalone capex is not broken out in RIL quarterly Media Releases (only RIL Group Capex is reported).</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">2026-Q2</td>
+              <td class="">capex</td>
+              <td class="">digital_services_jpl</td>
+              <td class="">missing (unknown_not_disclosed)</td>
+              <td class="">Jio Platforms quarterly standalone capex is not broken out in RIL quarterly Media Releases (only RIL Group Capex is reported).</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">2026-Q3</td>
+              <td class="">capex</td>
+              <td class="">digital_services_jpl</td>
+              <td class="">missing (unknown_not_disclosed)</td>
+              <td class="">Jio Platforms quarterly standalone capex is not broken out in RIL quarterly Media Releases (only RIL Group Capex is reported).</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">2025-Q4</td>
+              <td class="">ebitda_margin</td>
+              <td class="">rjil_standalone</td>
+              <td class="">missing (unknown_not_disclosed)</td>
+              <td class="">Slide 16 bar chart prints RJIL EBITDA margin percentage only for Sep-25 (56.1%) and Sep-26 (58.1%); Jun-25 (56.0%) comes from Q1 FY26 presentation.</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">2026-Q1</td>
+              <td class="">ebitda_margin</td>
+              <td class="">rjil_standalone</td>
+              <td class="">missing (unknown_not_disclosed)</td>
+              <td class="">Slide 16 bar chart prints RJIL EBITDA margin percentage only for Sep-25 (56.1%) and Sep-26 (58.1%); Jun-25 (56.0%) comes from Q1 FY26 presentation.</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">2026-Q2</td>
+              <td class="">ebitda_margin</td>
+              <td class="">rjil_standalone</td>
+              <td class="">missing (unknown_not_disclosed)</td>
+              <td class="">Slide 16 bar chart prints RJIL EBITDA margin percentage only for Sep-25 (56.1%) and Sep-26 (58.1%); Jun-25 (56.0%) comes from Q1 FY26 presentation.</td>
+          </tr>
+          <tr>
+              <td class="">Vodafone Idea</td>
+              <td class="">2026-Q2</td>
+              <td class="">capex</td>
+              <td class="">consolidated_india</td>
+              <td class="">missing (unknown_not_disclosed)</td>
+              <td class="">Primary BSE Reg 33 filing omits Capex; Q1 FY27 standalone Quarterly Report PDF is not statically exposed on portal.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-limitation">
+        <strong>Section Caveats &amp; Limitations:</strong>
+        <ul class="claims" style="margin-top:4px;">
+          <li>Short historical window (n=6 quarters): default CAGR requires 8 quarters and 2.0 years; no statistical significance testing is claimed.</li>
+          <li>TRAI Dec-2025 (2025-Q4) Airtel +71.72M M2M wireless shift is quarantined; post-break TRAI shares carry structural break warnings.</li>
+          <li>TRAI 2026-Q3 Press Release 140 provisional shares remain quarantined pending official Q2 FY27 QPIR publication.</li>
+          <li>Jio does not report standalone quarterly CAPEX, and Jio ARPU/subscribers belong strictly to consolidated jpl_digital_consolidated.</li>
+          <li>Vodafone Idea Post-Ind AS 116 vs. Pre-Ind AS 116 Cash EBITDA (~20.9-22.0 pp wedge) must never be conflated.</li>
+          <li>Document corpus processed 28 manifest documents; 1 source(s) inaccessible (trai_qpir_2026_q3).</li>
+        </ul>
+      </div>
+    </section>
+    <section class="report-section" id="sec-calculation_methodology">
+      <div class="section-header">
+        <h2>12. Calculation Methodology</h2>
+          <span class="badge badge-ok">Verified Coverage</span>
+      </div>
+      <p>Exact financial formulas, additivity guards, scope isolation boundaries, and configured materiality thresholds used in data_integrity_coverage_report.</p>
+
+
+      <div class="claim-block">
+        <h3>Observed Financial Facts</h3>
+        <ul class="claims">
+          <li>
+            Applied 16 documented business materiality rules across financial, operational, ranking, and data-integrity dimensions.
+          </li>
+        </ul>
+      </div>
+
+
+
+
+      <div class="table-caption">Configured Materiality Thresholds</div>
+<div class="table-sub">Operational prioritization via configured business materiality thresholds, not a statistical hypothesis test (short horizon n<=6 quarters); co-movement does not imply causation.</div>      <table>
+        <thead>
+          <tr>
+              <th class="">Dimension</th>
+              <th class="">Basis</th>
+              <th class="num">Medium Trigger</th>
+              <th class="num">High Trigger</th>
+              <th class="">Analytical Rationale</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+              <td class="">Operating Revenue</td>
+              <td class="">qoq_pct</td>
+              <td class="num">2.0 %</td>
+              <td class="num">5.0 %</td>
+              <td class="">Sequential quarterly revenue swing >=2.0% (5.0% high) highlights topline acceleration or contraction.</td>
+          </tr>
+          <tr>
+              <td class="">Operating Revenue</td>
+              <td class="">yoy_pct</td>
+              <td class="num">5.0 %</td>
+              <td class="num">10.0 %</td>
+              <td class="">Year-over-year revenue shift >=5.0% (10.0% high) captures structural scale expansion above tariff inflation.</td>
+          </tr>
+          <tr>
+              <td class="">EBITDA</td>
+              <td class="">qoq_pct</td>
+              <td class="num">3.0 %</td>
+              <td class="num">6.0 %</td>
+              <td class="">Sequential EBITDA change >=3.0% (6.0% high) flags operating leverage or cost-base inflection.</td>
+          </tr>
+          <tr>
+              <td class="">EBITDA</td>
+              <td class="">yoy_pct</td>
+              <td class="num">6.0 %</td>
+              <td class="num">12.0 %</td>
+              <td class="">Annual EBITDA growth >=6.0% (12.0% high) captures sustained cash-earnings momentum.</td>
+          </tr>
+          <tr>
+              <td class="">EBITDA Margin</td>
+              <td class="">qoq_pp</td>
+              <td class="num">0.5 pp</td>
+              <td class="num">1.5 pp</td>
+              <td class="">Sequential margin move >=0.50 pp (50 bps; 150 bps high) reflects meaningful profitability shift.</td>
+          </tr>
+          <tr>
+              <td class="">EBITDA Margin</td>
+              <td class="">yoy_pp</td>
+              <td class="num">1.0 pp</td>
+              <td class="num">2.5 pp</td>
+              <td class="">Annual margin expansion/compression >=1.00 pp (250 bps high) tracks multi-quarter operating efficiency.</td>
+          </tr>
+          <tr>
+              <td class="">CAPEX Intensity</td>
+              <td class="">qoq_pp</td>
+              <td class="num">2.0 pp</td>
+              <td class="num">5.0 pp</td>
+              <td class="">Quarterly capex-to-revenue swing >=2.00 pp (5.00 pp high) tracks 5G deployment phasing.</td>
+          </tr>
+          <tr>
+              <td class="">CAPEX Intensity</td>
+              <td class="">yoy_pp</td>
+              <td class="num">3.0 pp</td>
+              <td class="num">6.0 pp</td>
+              <td class="">Year-over-year capex intensity move >=3.00 pp (6.00 pp high) signals investment cycle step-ups or moderation.</td>
+          </tr>
+          <tr>
+              <td class="">Monthly ARPU</td>
+              <td class="">qoq_pct</td>
+              <td class="num">1.5 %</td>
+              <td class="num">4.0 %</td>
+              <td class="">Sequential ARPU move >=1.5% (4.0% high) isolates tariff pass-through and subscriber mix upgrades.</td>
+          </tr>
+          <tr>
+              <td class="">Monthly ARPU</td>
+              <td class="">yoy_pct</td>
+              <td class="num">4.0 %</td>
+              <td class="num">8.0 %</td>
+              <td class="">Annual ARPU shift >=4.0% (8.0% high) measures monetization durability.</td>
+          </tr>
+          <tr>
+              <td class="">Total Subscribers</td>
+              <td class="">qoq_pct</td>
+              <td class="num">1.0 %</td>
+              <td class="num">2.5 %</td>
+              <td class="">Sequential customer base change >=1.0% (2.5% high) highlights churn/acquisition shifts.</td>
+          </tr>
+          <tr>
+              <td class="">Total Subscribers</td>
+              <td class="">yoy_pct</td>
+              <td class="num">2.5 %</td>
+              <td class="num">5.0 %</td>
+              <td class="">Annual subscriber swing >=2.5% (5.0% high) identifies persistent net additions or losses.</td>
+          </tr>
+          <tr>
+              <td class="">TRAI Wireless Share</td>
+              <td class="">qoq_pp</td>
+              <td class="num">0.25 pp</td>
+              <td class="num">0.75 pp</td>
+              <td class="">Quarterly regulatory share shift >=0.25 pp (0.75 pp high) reflects meaningful subscriber reallocation.</td>
+          </tr>
+          <tr>
+              <td class="">TRAI Wireless Share</td>
+              <td class="">yoy_pp</td>
+              <td class="num">0.5 pp</td>
+              <td class="num">1.5 pp</td>
+              <td class="">Annual regulatory share move >=0.50 pp (1.50 pp high) captures competitive share drift.</td>
+          </tr>
+          <tr>
+              <td class="">Peer Rank Shift</td>
+              <td class="">rank_shift</td>
+              <td class="num">1.0 rank</td>
+              <td class="num">2.0 rank</td>
+              <td class="">Any change in ordinal competition rank within an identical scope_group.</td>
+          </tr>
+          <tr>
+              <td class="">Data Integrity & Quarantine</td>
+              <td class="">data_quality</td>
+              <td class="num">1.0 event</td>
+              <td class="num">1.0 event</td>
+              <td class="">Quarantined observations, structural breaks, or newly unreported required disclosures in target period.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-limitation">
+        <strong>Section Caveats &amp; Limitations:</strong>
+        <ul class="claims" style="margin-top:4px;">
+          <li>Operational prioritization via configured business materiality thresholds, not a statistical hypothesis test (short horizon n<=6 quarters); co-movement does not imply causation.</li>
+        </ul>
+      </div>
+    </section>
+    <section class="report-section" id="sec-source_references">
+      <div class="section-header">
+        <h2>13. Source References</h2>
+          <span class="badge badge-ok">Verified Coverage</span>
+      </div>
+      <p>Registry of 27 primary investor filings, BSE disclosures, and TRAI regulatory documents cited across report claims.</p>
+
+
+      <div class="claim-block">
+        <h3>Observed Financial Facts</h3>
+        <ul class="claims">
+          <li>
+            All quantitative values and filing quotes trace directly to 27 verified official sources.
+              <span class="mono" style="font-size:10.5px; color:#475569;">[airtel_ir_pack_2025_q2, airtel_ir_pack_2025_q3, airtel_ir_pack_2025_q4, airtel_ir_pack_2026_q1, airtel_ir_pack_2026_q2]</span>
+          </li>
+        </ul>
+      </div>
+
+
+
+
+      <div class="table-caption">Primary Source & Verification Registry</div>
+<div class="table-sub">Official PDF checksums and URLs preserved verbatim from ingestion manifest</div>      <table>
+        <thead>
+          <tr>
+              <th class="">Source ID</th>
+              <th class="">Publisher</th>
+              <th class="">Document Title</th>
+              <th class="">Published</th>
+              <th class="">Pages</th>
+              <th class="">Status</th>
+              <th class="">SHA-256</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+              <td class="">airtel_ir_pack_2025_q2</td>
+              <td class="">Bharti Airtel Limited</td>
+              <td class="">Quarterly IR Pack - Bharti Airtel Consolidated (Q1 FY26, Ended Jun 30, 2025)</td>
+              <td class="">2025-08-05</td>
+              <td class="">4, 44, 46</td>
+              <td class="">cached</td>
+              <td class="">dc2795230deb</td>
+          </tr>
+          <tr>
+              <td class="">airtel_ir_pack_2025_q3</td>
+              <td class="">Bharti Airtel Limited</td>
+              <td class="">Quarterly IR Pack - Bharti Airtel Consolidated (Q2 FY26, Ended Sep 30, 2025)</td>
+              <td class="">2025-11-03</td>
+              <td class="">4, 44, 46</td>
+              <td class="">cached</td>
+              <td class="">de8fca5264f5</td>
+          </tr>
+          <tr>
+              <td class="">airtel_ir_pack_2025_q4</td>
+              <td class="">Bharti Airtel Limited</td>
+              <td class="">Quarterly IR Pack - Bharti Airtel Consolidated (Q3 FY26, Ended Dec 31, 2025)</td>
+              <td class="">2026-02-05</td>
+              <td class="">4</td>
+              <td class="">cached</td>
+              <td class="">19d7f12e22d6</td>
+          </tr>
+          <tr>
+              <td class="">airtel_ir_pack_2026_q1</td>
+              <td class="">Bharti Airtel Limited</td>
+              <td class="">Quarterly IR Pack - Bharti Airtel Consolidated (Q4 FY26, Ended Mar 31, 2026)</td>
+              <td class="">2026-05-13</td>
+              <td class="">4, 46, 48</td>
+              <td class="">cached</td>
+              <td class="">2fd7deb77b26</td>
+          </tr>
+          <tr>
+              <td class="">airtel_ir_pack_2026_q2</td>
+              <td class="">Bharti Airtel Limited</td>
+              <td class="">Quarterly IR Pack - Bharti Airtel Consolidated (Q1 FY27, Ended Jun 30, 2026)</td>
+              <td class="">2026-07-31</td>
+              <td class="">4, 20, 42, 44</td>
+              <td class="">cached</td>
+              <td class="">e7617c54d7c0</td>
+          </tr>
+          <tr>
+              <td class="">airtel_ir_pack_2026_q3</td>
+              <td class="">Bharti Airtel Limited</td>
+              <td class="">Quarterly IR Pack - Bharti Airtel Consolidated (Q2 FY27, Ended Sep 30, 2026)</td>
+              <td class="">2026-10-28</td>
+              <td class="">4, 44, 46</td>
+              <td class="">cached</td>
+              <td class="">1ed5b8c548c8</td>
+          </tr>
+          <tr>
+              <td class="">jio_analyst_pres_2025_q2</td>
+              <td class="">Reliance Industries Limited</td>
+              <td class="">RIL Analyst Presentation - Q1 FY26 (Digital Services Section)</td>
+              <td class="">2025-07-18</td>
+              <td class="">22</td>
+              <td class="">cached</td>
+              <td class="">5b19e1b8bb9d</td>
+          </tr>
+          <tr>
+              <td class="">jio_presentation_2026_q3</td>
+              <td class="">Jio Platforms Limited</td>
+              <td class="">Jio Platforms Limited Financial Presentation - Q2 FY27 (Ended Sep 30, 2026)</td>
+              <td class="">2026-10-30</td>
+              <td class="">16, 17</td>
+              <td class="">cached</td>
+              <td class="">b3414eaff4eb</td>
+          </tr>
+          <tr>
+              <td class="">ril_media_release_2025_q2</td>
+              <td class="">Reliance Industries Limited / Jio Platforms Limited</td>
+              <td class="">RIL Media Release - Q1 FY26 Financial & Operational Performance (Jio Platforms)</td>
+              <td class="">2025-07-18</td>
+              <td class="">4, 5</td>
+              <td class="">cached</td>
+              <td class="">ce3f74a4a401</td>
+          </tr>
+          <tr>
+              <td class="">ril_media_release_2025_q3</td>
+              <td class="">Reliance Industries Limited / Jio Platforms Limited</td>
+              <td class="">RIL Media Release - Q2 FY26 Financial & Operational Performance (Jio Platforms)</td>
+              <td class="">2025-10-17</td>
+              <td class="">4, 5</td>
+              <td class="">cached</td>
+              <td class="">1e6b5bc1d3f3</td>
+          </tr>
+          <tr>
+              <td class="">ril_media_release_2025_q4</td>
+              <td class="">Reliance Industries Limited / Jio Platforms Limited</td>
+              <td class="">RIL Media Release - Q3 FY26 Financial & Operational Performance (Jio Platforms)</td>
+              <td class="">2026-01-16</td>
+              <td class="">4, 5</td>
+              <td class="">cached</td>
+              <td class="">a42bd6658aaa</td>
+          </tr>
+          <tr>
+              <td class="">ril_media_release_2026_q1</td>
+              <td class="">Reliance Industries Limited / Jio Platforms Limited</td>
+              <td class="">RIL Media Release - Q4 FY26 Financial & Operational Performance (Jio Platforms)</td>
+              <td class="">2026-04-24</td>
+              <td class="">5, 6</td>
+              <td class="">cached</td>
+              <td class="">2c9080813978</td>
+          </tr>
+          <tr>
+              <td class="">ril_media_release_2026_q2</td>
+              <td class="">Reliance Industries Limited / Jio Platforms Limited</td>
+              <td class="">RIL Media Release - Q1 FY27 Financial & Operational Performance (Jio Platforms)</td>
+              <td class="">2026-07-17</td>
+              <td class="">4, 5</td>
+              <td class="">cached</td>
+              <td class="">cc99e455d250</td>
+          </tr>
+          <tr>
+              <td class="">ril_media_release_2026_q3</td>
+              <td class="">Reliance Industries Limited / Jio Platforms Limited</td>
+              <td class="">RIL Media Release - Q2 FY27 Financial & Operational Performance (Jio Platforms)</td>
+              <td class="">2026-10-30</td>
+              <td class="">5, 6</td>
+              <td class="">cached</td>
+              <td class="">c737e8582683</td>
+          </tr>
+          <tr>
+              <td class="">trai_qpir_2025_q2</td>
+              <td class="">Telecom Regulatory Authority of India (TRAI)</td>
+              <td class="">Indian Telecom Services Performance Indicators: April - June 2025</td>
+              <td class="">2025-09-03</td>
+              <td class="">31</td>
+              <td class="">cached</td>
+              <td class="">90555a3891bd</td>
+          </tr>
+          <tr>
+              <td class="">trai_qpir_2025_q3</td>
+              <td class="">Telecom Regulatory Authority of India (TRAI)</td>
+              <td class="">Indian Telecom Services Performance Indicators: July - September 2025</td>
+              <td class="">2025-12-03</td>
+              <td class="">33</td>
+              <td class="">cached</td>
+              <td class="">1213bf904b7b</td>
+          </tr>
+          <tr>
+              <td class="">trai_qpir_2025_q4</td>
+              <td class="">Telecom Regulatory Authority of India (TRAI)</td>
+              <td class="">Indian Telecom Services Performance Indicators: October - December 2025</td>
+              <td class="">2026-03-03</td>
+              <td class="">33</td>
+              <td class="">cached</td>
+              <td class="">d1bb92546460</td>
+          </tr>
+          <tr>
+              <td class="">trai_qpir_2026_q1</td>
+              <td class="">Telecom Regulatory Authority of India (TRAI)</td>
+              <td class="">Indian Telecom Services Performance Indicators: January - March 2026</td>
+              <td class="">2026-06-22</td>
+              <td class="">33, 47</td>
+              <td class="">cached</td>
+              <td class="">1d826e7397a3</td>
+          </tr>
+          <tr>
+              <td class="">trai_qpir_2026_q2</td>
+              <td class="">Telecom Regulatory Authority of India (TRAI)</td>
+              <td class="">Indian Telecom Services Performance Indicators: April - June 2026</td>
+              <td class="">2026-10-12</td>
+              <td class="">35, 49</td>
+              <td class="">cached</td>
+              <td class="">fefa37efa156</td>
+          </tr>
+          <tr>
+              <td class="">trai_sub_pr_2026_q3</td>
+              <td class="">Telecom Regulatory Authority of India (TRAI)</td>
+              <td class="">TRAI Press Release No. 140/2026: Telecom Subscription Data as on September 30, 2026</td>
+              <td class="">2026-10-29</td>
+              <td class="">6, 10, 20, 25</td>
+              <td class="">cached</td>
+              <td class="">c93754524a1f</td>
+          </tr>
+          <tr>
+              <td class="">vi_bse_fin_2026_q2</td>
+              <td class="">Vodafone Idea Limited (via BSE India)</td>
+              <td class="">Vodafone Idea Unaudited Consolidated Financial Results - Q1 FY27 (Ended Jun 30, 2026)</td>
+              <td class="">2026-08-10</td>
+              <td class="">13</td>
+              <td class="">cached</td>
+              <td class="">28b60cca7fc5</td>
+          </tr>
+          <tr>
+              <td class="">vi_bse_qr_2026_q3</td>
+              <td class="">Vodafone Idea Limited (via BSE India)</td>
+              <td class="">Vodafone Idea Quarterly Report - Q2 FY27 (Ended Sep 30, 2026)</td>
+              <td class="">2026-11-12</td>
+              <td class="">4, 5, 7</td>
+              <td class="">cached</td>
+              <td class="">c7e27520522b</td>
+          </tr>
+          <tr>
+              <td class="">vi_pr_2026_q1</td>
+              <td class="">Vodafone Idea Limited</td>
+              <td class="">Vodafone Idea Press Release - Q4 FY26 & Full Year FY26 Results (Capex Disclosure)</td>
+              <td class="">2026-05-16</td>
+              <td class="">2</td>
+              <td class="">cached</td>
+              <td class="">d0fc15fe8596</td>
+          </tr>
+          <tr>
+              <td class="">vi_qr_2025_q2</td>
+              <td class="">Vodafone Idea Limited</td>
+              <td class="">Vodafone Idea Quarterly Report - Q1 FY26 (Ended Jun 30, 2025)</td>
+              <td class="">2025-08-14</td>
+              <td class="">10, 12, 13</td>
+              <td class="">cached</td>
+              <td class="">52939f767b3f</td>
+          </tr>
+          <tr>
+              <td class="">vi_qr_2025_q3</td>
+              <td class="">Vodafone Idea Limited</td>
+              <td class="">Vodafone Idea Quarterly Report - Q2 FY26 (Ended Sep 30, 2025)</td>
+              <td class="">2025-11-10</td>
+              <td class="">11, 13, 14</td>
+              <td class="">cached</td>
+              <td class="">da0786cd41a7</td>
+          </tr>
+          <tr>
+              <td class="">vi_qr_2025_q4</td>
+              <td class="">Vodafone Idea Limited</td>
+              <td class="">Vodafone Idea Quarterly Report - Q3 FY26 (Ended Dec 31, 2025)</td>
+              <td class="">2026-01-27</td>
+              <td class="">10, 12, 13</td>
+              <td class="">cached</td>
+              <td class="">6ddb1df1e665</td>
+          </tr>
+          <tr>
+              <td class="">vi_qr_2026_q1</td>
+              <td class="">Vodafone Idea Limited</td>
+              <td class="">Vodafone Idea Quarterly Report - Q4 FY26 (Ended Mar 31, 2026)</td>
+              <td class="">2026-05-16</td>
+              <td class="">11, 13, 14</td>
+              <td class="">cached</td>
+              <td class="">f90b60e36741</td>
+          </tr>
+        </tbody>
+      </table>
+
+    </section>
+
+    <section class="report-section" id="sec-doc-evidence">
+      <div class="section-header">
+        <h2>Cited Filing &amp; Regulatory Evidence ([DOC-k])</h2>
+        <span class="badge badge-info">14 Passages</span>
+      </div>
+      <div class="table-sub">Retrieved verbatim disclosure excerpts anchored to primary PDFs and page numbers cited above.</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Ref</th>
+            <th>Publisher</th>
+            <th>Period</th>
+            <th>Source ID</th>
+            <th>Pages</th>
+            <th>Verified Excerpt</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="mono">DOC-1</td>
+            <td>Bharti Airtel Limited</td>
+            <td class="mono">2026-Q2</td>
+            <td class="mono">airtel_ir_pack_2026_q2</td>
+            <td class="mono">p.20</td>
+            <td>Airtel brings faster speeds and wider 5G coverage to millions with 2900+ new sites We have successfully deployed over 2,900 new 5G sites across India’s Upper North region over the past 12 months, massively expanding our footprint across Punjab (1,066+ sites), Haryana (954+ sites), Jammu & Kashmir (619+ sites), and Himachal Pradesh (276+ sites) to deliver faster speeds, wider coverage, and a enhanced network</td>
+          </tr>
+          <tr>
+            <td class="mono">DOC-2</td>
+            <td>Telecom Regulatory Authority of India (TRAI)</td>
+            <td class="mono">2026-Q3</td>
+            <td class="mono">trai_sub_pr_2026_q3</td>
+            <td class="mono">p.10</td>
+            <td>(B) Wireless (FWA) subscriber Base • At present, fixed wireless access (FWA) based services are being provided under two categories viz. a) 5G FWA i.e. • LSA wise information on the wireless (5G FWA) subscriber base is available at Annexure-V.</td>
+          </tr>
+          <tr>
+            <td class="mono">DOC-3</td>
+            <td>Vodafone Idea Limited</td>
+            <td class="mono">2026-Q1</td>
+            <td class="mono">vi_qr_2026_q1</td>
+            <td class="mono">p.14</td>
+            <td>Alongside 5G rollout, we continue to invest in expanding our high-speed broadband network by adding new 4G sites and upgrading our core and transmission network for high speed broadband network. We added over 17,300 new unique broadband towers during the year, our total unique broadband towers count now stands at over 202,000.</td>
+          </tr>
+          <tr>
+            <td class="mono">DOC-4</td>
+            <td>Vodafone Idea Limited (via BSE India)</td>
+            <td class="mono">2026-Q2</td>
+            <td class="mono">vi_bse_fin_2026_q2</td>
+            <td class="mono">p.13</td>
+            <td>This pace of network roll-out reinforces our focus towards superior customer experience through enhanced indoor coverage, in addition to adding more sites to expand our capacity. Other highlights for the quarter We remain committed to enhancing customer experience, our focus is on enriching consumers’ digital lifestyle with experiences that extend well beyond just voice and data.</td>
+          </tr>
+          <tr>
+            <td class="mono">DOC-5</td>
+            <td>Reliance Industries Limited / Jio Platforms Limited</td>
+            <td class="mono">2026-Q3</td>
+            <td class="mono">ril_media_release_2026_q3</td>
+            <td class="mono">p.6</td>
+            <td>Quarterly Performance (2Q FY27 vs 2Q FY26) • Operating revenue increased 11.4% Y-o-Y driven by subscriber addition, higher ARPU and healthy growth in digital services. Particulars UoM 2Q FY27 1Q FY27 2Q % chg.</td>
+          </tr>
+          <tr>
+            <td class="mono">DOC-6</td>
+            <td>Reliance Industries Limited / Jio Platforms Limited</td>
+            <td class="mono">2026-Q1</td>
+            <td class="mono">ril_media_release_2026_q1</td>
+            <td class="mono">p.6</td>
+            <td>Quarterly Performance (4Q FY26 vs 4Q FY25) • Operating revenue increased 12.6% Y-o-Y led by strong subscriber addition, higher ARPU and continued growth in digital services. • Per capita data consumption was 42.3 GB/ month with total data traffic growth of ~35% Y-o-Y during 4Q FY26.</td>
+          </tr>
+          <tr>
+            <td class="mono">DOC-7</td>
+            <td>Telecom Regulatory Authority of India (TRAI)</td>
+            <td class="mono">2026-Q3</td>
+            <td class="mono">trai_sub_pr_2026_q3</td>
+            <td class="mono">p.25</td>
+            <td>Annexure-VI Fixed-Wireless (UBR) Subscribers Base UBR- Fixed Wireless Subscribers TSPs Name → ↓Telecom Service Area August-26 September-26 *Only Reliance Jio Infocomm Limited has reported the information on the number of UBR FWA subscribers.</td>
+          </tr>
+          <tr>
+            <td class="mono">DOC-8</td>
+            <td>Reliance Industries Limited / Jio Platforms Limited</td>
+            <td class="mono">2026-Q2</td>
+            <td class="mono">ril_media_release_2026_q2</td>
+            <td class="mono">p.5</td>
+            <td>Quarterly Performance (1Q FY27 vs 1Q FY26) • Operating revenue increased 11.8% Y-o-Y driven by continued gains in subscriber market share, organic ARPU growth and scale up of digital services. Particulars UoM 1Q FY27 4Q 1Q % chg.</td>
+          </tr>
+          <tr>
+            <td class="mono">DOC-9</td>
+            <td>Telecom Regulatory Authority of India (TRAI)</td>
+            <td class="mono">2026-Q2</td>
+            <td class="mono">trai_qpir_2026_q2</td>
+            <td class="mono">p.49</td>
+            <td>Table 1.25: Rural Wireless (Mobile) Subscriber Base and Market Share (as on 30.06.2026) Service Provider Total number of wireless Rural Rural in total Market Share of Rural Subscribers (ii) Fixed Wireless Access (FWA) Subscribers 1.29 At present, Fixed Wireless Access (FWA) based services are being provided under two categories viz. a) 5G FWA i.e. FWA using 5G Radio Access Technology; and b) UBR FWA i.e FWA using</td>
+          </tr>
+          <tr>
+            <td class="mono">DOC-10</td>
+            <td>Telecom Regulatory Authority of India (TRAI)</td>
+            <td class="mono">2026-Q1</td>
+            <td class="mono">trai_qpir_2026_q1</td>
+            <td class="mono">p.47</td>
+            <td>Table 1.25: Rural Wireless (mobile) Subscriber base and Market Share (as on 31.03.2026) Service Provider Total number of wireless Rural Rural in total Market Share of Rural (ii) Fixed Wireless Access (FWA) subscribers 1.29 At present, fixed wireless access (FWA) based services are being provided under two categories viz. a) 5G FWA i.e. Bharti Airtel and Reliance Jio Infocomm have reported Fixed Wireless Access</td>
+          </tr>
+          <tr>
+            <td class="mono">DOC-11</td>
+            <td>Vodafone Idea Limited (via BSE India)</td>
+            <td class="mono">2026-Q3</td>
+            <td class="mono">vi_bse_qr_2026_q3</td>
+            <td class="mono">p.7</td>
+            <td>Management Discussion and Analysis Revenue for the quarter was Rs. 11,884 Cr, a YoY growth of 6.2% and 1.7% on a QoQ basis.</td>
+          </tr>
+          <tr>
+            <td class="mono">DOC-12</td>
+            <td>Vodafone Idea Limited</td>
+            <td class="mono">2026-Q1</td>
+            <td class="mono">vi_pr_2026_q1</td>
+            <td class="mono">p.2</td>
+            <td>We added over 17,300 new unique broadband towers during the year, our total unique broadband towers count now stands at over 202,000. Other highlights for the quarter Vi has always been a brand known for differentiation and our differentiated offerings across consumer and enterprise segments continue to witness great traction.</td>
+          </tr>
+          <tr>
+            <td class="mono">DOC-13</td>
+            <td>Jio Platforms Limited</td>
+            <td class="mono">2026-Q3</td>
+            <td class="mono">jio_presentation_2026_q3</td>
+            <td class="mono">p.16</td>
+            <td>-4.0% -20.9% -3.3% -7.5% -78.6% -11.8% -81.6% Note: Q2 FY27 before IPO proceeds impact Strong Balance Sheet at 0.10x Net Leverage Net Leverage Down from 0.55x (Q2 FY26) to 0.10x (Q2 FY27) - as EBITDA growth and lower capex intensity continue to deleverage the balance sheet</td>
+          </tr>
+          <tr>
+            <td class="mono">DOC-14</td>
+            <td>Vodafone Idea Limited (via BSE India)</td>
+            <td class="mono">2026-Q3</td>
+            <td class="mono">vi_bse_qr_2026_q3</td>
+            <td class="mono">p.7</td>
+            <td>We added over 22,500 new unique broadband towers over the last twelve months, and our total unique broadband towers count now stands at nearly 214,000. During the second quarter alone, we added nearly 9,000 towers, which is the highest quarterly addition in the last nine quarters.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="report-section">
+      <div class="section-header">
+        <h2>Validation &amp; Grounding Audit Summary</h2>
+        <span class="badge badge-info">
+Checks Passed (20/20 claims)        </span>
+      </div>
+      <p style="font-size:12px; color:#475569;">
+        Automated numeric checks passed: <strong class="mono">58/58</strong> |
+        Citations valid: <strong class="mono">56/56</strong> |
+        Unsupported claims: <strong class="mono">0</strong> |
+        Causal violations: <strong class="mono">0</strong> |
+        Automated validation does not substitute for human analyst sign-off.
+      </p>
+    </section>
+
+    <footer class="doc-footer">
+      <div><strong>Quantour Research Artifact Integrity Hash (SHA-256):</strong> <span class="mono">c78e581037df442e8f9daf636ffa5adaa892d80e9fdc0253c6529e1acb06d875</span></div>
+      <div style="margin-top:4px;">Read-only analytical warehouse &middot; Zero fabricated values or synthetic interpolations &middot; Primary official filings cited per section.</div>
+    </footer>
+  </div>
+</body>
+</html>

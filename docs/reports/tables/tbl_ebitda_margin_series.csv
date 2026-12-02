@@ -1,0 +1,16 @@
+﻿Operator,Scope,Quarter,EBITDA (INR_CRORE),Margin % (PERCENT),QoQ (pp) (PERCENTAGE_POINTS),YoY (pp) (PERCENTAGE_POINTS)
+Bharti Airtel,india_mobile,2025-Q2,16274.3,59.4,,
+Bharti Airtel,india_mobile,2025-Q3,16951.5,60.3,0.9,
+Bharti Airtel,india_mobile,2025-Q4,17329.8,60.5,0.2,
+Bharti Airtel,india_mobile,2026-Q1,17479.0,60.6,0.1,
+Bharti Airtel,india_mobile,2026-Q2,18187.1,60.8,0.2,1.4
+Bharti Airtel,india_mobile,2026-Q3,18873.5,61.0,0.2,0.7
+Reliance Jio,rjil_standalone,2025-Q2,17301.0,56.0,,
+Reliance Jio,rjil_standalone,2025-Q3,17874.0,56.1,0.1,
+Reliance Jio,rjil_standalone,2026-Q3,20505.0,58.1,,2.0
+Vodafone Idea,consolidated_india,2025-Q2,4612.1,41.8,,
+Vodafone Idea,consolidated_india,2025-Q3,4685.1,41.9,0.1,
+Vodafone Idea,consolidated_india,2025-Q4,4818.0,42.6,0.7,
+Vodafone Idea,consolidated_india,2026-Q1,4889.0,43.1,0.5,
+Vodafone Idea,consolidated_india,2026-Q2,5034.0,43.1,0.0,1.3
+Vodafone Idea,consolidated_india,2026-Q3,4981.0,41.9,-1.2,0.0

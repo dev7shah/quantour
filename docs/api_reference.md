@@ -22,6 +22,7 @@ Every calculation is computed on demand from read-only DuckDB views (`v_analytic
 12. [AI Analyst & Constrained Text-to-SQL Endpoints (Phase 5)](#12-ai-analyst--constrained-text-to-sql-endpoints-phase-5)
 13. [Document Intelligence & Hybrid RAG Endpoints (Phase 6)](#13-document-intelligence--hybrid-rag-endpoints-phase-6)
 14. [Evaluation Lab Endpoints (Phase 7 — Read-Only Artifacts)](#14-evaluation-lab-endpoints-phase-7--read-only-artifacts)
+15. [Research Studio & Automated Report Endpoints (Phase 8)](#15-research-studio--automated-report-endpoints-phase-8)
 
 ---
 
@@ -35,7 +36,7 @@ Every calculation is computed on demand from read-only DuckDB views (`v_analytic
 | **Swagger UI** | `GET /docs` | `quantour/api/main.py` (`docs_url="/docs"`) |
 | **ReDoc UI** | `GET /redoc` | `quantour/api/main.py` (`redoc_url="/redoc"`) |
 | **Live OpenAPI 3.1 Schema** | `GET /openapi.json` | `quantour/api/main.py` (`openapi_url="/openapi.json"`) |
-| **Committed OpenAPI Snapshot** | `quantour/api/openapi.json` | 34 paths, 91 component schemas across 9 OpenAPI tags (`app.openapi()`) |
+| **Committed OpenAPI Snapshot** | `quantour/api/openapi.json` | 43 paths, 125 component schemas across 10 OpenAPI tags (`app.openapi()`) |
 
 ### Launching the API Locally
 
@@ -90,7 +91,7 @@ Backend configuration is loaded via Pydantic v2 `BaseSettings` (`ApiSettings` in
 - Configured via `CORSMiddleware` in `quantour/api/main.py`:
   - `allow_origins`: `active_settings.cors_origins` (defaults to `http://127.0.0.1:3000` and `http://localhost:3000`)
   - `allow_credentials`: `True`
-  - `allow_methods`: `["GET", "POST", "HEAD", "OPTIONS"]` (`POST` is restricted solely to stateless read-only query payloads on `/api/v1/analyst/ask` and `/api/v1/rag/search`; mutating verbs `PUT`, `PATCH`, `DELETE` remain omitted)
+  - `allow_methods`: `["GET", "POST", "HEAD", "OPTIONS"]` (`POST` is restricted solely to stateless read-only query/synthesis/verification/export payloads on `/api/v1/analyst/ask`, `/api/v1/rag/search`, and `/api/v1/reports/{generate,validate,review,export}`; mutating verbs `PUT`, `PATCH`, `DELETE` remain omitted)
   - `allow_headers`: `["*"]`
 - Verified `OPTIONS /api/v1/analytics/market-overview` with `Origin: http://localhost:3000` returns HTTP `200` with `access-control-allow-origin: http://localhost:3000`, `access-control-allow-methods: GET, POST, HEAD, OPTIONS`, and `access-control-allow-credentials: true`.
 
@@ -253,7 +254,7 @@ All API error handlers registered in `quantour/api/errors.py` (`register_excepti
 
 ## 5. Endpoint Index
 
-All **34 routes** across the **9 OpenAPI tags** defined in `quantour/api/main.py`:
+All **43 routes** across the **10 OpenAPI tags** defined in `quantour/api/main.py`:
 
 | Tag | Method & Path | Response Schema | Router Module |
 | :--- | :--- | :--- | :--- |
@@ -291,6 +292,15 @@ All **34 routes** across the **9 OpenAPI tags** defined in `quantour/api/main.py
 | Evaluation Lab | `GET /api/v1/evaluation/latest` | `EvaluationLatestResponse` | `quantour/api/routers/evaluation.py` |
 | Evaluation Lab | `GET /api/v1/evaluation/cases` | `EvaluationCasesResponse` | `quantour/api/routers/evaluation.py` |
 | Evaluation Lab | `GET /api/v1/evaluation/benchmark-meta` | `EvaluationBenchmarkMetaResponse` | `quantour/api/routers/evaluation.py` |
+| Research Reports | `GET /api/v1/reports/config` | `ReportConfigOptionsResponse` | `quantour/api/routers/reports.py` |
+| Research Reports | `GET /api/v1/reports/templates` | `ReportTemplatesResponse` | `quantour/api/routers/reports.py` |
+| Research Reports | `GET /api/v1/reports/artifacts` | `ReportArtifactListResponse` | `quantour/api/routers/reports.py` |
+| Research Reports | `GET /api/v1/reports/artifacts/{report_id}` | `ReportArtifact` | `quantour/api/routers/reports.py` |
+| Research Reports | `GET /api/v1/reports/artifacts/{report_id}/export` | `Response (HTML/MD/CSV/JSON)` | `quantour/api/routers/reports.py` |
+| Research Reports | `POST /api/v1/reports/generate` | `ReportArtifact` | `quantour/api/routers/reports.py` |
+| Research Reports | `POST /api/v1/reports/validate` | `ReportArtifact` | `quantour/api/routers/reports.py` |
+| Research Reports | `POST /api/v1/reports/review` | `ReportArtifact` | `quantour/api/routers/reports.py` |
+| Research Reports | `POST /api/v1/reports/export` | `Response (HTML/MD/CSV/JSON)` | `quantour/api/routers/reports.py` |
 
 ---
 
@@ -859,7 +869,7 @@ All routes in `quantour/api/routers/analytics.py` are mounted under `/api/v1/ana
   - `industry_id` (`str`, default `"telecom"`)
   - `company_id` (`str`, default `"vi"`)
 - **Response Model:** `IndAs116ReconciliationResponse`
-- **Behavior:** Reconciles Post-Ind AS 116 (`consolidated_india`) against Pre-Ind AS 116 Cash EBITDA (`cash_ebitda_pre_indas116`) inside `scope_group="reconciliation_only"`. Returns `20.9–22.0 pp` margin wedges and implied lease adjustments (`~₹2,431–2,553 Cr`) for `vi`; returns `insufficient_data` for `airtel` and `jio` because peers do not publish standalone Pre-Ind AS 116 Cash EBITDA series.
+- **Behavior:** Reconciles Post-Ind AS 116 (`consolidated_india`) against Pre-Ind AS 116 Cash EBITDA (`cash_ebitda_pre_indas116`) inside `scope_group="reconciliation_only"`. Returns `20.9–22.0 pp` margin wedges and implied lease adjustments (`~₹2,431–2,559 Cr`) for `vi`; returns `insufficient_data` for `airtel` and `jio` because peers do not publish standalone Pre-Ind AS 116 Cash EBITDA series.
 
 ---
 
@@ -1082,4 +1092,56 @@ All Phase 7 evaluation endpoints operate strictly as **read-only `GET` artifact 
 - **Router:** `quantour/api/routers/evaluation.py` (`get_evaluation_benchmark_meta`)
 - **Response Model:** `EvaluationBenchmarkMetaResponse`
 - **Behavior:** Reads `QUANTOUR_EVALUATION_BENCHMARK_PATH` and returns `available`, `benchmark_version`, `dataset_version`, `index_version`, `total_cases`, `split_counts`, `category_counts`, and `leakage_groups_disjoint`.
+
+---
+
+## 15. Research Studio & Automated Report Endpoints (Phase 8)
+
+All Phase 8 report endpoints (`quantour/api/routers/reports.py`) keep historical DuckDB observations strictly read-only, separate any pre-generated or saved report artifacts (`data/reports/`), run deterministically with zero external LLM key required, support stateless export/validation/review for read-only cloud deployments (`QUANTOUR_REPORTS_ALLOW_DISK_SAVE=false` by default), and enforce RPM limits on generation jobs.
+
+### `GET /api/v1/reports/config` — Report Templates, Catalog Dimensions & Thresholds
+- **Query Parameters:** `industry_id` (`str`, default `"telecom"`)
+- **Response Model:** `ReportConfigOptionsResponse`
+- **Behavior:** Returns implemented industries, companies, reporting periods, canonical metrics, scope groups, 4 supported report templates, section catalog, default materiality rules, live RAG/LLM availability, and rate/section limits.
+
+### `GET /api/v1/reports/templates` — Supported Report Templates
+- **Response Model:** `ReportTemplatesResponse`
+- **Behavior:** Returns template metadata (`quarterly_industry_benchmark`, `company_intelligence_briefing`, `competitive_benchmarking_report`, `data_integrity_coverage_report`) including min/max companies and default section lists per depth.
+
+### `GET /api/v1/reports/artifacts` — List Bundled & Saved Report Summaries
+- **Response Model:** `ReportArtifactListResponse`
+- **Behavior:** Reads lightweight summary cards from `QUANTOUR_REPORTS_DIR` without touching DuckDB.
+
+### `GET /api/v1/reports/artifacts/{report_id}` — Retrieve Full Saved Report Artifact
+- **Response Model:** `ReportArtifact`
+- **Behavior:** Validates `report_id` strictly against `[A-Za-z0-9_-]{4,120}` and returns the full versioned `ReportArtifact`. Returns HTTP `400` on invalid IDs or HTTP `404` if absent.
+
+### `GET /api/v1/reports/artifacts/{report_id}/export` — Export Saved Artifact
+- **Query Parameters:** `format` (`"html" | "markdown" | "csv" | "json"`, default `"markdown"`)
+- **Behavior:** Renders the saved report into Jinja2 standalone print-ready HTML (with SVG charts), GFM Markdown, UTF-8 BOM CSV tables, or formatted JSON.
+
+### `POST /api/v1/reports/generate` — Generate & Verify a Structured Research Report
+- **Request Model:** `ReportGenerateRequest` (`config: ReportConfig`, `save_artifact: bool = False`)
+- **Response Model:** `ReportArtifact`
+- **Status Codes & Errors:**
+  - `200 OK`: Verified report artifact with deterministic `report_id`, `content_sha256`, `material_changes`, `sections`, `financial_observations`, `calculated_metrics`, `methodology_appendix`, `source_references`, and `validation`.
+  - `400 INVALID_REPORT_CONFIG` / `REPORT_SECTION_LIMIT_EXCEEDED`: Invalid template company count, chronological period error, unknown metric/scope, or excess sections.
+  - `403 REPORT_DISK_SAVE_DISABLED`: Raised when `save_artifact=true` while `QUANTOUR_REPORTS_ALLOW_DISK_SAVE=false`.
+  - `429 REPORT_RATE_LIMIT_EXCEEDED`: Exceeded configured `QUANTOUR_REPORTS_RATE_LIMIT_RPM`.
+
+### `POST /api/v1/reports/validate` — Independent Claim, Formula, Scope & Citation Audit
+- **Request Model:** `ReportValidateRequest` (`artifact: ReportArtifact`)
+- **Response Model:** `ReportArtifact`
+- **Behavior:** Re-audits every claim against artifact observations, tables, calculated identities, scope rules, and `[DOC-k]` excerpts. Marks failing artifacts `review_state="validation_failed"` and clears any prior review approval.
+
+### `POST /api/v1/reports/review` — Record Human-in-the-Loop Analyst Review
+- **Request Model:** `ReportReviewRequest` (`artifact`, `reviewer_name`, `notes`, `approved`)
+- **Response Model:** `ReportArtifact`
+- **Status Codes & Errors:**
+  - `200 OK`: Updates `validation.review_state` to `"reviewed"` and records `human_review` metadata cleanly separate from automated verification.
+  - `422 REPORT_VALIDATION_FAILED`: Hard-blocks failed-validation artifacts from being labeled `"reviewed"` or approved.
+
+### `POST /api/v1/reports/export` — Stateless Report Export
+- **Request Model:** `ReportExportRequest` (`artifact: ReportArtifact`, `format: "html" | "markdown" | "csv" | "json"`)
+- **Behavior:** Renders any client-side/session `ReportArtifact` cleanly into HTML, Markdown, CSV, or JSON without requiring server-side writable disk storage.
 

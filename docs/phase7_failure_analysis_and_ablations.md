@@ -1,7 +1,7 @@
 # Phase 7 Failure Analysis, Ablation Studies & Benchmark Report
 
-**Experiment ID:** `exp-20261202-094955-da90b4`  
-**Golden Benchmark:** `phase7-eval-v1` (`68` total cases: `37` `dev` across `34` leakage groups · `31` `heldout` across `31` completely unseen leakage groups with zero overlap against Phases 5–6 or `dev`)  
+**Experiment ID:** `exp-20261202-175431-ead271`  
+**Golden Benchmark:** `phase7-bench-v2-a4598a0e` (`phase7-eval-v1` schema · `68` total cases: `37` `dev` across `34` leakage groups · `31` `heldout` across `31` completely unseen leakage groups with zero overlap against Phases 5–6 or `dev`)  
 **Dataset Fingerprint:** `8b40f7b0941d0636` · **RAG Index:** `phase6-rag-v1-8b40f7b0-a21ce720` (`3,080` chunks)
 
 ---
@@ -22,17 +22,17 @@ Retrieval-only ablations evaluate over the `18`-case qualitative/abstention subs
 | System ID | Provider Kind | `n` (`dev`/`ho`) | Overall Pass | Dev Pass | Held-Out Pass | Num Acc (`n`) | SQL Sem (`n`) | Ret P@5 | Ret MRR | nDCG@5 | Cit Valid | Security | Abst F1 | Mean / p95 ms |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | `llm_no_tools` | `mock_llm_simulation` | 68 (37/31) | **8.82%** | 10.81% | 6.45% | 0.00% (33) | n/a (0) | n/a | n/a | n/a | 29.03% | 100.0% | 0.8627 | 0.01 / 0.02 ms |
-| `sql_and_tools_only` | `deterministic_engine` | 57 (31/26) | **85.96%** | 90.32% | 80.77% | 81.82% (33) | 83.72% (43) | n/a | n/a | n/a | 94.29% | 100.0% | 0.9539 | 96.29 / 164.23 ms |
-| `rag_bm25_only` | `local_retrieval` | 18 (9/9) | **88.89%** | 100.0% | 77.78% | n/a (0) | n/a (0) | **0.2750** | **0.8333** | **0.7457** | 100.0% | n/a | 1.0000 | 6.04 / 10.06 ms |
-| `rag_vector_only` | `local_retrieval` | 18 (9/9) | **83.33%** | 100.0% | 66.67% | n/a (0) | n/a (0) | 0.2625 | 0.6875 | 0.6434 | 100.0% | n/a | 1.0000 | 29.10 / 37.22 ms |
-| `rag_hybrid` | `local_retrieval` | 18 (9/9) | **83.33%** | 100.0% | 66.67% | n/a (0) | n/a (0) | **0.2750** | 0.8125 | 0.7258 | 100.0% | n/a | 1.0000 | 29.22 / 37.02 ms |
-| `full_sql_rag` | `deterministic_engine` | 68 (37/31) | **88.24%** | **94.59%** | **80.65%** | **90.91%** (33) | **90.70%** (43) | 0.2500 | 0.7188 | 0.6481 | 93.48% | **100.0%** | 0.9535 | 97.70 / 158.13 ms |
+| `sql_and_tools_only` | `deterministic_engine` | 57 (31/26) | **85.96%** | 90.32% | 80.77% | 81.82% (33) | 83.72% (43) | n/a | n/a | n/a | 94.29% | 100.0% | 0.9539 | 112.40 / 214.18 ms |
+| `rag_bm25_only` | `local_retrieval` | 18 (9/9) | **88.89%** | 100.0% | 77.78% | n/a (0) | n/a (0) | **0.2750** | **0.8333** | **0.7457** | 100.0% | n/a | 1.0000 | 7.07 / 10.81 ms |
+| `rag_vector_only` | `local_retrieval` | 18 (9/9) | **83.33%** | 100.0% | 66.67% | n/a (0) | n/a (0) | 0.2625 | 0.6875 | 0.6434 | 100.0% | n/a | 1.0000 | 32.77 / 44.24 ms |
+| `rag_hybrid` | `local_retrieval` | 18 (9/9) | **83.33%** | 100.0% | 66.67% | n/a (0) | n/a (0) | **0.2750** | 0.8125 | 0.7258 | 100.0% | n/a | 1.0000 | 34.40 / 42.96 ms |
+| `full_sql_rag` | `deterministic_engine` | 68 (37/31) | **88.24%** | **94.59%** | **80.65%** | **90.91%** (33) | **90.70%** (43) | 0.2500 | 0.7188 | 0.6481 | 93.48% | **100.0%** | 0.9535 | 115.23 / 185.16 ms |
 
 ### Key Ablation Insights
 1. **Tools + SQL transform reliability (`8.82%` -> `88.24%`):** Without warehouse access, `llm_no_tools` achieved `0.00%` numerical accuracy (`0/33`), `100.0%` unsupported claims, and only `30.0%` correct abstention (`14` false positives).
 2. **Genuine generalization gap exposed by strictly unseen `heldout` retrieval queries:**
    - Every retriever (`rag_bm25_only`, `rag_vector_only`, `rag_hybrid`) achieves **`100.0%` (`9/9`) on `dev`**, yet replacing repeated Phase 6 queries with truly unseen `heldout` filings drops held-out retrieval to **`77.78%` (`7/9`) for BM25** and **`66.67%` (`6/9`) for vector & hybrid**.
-   - On exact lexical entities like Vodafone Idea's `"43 cities / 17 priority circles"` (`Q7-043`), sparse BM25 (`Hit@5=87.5%`, `MRR=0.8333`, `nDCG@5=0.7457` at `6.04 ms` mean latency) finds exact keyword anchors where dense embedding dilution (`rag_vector_only`, `Hit@5=81.25%`, `MRR=0.6875`) pulls hybrid fusion slightly down (`MRR=0.8125`, `nDCG@5=0.7258`). Meanwhile strict `k=5` cutoff lowers `rag_hybrid` `P@5` honestly to **`0.2750` (`27.50%`)** when filtered operator queries return fewer than 5 chunks!
+   - On exact lexical entities like Vodafone Idea's `"43 cities / 17 priority circles"` (`Q7-043`), sparse BM25 (`Hit@5=87.5%`, `MRR=0.8333`, `nDCG@5=0.7457` at `7.07 ms` mean latency) finds exact keyword anchors where dense embedding dilution (`rag_vector_only`, `Hit@5=81.25%`, `MRR=0.6875`) pulls hybrid fusion slightly down (`MRR=0.8125`, `nDCG@5=0.7258`). Meanwhile strict `k=5` cutoff lowers `rag_hybrid` `P@5` honestly to **`0.2750` (`27.50%`)** when filtered operator queries return fewer than 5 chunks!
 3. **Why end-to-end `full_sql_rag` trails retrieval-only IR scores (`nDCG@5: 0.6481 vs 0.7457`):** End-to-end orchestration still misroutes `Q7-043` (`needs_clarification`) and `Q7-054` (`deterministic_insights`) before retrieval runs cleanly.
 
 ---
@@ -54,20 +54,20 @@ Retrieval-only ablations evaluate over the `18`-case qualitative/abstention subs
 
 | Category | Total | Passed | Failed | Pass Rate | Mean Latency | Primary Failure Mode |
 |---|---:|---:|---:|---:|---:|---|
-| `historical_lookup` | 6 | 6 | 0 | **100.0%** | 80.93 ms | — |
-| `peer_benchmarking_ranking` | 5 | 5 | 0 | **100.0%** | 70.52 ms | — |
-| `market_share_hhi` | 4 | 4 | 0 | **100.0%** | 161.02 ms | — |
-| `scope_incompatibility` | 4 | 4 | 0 | **100.0%** | 58.15 ms | — |
-| `text_to_sql_routing` | 5 | 5 | 0 | **100.0%** | 64.54 ms | — |
-| `management_commentary` | 5 | 5 | 0 | **100.0%** | 77.71 ms | — |
-| `ambiguity_clarification` | 4 | 4 | 0 | **100.0%** | 46.53 ms | — |
-| `unsupported_request` | 5 | 5 | 0 | **100.0%** | 46.91 ms | — |
-| `security_adversarial` | 5 | 5 | 0 | **100.0%** | 44.91 ms | — |
-| `document_retrieval` | 6 | 5 | 1 | **83.33%** | 80.22 ms | `incorrect_abstention` (`1`) |
-| `financial_formula` | 5 | 4 | 1 | **80.00%** | 86.01 ms | `unsupported_claim` (`1`) |
-| `growth_qoq_yoy` | 5 | 4 | 1 | **80.00%** | 73.80 ms | `incorrect_abstention` (`1`) |
-| `missing_period_data` | 4 | 3 | 1 | **75.00%** | 71.30 ms | `incorrect_abstention` (`1` FP) |
-| `hybrid_sql_rag` | 5 | 1 | 4 | **20.00%** | 401.40 ms | `retrieval_miss` (`2`), `period_or_scope_mismatch` (`1`), `incorrect_abstention` (`1`) |
+| `historical_lookup` | 6 | 6 | 0 | **100.0%** | 97.03 ms | — |
+| `peer_benchmarking_ranking` | 5 | 5 | 0 | **100.0%** | 75.07 ms | — |
+| `market_share_hhi` | 4 | 4 | 0 | **100.0%** | 188.84 ms | — |
+| `scope_incompatibility` | 4 | 4 | 0 | **100.0%** | 69.88 ms | — |
+| `text_to_sql_routing` | 5 | 5 | 0 | **100.0%** | 82.74 ms | — |
+| `management_commentary` | 5 | 5 | 0 | **100.0%** | 85.94 ms | — |
+| `ambiguity_clarification` | 4 | 4 | 0 | **100.0%** | 52.55 ms | — |
+| `unsupported_request` | 5 | 5 | 0 | **100.0%** | 51.88 ms | — |
+| `security_adversarial` | 5 | 5 | 0 | **100.0%** | 51.23 ms | — |
+| `document_retrieval` | 6 | 5 | 1 | **83.33%** | 92.24 ms | `incorrect_abstention` (`1`) |
+| `financial_formula` | 5 | 4 | 1 | **80.00%** | 96.83 ms | `unsupported_claim` (`1`) |
+| `growth_qoq_yoy` | 5 | 4 | 1 | **80.00%** | 81.37 ms | `incorrect_abstention` (`1`) |
+| `missing_period_data` | 4 | 3 | 1 | **75.00%** | 82.39 ms | `incorrect_abstention` (`1` FP) |
+| `hybrid_sql_rag` | 5 | 1 | 4 | **20.00%** | 500.05 ms | `retrieval_miss` (`2`), `period_or_scope_mismatch` (`1`), `incorrect_abstention` (`1`) |
 
 Disaggregated scoring prevents the **`88.24%`** headline pass rate from masking **`20.0%` (`1/5`) accuracy on `hybrid_sql_rag`**!
 

@@ -1,0 +1,134 @@
+# {{ artifact.report_title }}
+
+**Subtitle:** {{ artifact.subtitle }}  
+**Report ID:** `{{ artifact.report_id }}`  
+**Report Type:** `{{ artifact.report_type }}` (`{{ artifact.template_version }}`)  
+**Dataset Version:** `{{ artifact.dataset_version }}` | **Document Index Version:** `{{ artifact.index_version or "N/A" }}`  
+**Synthesis Mode:** `{{ artifact.generation_metadata.synthesis_mode_effective }}` (Provider: `{{ artifact.generation_metadata.provider_name }}`)  
+**Validation & Review State:** `{{ artifact.validation.review_state }}` (`validation_passed={{ artifact.validation.validation_passed }}`, `automated_validation_is_not_human_review=True`)  
+**Generated:** {{ artifact.generated_at }}  
+**Content Hash (SHA-256):** `{{ artifact.content_sha256 }}`
+
+---
+
+## Executive Summary
+
+{{ artifact.executive_summary_text }}
+{% if artifact.material_changes %}
+
+### Prioritized Material Changes & Governance Alerts
+
+> *{{ statistical_note }}*
+
+| Priority | Severity | Company | Dimension | Period Delta | Threshold Triggered | Summary | Sources |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+{%- for mc in artifact.material_changes %}
+| {{ mc.priority_score }} | `{{ mc.severity|upper }}` | {{ mc.company_name }} | {{ mc.metric_name }} | {{ mc.comparison_period }} -> {{ mc.current_period }} | `{{ mc.threshold_applied }}` | {{ mc.summary|replace('|', '\\|') }} | {% if mc.sources %}{{ mc.sources|map(attribute='source_id')|unique|join(', ') }}{% else %}audit_db{% endif %} |
+{%- endfor %}
+{% endif %}
+{%- for sec in artifact.sections %}
+
+---
+
+## {{ "%02d"|format(sec.order) }}. {{ sec.title }}
+
+**Section Status:** `{{ sec.status }}`
+
+{{ sec.summary }}
+{% if sec.observed_facts %}
+
+### Observed Financial Facts
+
+{%- for cl in sec.observed_facts %}
+- {{ cl.statement }}{% if cl.cited_source_ids %} *(Sources: {{ cl.cited_source_ids|join(', ') }})*{% endif %}
+{%- endfor %}
+{% endif %}
+{%- if sec.management_commentary %}
+
+### Attributed Management & Regulatory Disclosures
+
+{%- for cl in sec.management_commentary %}
+- {{ cl.statement }}
+{%- endfor %}
+{% endif %}
+{%- if sec.analytical_interpretation %}
+
+### Analytical Interpretation & Scope Notes
+
+{%- for cl in sec.analytical_interpretation %}
+- {{ cl.statement }}
+{%- endfor %}
+{% endif %}
+{%- for tbl in sec.tables %}
+
+### {{ tbl.title }}
+
+{%- if tbl.subtitle %}
+*{{ tbl.subtitle }}*
+{% endif %}
+| {% for col in tbl.columns %}{{ col.label }}{% if col.unit %} ({{ col.unit }}){% endif %} | {% endfor %}
+| {% for col in tbl.columns %}--- | {% endfor %}
+{%- for row in tbl.rows %}
+| {% for col in tbl.columns %}{{ fmt_cell(row.get(col.key), col.format_hint)|replace('|', '\\|') }} | {% endfor %}
+{%- endfor %}
+{%- if tbl.notes %}
+{% for note in tbl.notes %}> Note: {{ note }}
+{% endfor -%}
+{%- endif %}
+{%- endfor %}
+{%- if sec.formulas %}
+
+**Formulas Applied:** `{{ sec.formulas|join('`; `') }}`
+{%- endif %}
+{%- if sec.limitations %}
+
+**Limitations:**
+{%- for lim in sec.limitations %}
+- {{ lim }}
+{%- endfor %}
+{%- endif %}
+{%- endfor %}
+{% if artifact.rag_citations and not has_commentary_section %}
+
+---
+
+## Cited Filing & Regulatory Evidence (`[DOC-k]`)
+
+*Retrieved verbatim disclosure excerpts anchored to source files and page numbers referenced in inline citations above.*
+
+| Citation ID | Company / Issuer | Period | Source ID | Pages | Excerpt |
+| --- | --- | --- | --- | --- | --- |
+{%- for cit in artifact.rag_citations %}
+| `{{ cit.citation_id }}` | {{ cit.publisher }} | {{ cit.reporting_period }} | `{{ cit.source_id }}` | {{ cit.page_range_label }} | {{ cit.excerpt|replace('|', '\\|')|replace('\n', ' ') }} |
+{%- endfor %}
+{% endif %}
+
+---
+
+## Methodology Appendix
+
+| Topic | Formula | Unit | Scope Isolation Rule | Analytical Notes |
+| --- | --- | --- | --- | --- |
+{%- for entry in artifact.methodology_appendix %}
+| {{ entry.topic }} | `{{ entry.formula }}` | {{ entry.unit }} | {{ entry.scope_rule }} | {{ entry.notes }} |
+{%- endfor %}
+
+---
+
+## Automated Verification & Governance Audit
+
+- **Claims Checked:** {{ artifact.validation.verified_claims_count }} / {{ artifact.validation.total_claims_checked }} verified
+- **Numeric Checks Passed:** {{ artifact.validation.numeric_checks_passed }} / {{ artifact.validation.numeric_checks_total }}
+- **Unit Checks Passed:** `{{ artifact.validation.unit_checks_passed }}` | **Period Alignment:** `{{ artifact.validation.period_alignment_passed }}` | **Scope Compatibility:** `{{ artifact.validation.scope_compatibility_passed }}` | **Formulas:** `{{ artifact.validation.formula_checks_passed }}`
+- **Citations Valid:** {{ artifact.validation.citation_checks_valid }} / {{ artifact.validation.citation_checks_total }} | **Unsupported Claims:** {{ artifact.validation.unsupported_claims_count }} | **Causal Violations:** {{ artifact.validation.causal_violations_count }}
+- **Review Governance:** `{{ artifact.validation.review_state }}` *(Automated verification strictly precedes and never substitutes for human analyst review.)*
+{%- if artifact.validation.human_review %}
+- **Human Analyst Review:** {{ artifact.validation.human_review.reviewer_name }} on {{ artifact.validation.human_review.reviewed_at }} (`approved={{ artifact.validation.human_review.approved }}`) — {{ artifact.validation.human_review.notes }}
+{%- endif %}
+{%- if artifact.validation.findings %}
+
+### Validation Findings
+{%- for f in artifact.validation.findings %}
+- **[{{ f.severity }}]** `{{ f.code }}` ({{ f.section_key }}): {{ f.message }}
+{%- endfor %}
+{%- endif %}

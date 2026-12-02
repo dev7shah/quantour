@@ -1,0 +1,1866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Company Intelligence Briefing: Bharti Airtel — 2026-Q3</title>
+  <style>
+    :root {
+      --ink: #0F172A;
+      --ink-muted: #475569;
+      --border: #CBD5E1;
+      --border-soft: #E2E8F0;
+      --bg-paper: #FFFFFF;
+      --bg-tint: #F8FAFC;
+      --accent: #1D4ED8;
+      --emerald: #047857;
+      --amber: #B45309;
+      --rose: #B91C1C;
+    }
+    @page {
+      size: A4;
+      margin: 14mm 15mm 16mm 15mm;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #F1F5F9;
+      color: var(--ink);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 13.5px;
+      line-height: 1.58;
+      -webkit-font-smoothing: antialiased;
+    }
+    .page-container {
+      max-width: 960px;
+      margin: 24px auto;
+      background: var(--bg-paper);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 36px 44px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+    @media print {
+      body { background: #FFFFFF; font-size: 10.5pt; }
+      .page-container {
+        max-width: none;
+        margin: 0;
+        border: none;
+        box-shadow: none;
+        padding: 0;
+      }
+      .no-print { display: none !important; }
+      section.report-section { break-inside: avoid-page; }
+      .chart-card, table, .callout { break-inside: avoid; }
+    }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-soft);
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+    .print-btn {
+      background: var(--accent);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 4px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    header.masthead {
+      border-bottom: 2px solid var(--ink);
+      padding-bottom: 18px;
+      margin-bottom: 24px;
+    }
+    .kicker {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+    h1 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 27px;
+      line-height: 1.2;
+      margin: 0 0 8px 0;
+      color: var(--ink);
+    }
+    .subtitle {
+      font-size: 14px;
+      color: var(--ink-muted);
+      margin: 0 0 14px 0;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 8px 14px;
+      background: var(--bg-tint);
+      border: 1px solid var(--border-soft);
+      border-radius: 4px;
+      padding: 10px 14px;
+      font-size: 11.5px;
+    }
+    .meta-item strong {
+      display: block;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+    }
+    .mono {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 3px;
+      font-size: 10.5px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #F8FAFC;
+    }
+    .badge-ok { background: #ECFDF5; color: #065F46; border-color: #A7F3D0; }
+    .badge-warn { background: #FFFBEB; color: #92400E; border-color: #FDE68A; }
+    .badge-fail { background: #FEF2F2; color: #991B1B; border-color: #FECACA; }
+    .badge-info { background: #EFF6FF; color: #1E40AF; border-color: #BFDBFE; }
+    .exec-box {
+      border-left: 4px solid var(--accent);
+      background: #F8FAFC;
+      padding: 14px 18px;
+      margin-bottom: 22px;
+      border-radius: 0 4px 4px 0;
+    }
+    .exec-box h2 {
+      margin: 0 0 6px 0;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+    }
+    .material-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px;
+      margin: 12px 0 24px 0;
+    }
+    .material-card {
+      border: 1px solid var(--border-soft);
+      border-radius: 4px;
+      padding: 10px 12px;
+      background: #FFFFFF;
+    }
+    .material-card .mc-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    section.report-section {
+      margin-top: 26px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-soft);
+    }
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+    .section-header h2 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 18px;
+      margin: 0;
+    }
+    .claim-block { margin: 10px 0; }
+    .claim-block h3 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      margin: 0 0 6px 0;
+    }
+    ul.claims { margin: 0; padding-left: 18px; }
+    ul.claims li { margin-bottom: 5px; }
+    .callout {
+      border-radius: 4px;
+      padding: 10px 14px;
+      margin: 10px 0;
+      font-size: 12.5px;
+    }
+    .callout-commentary { background: #F0FDF4; border: 1px solid #BBF7D0; }
+    .callout-limitation { background: #FFFBEB; border: 1px solid #FDE68A; color: #78350F; }
+    .callout-insufficient { background: #FEF2F2; border: 1px solid #FECACA; color: #7F1D1D; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 11.5px;
+    }
+    th, td {
+      border-bottom: 1px solid var(--border-soft);
+      padding: 6px 8px;
+      vertical-align: top;
+    }
+    th {
+      background: var(--bg-tint);
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-muted);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+    td.num, th.num {
+      text-align: right;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .table-caption {
+      font-size: 12px;
+      font-weight: 700;
+      margin-top: 12px;
+      color: var(--ink);
+    }
+    .table-sub {
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+    .chart-card {
+      border: 1px solid var(--border-soft);
+      border-radius: 4px;
+      padding: 12px 14px;
+      margin: 12px 0;
+      background: #FFFFFF;
+    }
+    .chart-card svg { width: 100%; height: auto; display: block; }
+    footer.doc-footer {
+      margin-top: 30px;
+      padding-top: 14px;
+      border-top: 2px solid var(--ink);
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="page-container">
+    <div class="toolbar no-print">
+      <span>Quantour Phase 8 Institutional Research Deliverable</span>
+      <button class="print-btn" onclick="window.print()">Print / Save PDF</button>
+    </div>
+
+    <header class="masthead">
+      <div class="kicker">QUANTOUR COMPETITIVE INTELLIGENCE &middot; company intelligence briefing</div>
+      <h1>Company Intelligence Briefing: Bharti Airtel</h1>
+      <p class="subtitle">2026-Q3 (Q2_FY27) vs. 2026-Q2 (Q1_FY27) | India Operator Reported (Ind AS 116) | Bharti Airtel</p>
+      <div class="meta-grid">
+        <div class="meta-item">
+          <strong>Report ID</strong>
+          <span class="mono">rpt_cib_telecom_airtel_2026q3_8175ba4579</span>
+        </div>
+        <div class="meta-item">
+          <strong>Dataset Fingerprint</strong>
+          <span class="mono">8b40f7b0941d0636</span>
+        </div>
+        <div class="meta-item">
+          <strong>RAG Index Version</strong>
+          <span class="mono">phase6-rag-v1-8b40f7b0-a21ce720</span>
+        </div>
+        <div class="meta-item">
+          <strong>Synthesis Mode</strong>
+          <span>deterministic (deterministic)</span>
+        </div>
+        <div class="meta-item">
+          <strong>Verification &amp; Review State</strong>
+            <span class="badge badge-info">Automated Validation Passed (Not Human-Reviewed)</span>
+        </div>
+        <div class="meta-item">
+          <strong>Generated (UTC)</strong>
+          <span class="mono">2026-12-02 11:54:08 UTC</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="exec-box">
+      <h2>Executive Briefing</h2>
+      <p style="margin:0;">This company intelligence briefing evaluates Bharti Airtel in 2026-Q3 (Q2_FY27) under india_operator_reported. Across 1 covered operators under india_operator_reported in 2026-Q3 (Q2_FY27), combined operating revenue totaled INR 30,943.1 Cr (peer mean INR 30,943.1 Cr) and revenue-weighted EBITDA margin averaged 61.00%.</p>
+    </div>
+
+    <div>
+      <div class="table-caption">Prioritized Material Changes (10 Triggers)</div>
+      <div class="table-sub">Operational prioritization via configured business materiality thresholds, not a statistical hypothesis test (short horizon n<=6 quarters); co-movement does not imply causation.</div>
+      <div class="material-grid">
+        <div class="material-card">
+          <div class="mc-head">
+            <span>Bharti Airtel &middot; Quarantined TRAI Wireless Market Share</span>
+              <span class="badge badge-fail">HIGH (86.0)</span>
+          </div>
+          <div style="font-size:12px;">1 market_share observation(s) in 2026-Q3 (airtel / trai_wireless_total) are quarantined: Calculated market share pending Q2 FY27 QPIR.</div>
+          <div class="mono" style="font-size:10.5px; color:#64748B; margin-top:4px;">
+            2026-Q2 &rarr; 2026-Q3 &middot; Rule: quarantined_records >= 1 in reporting_period
+          </div>
+        </div>
+        <div class="material-card">
+          <div class="mc-head">
+            <span>Bharti Airtel &middot; Operating Revenue</span>
+              <span class="badge badge-fail">HIGH (77.1)</span>
+          </div>
+          <div style="font-size:12px;">Bharti Airtel (india_mobile) Operating Revenue shifted +10.05% (+2826.40) YoY from 2025-Q3 (28116.70) to 2026-Q3 (30943.10).</div>
+          <div class="mono" style="font-size:10.5px; color:#64748B; margin-top:4px;">
+            2025-Q3 &rarr; 2026-Q3 &middot; Rule: |yoy_pct| >= 5.0% (high >= 10.0%)
+          </div>
+        </div>
+        <div class="material-card">
+          <div class="mc-head">
+            <span>Bharti Airtel &middot; Quarantined Subscribers</span>
+              <span class="badge badge-warn">MED (72.0)</span>
+          </div>
+          <div style="font-size:12px;">1 subscribers observation(s) in 2026-Q3 (airtel / trai_wireless_total) are quarantined: Annexure totals pending Q2 FY27 QPIR.</div>
+          <div class="mono" style="font-size:10.5px; color:#64748B; margin-top:4px;">
+            2026-Q2 &rarr; 2026-Q3 &middot; Rule: quarantined_records >= 1 in reporting_period
+          </div>
+        </div>
+        <div class="material-card">
+          <div class="mc-head">
+            <span>Bharti Airtel &middot; EBITDA</span>
+              <span class="badge badge-warn">MED (68.8)</span>
+          </div>
+          <div style="font-size:12px;">Bharti Airtel (india_mobile) EBITDA shifted +11.34% (+1922.00) YoY from 2025-Q3 (16951.50) to 2026-Q3 (18873.50).</div>
+          <div class="mono" style="font-size:10.5px; color:#64748B; margin-top:4px;">
+            2025-Q3 &rarr; 2026-Q3 &middot; Rule: |yoy_pct| >= 6.0% (high >= 12.0%)
+          </div>
+        </div>
+        <div class="material-card">
+          <div class="mc-head">
+            <span>Bharti Airtel &middot; CAPEX Intensity (% Revenue)</span>
+              <span class="badge badge-warn">MED (64.6)</span>
+          </div>
+          <div style="font-size:12px;">Bharti Airtel (india_mobile) CAPEX intensity shifted -3.66 pp from 2026-Q2 (15.29%) to 2026-Q3 (11.63%).</div>
+          <div class="mono" style="font-size:10.5px; color:#64748B; margin-top:4px;">
+            2026-Q2 &rarr; 2026-Q3 &middot; Rule: |capex_intensity_pp| >= 2.00 pp
+          </div>
+        </div>
+        <div class="material-card">
+          <div class="mc-head">
+            <span>Bharti Airtel &middot; Monthly ARPU</span>
+              <span class="badge badge-warn">MED (63.4)</span>
+          </div>
+          <div style="font-size:12px;">Bharti Airtel (india_mobile) Monthly ARPU shifted +2.65% (+7.00) QoQ from 2026-Q2 (264.00) to 2026-Q3 (271.00).</div>
+          <div class="mono" style="font-size:10.5px; color:#64748B; margin-top:4px;">
+            2026-Q2 &rarr; 2026-Q3 &middot; Rule: |qoq_pct| >= 1.5% (high >= 4.0%)
+          </div>
+        </div>
+        <div class="material-card">
+          <div class="mc-head">
+            <span>Bharti Airtel &middot; Operating Revenue</span>
+              <span class="badge badge-warn">MED (61.9)</span>
+          </div>
+          <div style="font-size:12px;">Bharti Airtel (india_mobile) Operating Revenue shifted +3.39% (+1014.20) QoQ from 2026-Q2 (29928.90) to 2026-Q3 (30943.10).</div>
+          <div class="mono" style="font-size:10.5px; color:#64748B; margin-top:4px;">
+            2026-Q2 &rarr; 2026-Q3 &middot; Rule: |qoq_pct| >= 2.0% (high >= 5.0%)
+          </div>
+        </div>
+        <div class="material-card">
+          <div class="mc-head">
+            <span>Bharti Airtel &middot; Monthly ARPU</span>
+              <span class="badge badge-warn">MED (60.3)</span>
+          </div>
+          <div style="font-size:12px;">Bharti Airtel (india_mobile) Monthly ARPU shifted +5.86% (+15.00) YoY from 2025-Q3 (256.00) to 2026-Q3 (271.00).</div>
+          <div class="mono" style="font-size:10.5px; color:#64748B; margin-top:4px;">
+            2025-Q3 &rarr; 2026-Q3 &middot; Rule: |yoy_pct| >= 4.0% (high >= 8.0%)
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section class="report-section" id="sec-executive_summary">
+      <div class="section-header">
+        <h2>01. Executive Summary</h2>
+          <span class="badge badge-ok">Verified Coverage</span>
+      </div>
+      <p>This company intelligence briefing evaluates Bharti Airtel in 2026-Q3 (Q2_FY27) under india_operator_reported. Across 1 covered operators under india_operator_reported in 2026-Q3 (Q2_FY27), combined operating revenue totaled INR 30,943.1 Cr (peer mean INR 30,943.1 Cr) and revenue-weighted EBITDA margin averaged 61.00%.</p>
+
+
+      <div class="claim-block">
+        <h3>Observed Financial Facts</h3>
+        <ul class="claims">
+          <li>
+            Across 1 covered operators under india_operator_reported in 2026-Q3 (Q2_FY27), combined operating revenue totaled INR 30,943.1 Cr (peer mean INR 30,943.1 Cr) and revenue-weighted EBITDA margin averaged 61.00%.
+              <span class="mono" style="font-size:10.5px; color:#475569;">[airtel_ir_pack_2026_q3]</span>
+          </li>
+          <li>
+            Bharti Airtel (india_mobile) led operating revenue in 2026-Q3 at INR 30,943.1 Cr (#1 among 1 comparable peers).
+              <span class="mono" style="font-size:10.5px; color:#475569;">[airtel_ir_pack_2026_q3]</span>
+          </li>
+          <li>
+            Bharti Airtel (india_mobile) Operating Revenue shifted +10.05% (+2826.40) YoY from 2025-Q3 (28116.70) to 2026-Q3 (30943.10).
+              <span class="mono" style="font-size:10.5px; color:#475569;">[airtel_ir_pack_2025_q3, airtel_ir_pack_2026_q2, airtel_ir_pack_2026_q3]</span>
+          </li>
+          <li>
+            Bharti Airtel (india_mobile) EBITDA shifted +11.34% (+1922.00) YoY from 2025-Q3 (16951.50) to 2026-Q3 (18873.50).
+              <span class="mono" style="font-size:10.5px; color:#475569;">[airtel_ir_pack_2025_q3, airtel_ir_pack_2026_q2, airtel_ir_pack_2026_q3]</span>
+          </li>
+          <li>
+            Bharti Airtel (india_mobile) CAPEX intensity shifted -3.66 pp from 2026-Q2 (15.29%) to 2026-Q3 (11.63%).
+              <span class="mono" style="font-size:10.5px; color:#475569;">[airtel_ir_pack_2026_q2, airtel_ir_pack_2026_q2, airtel_ir_pack_2026_q3, airtel_ir_pack_2026_q3]</span>
+          </li>
+          <li>
+            Evidence base covers 186 valid, 10 quarantined, and 16 preserved NULL observations (212 total records through 2026-Q3); missing disclosures are never interpolated.
+          </li>
+        </ul>
+      </div>
+
+
+      <div class="claim-block">
+        <h3>Analytical Interpretations &amp; Scope Qualifications</h3>
+        <ul class="claims">
+          <li>AIRTEL ARPU growth (+5.86% YoY) outpaced subscriber growth (+3.58% YoY) in 2026-Q3.</li>
+        </ul>
+      </div>
+
+      <div class="chart-card">
+        <div class="table-caption" style="margin-top:0;">Operating Revenue Comparison (2026-Q2 vs. 2026-Q3)</div>
+        <div class="table-sub">Comparable scope_group=india_operator_reported (INR Crore) &mdash; Isolated strictly within india_operator_reported.</div>
+        <svg viewBox="0 0 760 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Operating Revenue Comparison (2026-Q2 vs. 2026-Q3)">
+<rect x="0" y="0" width="760" height="240" fill="#FFFFFF"/>
+<line x1="64" y1="196.0" x2="736" y2="196.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="199.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">0.0</text>
+<line x1="64" y1="154.0" x2="736" y2="154.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="157.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">8,509.4</text>
+<line x1="64" y1="112.0" x2="736" y2="112.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="115.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">17,018.7</text>
+<line x1="64" y1="70.0" x2="736" y2="70.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="73.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">25,528.1</text>
+<line x1="64" y1="28.0" x2="736" y2="28.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="31.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">34,037.4</text>
+<text x="400.0" y="220" text-anchor="middle" fill="#475569" font-size="10.5">Bharti Airtel</text>
+<rect x="364.0" y="48.3" width="34.0" height="147.7" rx="1.5" fill="#94A3B8"/>
+<rect x="400.0" y="43.3" width="34.0" height="152.7" rx="1.5" fill="#1D4ED8"/>
+<rect x="64" y="6" width="10" height="10" rx="2" fill="#94A3B8"/>
+<text x="78" y="14.5" fill="#0F172A" font-size="10.5">2026-Q2</text>
+<rect x="149" y="6" width="10" height="10" rx="2" fill="#1D4ED8"/>
+<text x="163" y="14.5" fill="#0F172A" font-size="10.5">2026-Q3</text>
+</svg>
+      </div>
+
+      <div class="table-caption">Operator KPI Snapshot — 2026-Q3 (Q2_FY27)</div>
+<div class="table-sub">Primary perimeter: India Operator Reported (Ind AS 116); N/A marks unreported or isolated-scope metrics</div>      <table>
+        <thead>
+          <tr>
+              <th class="">Company</th>
+              <th class="">Reporting Scope</th>
+              <th class="num">Revenue</th>
+              <th class="num">EBITDA</th>
+              <th class="num">EBITDA Margin</th>
+              <th class="num">CAPEX Intensity</th>
+              <th class="num">ARPU</th>
+              <th class="num">Subscribers</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="num">₹30,943.1 Cr</td>
+              <td class="num">₹18,873.5 Cr</td>
+              <td class="num">61.00%</td>
+              <td class="num">11.63%</td>
+              <td class="num">₹271.0</td>
+              <td class="num">377.22M</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-limitation">
+        <strong>Section Caveats &amp; Limitations:</strong>
+        <ul class="claims" style="margin-top:4px;">
+          <li>Short historical sample (6 quarters) precludes statistical hypothesis testing; insights are strictly descriptive.</li>
+        </ul>
+      </div>
+    </section>
+    <section class="report-section" id="sec-revenue_performance">
+      <div class="section-header">
+        <h2>03. Revenue Performance</h2>
+          <span class="badge badge-ok">Verified Coverage</span>
+      </div>
+      <p>Quarterly revenue levels and sequential/annual expansion across 1 covered series in 2026-Q3. CAGR requires at least 8 periods and 2.00 years; observed 6 periods (1.25 years over 2025-Q2..2026-Q3).</p>
+
+
+      <div class="claim-block">
+        <h3>Observed Financial Facts</h3>
+        <ul class="claims">
+          <li>
+            Bharti Airtel (india_mobile) reported operating revenue of INR 30,943.1 Cr in 2026-Q3 (+3.39% QoQ, +10.05% YoY).
+              <span class="mono" style="font-size:10.5px; color:#475569;">[airtel_ir_pack_2025_q3, airtel_ir_pack_2026_q2, airtel_ir_pack_2026_q3]</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="callout callout-commentary">
+        <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#065F46; margin-bottom:4px;">
+          Attributed Management &amp; Regulatory Disclosures (RAG Evidence)
+        </div>
+        <ul class="claims">
+          <li>According to AIRTEL disclosures (2026-Q2, p.20) [DOC-1]: "Airtel brings faster speeds and wider 5G coverage to millions with 2900+ new sites We have successfully deployed over 2,900 new 5G sites across India’s Upper North region over the past 12 months, massively expanding our footprint across Punjab (1,066+ sites), Haryana (954+ sites), Jammu & Kashmir (619+ sites), and Himachal Pradesh (276+ sites) to deliver faster speeds, wider"</li>
+          <li>According to TRAI disclosures (2026-Q3, p.10) [DOC-2]: "(B) Wireless (FWA) subscriber Base • At present, fixed wireless access (FWA) based services are being provided under two categories viz. a) 5G FWA i.e. • LSA wise information on the wireless (5G FWA) subscriber base is available at Annexure-V."</li>
+        </ul>
+      </div>
+
+      <div class="claim-block">
+        <h3>Analytical Interpretations &amp; Scope Qualifications</h3>
+        <ul class="claims">
+          <li>Isolated reference — Bharti Airtel Global Consolidated (airtel_consolidated_group) reported revenue of INR 60,877.5 Cr in 2026-Q3.</li>
+        </ul>
+      </div>
+
+      <div class="chart-card">
+        <div class="table-caption" style="margin-top:0;">Quarterly Operating Revenue Trajectory (2025-Q2–2026-Q3)</div>
+        <div class="table-sub">Scope Group: india_operator_reported (INR Crore) &mdash; CAGR gated by default at min_periods=8 unless explicitly overridden (6 quarters in sample).</div>
+        <svg viewBox="0 0 760 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Quarterly Operating Revenue Trajectory (2025-Q2–2026-Q3)">
+<rect x="0" y="0" width="760" height="240" fill="#FFFFFF"/>
+<line x1="64" y1="196.0" x2="736" y2="196.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="199.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">0.0</text>
+<line x1="64" y1="154.0" x2="736" y2="154.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="157.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">8,509.4</text>
+<line x1="64" y1="112.0" x2="736" y2="112.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="115.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">17,018.7</text>
+<line x1="64" y1="70.0" x2="736" y2="70.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="73.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">25,528.1</text>
+<line x1="64" y1="28.0" x2="736" y2="28.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="31.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">34,037.4</text>
+<text x="64.0" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2025-Q2</text>
+<text x="198.4" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2025-Q3</text>
+<text x="332.8" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2025-Q4</text>
+<text x="467.2" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2026-Q1</text>
+<text x="601.6" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2026-Q2</text>
+<text x="736.0" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2026-Q3</text>
+<circle cx="64.0" cy="60.8" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="198.4" cy="57.2" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="332.8" cy="54.6" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="467.2" cy="53.7" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="601.6" cy="48.3" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="736.0" cy="43.3" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<polyline fill="none" stroke="#DC2626" stroke-width="2.2" points="64.0,60.8 198.4,57.2 332.8,54.6 467.2,53.7 601.6,48.3 736.0,43.3"/>
+<rect x="64" y="6" width="10" height="10" rx="2" fill="#DC2626"/>
+<text x="78" y="14.5" fill="#0F172A" font-size="10.5">Bharti Airtel</text>
+</svg>
+      </div>
+
+      <div class="table-caption">Operating Revenue & Growth Trajectory</div>
+<div class="table-sub">Comparable scope_group=india_operator_reported</div>      <table>
+        <thead>
+          <tr>
+              <th class="">Operator</th>
+              <th class="">Scope</th>
+              <th class="">Quarter</th>
+              <th class="num">Revenue</th>
+              <th class="num">QoQ %</th>
+              <th class="num">YoY %</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2025-Q2</td>
+              <td class="num">₹27,396.6 Cr</td>
+              <td class="num">N/A</td>
+              <td class="num">N/A</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2025-Q3</td>
+              <td class="num">₹28,116.7 Cr</td>
+              <td class="num">2.63%</td>
+              <td class="num">N/A</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2025-Q4</td>
+              <td class="num">₹28,651.6 Cr</td>
+              <td class="num">1.90%</td>
+              <td class="num">N/A</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2026-Q1</td>
+              <td class="num">₹28,830.5 Cr</td>
+              <td class="num">0.62%</td>
+              <td class="num">N/A</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2026-Q2</td>
+              <td class="num">₹29,928.9 Cr</td>
+              <td class="num">3.81%</td>
+              <td class="num">9.24%</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2026-Q3</td>
+              <td class="num">₹30,943.1 Cr</td>
+              <td class="num">3.39%</td>
+              <td class="num">10.05%</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-limitation">
+        <strong>Section Caveats &amp; Limitations:</strong>
+        <ul class="claims" style="margin-top:4px;">
+          <li>CAGR is gated at min_periods=8 and min_years=2.00 by default to prevent short-horizon extrapolation unless explicitly overridden.</li>
+        </ul>
+      </div>
+    </section>
+    <section class="report-section" id="sec-ebitda_profitability">
+      <div class="section-header">
+        <h2>04. EBITDA & Profitability</h2>
+          <span class="badge badge-ok">Verified Coverage</span>
+      </div>
+      <p>Profitability and lease-accounting reconciliation across covered peers through 2026-Q3.</p>
+
+
+      <div class="claim-block">
+        <h3>Observed Financial Facts</h3>
+        <ul class="claims">
+          <li>
+            Bharti Airtel (india_mobile) achieved 61.00% EBITDA margin in 2026-Q3 (EBITDA INR 18,873.5 Cr), +0.20 pp QoQ.
+              <span class="mono" style="font-size:10.5px; color:#475569;">[airtel_ir_pack_2025_q3, airtel_ir_pack_2026_q2, airtel_ir_pack_2026_q3]</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="callout callout-commentary">
+        <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#065F46; margin-bottom:4px;">
+          Attributed Management &amp; Regulatory Disclosures (RAG Evidence)
+        </div>
+        <ul class="claims">
+          <li>According to AIRTEL disclosures (2026-Q2, p.20) [DOC-1]: "Airtel brings faster speeds and wider 5G coverage to millions with 2900+ new sites We have successfully deployed over 2,900 new 5G sites across India’s Upper North region over the past 12 months, massively expanding our footprint across Punjab (1,066+ sites), Haryana (954+ sites), Jammu & Kashmir (619+ sites), and Himachal Pradesh (276+ sites) to deliver faster speeds, wider"</li>
+          <li>According to TRAI disclosures (2026-Q3, p.10) [DOC-2]: "(B) Wireless (FWA) subscriber Base • At present, fixed wireless access (FWA) based services are being provided under two categories viz. a) 5G FWA i.e. • LSA wise information on the wireless (5G FWA) subscriber base is available at Annexure-V."</li>
+        </ul>
+      </div>
+
+
+      <div class="chart-card">
+        <div class="table-caption" style="margin-top:0;">EBITDA Margin Trajectory (2025-Q2–2026-Q3)</div>
+        <div class="table-sub">Post-Ind AS 116 EBITDA Margin (%) under india_operator_reported &mdash; Jio intermediate rjil_standalone slide margin gaps remain NULL (not imputed).</div>
+        <svg viewBox="0 0 760 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="EBITDA Margin Trajectory (2025-Q2–2026-Q3)">
+<rect x="0" y="0" width="760" height="240" fill="#FFFFFF"/>
+<line x1="64" y1="196.0" x2="736" y2="196.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="199.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">0.0</text>
+<line x1="64" y1="154.0" x2="736" y2="154.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="157.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">16.8</text>
+<line x1="64" y1="112.0" x2="736" y2="112.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="115.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">33.5</text>
+<line x1="64" y1="70.0" x2="736" y2="70.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="73.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">50.3</text>
+<line x1="64" y1="28.0" x2="736" y2="28.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="31.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">67.1</text>
+<text x="64.0" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2025-Q2</text>
+<text x="198.4" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2025-Q3</text>
+<text x="332.8" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2025-Q4</text>
+<text x="467.2" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2026-Q1</text>
+<text x="601.6" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2026-Q2</text>
+<text x="736.0" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2026-Q3</text>
+<circle cx="64.0" cy="47.3" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="198.4" cy="45.0" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="332.8" cy="44.5" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="467.2" cy="44.3" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="601.6" cy="43.8" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="736.0" cy="43.3" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<polyline fill="none" stroke="#DC2626" stroke-width="2.2" points="64.0,47.3 198.4,45.0 332.8,44.5 467.2,44.3 601.6,43.8 736.0,43.3"/>
+<rect x="64" y="6" width="10" height="10" rx="2" fill="#DC2626"/>
+<text x="78" y="14.5" fill="#0F172A" font-size="10.5">Bharti Airtel</text>
+</svg>
+      </div>
+
+      <div class="table-caption">EBITDA & Margin Trajectory (Post-Ind AS 116)</div>
+<div class="table-sub">Scope Group: india_operator_reported; margin changes expressed in percentage points (pp)</div>      <table>
+        <thead>
+          <tr>
+              <th class="">Operator</th>
+              <th class="">Scope</th>
+              <th class="">Quarter</th>
+              <th class="num">EBITDA</th>
+              <th class="num">Margin %</th>
+              <th class="num">QoQ (pp)</th>
+              <th class="num">YoY (pp)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2025-Q2</td>
+              <td class="num">₹16,274.3 Cr</td>
+              <td class="num">59.40%</td>
+              <td class="num">N/A</td>
+              <td class="num">N/A</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2025-Q3</td>
+              <td class="num">₹16,951.5 Cr</td>
+              <td class="num">60.30%</td>
+              <td class="num">+0.90 pp</td>
+              <td class="num">N/A</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2025-Q4</td>
+              <td class="num">₹17,329.8 Cr</td>
+              <td class="num">60.50%</td>
+              <td class="num">+0.20 pp</td>
+              <td class="num">N/A</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2026-Q1</td>
+              <td class="num">₹17,479.0 Cr</td>
+              <td class="num">60.60%</td>
+              <td class="num">+0.10 pp</td>
+              <td class="num">N/A</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2026-Q2</td>
+              <td class="num">₹18,187.1 Cr</td>
+              <td class="num">60.80%</td>
+              <td class="num">+0.20 pp</td>
+              <td class="num">+1.40 pp</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2026-Q3</td>
+              <td class="num">₹18,873.5 Cr</td>
+              <td class="num">61.00%</td>
+              <td class="num">+0.20 pp</td>
+              <td class="num">+0.70 pp</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-limitation">
+        <strong>Section Caveats &amp; Limitations:</strong>
+        <ul class="claims" style="margin-top:4px;">
+          <li>Post-Ind AS 116 and Pre-Ind AS 116 Cash EBITDA margins are strictly isolated by scope_group.</li>
+        </ul>
+      </div>
+    </section>
+    <section class="report-section" id="sec-capex_intensity">
+      <div class="section-header">
+        <h2>05. CAPEX & Investment Intensity</h2>
+          <span class="badge badge-ok">Verified Coverage</span>
+      </div>
+      <p>Capital intensity ratio (CAPEX / Operating Revenue * 100) across disclosed quarters through 2026-Q3.</p>
+
+
+      <div class="claim-block">
+        <h3>Observed Financial Facts</h3>
+        <ul class="claims">
+          <li>
+            Bharti Airtel (india_mobile) recorded CAPEX of INR 3,599.9 Cr in 2026-Q3, representing 11.63% of operating revenue (INR 30,943.1 Cr).
+              <span class="mono" style="font-size:10.5px; color:#475569;">[airtel_ir_pack_2026_q3, airtel_ir_pack_2026_q3]</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="callout callout-commentary">
+        <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#065F46; margin-bottom:4px;">
+          Attributed Management &amp; Regulatory Disclosures (RAG Evidence)
+        </div>
+        <ul class="claims">
+          <li>According to AIRTEL disclosures (2026-Q2, p.20) [DOC-1]: "Airtel brings faster speeds and wider 5G coverage to millions with 2900+ new sites We have successfully deployed over 2,900 new 5G sites across India’s Upper North region over the past 12 months, massively expanding our footprint across Punjab (1,066+ sites), Haryana (954+ sites), Jammu & Kashmir (619+ sites), and Himachal Pradesh (276+ sites) to deliver faster speeds, wider"</li>
+          <li>According to TRAI disclosures (2026-Q3, p.10) [DOC-2]: "(B) Wireless (FWA) subscriber Base • At present, fixed wireless access (FWA) based services are being provided under two categories viz. a) 5G FWA i.e. • LSA wise information on the wireless (5G FWA) subscriber base is available at Annexure-V."</li>
+        </ul>
+      </div>
+
+
+      <div class="chart-card">
+        <div class="table-caption" style="margin-top:0;">CAPEX Intensity (% Revenue) (2025-Q2–2026-Q3)</div>
+        <div class="table-sub">Scope Group: india_operator_reported; missing quarters preserved as line breaks &mdash; Vi Q1 FY27 (2026-Q2) CAPEX omission and Jio CAPEX omission never zero-filled.</div>
+        <svg viewBox="0 0 760 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CAPEX Intensity (% Revenue) (2025-Q2–2026-Q3)">
+<rect x="0" y="0" width="760" height="240" fill="#FFFFFF"/>
+<line x1="64" y1="196.0" x2="736" y2="196.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="199.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">0.0</text>
+<line x1="64" y1="154.0" x2="736" y2="154.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="157.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">6.6</text>
+<line x1="64" y1="112.0" x2="736" y2="112.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="115.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">13.3</text>
+<line x1="64" y1="70.0" x2="736" y2="70.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="73.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">19.9</text>
+<line x1="64" y1="28.0" x2="736" y2="28.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="31.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">26.6</text>
+<text x="64.0" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2025-Q2</text>
+<text x="198.4" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2025-Q3</text>
+<text x="332.8" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2025-Q4</text>
+<text x="467.2" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2026-Q1</text>
+<text x="601.6" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2026-Q2</text>
+<text x="736.0" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2026-Q3</text>
+<circle cx="64.0" cy="127.8" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="198.4" cy="100.0" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="332.8" cy="98.9" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="467.2" cy="43.3" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="601.6" cy="99.4" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="736.0" cy="122.5" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<polyline fill="none" stroke="#DC2626" stroke-width="2.2" points="64.0,127.8 198.4,100.0 332.8,98.9 467.2,43.3 601.6,99.4 736.0,122.5"/>
+<rect x="64" y="6" width="10" height="10" rx="2" fill="#DC2626"/>
+<text x="78" y="14.5" fill="#0F172A" font-size="10.5">Bharti Airtel</text>
+</svg>
+      </div>
+
+      <div class="table-caption">Quarterly CAPEX & Investment Intensity</div>
+<div class="table-sub">Comparable scope_group=india_operator_reported</div>      <table>
+        <thead>
+          <tr>
+              <th class="">Operator</th>
+              <th class="">Scope</th>
+              <th class="">Quarter</th>
+              <th class="num">CAPEX</th>
+              <th class="num">Revenue</th>
+              <th class="num">Intensity %</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2025-Q2</td>
+              <td class="num">₹2,958.8 Cr</td>
+              <td class="num">₹27,396.6 Cr</td>
+              <td class="num">10.80%</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2025-Q3</td>
+              <td class="num">₹4,270.7 Cr</td>
+              <td class="num">₹28,116.7 Cr</td>
+              <td class="num">15.19%</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2025-Q4</td>
+              <td class="num">₹4,404.5 Cr</td>
+              <td class="num">₹28,651.6 Cr</td>
+              <td class="num">15.37%</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2026-Q1</td>
+              <td class="num">₹6,968.7 Cr</td>
+              <td class="num">₹28,830.5 Cr</td>
+              <td class="num">24.17%</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2026-Q2</td>
+              <td class="num">₹4,576.4 Cr</td>
+              <td class="num">₹29,928.9 Cr</td>
+              <td class="num">15.29%</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2026-Q3</td>
+              <td class="num">₹3,599.9 Cr</td>
+              <td class="num">₹30,943.1 Cr</td>
+              <td class="num">11.63%</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-limitation">
+        <strong>Section Caveats &amp; Limitations:</strong>
+        <ul class="claims" style="margin-top:4px;">
+          <li>Reliance Jio does not disclose quarterly RJIL/JPL CAPEX; Vi Q1 FY27 (2026-Q2) BSE Reg 33 filing omits CAPEX.</li>
+        </ul>
+      </div>
+    </section>
+    <section class="report-section" id="sec-arpu_subscribers">
+      <div class="section-header">
+        <h2>06. ARPU & Subscribers</h2>
+          <span class="badge badge-ok">Verified Coverage</span>
+      </div>
+      <p>Monthly ARPU monetization and subscriber progression through 2026-Q3.</p>
+
+
+      <div class="claim-block">
+        <h3>Observed Financial Facts</h3>
+        <ul class="claims">
+          <li>
+            Bharti Airtel (india_mobile) ranked #1 in 2026-Q3 ARPU at INR 271.0/month with 377.22M subscribers.
+              <span class="mono" style="font-size:10.5px; color:#475569;">[airtel_ir_pack_2026_q3]</span>
+          </li>
+          <li>
+            Subscriber-weighted comparable ARPU across 1 India peers in 2026-Q3 was INR 271.00/month (unweighted mean INR 271.00).
+          </li>
+        </ul>
+      </div>
+
+      <div class="callout callout-commentary">
+        <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#065F46; margin-bottom:4px;">
+          Attributed Management &amp; Regulatory Disclosures (RAG Evidence)
+        </div>
+        <ul class="claims">
+          <li>According to AIRTEL disclosures (2026-Q2, p.20) [DOC-1]: "Airtel brings faster speeds and wider 5G coverage to millions with 2900+ new sites We have successfully deployed over 2,900 new 5G sites across India’s Upper North region over the past 12 months, massively expanding our footprint across Punjab (1,066+ sites), Haryana (954+ sites), Jammu & Kashmir (619+ sites), and Himachal Pradesh (276+ sites) to deliver faster speeds, wider"</li>
+          <li>According to TRAI disclosures (2026-Q3, p.10) [DOC-2]: "(B) Wireless (FWA) subscriber Base • At present, fixed wireless access (FWA) based services are being provided under two categories viz. a) 5G FWA i.e. • LSA wise information on the wireless (5G FWA) subscriber base is available at Annexure-V."</li>
+        </ul>
+      </div>
+
+
+      <div class="chart-card">
+        <div class="table-caption" style="margin-top:0;">Monthly ARPU Trajectory (2025-Q2–2026-Q3)</div>
+        <div class="table-sub">Comparable scope_group=india_operator_reported (INR / user / month) &mdash; Jio JPL ARPU isolated cleanly from India Mobile peer curve.</div>
+        <svg viewBox="0 0 760 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Monthly ARPU Trajectory (2025-Q2–2026-Q3)">
+<rect x="0" y="0" width="760" height="240" fill="#FFFFFF"/>
+<line x1="64" y1="196.0" x2="736" y2="196.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="199.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">0.0</text>
+<line x1="64" y1="154.0" x2="736" y2="154.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="157.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">74.5</text>
+<line x1="64" y1="112.0" x2="736" y2="112.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="115.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">149.1</text>
+<line x1="64" y1="70.0" x2="736" y2="70.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="73.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">223.6</text>
+<line x1="64" y1="28.0" x2="736" y2="28.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="31.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">298.1</text>
+<text x="64.0" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2025-Q2</text>
+<text x="198.4" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2025-Q3</text>
+<text x="332.8" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2025-Q4</text>
+<text x="467.2" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2026-Q1</text>
+<text x="601.6" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2026-Q2</text>
+<text x="736.0" y="220" text-anchor="middle" fill="#475569" font-size="10.5">2026-Q3</text>
+<circle cx="64.0" cy="55.1" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="198.4" cy="51.7" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="332.8" cy="50.0" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="467.2" cy="51.2" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="601.6" cy="47.2" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<circle cx="736.0" cy="43.3" r="3.4" fill="#DC2626" stroke="#FFFFFF" stroke-width="1"/>
+<polyline fill="none" stroke="#DC2626" stroke-width="2.2" points="64.0,55.1 198.4,51.7 332.8,50.0 467.2,51.2 601.6,47.2 736.0,43.3"/>
+<rect x="64" y="6" width="10" height="10" rx="2" fill="#DC2626"/>
+<text x="78" y="14.5" fill="#0F172A" font-size="10.5">Bharti Airtel</text>
+</svg>
+      </div>
+
+      <div class="table-caption">Comparable ARPU & Subscriber Performance</div>
+<div class="table-sub">Comparable scope_group=india_operator_reported</div>      <table>
+        <thead>
+          <tr>
+              <th class="">Operator</th>
+              <th class="">Scope</th>
+              <th class="">Quarter</th>
+              <th class="num">ARPU</th>
+              <th class="num">Subscribers</th>
+              <th class="num">Subs QoQ %</th>
+              <th class="num">Subs YoY %</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2025-Q2</td>
+              <td class="num">₹250.0</td>
+              <td class="num">362.80M</td>
+              <td class="num">N/A</td>
+              <td class="num">N/A</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2025-Q3</td>
+              <td class="num">₹256.0</td>
+              <td class="num">364.19M</td>
+              <td class="num">0.38%</td>
+              <td class="num">N/A</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2025-Q4</td>
+              <td class="num">₹259.0</td>
+              <td class="num">368.54M</td>
+              <td class="num">1.19%</td>
+              <td class="num">N/A</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2026-Q1</td>
+              <td class="num">₹257.0</td>
+              <td class="num">373.24M</td>
+              <td class="num">1.28%</td>
+              <td class="num">N/A</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2026-Q2</td>
+              <td class="num">₹264.0</td>
+              <td class="num">376.51M</td>
+              <td class="num">0.87%</td>
+              <td class="num">3.78%</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2026-Q3</td>
+              <td class="num">₹271.0</td>
+              <td class="num">377.22M</td>
+              <td class="num">0.19%</td>
+              <td class="num">3.58%</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-limitation">
+        <strong>Section Caveats &amp; Limitations:</strong>
+        <ul class="claims" style="margin-top:4px;">
+          <li>Bharti Airtel global consolidated_group ARPU is structurally N/A (multi-currency); Reliance Jio discloses ARPU at Jio Platforms consolidated level (digital_services_jpl) rather than rjil_standalone.</li>
+          <li>Subscriber definitions are strictly isolated by scope_group (operator reported vs. TRAI regulatory wireless vs. JPL consolidated).</li>
+        </ul>
+      </div>
+    </section>
+    <section class="report-section" id="sec-revenue_growth_decomposition">
+      <div class="section-header">
+        <h2>09. Revenue Growth Decomposition</h2>
+          <span class="badge badge-ok">Verified Coverage</span>
+      </div>
+      <p>Laspeyres identity decomposition separating subscriber volume effect, ARPU pricing uplift, interaction, and non-subscriber residual.</p>
+
+
+      <div class="claim-block">
+        <h3>Observed Financial Facts</h3>
+        <ul class="claims">
+          <li>
+            Over 2026-Q2 to 2026-Q3, Bharti Airtel (india_mobile) recorded INR +1014.20 Cr reported revenue change: model subscriber effect INR +56.71 Cr, ARPU effect INR +790.67 Cr, interaction INR +1.50 Cr, and unexplained non-mobile/mix residual INR +165.32 Cr.
+              <span class="mono" style="font-size:10.5px; color:#475569;">[airtel_ir_pack_2026_q2, airtel_ir_pack_2026_q2, airtel_ir_pack_2026_q2, airtel_ir_pack_2026_q3, airtel_ir_pack_2026_q3, airtel_ir_pack_2026_q3]</span>
+          </li>
+          <li>
+            Over 2025-Q2 to 2026-Q3, Bharti Airtel (india_mobile) recorded INR +3546.50 Cr reported revenue change: model subscriber effect INR +1082.10 Cr, ARPU effect INR +2285.61 Cr, interaction INR +90.90 Cr, and unexplained non-mobile/mix residual INR +87.89 Cr.
+              <span class="mono" style="font-size:10.5px; color:#475569;">[airtel_ir_pack_2025_q2, airtel_ir_pack_2025_q2, airtel_ir_pack_2025_q2, airtel_ir_pack_2026_q3, airtel_ir_pack_2026_q3, airtel_ir_pack_2026_q3]</span>
+          </li>
+        </ul>
+      </div>
+
+
+
+      <div class="chart-card">
+        <div class="table-caption" style="margin-top:0;">Discrete Revenue Growth Decomposition (2025-Q2 -> 2026-Q3)</div>
+        <div class="table-sub">Subscriber Effect + ARPU Effect + Interaction vs. Unexplained Residual (INR Crore) &mdash; Strict scope isolation: never mixes JPL ARPU/subs into RJIL standalone revenue.</div>
+        <svg viewBox="0 0 760 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Discrete Revenue Growth Decomposition (2025-Q2 -&gt; 2026-Q3)">
+<rect x="0" y="0" width="760" height="240" fill="#FFFFFF"/>
+<line x1="64" y1="196.0" x2="736" y2="196.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="199.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">0.0</text>
+<line x1="64" y1="154.0" x2="736" y2="154.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="157.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">628.5</text>
+<line x1="64" y1="112.0" x2="736" y2="112.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="115.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">1,257.1</text>
+<line x1="64" y1="70.0" x2="736" y2="70.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="73.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">1,885.6</text>
+<line x1="64" y1="28.0" x2="736" y2="28.0" stroke="#E2E8F0" stroke-width="1"/>
+<text x="56" y="31.5" text-anchor="end" fill="#64748B" font-size="10" font-family="monospace">2,514.2</text>
+<text x="148.0" y="220" text-anchor="middle" fill="#475569" font-size="10.5">Subscriber Effect</text>
+<text x="316.0" y="220" text-anchor="middle" fill="#475569" font-size="10.5">ARPU Effect</text>
+<text x="484.0" y="220" text-anchor="middle" fill="#475569" font-size="10.5">Interaction</text>
+<text x="652.0" y="220" text-anchor="middle" fill="#475569" font-size="10.5">Residual vs Reported</text>
+<rect x="130.0" y="123.7" width="34.0" height="72.3" rx="1.5" fill="#DC2626"/>
+<rect x="298.0" y="43.3" width="34.0" height="152.7" rx="1.5" fill="#DC2626"/>
+<rect x="466.0" y="189.9" width="34.0" height="6.1" rx="1.5" fill="#DC2626"/>
+<rect x="634.0" y="190.1" width="34.0" height="5.9" rx="1.5" fill="#DC2626"/>
+<rect x="64" y="6" width="10" height="10" rx="2" fill="#DC2626"/>
+<text x="78" y="14.5" fill="#0F172A" font-size="10.5">Bharti Airtel</text>
+</svg>
+      </div>
+
+      <div class="table-caption">Subscriber vs. ARPU Revenue Growth Decomposition</div>
+<div class="table-sub">Model_Revenue = Subscribers_M * ARPU_INR * 0.3; strictly within single reporting_scope</div>      <table>
+        <thead>
+          <tr>
+              <th class="">Operator</th>
+              <th class="">Scope</th>
+              <th class="">Interval</th>
+              <th class="num">Reported Delta</th>
+              <th class="num">Model Delta</th>
+              <th class="num">Sub Effect</th>
+              <th class="num">ARPU Effect</th>
+              <th class="num">Residual</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2026-Q2->2026-Q3</td>
+              <td class="num">₹1,014.2 Cr</td>
+              <td class="num">₹848.9 Cr</td>
+              <td class="num">₹56.7 Cr</td>
+              <td class="num">₹790.7 Cr</td>
+              <td class="num">₹165.3 Cr</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">india_mobile</td>
+              <td class="">2025-Q2->2026-Q3</td>
+              <td class="num">₹3,546.5 Cr</td>
+              <td class="num">₹3,458.6 Cr</td>
+              <td class="num">₹1,082.1 Cr</td>
+              <td class="num">₹2,285.6 Cr</td>
+              <td class="num">₹87.9 Cr</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-limitation">
+        <strong>Section Caveats &amp; Limitations:</strong>
+        <ul class="claims" style="margin-top:4px;">
+          <li>Model-estimated subscriber revenue uses EoP Subscribers * Reported ARPU * 3 / 10 (INR Cr) and is explicitly distinct from actual GAAP Operating Revenue.</li>
+          <li>Unexplained residual captures enterprise/FTTH/DTH/interconnect/digital services revenue plus EoP vs. average-quarter subscriber timing.</li>
+        </ul>
+      </div>
+    </section>
+    <section class="report-section" id="sec-strategic_commentary">
+      <div class="section-header">
+        <h2>10. Strategic Developments & Management Commentary</h2>
+          <span class="badge badge-ok">Verified Coverage</span>
+      </div>
+      <p>Extracted 8 attributable management and regulatory commentary passages via hybrid retrieval, each anchored to page numbers and SHA-256 verified filings.</p>
+
+
+
+      <div class="callout callout-commentary">
+        <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#065F46; margin-bottom:4px;">
+          Attributed Management &amp; Regulatory Disclosures (RAG Evidence)
+        </div>
+        <ul class="claims">
+          <li>According to AIRTEL disclosures (2026-Q2, p.20) [DOC-1]: "Airtel brings faster speeds and wider 5G coverage to millions with 2900+ new sites We have successfully deployed over 2,900 new 5G sites across India’s Upper North region over the past 12 months, massively expanding our footprint across Punjab (1,066+ sites), Haryana (954+ sites), Jammu & Kashmir (619+ sites), and Himachal Pradesh (276+ sites) to deliver faster speeds, wider"</li>
+          <li>According to TRAI disclosures (2026-Q3, p.10) [DOC-2]: "(B) Wireless (FWA) subscriber Base • At present, fixed wireless access (FWA) based services are being provided under two categories viz. a) 5G FWA i.e. • LSA wise information on the wireless (5G FWA) subscriber base is available at Annexure-V."</li>
+          <li>According to TRAI disclosures (2026-Q3, p.25) [DOC-3]: "Annexure-VI Fixed-Wireless (UBR) Subscribers Base UBR- Fixed Wireless Subscribers TSPs Name → ↓Telecom Service Area August-26 September-26 *Only Reliance Jio Infocomm Limited has reported the information on the number of UBR FWA subscribers."</li>
+          <li>According to TRAI disclosures (2026-Q2, p.49) [DOC-4]: "Table 1.25: Rural Wireless (Mobile) Subscriber Base and Market Share (as on 30.06.2026) Service Provider Total number of wireless Rural Rural in total Market Share of Rural Subscribers (ii) Fixed Wireless Access (FWA) Subscribers 1.29 At present, Fixed Wireless Access (FWA) based services are being provided under two categories viz. a) 5G FWA i.e."</li>
+          <li>According to TRAI disclosures (2026-Q1, p.47) [DOC-5]: "Table 1.25: Rural Wireless (mobile) Subscriber base and Market Share (as on 31.03.2026) Service Provider Total number of wireless Rural Rural in total Market Share of Rural (ii) Fixed Wireless Access (FWA) subscribers 1.29 At present, fixed wireless access (FWA) based services are being provided under two categories viz. a) 5G FWA i.e."</li>
+          <li>According to AIRTEL disclosures (2026-Q3, p.18) [DOC-6]: "Table: 4.1 Customers - Consolidated | Units: Mn | Periods: Sep-26, Jun-26, Sep-25 | | Parameters | Unit | Sep-26 | Jun-26 | Q-on-Q Growth | Sep-25 | Y-on-Y Growth |"</li>
+          <li>According to AIRTEL disclosures (2026-Q2, p.16) [DOC-7]: "Table: 4.1 Customers - Consolidated | Units: Mn | Periods: Jun-26, Mar-26, Jun-25 | | Parameters | Unit | Jun-26 | Mar-26 | Q-on-Q Growth | Jun-25 | Y-on-Y Growth | | | Customer Base | 000's | 376,508 | 373,243 4,700 28,958 105,952 92.2% 2.4% | 0.9% | 362,796 1,203 26,570 71,239 92.7% 2.7% | 3.8% |"</li>
+          <li>According to AIRTEL disclosures (2026-Q2, p.16) [DOC-8]: "SECTION 4 OPERATING HIGHLIGHTS The financial figures used for computing ARPU, Revenue per Site, Gross revenue per employee per month, Personnel cost per employee per month are based on Ind-AS."</li>
+        </ul>
+      </div>
+
+
+
+      <div class="table-caption">Retrieved Filing & Regulatory Evidence Passages</div>
+<div class="table-sub">Untrusted PDF text sanitized against prompt injection; statements attributed exclusively to issuing filing</div>      <table>
+        <thead>
+          <tr>
+              <th class="">Ref</th>
+              <th class="">Entity</th>
+              <th class="">Quarter</th>
+              <th class="">Source ID</th>
+              <th class="">Pages</th>
+              <th class="">Forward-Looking</th>
+              <th class="">Verified Excerpt</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+              <td class="">DOC-1</td>
+              <td class="">Bharti Airtel</td>
+              <td class="">2026-Q2</td>
+              <td class="">airtel_ir_pack_2026_q2</td>
+              <td class="">p.20</td>
+              <td class="">No</td>
+              <td class="">Airtel brings faster speeds and wider 5G coverage to millions with 2900+ new sites We have successfully deployed over 2,900 new 5G sites across India’s Upper North region over the past 12 months, massively expanding our footprint across Punjab (1,066+ sites), Haryana (954+ sites), Jammu & Kashmir (619+ sites), and Himachal Pradesh (276+ sites) to deliver faster speeds, wider coverage, and a enhanced network experience for our…</td>
+          </tr>
+          <tr>
+              <td class="">DOC-2</td>
+              <td class="">INDUSTRY_REGULATOR</td>
+              <td class="">2026-Q3</td>
+              <td class="">trai_sub_pr_2026_q3</td>
+              <td class="">p.10</td>
+              <td class="">No</td>
+              <td class="">(B) Wireless (FWA) subscriber Base • At present, fixed wireless access (FWA) based services are being provided under two categories viz. a) 5G FWA i.e. FWA using 5G radio access technology; and b) UBR FWA i.e. FWA using Unlicensed Band Radio (UBR) technology. • The number of wireless (5G FWA) subscribers increased from 13.45 million at the end of August 2026 to 13.61 million at the end of September 2026 with subscriptions in urban and…</td>
+          </tr>
+          <tr>
+              <td class="">DOC-3</td>
+              <td class="">INDUSTRY_REGULATOR</td>
+              <td class="">2026-Q3</td>
+              <td class="">trai_sub_pr_2026_q3</td>
+              <td class="">p.25</td>
+              <td class="">No</td>
+              <td class="">Annexure-VI Fixed-Wireless (UBR) Subscribers Base UBR- Fixed Wireless Subscribers TSPs Name → ↓Telecom Service Area August-26 September-26 *Only Reliance Jio Infocomm Limited has reported the information on the number of UBR FWA subscribers.</td>
+          </tr>
+          <tr>
+              <td class="">DOC-4</td>
+              <td class="">INDUSTRY_REGULATOR</td>
+              <td class="">2026-Q2</td>
+              <td class="">trai_qpir_2026_q2</td>
+              <td class="">p.49</td>
+              <td class="">No</td>
+              <td class="">Table 1.25: Rural Wireless (Mobile) Subscriber Base and Market Share (as on 30.06.2026) Service Provider Total number of wireless Rural Rural in total Market Share of Rural Subscribers (ii) Fixed Wireless Access (FWA) Subscribers 1.29 At present, Fixed Wireless Access (FWA) based services are being provided under two categories viz. a) 5G FWA i.e. FWA using 5G Radio Access Technology; and b) UBR FWA i.e FWA using Unlicensed Band Radio…</td>
+          </tr>
+          <tr>
+              <td class="">DOC-5</td>
+              <td class="">INDUSTRY_REGULATOR</td>
+              <td class="">2026-Q1</td>
+              <td class="">trai_qpir_2026_q1</td>
+              <td class="">p.47</td>
+              <td class="">No</td>
+              <td class="">Table 1.25: Rural Wireless (mobile) Subscriber base and Market Share (as on 31.03.2026) Service Provider Total number of wireless Rural Rural in total Market Share of Rural (ii) Fixed Wireless Access (FWA) subscribers 1.29 At present, fixed wireless access (FWA) based services are being provided under two categories viz. a) 5G FWA i.e. FWA using 5G radio access technology; and b) UBR FWA i.e FWA using Unlicensed Band Radio technology…</td>
+          </tr>
+          <tr>
+              <td class="">DOC-6</td>
+              <td class="">Bharti Airtel</td>
+              <td class="">2026-Q3</td>
+              <td class="">airtel_ir_pack_2026_q3</td>
+              <td class="">p.18</td>
+              <td class="">No</td>
+              <td class="">Table: 4.1 Customers - Consolidated Units: Mn | Periods: Sep-26, Jun-26, Sep-25 | Parameters | Unit | Sep-26 | Jun-26 | Q-on-Q Growth | Sep-25 | Y-on-Y Growth | | --- | --- | --- | --- | --- | --- | --- | | Customer Base Net Additions Postpaid Base (reported as part of Mobile Services India segment) Postpaid Base (including IoT / M2M connections reported as part of Airtel Business segment) Pre-Paid (as % of total Customer Base) Monthly…</td>
+          </tr>
+          <tr>
+              <td class="">DOC-7</td>
+              <td class="">Bharti Airtel</td>
+              <td class="">2026-Q2</td>
+              <td class="">airtel_ir_pack_2026_q2</td>
+              <td class="">p.16</td>
+              <td class="">No</td>
+              <td class="">Table: 4.1 Customers - Consolidated Units: Mn | Periods: Jun-26, Mar-26, Jun-25 | Parameters | Unit | Jun-26 | Mar-26 | Q-on-Q Growth | Jun-25 | Y-on-Y Growth | | --- | --- | --- | --- | --- | --- | --- | | Customer Base | 000's | 376,508 | 373,243 4,700 28,958 105,952 92.2% 2.4% | 0.9% | 362,796 1,203 26,570 71,239 92.7% 2.7% | 3.8% | | Net Additions Postpaid Base (reported as part of Mobile Services India segment) Postpaid Base…</td>
+          </tr>
+          <tr>
+              <td class="">DOC-8</td>
+              <td class="">Bharti Airtel</td>
+              <td class="">2026-Q2</td>
+              <td class="">airtel_ir_pack_2026_q2</td>
+              <td class="">p.16</td>
+              <td class="">No</td>
+              <td class="">SECTION 4 OPERATING HIGHLIGHTS The financial figures used for computing ARPU, Revenue per Site, Gross revenue per employee per month, Personnel cost per employee per month are based on Ind-AS. 4.1 Customers - Consolidated Q-on-Q Growth Y-on-Y Growth India 482,421 2.0% 436,096 Africa 183,545 3.0% 169,389 Total 665,966 2.2% 605,485 4.2 Mobile Services India Q-on-Q Growth Y-on-Y Growth 373,243 362,796 3,265 4,700 1,203 Postpaid Base…</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-limitation">
+        <strong>Section Caveats &amp; Limitations:</strong>
+        <ul class="claims" style="margin-top:4px;">
+          <li>Forward-looking management statements reflect company disclosures rather than Quantour forecasts.</li>
+          <li>TRAI 2026-Q3 QPIR remains unpublished (1/28 manifest sources inaccessible).</li>
+        </ul>
+      </div>
+    </section>
+    <section class="report-section" id="sec-risks_limitations">
+      <div class="section-header">
+        <h2>11. Risks, Uncertainties & Analytical Limitations</h2>
+          <span class="badge badge-ok">Verified Coverage</span>
+      </div>
+      <p>Comprehensive inventory of quarantined series, structural breaks, explicit NULL disclosures, and methodological constraints.</p>
+
+
+      <div class="claim-block">
+        <h3>Observed Financial Facts</h3>
+        <ul class="claims">
+          <li>
+            Within the audited history through 2026-Q3, 10 observations are quarantined and 16 cells remain explicit SQL NULLs across 32 validation log entries.
+          </li>
+          <li>
+            Document corpus processed 28 manifest documents; 1 source(s) inaccessible (trai_qpir_2026_q3).
+          </li>
+        </ul>
+      </div>
+
+
+
+
+      <div class="table-caption">Quarantined Observations & Preserved Disclosure Gaps</div>
+<div class="table-sub">Preserved cleanly in audit storage rather than overwritten or interpolated</div>      <table>
+        <thead>
+          <tr>
+              <th class="">Entity</th>
+              <th class="">Quarter</th>
+              <th class="">Metric</th>
+              <th class="">Scope</th>
+              <th class="">Audit Status</th>
+              <th class="">Audit Reason</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">2025-Q4</td>
+              <td class="">market_share</td>
+              <td class="">trai_wireless_total</td>
+              <td class="">quarantined</td>
+              <td class="">Structural break in Dec 2025: TRAI marked *Bharti Airtel (+71.72M) after M2M cellular connections consolidation.</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">2026-Q3</td>
+              <td class="">market_share</td>
+              <td class="">trai_wireless_total</td>
+              <td class="">quarantined</td>
+              <td class="">Calculated market share pending Q2 FY27 QPIR.</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">2025-Q4</td>
+              <td class="">subscribers</td>
+              <td class="">trai_wireless_total</td>
+              <td class="">quarantined</td>
+              <td class="">Structural break in Dec 2025: TRAI marked *Bharti Airtel (+71.72M) after M2M cellular connections consolidation.</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">2026-Q3</td>
+              <td class="">subscribers</td>
+              <td class="">trai_wireless_total</td>
+              <td class="">quarantined</td>
+              <td class="">Annexure totals pending Q2 FY27 QPIR.</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">2026-Q3</td>
+              <td class="">market_share</td>
+              <td class="">trai_wireless_total</td>
+              <td class="">quarantined</td>
+              <td class="">Calculated market share pending Q2 FY27 QPIR.</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">2026-Q3</td>
+              <td class="">subscribers</td>
+              <td class="">trai_wireless_total</td>
+              <td class="">quarantined</td>
+              <td class="">Annexure totals pending Q2 FY27 QPIR.</td>
+          </tr>
+          <tr>
+              <td class="">Vodafone Idea</td>
+              <td class="">2025-Q4</td>
+              <td class="">ebitda</td>
+              <td class="">consolidated_india</td>
+              <td class="">quarantined</td>
+              <td class="">Superseded by authoritative restatement in vi_bse_qr_2026_q3 (4816.0 -> 4818.0)</td>
+          </tr>
+          <tr>
+              <td class="">Vodafone Idea</td>
+              <td class="">2025-Q4</td>
+              <td class="">ebitda_margin</td>
+              <td class="">consolidated_india</td>
+              <td class="">quarantined</td>
+              <td class="">Superseded by authoritative restatement in vi_bse_qr_2026_q3 (42.5 -> 42.6)</td>
+          </tr>
+          <tr>
+              <td class="">Vodafone Idea</td>
+              <td class="">2026-Q3</td>
+              <td class="">market_share</td>
+              <td class="">trai_wireless_total</td>
+              <td class="">quarantined</td>
+              <td class="">Calculated market share pending Q2 FY27 QPIR.</td>
+          </tr>
+          <tr>
+              <td class="">Vodafone Idea</td>
+              <td class="">2026-Q3</td>
+              <td class="">subscribers</td>
+              <td class="">trai_wireless_total</td>
+              <td class="">quarantined</td>
+              <td class="">Annexure totals pending Q2 FY27 QPIR.</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">2025-Q2</td>
+              <td class="">arpu</td>
+              <td class="">consolidated_group</td>
+              <td class="">missing (not_applicable)</td>
+              <td class="">Structurally N/A: Bharti Airtel does not compute a single multi-currency global consolidated ARPU across India + 14 African markets.</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">2025-Q3</td>
+              <td class="">arpu</td>
+              <td class="">consolidated_group</td>
+              <td class="">missing (not_applicable)</td>
+              <td class="">Structurally N/A: Bharti Airtel does not compute a single multi-currency global consolidated ARPU across India + 14 African markets.</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">2025-Q4</td>
+              <td class="">arpu</td>
+              <td class="">consolidated_group</td>
+              <td class="">missing (not_applicable)</td>
+              <td class="">Structurally N/A: Bharti Airtel does not compute a single multi-currency global consolidated ARPU across India + 14 African markets.</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">2026-Q1</td>
+              <td class="">arpu</td>
+              <td class="">consolidated_group</td>
+              <td class="">missing (not_applicable)</td>
+              <td class="">Structurally N/A: Bharti Airtel does not compute a single multi-currency global consolidated ARPU across India + 14 African markets.</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">2026-Q2</td>
+              <td class="">arpu</td>
+              <td class="">consolidated_group</td>
+              <td class="">missing (not_applicable)</td>
+              <td class="">Structurally N/A: Bharti Airtel does not compute a single multi-currency global consolidated ARPU across India + 14 African markets.</td>
+          </tr>
+          <tr>
+              <td class="">Bharti Airtel</td>
+              <td class="">2026-Q3</td>
+              <td class="">arpu</td>
+              <td class="">consolidated_group</td>
+              <td class="">missing (not_applicable)</td>
+              <td class="">Structurally N/A: Bharti Airtel does not compute a single multi-currency global consolidated ARPU across India + 14 African markets.</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">2025-Q2</td>
+              <td class="">capex</td>
+              <td class="">digital_services_jpl</td>
+              <td class="">missing (unknown_not_disclosed)</td>
+              <td class="">Jio Platforms quarterly standalone capex is not broken out in RIL quarterly Media Releases (only RIL Group Capex is reported).</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">2025-Q3</td>
+              <td class="">capex</td>
+              <td class="">digital_services_jpl</td>
+              <td class="">missing (unknown_not_disclosed)</td>
+              <td class="">Jio Platforms quarterly standalone capex is not broken out in RIL quarterly Media Releases (only RIL Group Capex is reported).</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">2025-Q4</td>
+              <td class="">capex</td>
+              <td class="">digital_services_jpl</td>
+              <td class="">missing (unknown_not_disclosed)</td>
+              <td class="">Jio Platforms quarterly standalone capex is not broken out in RIL quarterly Media Releases (only RIL Group Capex is reported).</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">2026-Q1</td>
+              <td class="">capex</td>
+              <td class="">digital_services_jpl</td>
+              <td class="">missing (unknown_not_disclosed)</td>
+              <td class="">Jio Platforms quarterly standalone capex is not broken out in RIL quarterly Media Releases (only RIL Group Capex is reported).</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">2026-Q2</td>
+              <td class="">capex</td>
+              <td class="">digital_services_jpl</td>
+              <td class="">missing (unknown_not_disclosed)</td>
+              <td class="">Jio Platforms quarterly standalone capex is not broken out in RIL quarterly Media Releases (only RIL Group Capex is reported).</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">2026-Q3</td>
+              <td class="">capex</td>
+              <td class="">digital_services_jpl</td>
+              <td class="">missing (unknown_not_disclosed)</td>
+              <td class="">Jio Platforms quarterly standalone capex is not broken out in RIL quarterly Media Releases (only RIL Group Capex is reported).</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">2025-Q4</td>
+              <td class="">ebitda_margin</td>
+              <td class="">rjil_standalone</td>
+              <td class="">missing (unknown_not_disclosed)</td>
+              <td class="">Slide 16 bar chart prints RJIL EBITDA margin percentage only for Sep-25 (56.1%) and Sep-26 (58.1%); Jun-25 (56.0%) comes from Q1 FY26 presentation.</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">2026-Q1</td>
+              <td class="">ebitda_margin</td>
+              <td class="">rjil_standalone</td>
+              <td class="">missing (unknown_not_disclosed)</td>
+              <td class="">Slide 16 bar chart prints RJIL EBITDA margin percentage only for Sep-25 (56.1%) and Sep-26 (58.1%); Jun-25 (56.0%) comes from Q1 FY26 presentation.</td>
+          </tr>
+          <tr>
+              <td class="">Reliance Jio</td>
+              <td class="">2026-Q2</td>
+              <td class="">ebitda_margin</td>
+              <td class="">rjil_standalone</td>
+              <td class="">missing (unknown_not_disclosed)</td>
+              <td class="">Slide 16 bar chart prints RJIL EBITDA margin percentage only for Sep-25 (56.1%) and Sep-26 (58.1%); Jun-25 (56.0%) comes from Q1 FY26 presentation.</td>
+          </tr>
+          <tr>
+              <td class="">Vodafone Idea</td>
+              <td class="">2026-Q2</td>
+              <td class="">capex</td>
+              <td class="">consolidated_india</td>
+              <td class="">missing (unknown_not_disclosed)</td>
+              <td class="">Primary BSE Reg 33 filing omits Capex; Q1 FY27 standalone Quarterly Report PDF is not statically exposed on portal.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-limitation">
+        <strong>Section Caveats &amp; Limitations:</strong>
+        <ul class="claims" style="margin-top:4px;">
+          <li>Short historical window (n=6 quarters): default CAGR requires 8 quarters and 2.0 years; no statistical significance testing is claimed.</li>
+          <li>TRAI Dec-2025 (2025-Q4) Airtel +71.72M M2M wireless shift is quarantined; post-break TRAI shares carry structural break warnings.</li>
+          <li>TRAI 2026-Q3 Press Release 140 provisional shares remain quarantined pending official Q2 FY27 QPIR publication.</li>
+          <li>Jio does not report standalone quarterly CAPEX, and Jio ARPU/subscribers belong strictly to consolidated jpl_digital_consolidated.</li>
+          <li>Vodafone Idea Post-Ind AS 116 vs. Pre-Ind AS 116 Cash EBITDA (~20.9-22.0 pp wedge) must never be conflated.</li>
+          <li>Document corpus processed 28 manifest documents; 1 source(s) inaccessible (trai_qpir_2026_q3).</li>
+        </ul>
+      </div>
+    </section>
+    <section class="report-section" id="sec-calculation_methodology">
+      <div class="section-header">
+        <h2>12. Calculation Methodology</h2>
+          <span class="badge badge-ok">Verified Coverage</span>
+      </div>
+      <p>Exact financial formulas, additivity guards, scope isolation boundaries, and configured materiality thresholds used in company_intelligence_briefing.</p>
+
+
+      <div class="claim-block">
+        <h3>Observed Financial Facts</h3>
+        <ul class="claims">
+          <li>
+            Applied 16 documented business materiality rules across financial, operational, ranking, and data-integrity dimensions.
+          </li>
+        </ul>
+      </div>
+
+
+
+
+      <div class="table-caption">Configured Materiality Thresholds</div>
+<div class="table-sub">Operational prioritization via configured business materiality thresholds, not a statistical hypothesis test (short horizon n<=6 quarters); co-movement does not imply causation.</div>      <table>
+        <thead>
+          <tr>
+              <th class="">Dimension</th>
+              <th class="">Basis</th>
+              <th class="num">Medium Trigger</th>
+              <th class="num">High Trigger</th>
+              <th class="">Analytical Rationale</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+              <td class="">Operating Revenue</td>
+              <td class="">qoq_pct</td>
+              <td class="num">2.0 %</td>
+              <td class="num">5.0 %</td>
+              <td class="">Sequential quarterly revenue swing >=2.0% (5.0% high) highlights topline acceleration or contraction.</td>
+          </tr>
+          <tr>
+              <td class="">Operating Revenue</td>
+              <td class="">yoy_pct</td>
+              <td class="num">5.0 %</td>
+              <td class="num">10.0 %</td>
+              <td class="">Year-over-year revenue shift >=5.0% (10.0% high) captures structural scale expansion above tariff inflation.</td>
+          </tr>
+          <tr>
+              <td class="">EBITDA</td>
+              <td class="">qoq_pct</td>
+              <td class="num">3.0 %</td>
+              <td class="num">6.0 %</td>
+              <td class="">Sequential EBITDA change >=3.0% (6.0% high) flags operating leverage or cost-base inflection.</td>
+          </tr>
+          <tr>
+              <td class="">EBITDA</td>
+              <td class="">yoy_pct</td>
+              <td class="num">6.0 %</td>
+              <td class="num">12.0 %</td>
+              <td class="">Annual EBITDA growth >=6.0% (12.0% high) captures sustained cash-earnings momentum.</td>
+          </tr>
+          <tr>
+              <td class="">EBITDA Margin</td>
+              <td class="">qoq_pp</td>
+              <td class="num">0.5 pp</td>
+              <td class="num">1.5 pp</td>
+              <td class="">Sequential margin move >=0.50 pp (50 bps; 150 bps high) reflects meaningful profitability shift.</td>
+          </tr>
+          <tr>
+              <td class="">EBITDA Margin</td>
+              <td class="">yoy_pp</td>
+              <td class="num">1.0 pp</td>
+              <td class="num">2.5 pp</td>
+              <td class="">Annual margin expansion/compression >=1.00 pp (250 bps high) tracks multi-quarter operating efficiency.</td>
+          </tr>
+          <tr>
+              <td class="">CAPEX Intensity</td>
+              <td class="">qoq_pp</td>
+              <td class="num">2.0 pp</td>
+              <td class="num">5.0 pp</td>
+              <td class="">Quarterly capex-to-revenue swing >=2.00 pp (5.00 pp high) tracks 5G deployment phasing.</td>
+          </tr>
+          <tr>
+              <td class="">CAPEX Intensity</td>
+              <td class="">yoy_pp</td>
+              <td class="num">3.0 pp</td>
+              <td class="num">6.0 pp</td>
+              <td class="">Year-over-year capex intensity move >=3.00 pp (6.00 pp high) signals investment cycle step-ups or moderation.</td>
+          </tr>
+          <tr>
+              <td class="">Monthly ARPU</td>
+              <td class="">qoq_pct</td>
+              <td class="num">1.5 %</td>
+              <td class="num">4.0 %</td>
+              <td class="">Sequential ARPU move >=1.5% (4.0% high) isolates tariff pass-through and subscriber mix upgrades.</td>
+          </tr>
+          <tr>
+              <td class="">Monthly ARPU</td>
+              <td class="">yoy_pct</td>
+              <td class="num">4.0 %</td>
+              <td class="num">8.0 %</td>
+              <td class="">Annual ARPU shift >=4.0% (8.0% high) measures monetization durability.</td>
+          </tr>
+          <tr>
+              <td class="">Total Subscribers</td>
+              <td class="">qoq_pct</td>
+              <td class="num">1.0 %</td>
+              <td class="num">2.5 %</td>
+              <td class="">Sequential customer base change >=1.0% (2.5% high) highlights churn/acquisition shifts.</td>
+          </tr>
+          <tr>
+              <td class="">Total Subscribers</td>
+              <td class="">yoy_pct</td>
+              <td class="num">2.5 %</td>
+              <td class="num">5.0 %</td>
+              <td class="">Annual subscriber swing >=2.5% (5.0% high) identifies persistent net additions or losses.</td>
+          </tr>
+          <tr>
+              <td class="">TRAI Wireless Share</td>
+              <td class="">qoq_pp</td>
+              <td class="num">0.25 pp</td>
+              <td class="num">0.75 pp</td>
+              <td class="">Quarterly regulatory share shift >=0.25 pp (0.75 pp high) reflects meaningful subscriber reallocation.</td>
+          </tr>
+          <tr>
+              <td class="">TRAI Wireless Share</td>
+              <td class="">yoy_pp</td>
+              <td class="num">0.5 pp</td>
+              <td class="num">1.5 pp</td>
+              <td class="">Annual regulatory share move >=0.50 pp (1.50 pp high) captures competitive share drift.</td>
+          </tr>
+          <tr>
+              <td class="">Peer Rank Shift</td>
+              <td class="">rank_shift</td>
+              <td class="num">1.0 rank</td>
+              <td class="num">2.0 rank</td>
+              <td class="">Any change in ordinal competition rank within an identical scope_group.</td>
+          </tr>
+          <tr>
+              <td class="">Data Integrity & Quarantine</td>
+              <td class="">data_quality</td>
+              <td class="num">1.0 event</td>
+              <td class="num">1.0 event</td>
+              <td class="">Quarantined observations, structural breaks, or newly unreported required disclosures in target period.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout callout-limitation">
+        <strong>Section Caveats &amp; Limitations:</strong>
+        <ul class="claims" style="margin-top:4px;">
+          <li>Operational prioritization via configured business materiality thresholds, not a statistical hypothesis test (short horizon n<=6 quarters); co-movement does not imply causation.</li>
+        </ul>
+      </div>
+    </section>
+    <section class="report-section" id="sec-source_references">
+      <div class="section-header">
+        <h2>13. Source References</h2>
+          <span class="badge badge-ok">Verified Coverage</span>
+      </div>
+      <p>Registry of 13 primary investor filings, BSE disclosures, and TRAI regulatory documents cited across report claims.</p>
+
+
+      <div class="claim-block">
+        <h3>Observed Financial Facts</h3>
+        <ul class="claims">
+          <li>
+            All quantitative values and filing quotes trace directly to 13 verified official sources.
+              <span class="mono" style="font-size:10.5px; color:#475569;">[airtel_ir_pack_2025_q2, airtel_ir_pack_2025_q3, airtel_ir_pack_2025_q4, airtel_ir_pack_2026_q1, airtel_ir_pack_2026_q2]</span>
+          </li>
+        </ul>
+      </div>
+
+
+
+
+      <div class="table-caption">Primary Source & Verification Registry</div>
+<div class="table-sub">Official PDF checksums and URLs preserved verbatim from ingestion manifest</div>      <table>
+        <thead>
+          <tr>
+              <th class="">Source ID</th>
+              <th class="">Publisher</th>
+              <th class="">Document Title</th>
+              <th class="">Published</th>
+              <th class="">Pages</th>
+              <th class="">Status</th>
+              <th class="">SHA-256</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+              <td class="">airtel_ir_pack_2025_q2</td>
+              <td class="">Bharti Airtel Limited</td>
+              <td class="">Quarterly IR Pack - Bharti Airtel Consolidated (Q1 FY26, Ended Jun 30, 2025)</td>
+              <td class="">2025-08-05</td>
+              <td class="">4, 44, 46</td>
+              <td class="">cached</td>
+              <td class="">dc2795230deb</td>
+          </tr>
+          <tr>
+              <td class="">airtel_ir_pack_2025_q3</td>
+              <td class="">Bharti Airtel Limited</td>
+              <td class="">Quarterly IR Pack - Bharti Airtel Consolidated (Q2 FY26, Ended Sep 30, 2025)</td>
+              <td class="">2025-11-03</td>
+              <td class="">4, 44, 46</td>
+              <td class="">cached</td>
+              <td class="">de8fca5264f5</td>
+          </tr>
+          <tr>
+              <td class="">airtel_ir_pack_2025_q4</td>
+              <td class="">Bharti Airtel Limited</td>
+              <td class="">Quarterly IR Pack - Bharti Airtel Consolidated (Q3 FY26, Ended Dec 31, 2025)</td>
+              <td class="">2026-02-05</td>
+              <td class="">4</td>
+              <td class="">cached</td>
+              <td class="">19d7f12e22d6</td>
+          </tr>
+          <tr>
+              <td class="">airtel_ir_pack_2026_q1</td>
+              <td class="">Bharti Airtel Limited</td>
+              <td class="">Quarterly IR Pack - Bharti Airtel Consolidated (Q4 FY26, Ended Mar 31, 2026)</td>
+              <td class="">2026-05-13</td>
+              <td class="">4, 46, 48</td>
+              <td class="">cached</td>
+              <td class="">2fd7deb77b26</td>
+          </tr>
+          <tr>
+              <td class="">airtel_ir_pack_2026_q2</td>
+              <td class="">Bharti Airtel Limited</td>
+              <td class="">Quarterly IR Pack - Bharti Airtel Consolidated (Q1 FY27, Ended Jun 30, 2026)</td>
+              <td class="">2026-07-31</td>
+              <td class="">4, 16, 20, 42, 44</td>
+              <td class="">cached</td>
+              <td class="">e7617c54d7c0</td>
+          </tr>
+          <tr>
+              <td class="">airtel_ir_pack_2026_q3</td>
+              <td class="">Bharti Airtel Limited</td>
+              <td class="">Quarterly IR Pack - Bharti Airtel Consolidated (Q2 FY27, Ended Sep 30, 2026)</td>
+              <td class="">2026-10-28</td>
+              <td class="">4, 18, 44, 46</td>
+              <td class="">cached</td>
+              <td class="">1ed5b8c548c8</td>
+          </tr>
+          <tr>
+              <td class="">trai_qpir_2025_q2</td>
+              <td class="">Telecom Regulatory Authority of India (TRAI)</td>
+              <td class="">Indian Telecom Services Performance Indicators: April - June 2025</td>
+              <td class="">2025-09-03</td>
+              <td class="">31</td>
+              <td class="">cached</td>
+              <td class="">90555a3891bd</td>
+          </tr>
+          <tr>
+              <td class="">trai_qpir_2025_q3</td>
+              <td class="">Telecom Regulatory Authority of India (TRAI)</td>
+              <td class="">Indian Telecom Services Performance Indicators: July - September 2025</td>
+              <td class="">2025-12-03</td>
+              <td class="">33</td>
+              <td class="">cached</td>
+              <td class="">1213bf904b7b</td>
+          </tr>
+          <tr>
+              <td class="">trai_qpir_2025_q4</td>
+              <td class="">Telecom Regulatory Authority of India (TRAI)</td>
+              <td class="">Indian Telecom Services Performance Indicators: October - December 2025</td>
+              <td class="">2026-03-03</td>
+              <td class="">33</td>
+              <td class="">cached</td>
+              <td class="">d1bb92546460</td>
+          </tr>
+          <tr>
+              <td class="">trai_qpir_2026_q1</td>
+              <td class="">Telecom Regulatory Authority of India (TRAI)</td>
+              <td class="">Indian Telecom Services Performance Indicators: January - March 2026</td>
+              <td class="">2026-06-22</td>
+              <td class="">33, 47</td>
+              <td class="">cached</td>
+              <td class="">1d826e7397a3</td>
+          </tr>
+          <tr>
+              <td class="">trai_qpir_2026_q2</td>
+              <td class="">Telecom Regulatory Authority of India (TRAI)</td>
+              <td class="">Indian Telecom Services Performance Indicators: April - June 2026</td>
+              <td class="">2026-10-12</td>
+              <td class="">35, 49</td>
+              <td class="">cached</td>
+              <td class="">fefa37efa156</td>
+          </tr>
+          <tr>
+              <td class="">trai_sub_pr_2026_q3</td>
+              <td class="">Telecom Regulatory Authority of India (TRAI)</td>
+              <td class="">TRAI Press Release No. 140/2026: Telecom Subscription Data as on September 30, 2026</td>
+              <td class="">2026-10-29</td>
+              <td class="">6, 10, 20, 25</td>
+              <td class="">cached</td>
+              <td class="">c93754524a1f</td>
+          </tr>
+          <tr>
+              <td class="">vi_qr_2025_q4</td>
+              <td class="">Vodafone Idea Limited</td>
+              <td class="">Vodafone Idea Quarterly Report - Q3 FY26 (Ended Dec 31, 2025)</td>
+              <td class="">2026-01-27</td>
+              <td class="">10</td>
+              <td class="">cached</td>
+              <td class="">6ddb1df1e665</td>
+          </tr>
+        </tbody>
+      </table>
+
+    </section>
+
+
+    <section class="report-section">
+      <div class="section-header">
+        <h2>Validation &amp; Grounding Audit Summary</h2>
+        <span class="badge badge-info">
+Checks Passed (38/38 claims)        </span>
+      </div>
+      <p style="font-size:12px; color:#475569;">
+        Automated numeric checks passed: <strong class="mono">123/123</strong> |
+        Citations valid: <strong class="mono">85/85</strong> |
+        Unsupported claims: <strong class="mono">0</strong> |
+        Causal violations: <strong class="mono">0</strong> |
+        Automated validation does not substitute for human analyst sign-off.
+      </p>
+    </section>
+
+    <footer class="doc-footer">
+      <div><strong>Quantour Research Artifact Integrity Hash (SHA-256):</strong> <span class="mono">2846c71c7154514519949179c81bc8391ebb49e04a78bc51e3dc3ca308d99e2c</span></div>
+      <div style="margin-top:4px;">Read-only analytical warehouse &middot; Zero fabricated values or synthetic interpolations &middot; Primary official filings cited per section.</div>
+    </footer>
+  </div>
+</body>
+</html>

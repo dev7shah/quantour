@@ -217,6 +217,34 @@ class ApiSettings(BaseSettings):
         description="Persisted read-only Phase 7 evaluation artifact served to the Evaluation Lab UI.",
     )
 
+    # Phase 8: Automated Research Briefings & Report Studio
+    reports_dir: Path = Field(
+        default=Path("data/reports"),
+        description="Directory containing bundled/pre-generated Phase 8 JSON report artifacts.",
+    )
+    reports_rate_limit_rpm: int = Field(
+        default=12,
+        ge=1,
+        le=120,
+        description="Requests-per-minute limit for report generation jobs.",
+    )
+    reports_max_sections: int = Field(
+        default=13,
+        ge=1,
+        le=13,
+        description="Maximum sections permitted per API report generation request.",
+    )
+    reports_generation_timeout_seconds: float = Field(
+        default=30.0,
+        ge=2.0,
+        le=120.0,
+        description="Configured soft timeout budget for API report orchestration.",
+    )
+    reports_allow_disk_save: bool = Field(
+        default=False,
+        description="Enable optional writing of generated report JSONs into reports_dir (disabled by default for free read-only hosts).",
+    )
+
     @field_validator("llm_provider", mode="before")
     @classmethod
     def _normalize_llm_provider(cls, value: Any) -> str:
@@ -242,6 +270,7 @@ class ApiSettings(BaseSettings):
         "rag_cache_dir",
         "evaluation_benchmark_path",
         "evaluation_results_path",
+        "reports_dir",
         mode="before",
     )
     @classmethod
@@ -253,6 +282,7 @@ class ApiSettings(BaseSettings):
             "rag_cache_dir": Path("data/rag/cache"),
             "evaluation_benchmark_path": Path("tests/data/golden_benchmark_v1.json"),
             "evaluation_results_path": Path("data/evaluation/phase7_benchmark_results.json"),
+            "reports_dir": Path("data/reports"),
         }
         if value is None or (isinstance(value, str) and not value.strip()):
             return _resolve_repo_relative_path(defaults[info.field_name])

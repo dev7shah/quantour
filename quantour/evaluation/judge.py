@@ -61,7 +61,11 @@ def run_supplementary_judge(
             gemini_api_key=cfg.gemini_api_key,
             groq_api_key=cfg.groq_api_key,
         )
-        if cand.is_available():
+        if (
+            cand.is_available()
+            and getattr(cand, "is_external", False)
+            and str(getattr(cand, "provider_name", "")).strip().lower() != "mock"
+        ):
             live_provider = cand
 
     records: list[JudgeEvaluationRecord] = []
@@ -88,7 +92,14 @@ def run_supplementary_judge(
 
         if live_provider is not None:
             provider: LLMProvider = live_provider
-            kind: ProviderKind = "live_llm"
+            kind: ProviderKind = (
+                "live_llm"
+                if (
+                    getattr(provider, "is_external", False)
+                    and str(getattr(provider, "provider_name", "")).strip().lower() != "mock"
+                )
+                else "mock_llm_simulation"
+            )
         else:
             # Explicit mock-rubric simulation grounded strictly in observed deterministic subchecks
             verdict: Literal["pass", "partial", "fail"] = (

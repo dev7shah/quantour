@@ -378,3 +378,42 @@ export interface EvaluationCaseOutcome {
   supporting_sources: string[];
   diagnostic_codes: string[];
 }
+
+// ---------------------------------------------------------------------------
+// Phase 8: Research Studio & Report Generation Schemas
+// ---------------------------------------------------------------------------
+
+export type ReportTypeLiteral = Schemas["ReportConfig"]["report_type"];
+export type ReportSectionKeyLiteral = NonNullable<
+  Schemas["ReportConfig"]["selected_sections"]
+>[number];
+export type ResearchDepthLiteral = NonNullable<Schemas["ReportConfig"]["research_depth"]>;
+export type SynthesisModeLiteral = NonNullable<Schemas["ReportConfig"]["synthesis_mode"]>;
+export type ReportReviewStateLiteral = Schemas["ReportValidationSummary"]["review_state"];
+export type ReportExportFormatLiteral = Schemas["ReportExportRequest"]["format"];
+
+export type ReportConfigModel = Schemas["ReportConfig"];
+export type ReportTemplateMetadataModel = Schemas["ReportTemplateMetadata"];
+export type ReportConfigOptionsResponse = Schemas["ReportConfigOptionsResponse"];
+export type ReportTemplatesResponse = Schemas["ReportTemplatesResponse"];
+export type ReportArtifactSummaryModel = Schemas["ReportArtifactSummary"];
+export type ReportArtifactListResponse = Schemas["ReportArtifactListResponse"];
+export type ReportArtifactModel = Schemas["ReportArtifact"];
+export type ReportSectionArtifactModel = Schemas["ReportSectionArtifact"];
+export type ReportTableSpecModel = Schemas["ReportTableSpec"];
+export type ReportTableColumnModel = Schemas["ReportTableColumn"];
+export type ReportChartSpecModel = Schemas["ReportChartSpec"];
+export type ReportChartSeriesModel = Schemas["ReportChartSeries"];
+export type ReportClaimRecordModel = Schemas["ReportClaimRecord"];
+export type ReportValidationSummaryModel = Schemas["ReportValidationSummary"];
+export type ReportValidationFindingModel = Schemas["ReportValidationFinding"];
+export type MaterialChangeItemModel = Schemas["MaterialChangeItem"];
+export type MaterialityThresholdRuleModel = Schemas["MaterialityThresholdRule"];
+export type ReportObservationRecordModel = Schemas["ReportObservationRecord"];
+export type ReportSourceReferenceModel = Schemas["ReportSourceReference"];
+export type ReportGenerateRequest = Schemas["ReportGenerateRequest"];
+export type ReportValidateRequest = Schemas["ReportValidateRequest"];
+export type ReportReviewRequest = Schemas["ReportReviewRequest"];
+export type ReportExportRequest = Schemas["ReportExportRequest"];
+export type ReportClaimCitationModel = Schemas["ClaimCitation"];
+

@@ -29,12 +29,18 @@ import {
   fetchQualityOverview,
   fetchRagCoverage,
   fetchRagStatus,
+  fetchReportArtifact,
+  fetchReportArtifacts,
+  fetchReportConfig,
   fetchScopes,
   fetchSourceDetail,
   fetchSources,
   fetchTimeseries,
   postAnalystAsk,
   postRagSearch,
+  postGenerateReport,
+  postReviewReport,
+  postValidateReport,
   QuantourApiError,
 } from "./client";
 import type {
@@ -83,6 +89,12 @@ import type {
   RagSearchRequest,
   RagSearchResponse,
   RagStatusResponse,
+  ReportArtifactListResponse,
+  ReportArtifactModel,
+  ReportConfigOptionsResponse,
+  ReportGenerateRequest,
+  ReportReviewRequest,
+  ReportValidateRequest,
   ScopeCatalogResponse,
   SourceDetailResponse,
   SourceProvenanceListResponse,
@@ -175,6 +187,11 @@ export const quantourQueryKeys = {
     ["quantour", "/api/v1/evaluation/cases", params ?? {}] as const,
   evaluationBenchmarkMeta: () =>
     ["quantour", "/api/v1/evaluation/benchmark-meta", {}] as const,
+  reportConfig: (industryId = "telecom") =>
+    ["quantour", "/api/v1/reports/config", { industryId }] as const,
+  reportArtifacts: () => ["quantour", "/api/v1/reports/artifacts", {}] as const,
+  reportArtifact: (reportId: string) =>
+    ["quantour", "/api/v1/reports/artifacts/{report_id}", { reportId }] as const,
 };
 
 // ---------------------------------------------------------------------------
@@ -635,6 +652,85 @@ export function useEvaluationBenchmarkMeta(
     queryFn: ({ signal }) => fetchEvaluationBenchmarkMeta(signal),
     staleTime: STALE_CATALOG_MS,
     retry: shouldRetryQuantourQuery,
+    ...options,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Phase 8: Research Studio Hooks
+// ---------------------------------------------------------------------------
+
+export function useReportConfig(
+  industryId = "telecom",
+  options?: QuantourQueryOptions<ReportConfigOptionsResponse>,
+) {
+  return useQuery({
+    queryKey: quantourQueryKeys.reportConfig(industryId),
+    queryFn: ({ signal }) => fetchReportConfig(industryId, signal),
+    staleTime: STALE_CATALOG_MS,
+    retry: shouldRetryQuantourQuery,
+    ...options,
+  });
+}
+
+export function useReportArtifacts(
+  options?: QuantourQueryOptions<ReportArtifactListResponse>,
+) {
+  return useQuery({
+    queryKey: quantourQueryKeys.reportArtifacts(),
+    queryFn: ({ signal }) => fetchReportArtifacts(signal),
+    staleTime: STALE_ANALYTICS_MS,
+    retry: shouldRetryQuantourQuery,
+    ...options,
+  });
+}
+
+export function useReportArtifact(
+  reportId: string | null,
+  options?: QuantourQueryOptions<ReportArtifactModel>,
+) {
+  return useQuery({
+    queryKey: quantourQueryKeys.reportArtifact(reportId ?? ""),
+    queryFn: ({ signal }) => fetchReportArtifact(reportId!, signal),
+    staleTime: STALE_CATALOG_MS,
+    retry: shouldRetryQuantourQuery,
+    ...options,
+    enabled: Boolean(reportId) && (options?.enabled ?? true),
+  });
+}
+
+export function useGenerateReport(
+  options?: Omit<
+    UseMutationOptions<ReportArtifactModel, QuantourApiError, ReportGenerateRequest>,
+    "mutationFn"
+  >,
+) {
+  return useMutation<ReportArtifactModel, QuantourApiError, ReportGenerateRequest>({
+    mutationFn: (payload) => postGenerateReport(payload),
+    ...options,
+  });
+}
+
+export function useValidateReport(
+  options?: Omit<
+    UseMutationOptions<ReportArtifactModel, QuantourApiError, ReportValidateRequest>,
+    "mutationFn"
+  >,
+) {
+  return useMutation<ReportArtifactModel, QuantourApiError, ReportValidateRequest>({
+    mutationFn: (payload) => postValidateReport(payload),
+    ...options,
+  });
+}
+
+export function useReviewReport(
+  options?: Omit<
+    UseMutationOptions<ReportArtifactModel, QuantourApiError, ReportReviewRequest>,
+    "mutationFn"
+  >,
+) {
+  return useMutation<ReportArtifactModel, QuantourApiError, ReportReviewRequest>({
+    mutationFn: (payload) => postReviewReport(payload),
     ...options,
   });
 }

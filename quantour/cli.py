@@ -245,6 +245,46 @@ def main(argv: list[str] | None = None) -> int:
     eval_cmd.add_argument("--include-live-llm", action="store_true", help="Allow live external Gemini/Groq calls when credentials are set")
     eval_cmd.add_argument("--format", choices=["table", "json"], default="table", help="Output format")
 
+    gen_rep = subparsers.add_parser("generate-report", help="Generate and verify a Phase 8 automated research briefing")
+    gen_rep.add_argument("--industry", default="telecom", help="Industry adapter ID")
+    gen_rep.add_argument(
+        "--type",
+        dest="report_type",
+        default="quarterly_industry_benchmark",
+        choices=[
+            "quarterly_industry_benchmark",
+            "company_intelligence_briefing",
+            "competitive_benchmarking_report",
+            "data_integrity_coverage_report",
+        ],
+        help="Report template type",
+    )
+    gen_rep.add_argument("--companies", nargs="*", default=None, help="Target company IDs (default per template)")
+    gen_rep.add_argument("--period", default="2026-Q3", help="Target reporting period ID")
+    gen_rep.add_argument("--comparison-period", default="2026-Q2", help="Baseline comparison period ID")
+    gen_rep.add_argument("--scope-group", default="india_operator_reported", help="Primary reporting scope_group")
+    gen_rep.add_argument("--depth", choices=["executive", "standard", "deep_dive"], default="standard", help="Research depth")
+    gen_rep.add_argument("--synthesis-mode", choices=["deterministic", "ai_assisted"], default="deterministic", help="Synthesis mode")
+    gen_rep.add_argument("--no-rag", action="store_true", help="Skip RAG qualitative evidence retrieval")
+    gen_rep.add_argument(
+        "--retrieval-mode",
+        choices=["auto", "hybrid", "bm25_only"],
+        default="auto",
+        help="RAG retrieval backend mode",
+    )
+    gen_rep.add_argument("--device", default="cpu", choices=["auto", "cpu", "cuda"], help="Embedding device for RAG")
+    gen_rep.add_argument("--db-path", default=str(DEFAULT_DB_PATH), help="Path to read-only DuckDB database")
+    gen_rep.add_argument("--data-dir", default="data", help="Root data directory")
+    gen_rep.add_argument("--json-out", default=None, help="Output JSON artifact path")
+    gen_rep.add_argument("--markdown-out", default=None, help="Output Markdown export path")
+    gen_rep.add_argument("--html-out", default=None, help="Output standalone HTML export path")
+    gen_rep.add_argument("--csv-dir", default=None, help="Output directory for supporting table CSV files")
+    gen_rep.add_argument("--format", choices=["summary", "json"], default="summary", help="Stdout format")
+
+    val_rep = subparsers.add_parser("validate-report", help="Run independent claim, unit, scope, and citation audit on a saved report JSON")
+    val_rep.add_argument("artifact_json", help="Path to saved ReportArtifact JSON file")
+    val_rep.add_argument("--format", choices=["summary", "json"], default="summary", help="Stdout format")
+
     args = parser.parse_args(argv)
     logging.basicConfig(
         level=logging.INFO if getattr(args, "verbose", False) else logging.WARNING,
@@ -481,6 +521,76 @@ def main(argv: list[str] | None = None) -> int:
                 )
             print(f"Failure records: {len(bundle.failures)} | Judge sample: {len(bundle.judge_sample)} | Written: {args.output}")
         return 0
+    if args.command == "generate-report":
+        from quantour.reports import (
+            ReportConfig,
+            generate_research_report,
+            get_report_template,
+            write_report_exports,
+        )
+
+        tmpl = get_report_template(args.report_type)
+        root = Path(args.data_dir)
+        cfg = ReportConfig(
+            industry_id=args.industry,
+            report_type=args.report_type,
+            company_ids=args.companies if args.companies else list(tmpl.default_companies),
+            reporting_period=args.period,
+            comparison_period=args.comparison_period,
+            reporting_scope=args.scope_group,
+            research_depth=args.depth,
+            synthesis_mode=args.synthesis_mode,
+            include_rag_evidence=not args.no_rag,
+        )
+        artifact = generate_research_report(
+            cfg,
+            db_path=Path(args.db_path),
+            rag_index_dir=root / "rag" / "index",
+            rag_processed_dir=root / "rag" / "processed",
+            rag_retrieval_mode=args.retrieval_mode,
+            rag_embedding_device=args.device,
+        )
+        written = write_report_exports(
+            artifact,
+            json_path=args.json_out,
+            markdown_path=args.markdown_out,
+            html_path=args.html_out,
+            csv_dir=args.csv_dir,
+        )
+        if args.format == "json":
+            print(artifact.model_dump_json(indent=2))
+        else:
+            val = artifact.validation
+            print(
+                f"Quantour Phase 8 Report {artifact.report_id} ({artifact.report_type}, {artifact.config.reporting_period})\n"
+                f"  Title: {artifact.report_title}\n"
+                f"  Validation: passed={val.validation_passed} state={val.review_state} "
+                f"claims={val.verified_claims_count}/{val.total_claims_checked} "
+                f"numeric={val.numeric_checks_passed}/{val.numeric_checks_total} "
+                f"citations={val.citation_checks_valid}/{val.citation_checks_total}\n"
+                f"  Material Changes: {len(artifact.material_changes)} | Sections: {len(artifact.sections)} | "
+                f"Sources: {len(artifact.source_references)} | Hash: {artifact.content_sha256[:16]}"
+            )
+            if written:
+                print(f"  Written: {written}")
+        return 0 if artifact.validation.validation_passed else 1
+    if args.command == "validate-report":
+        from quantour.reports import ReportArtifact, verify_report_artifact
+
+        raw_path = Path(args.artifact_json)
+        art = ReportArtifact.model_validate_json(raw_path.read_text(encoding="utf-8"))
+        audited = verify_report_artifact(art)
+        if args.format == "json":
+            print(audited.validation.model_dump_json(indent=2))
+        else:
+            v = audited.validation
+            print(
+                f"Validation for {audited.report_id}: passed={v.validation_passed} state={v.review_state} "
+                f"claims={v.verified_claims_count}/{v.total_claims_checked} findings={len(v.findings)}"
+            )
+            for f in v.findings:
+                print(f"  - [{f.severity}] {f.code} ({f.section_key}): {f.message}")
+        return 0 if audited.validation.validation_passed else 1
     return 0
 
 

@@ -92,3 +92,42 @@
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
+
+.font-editorial {
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+@page {
+  size: A4;
+  margin: 14mm 14mm 16mm 14mm;
+}
+
+@media print {
+  aside,
+  header[data-slot="topbar"],
+  .no-print {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+  }
+
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .print-report {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+  }
+}

@@ -104,7 +104,10 @@ export function TopBar({ onOpenMobileNav }: TopBarProps) {
   const apiHealthy = Boolean(health?.status === "ok" && health.database_ready);
 
   return (
-    <header className="sticky top-0 z-30 flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white px-4 py-1.5">
+    <header
+      data-slot="topbar"
+      className="no-print sticky top-0 z-30 flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white px-4 py-1.5"
+    >
       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
         {/* Mobile navigation drawer trigger */}
         <Button

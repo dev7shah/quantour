@@ -2,7 +2,7 @@
 
 **Quantour** is an open-source, extensible industry intelligence platform designed for competitive benchmarking, auditable data analytics, and evidence-backed research.
 
-Currently implemented: **Phase 1 (Project foundation & data ingestion)**, **Phase 2 (Data profiling, cleaning, validation & exploratory data analysis)**, **Phase 3 (SQL analytics and deterministic insights)**, **Phase 4 (interactive research terminal and read-only API)**, **Phase 5 (Hybrid Text-to-SQL and Verified AI Research Analyst)**, **Phase 6 (Retrieval-Augmented Generation & Financial Document Intelligence)**, and **Phase 7 (AI Evaluation, Benchmarking & Reliability Engineering)** for Indian Telecommunications (**Reliance Jio**, **Bharti Airtel**, **Vodafone Idea**, and **TRAI**, across `2025-Q2` / `Q1_FY26` through `2026-Q3` / `Q2_FY27`).
+Currently implemented: **Phase 1 (Project foundation & data ingestion)**, **Phase 2 (Data profiling, cleaning, validation & exploratory data analysis)**, **Phase 3 (SQL analytics and deterministic insights)**, **Phase 4 (interactive research terminal and read-only API)**, **Phase 5 (Hybrid Text-to-SQL and Verified AI Research Analyst)**, **Phase 6 (Retrieval-Augmented Generation & Financial Document Intelligence)**, **Phase 7 (AI Evaluation, Benchmarking & Reliability Engineering)**, and **Phase 8 (Automated Research Briefings & Verified Report Generation)** for Indian Telecommunications (**Reliance Jio**, **Bharti Airtel**, **Vodafone Idea**, and **TRAI**, across `2025-Q2` / `Q1_FY26` through `2026-Q3` / `Q2_FY27`).
 
 ---
 
@@ -15,7 +15,8 @@ Quantour uses a **simple modular monolith** separating an industry-agnostic core
 - **Industry Adapters (`quantour/industries/`)**: Declarative configuration, aliases, metric contracts, official source manifests, PDF parsers (`telecom/`), and telecom-specific financial models (`telecom/analytics.py`: ARPU, EBITDA/Ind AS 116 wedge, CAPEX intensity, gated HHI, revenue growth decomposition).
 - **Intelligence & AI Analyst (`quantour/intelligence/`)**: Deterministic rule-based insights (`insights.py`), provider-independent LLM client (`llm.py`: Gemini, Groq, Mock, Disabled), versioned schema-grounding catalog (`semantic_catalog.py`), SQLGlot AST validator (`sql_validator.py`), isolated read-only DuckDB Text-to-SQL runner (`text_to_sql.py`), typed Phase 3 analytical tools (`tools.py`), anti-hallucination numeric verifier (`verifier.py`), document injection shield (`rag_grounding.py`), orchestrator (`analyst.py`), and preliminary 28-question benchmark (`benchmark.py`).
 - **Evaluation & Reliability Engineering (`quantour/evaluation/`)**: Reproducible Phase 7 golden benchmark builder (`68` verified cases across `14` categories with disjoint `dev` / `heldout` `leakage_group` splits), retrieval/numerical/SQL/citation/security/confusion-matrix metrics (`metrics.py`), 6-system ablation adapters (`adapters.py`), failure taxonomy (`failure_analysis.py`), optional supplementary LLM-as-a-Judge (`judge.py`), and CLI runner (`runner.py`).
-- **Research terminal**. Eight Next.js pages in `web/` (Market Overview, Benchmarking, Company Deep-Dive, Intelligence Feed, Evidence Explorer, Data Integrity, AI Analyst, and Evaluation Lab) consume the FastAPI endpoints in `quantour/api/`. The API opens the analytical warehouse read-only.
+- **Automated Research Briefings (`quantour/reports/`)**: Typed report configuration and stable artifact contracts (`schemas.py`), four configurable templates & 13 structured sections (`templates.py`), configurable 16-rule materiality detection (`materiality.py`), multi-stage SQL + RAG orchestrator (`orchestrator.py`), deterministic & fallback-safe AI synthesis (`synthesis.py`), company-scoped numeric/sign/scope/formula/citation claim verification + separate human review gating (`verifier.py`), and Jinja2 Markdown / self-contained HTML + inline SVG charts + print CSS / CSV / JSON renderers (`renderer.py`).
+- **Research terminal**. Nine Next.js pages in `web/` (Market Overview, Benchmarking, Company Deep-Dive, Intelligence Feed, Evidence Explorer, Data Integrity, AI Analyst, Evaluation Lab, and Research Studio) consume the FastAPI endpoints in `quantour/api/`. The API opens the analytical warehouse read-only.
 
 ```
 quantour/
@@ -24,9 +25,10 @@ quantour/
 │   ├── staging/                 # Page-level PyMuPDF JSON extracts + telecom_manual_verified.csv
 │   ├── processed/               # quantour.duckdb + cleaned & quarantined CSV exports
 │   ├── rag/                     # Offline processed docs, .npz vector cache & FAISS/BM25 index
-│   └── evaluation/              # Sanitized persisted Phase 7 benchmark comparison artifacts
+│   ├── evaluation/              # Sanitized persisted Phase 7 benchmark comparison artifacts
+│   └── reports/                 # Verified Phase 8 JSON report artifacts (with content SHA-256)
 ├── quantour/
-│   ├── cli.py                   # CLI entrypoint (`ingest`, `analyze`, `insights`, `build-rag-index`, `rag-status`, `rag-eval`, `build-benchmark`, `evaluate`)
+│   ├── cli.py                   # CLI entrypoint (`ingest`, `analyze`, `insights`, `build-rag-index`, `rag-status`, `rag-eval`, `build-benchmark`, `evaluate`, `generate-report`, `validate-report`)
 │   ├── core/
 │   │   ├── models.py            # Shared dataclasses across core and adapters
 │   │   ├── ingestion.py         # Downloader, caching, SHA-256 checksums, PyMuPDF staging
@@ -78,6 +80,14 @@ quantour/
 │       ├── failure_analysis.py  # R11 failure taxonomy classifier & root-cause card builder
 │       ├── judge.py             # Supplementary rubric LLM-as-a-Judge (never overrides determinism)
 │       └── runner.py            # Reproducible Phase 7 CLI experiment runner
+│   └── reports/
+│       ├── schemas.py           # Phase 8 report configuration, claim & artifact Pydantic schemas
+│       ├── templates.py         # 4 reusable templates & 13 configurable section definitions
+│       ├── materiality.py       # 16 deterministic materiality rules (revenue, ARPU, shares, gaps)
+│       ├── orchestrator.py      # Multi-stage SQL analytics + sanitized RAG evidence assembler
+│       ├── synthesis.py         # Deterministic + fallback-safe structured AI narrative drafting
+│       ├── verifier.py          # Company-scoped numeric/sign/scope/formula/citation verifier & review gate
+│       └── renderer.py          # Jinja2 HTML (+ inline SVG & print CSS), Markdown, CSV & JSON exports
 ├── notebooks/
 │   ├── 01_telecom_ingestion.ipynb
 │   ├── 02_telecom_data_profiling_and_cleaning.ipynb
@@ -87,7 +97,8 @@ quantour/
 │   ├── 06_document_processing_chunking_and_embeddings.ipynb
 │   ├── 07_bm25_faiss_hybrid_retrieval_and_grounded_rag.ipynb
 │   ├── 08_ai_evaluation_golden_datasets_and_metrics.ipynb
-│   └── 09_reliability_ablation_failure_analysis_and_security.ipynb
+│   ├── 09_reliability_ablation_failure_analysis_and_security.ipynb
+│   └── 10_automated_research_briefings_and_verification.ipynb
 ├── tests/
 ├── web/                         # Next.js research terminal & AI Analyst UI + Playwright tests
 ├── app/                         # Directory guide to the web app and API
@@ -106,7 +117,10 @@ quantour/
 │   ├── document_chunk_coverage_report.md
 │   ├── phase7_walkthrough.md
 │   ├── ai_evaluation_learning_guide.md
-│   └── phase7_failure_analysis_and_ablations.md
+│   ├── phase7_failure_analysis_and_ablations.md
+│   ├── phase8_walkthrough.md
+│   ├── research_reporting_learning_guide.md
+│   └── reports/                 # Generated Markdown, HTML & CSV flagship briefings
 └── pyproject.toml
 ```
 
@@ -149,6 +163,10 @@ uv pip install -e ".[dev,rag]" --extra-index-url https://download.pytorch.org/wh
 # Phase 7: Verify golden benchmark & run reproducible 6-system ablation suite:
 .venv/bin/quantour build-benchmark
 .venv/bin/quantour evaluate --split all
+
+# Phase 8: Generate & verify institutional research briefings and exports:
+QUANTOUR_RAG_RETRIEVAL_MODE=bm25_only .venv/bin/quantour generate-report --type quarterly_industry_benchmark --period 2026-Q3 --json-out data/reports/quarterly_telecom_benchmark_2026_q3.json --markdown-out docs/reports/quarterly_telecom_benchmark_2026_q3.md --html-out docs/reports/quarterly_telecom_benchmark_2026_q3.html --csv-dir docs/reports/tables
+.venv/bin/quantour validate-report data/reports/quarterly_telecom_benchmark_2026_q3.json
 ```
 *(Omit `--offline` on `ingest` to fetch uncached official PDFs live.)*
 
@@ -170,7 +188,7 @@ npm run dev
 
 Open [the dashboard](http://localhost:3000) or [the API explorer](http://127.0.0.1:8000/docs). For a local production run, start Uvicorn with the same command omitting `--reload`. In `web/`, run `npm run build` followed by `npm run start`. To use different hosts, set the API URL before building and configure the API's allowed browser origins. See the [API settings](.env.example) and [frontend settings](web/.env.example).
 
-The [Phase 4 walkthrough](docs/phase4_walkthrough.md) explains the dashboard pages and verification results; [Phase 5](docs/phase5_walkthrough.md), [Phase 6](docs/phase6_walkthrough.md), and [Phase 7](docs/phase7_walkthrough.md) add the AI Analyst, Document RAG, and Evaluation Lab workspaces. The [API reference](docs/api_reference.md) describes all 34 endpoints.
+The [Phase 4 walkthrough](docs/phase4_walkthrough.md) explains the dashboard pages and verification results; [Phase 5](docs/phase5_walkthrough.md), [Phase 6](docs/phase6_walkthrough.md), [Phase 7](docs/phase7_walkthrough.md), and [Phase 8](docs/phase8_walkthrough.md) add the AI Analyst, Document RAG, Evaluation Lab, and Research Studio workspaces. The [API reference](docs/api_reference.md) describes all 43 endpoints.
 
 ### 3. Run Automated Tests
 ```bash
@@ -188,6 +206,7 @@ The [Phase 4 walkthrough](docs/phase4_walkthrough.md) explains the dashboard pag
 .venv/bin/jupyter nbconvert --to notebook --execute --inplace notebooks/07_bm25_faiss_hybrid_retrieval_and_grounded_rag.ipynb
 .venv/bin/jupyter nbconvert --to notebook --execute --inplace notebooks/08_ai_evaluation_golden_datasets_and_metrics.ipynb
 .venv/bin/jupyter nbconvert --to notebook --execute --inplace notebooks/09_reliability_ablation_failure_analysis_and_security.ipynb
+.venv/bin/jupyter nbconvert --to notebook --execute --inplace notebooks/10_automated_research_briefings_and_verification.ipynb
 ```
 
 ---
@@ -201,7 +220,8 @@ The [Phase 4 walkthrough](docs/phase4_walkthrough.md) explains the dashboard pag
 - **[Phase 5 AI Analyst Guide](docs/phase5_walkthrough.md)**: Beginner-friendly guide to LLMs, schema grounding, semantic layers, Pydantic structured outputs, tool calling, SQLGlot AST security, isolated DuckDB execution, verification, exercises, and interview prep.
 - **[Phase 6 Walkthrough](docs/phase6_walkthrough.md)**, **[RAG Learning Guide](docs/rag_learning_guide.md)**, **[RAG Evaluation Report](docs/rag_evaluation_report.md)**, & **[Document & Chunk Coverage Report](docs/document_chunk_coverage_report.md)**: Reproducible PDF processing, `3,080`-chunk coverage audit, BM25/FAISS/Hybrid/Rerank benchmarks, prompt-injection security, and R11 resource budgets.
 - **[Phase 7 Walkthrough](docs/phase7_walkthrough.md)**, **[AI Evaluation Learning Guide](docs/ai_evaluation_learning_guide.md)**, & **[Failure Analysis & Ablations Report](docs/phase7_failure_analysis_and_ablations.md)**: Leakage-disjoint `68`-case golden benchmark, retrieval/numerical/SQL/citation/security/confusion-matrix verification, 6-system ablation study, and root-cause failure cards.
-- **[API Reference](docs/api_reference.md)**: Complete REST contract for all 34 FastAPI endpoints including `/api/v1/analyst/*`, `/api/v1/rag/*`, and read-only `/api/v1/evaluation/*`.
+- **[Phase 8 Walkthrough](docs/phase8_walkthrough.md)** & **[Research Reporting Learning Guide](docs/research_reporting_learning_guide.md)**: End-to-end report orchestration architecture, 16-rule materiality engine, company-scoped claim verification, free-tier BM25 vs. Hybrid RSS benchmarks, print/PDF workflow, and example institutional briefings in `docs/reports/`.
+- **[API Reference](docs/api_reference.md)**: Complete REST contract for all 43 FastAPI endpoints including `/api/v1/analyst/*`, `/api/v1/rag/*`, read-only `/api/v1/evaluation/*`, and `/api/v1/reports/*`.
 - **[Source Coverage Report](docs/source_coverage_report.md)**: Verified manifest inventory (`28` sources: `27` downloaded & cached, `1` genuinely `not_published`), manual extraction rationale, and unresolved source gaps.
 - **[Data Quality Report](docs/data_quality_report.md)**: Live profiling & validation output (`212` observations: `186` valid, `10` quarantined, `16` preserved `NULL`s split into `10` unknown vs. `6` N/A, `0` schema/FK errors).
 - **Cleaned & Quarantined Exports**: `data/processed/telecom_cleaned_observations.csv` and `data/processed/telecom_quarantined_observations.csv`.

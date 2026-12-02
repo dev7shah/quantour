@@ -44,6 +44,7 @@ from quantour.evaluation.schemas import (
     SystemBenchmarkRun,
     SystemConfigId,
     TextToSQLEvalDetail,
+    compute_benchmark_version,
     load_phase7_results,
 )
 from quantour.intelligence.analyst import AnalystOrchestrator
@@ -417,6 +418,13 @@ def run_phase7_evaluation(
             f"live=(db={current_ds_version}, index={loaded_index.manifest.index_version}). "
             "Rebuild benchmark with `quantour build-benchmark` before evaluating."
         )
+    expected_bench_version = compute_benchmark_version(dataset.cases)
+    if dataset.benchmark_version != expected_bench_version:
+        raise ValueError(
+            "Benchmark question set version mismatch: "
+            f"benchmark_version='{dataset.benchmark_version}' vs content fingerprint='{expected_bench_version}'. "
+            "Rebuild benchmark with `quantour build-benchmark` before evaluating."
+        )
     catalog = build_semantic_catalog(db_path=db_path)
 
     embedder = None
@@ -524,21 +532,6 @@ def run_phase7_evaluation(
 
             runs.append(_summarize_system_run(adapter, outcomes, cfg))
 
-    gemini_key_present = bool(cfg.gemini_api_key or os.environ.get("QUANTOUR_GEMINI_API_KEY"))
-    groq_key_present = bool(cfg.groq_api_key or os.environ.get("QUANTOUR_GROQ_API_KEY"))
-    live_status = {
-        "gemini": {
-            "configured": gemini_key_present,
-            "evaluated": bool(include_live_llm and gemini_key_present),
-            "note": "Evaluated" if (include_live_llm and gemini_key_present) else "Not configured or --include-live-llm omitted; live Gemini calls unresolved cleanly without failing deterministic suite.",
-        },
-        "groq": {
-            "configured": groq_key_present,
-            "evaluated": bool(include_live_llm and groq_key_present),
-            "note": "Evaluated" if (include_live_llm and groq_key_present) else "Not configured or --include-live-llm omitted; live Groq calls unresolved cleanly without failing deterministic suite.",
-        },
-    }
-
     judge_sample = (
         run_supplementary_judge(
             judge_candidates,
@@ -549,6 +542,58 @@ def run_phase7_evaluation(
         if include_judge
         else []
     )
+
+    recorded_live_calls: dict[str, int] = {"gemini": 0, "groq": 0}
+    for run in runs:
+        if run.provider_kind != "live_llm":
+            continue
+        for out_rec in run.outcomes:
+            if out_rec.infrastructure_error:
+                continue
+            prov_key = str(out_rec.provider_name or "").strip().lower()
+            if prov_key in recorded_live_calls:
+                recorded_live_calls[prov_key] += 1
+    for rec in judge_sample:
+        if rec.provider_kind != "live_llm" or rec.human_audit_agreement == "unreviewed":
+            continue
+        prov_key = str(rec.judge_provider or "").strip().lower()
+        if prov_key in recorded_live_calls:
+            recorded_live_calls[prov_key] += 1
+
+    gemini_key_present = bool(cfg.gemini_api_key or os.environ.get("QUANTOUR_GEMINI_API_KEY"))
+    groq_key_present = bool(cfg.groq_api_key or os.environ.get("QUANTOUR_GROQ_API_KEY"))
+    gemini_calls = recorded_live_calls["gemini"]
+    groq_calls = recorded_live_calls["groq"]
+    live_status = {
+        "gemini": {
+            "configured": gemini_key_present,
+            "evaluated": gemini_calls > 0,
+            "calls_recorded": gemini_calls,
+            "note": (
+                f"Evaluated via {gemini_calls} recorded live Gemini call(s)."
+                if gemini_calls > 0
+                else (
+                    "API key present, but zero live Gemini calls executed in this run."
+                    if gemini_key_present
+                    else "Not configured or --include-live-llm omitted; live Gemini calls unresolved cleanly without failing deterministic suite."
+                )
+            ),
+        },
+        "groq": {
+            "configured": groq_key_present,
+            "evaluated": groq_calls > 0,
+            "calls_recorded": groq_calls,
+            "note": (
+                f"Evaluated via {groq_calls} recorded live Groq call(s)."
+                if groq_calls > 0
+                else (
+                    "API key present, but zero live Groq calls executed in this run."
+                    if groq_key_present
+                    else "Not configured or --include-live-llm omitted; live Groq calls unresolved cleanly without failing deterministic suite."
+                )
+            ),
+        },
+    }
 
     env_notes = [
         "All analytical calculations, Text-to-SQL routing, BM25/FAISS retrieval, security AST guards, and citation verifiers executed live against read-only DuckDB & persisted FAISS/BM25 indexes.",

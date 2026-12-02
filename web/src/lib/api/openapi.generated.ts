@@ -664,6 +664,186 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Discover supported report templates, catalog dimensions, thresholds, and runtime capabilities
+         * @description Return available report configurations grounded strictly in live DuckDB and RAG/LLM readiness.
+         */
+        get: operations["get_report_config_options_api_v1_reports_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List supported report templates and their comparability constraints
+         * @description Return metadata for the 4 implemented research report templates.
+         */
+        get: operations["get_report_templates_api_v1_reports_templates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/artifacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List pre-generated or saved report artifacts
+         * @description List persisted JSON report artifacts cleanly without touching verified historical data.
+         */
+        get: operations["list_report_artifacts_api_v1_reports_artifacts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/artifacts/{report_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve a pre-generated or saved report artifact by ID
+         * @description Load one saved `ReportArtifact` safely with path-traversal protection.
+         */
+        get: operations["get_report_artifact_api_v1_reports_artifacts__report_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/artifacts/{report_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export a saved report artifact in HTML, Markdown, CSV, or JSON format
+         * @description Export an existing saved report artifact using reproducible Jinja2/CSV formatters.
+         */
+        get: operations["export_saved_report_artifact_api_v1_reports_artifacts__report_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate and verify a structured Quantour research briefing over read-only DuckDB & RAG
+         * @description Execute Phase 8 report orchestration without mutating raw files or verified observations.
+         */
+        post: operations["generate_report_endpoint_api_v1_reports_generate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run independent claim, unit, period, scope, and citation verification on a report artifact
+         * @description Re-verify every numeric figure, formula, scope tag, and `[DOC-k]` citation deterministically.
+         */
+        post: operations["validate_report_endpoint_api_v1_reports_validate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record explicit human analyst review after passing automated verification (blocked if failed)
+         * @description Record explicit analyst review state while blocking any report whose automated checks fail.
+         */
+        post: operations["review_report_endpoint_api_v1_reports_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Render a stateless HTML, Markdown, CSV, or JSON export directly from a submitted artifact
+         * @description Render export format without requiring server-side writable storage (R12 free-hosting safe).
+         */
+        post: operations["export_stateless_report_api_v1_reports_export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/": {
         parameters: {
             query?: never;
@@ -1321,6 +1501,46 @@ export interface components {
             limitations?: string[];
         };
         /**
+         * CalculatedMetricRecord
+         * @description Phase 3 calculated analytical figure paired with formula, period, scope, and sources.
+         */
+        CalculatedMetricRecord: {
+            /** Calc Id */
+            calc_id: string;
+            /** Operation */
+            operation: string;
+            /** Metric Id */
+            metric_id: string;
+            /** Company Id */
+            company_id: string;
+            /** Period */
+            period: string;
+            /** Reporting Scope */
+            reporting_scope: string;
+            /** Scope Group */
+            scope_group: string;
+            /** Label */
+            label: string;
+            /** Value */
+            value?: number | null;
+            /** Unit */
+            unit: string;
+            /**
+             * Currency
+             * @default INR
+             */
+            currency: string;
+            /** Formula */
+            formula: string;
+            /**
+             * Status
+             * @default ok
+             */
+            status: string;
+            /** Source Ids */
+            source_ids?: string[];
+        };
+        /**
          * CapexIntensityItem
          * @description Single company-period CAPEX intensity result preserving unreported gaps.
          */
@@ -1389,6 +1609,52 @@ export interface components {
             revenue_cr: number;
             /** Capex Intensity Pct */
             capex_intensity_pct: number;
+        };
+        /**
+         * ClaimCitation
+         * @description Stable evidence citation entry returned alongside grounded analyst answers.
+         */
+        ClaimCitation: {
+            /** Citation Id */
+            citation_id: string;
+            /** Chunk Id */
+            chunk_id: string;
+            /** Source Id */
+            source_id: string;
+            /** Page Range Label */
+            page_range_label: string;
+            /** Page Numbers */
+            page_numbers?: number[];
+            /** Document Title */
+            document_title: string;
+            /** Document Url */
+            document_url?: string | null;
+            /** Publisher */
+            publisher: string;
+            /** Company Id */
+            company_id: string;
+            /** Reporting Period */
+            reporting_period: string;
+            /** Publication Date */
+            publication_date?: string | null;
+            /** Reporting Scope */
+            reporting_scope: string;
+            /** Section Heading */
+            section_heading: string;
+            /** Extraction Quality Status */
+            extraction_quality_status: string;
+            /**
+             * Is Management Commentary
+             * @default false
+             */
+            is_management_commentary: boolean;
+            /**
+             * Contains Forward Looking
+             * @default false
+             */
+            contains_forward_looking: boolean;
+            /** Excerpt */
+            excerpt: string;
         };
         /**
          * ClaimCitationModel
@@ -2387,6 +2653,26 @@ export interface components {
             limitations?: string[];
         };
         /**
+         * HumanReviewRecord
+         * @description Explicit human analyst review metadata kept distinct from automated verification (R8).
+         */
+        HumanReviewRecord: {
+            /** Reviewer Name */
+            reviewer_name: string;
+            /** Reviewed At */
+            reviewed_at: string;
+            /**
+             * Approved
+             * @default true
+             */
+            approved: boolean;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+        };
+        /**
          * IndAs116ReconciliationItem
          * @description Single period Ind AS 116 vs. Cash EBITDA accounting reconciliation entry.
          */
@@ -2767,6 +3053,110 @@ export interface components {
             diagnostics?: components["schemas"]["DiagnosticMessageModel"][];
             /** Limitations */
             limitations?: string[];
+        };
+        /**
+         * MaterialChangeItem
+         * @description Detected and prioritized material period change or governance alert (R6).
+         */
+        MaterialChangeItem: {
+            /** Change Id */
+            change_id: string;
+            /** Metric Id */
+            metric_id: string;
+            /** Metric Name */
+            metric_name: string;
+            /** Company Id */
+            company_id: string;
+            /** Company Name */
+            company_name: string;
+            /** Reporting Scope */
+            reporting_scope: string;
+            /** Scope Group */
+            scope_group: string;
+            /** Current Period */
+            current_period: string;
+            /** Comparison Period */
+            comparison_period: string;
+            /**
+             * Comparison Kind
+             * @enum {string}
+             */
+            comparison_kind: "qoq" | "yoy" | "rank_shift" | "data_quality" | "structural";
+            /** Current Value */
+            current_value?: number | null;
+            /** Previous Value */
+            previous_value?: number | null;
+            /** Abs Delta */
+            abs_delta?: number | null;
+            /** Pct Delta */
+            pct_delta?: number | null;
+            /** Pp Delta */
+            pp_delta?: number | null;
+            /** Unit */
+            unit: string;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "up" | "down" | "flat" | "shift" | "alert";
+            /** Threshold Applied */
+            threshold_applied: string;
+            /** Priority Score */
+            priority_score: number;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "high" | "medium" | "low";
+            /** Statistical Note */
+            statistical_note: string;
+            /** Formula */
+            formula: string;
+            /** Summary */
+            summary: string;
+            /** Sources */
+            sources?: components["schemas"]["ReportSourceReference"][];
+            /** Caveats */
+            caveats?: string[];
+        };
+        /**
+         * MaterialityThresholdRule
+         * @description Configurable, documented heuristic threshold used to prioritize period changes.
+         */
+        MaterialityThresholdRule: {
+            /** Metric Id */
+            metric_id: string;
+            /** Metric Label */
+            metric_label: string;
+            /**
+             * Comparison Basis
+             * @enum {string}
+             */
+            comparison_basis: "qoq_pct" | "yoy_pct" | "qoq_pp" | "yoy_pp" | "rank_shift" | "data_quality";
+            /** Medium Threshold */
+            medium_threshold: number;
+            /** High Threshold */
+            high_threshold: number;
+            /** Unit Label */
+            unit_label: string;
+            /** Rationale */
+            rationale: string;
+        };
+        /**
+         * MethodologyEntry
+         * @description Documented formula, unit, comparability boundary, and limitation for the methodology appendix.
+         */
+        MethodologyEntry: {
+            /** Topic */
+            topic: string;
+            /** Formula */
+            formula: string;
+            /** Unit */
+            unit: string;
+            /** Scope Rule */
+            scope_rule: string;
+            /** Notes */
+            notes: string;
         };
         /**
          * MetricListResponse
@@ -3530,6 +3920,872 @@ export interface components {
             warnings?: string[];
             /** Errors */
             errors?: string[];
+        };
+        /**
+         * ReportArtifact
+         * @description Complete versioned, verifiable Quantour Phase 8 research report artifact.
+         */
+        ReportArtifact: {
+            /**
+             * Schema Version
+             * @default phase8-reports-v1
+             */
+            schema_version: string;
+            /** Report Id */
+            report_id: string;
+            /** Report Title */
+            report_title: string;
+            /** Subtitle */
+            subtitle: string;
+            /**
+             * Report Type
+             * @enum {string}
+             */
+            report_type: "quarterly_industry_benchmark" | "company_intelligence_briefing" | "competitive_benchmarking_report" | "data_integrity_coverage_report";
+            /** Template Version */
+            template_version: string;
+            /** Dataset Version */
+            dataset_version: string;
+            /** Index Version */
+            index_version?: string | null;
+            /** Generated At */
+            generated_at: string;
+            /** Content Sha256 */
+            content_sha256: string;
+            config: components["schemas"]["ReportConfig"];
+            /** Executive Summary Text */
+            executive_summary_text: string;
+            /** Executive Takeaways */
+            executive_takeaways?: components["schemas"]["ReportClaimRecord"][];
+            /** Material Changes */
+            material_changes?: components["schemas"]["MaterialChangeItem"][];
+            /** Sections */
+            sections?: components["schemas"]["ReportSectionArtifact"][];
+            /** Financial Observations */
+            financial_observations?: components["schemas"]["ReportObservationRecord"][];
+            /** Calculated Metrics */
+            calculated_metrics?: components["schemas"]["CalculatedMetricRecord"][];
+            /** Methodology Appendix */
+            methodology_appendix?: components["schemas"]["MethodologyEntry"][];
+            /** Source References */
+            source_references?: components["schemas"]["ReportSourceReference"][];
+            /** Rag Citations */
+            rag_citations?: components["schemas"]["ClaimCitation"][];
+            /** Diagnostics */
+            diagnostics?: components["schemas"]["ReportDiagnostic"][];
+            /** Limitations */
+            limitations?: string[];
+            generation_metadata: components["schemas"]["ReportGenerationTelemetry"];
+            validation: components["schemas"]["ReportValidationSummary"];
+        };
+        /** ReportArtifactListResponse */
+        ReportArtifactListResponse: {
+            /** Reports Dir */
+            reports_dir: string;
+            /** Total */
+            total: number;
+            /** Items */
+            items: components["schemas"]["ReportArtifactSummary"][];
+        };
+        /**
+         * ReportArtifactSummary
+         * @description Lightweight summary record returned in artifact listings (no heavy tables/passages).
+         */
+        ReportArtifactSummary: {
+            /** Report Id */
+            report_id: string;
+            /** Report Title */
+            report_title: string;
+            /** Subtitle */
+            subtitle: string;
+            /**
+             * Report Type
+             * @enum {string}
+             */
+            report_type: "quarterly_industry_benchmark" | "company_intelligence_briefing" | "competitive_benchmarking_report" | "data_integrity_coverage_report";
+            /** Industry Id */
+            industry_id: string;
+            /** Reporting Period */
+            reporting_period: string;
+            /** Comparison Period */
+            comparison_period?: string | null;
+            /** Company Ids */
+            company_ids?: string[];
+            /** Reporting Scope */
+            reporting_scope: string;
+            /**
+             * Synthesis Mode
+             * @enum {string}
+             */
+            synthesis_mode: "deterministic" | "ai_assisted";
+            /** Dataset Version */
+            dataset_version: string;
+            /** Index Version */
+            index_version?: string | null;
+            /** Generated At */
+            generated_at: string;
+            /** Content Sha256 */
+            content_sha256: string;
+            /**
+             * Review State
+             * @enum {string}
+             */
+            review_state: "draft" | "validated" | "validation_failed" | "reviewed";
+            /** Validation Passed */
+            validation_passed: boolean;
+            /**
+             * Material Changes Count
+             * @default 0
+             */
+            material_changes_count: number;
+            /**
+             * Sections Count
+             * @default 0
+             */
+            sections_count: number;
+            /**
+             * Sources Count
+             * @default 0
+             */
+            sources_count: number;
+        };
+        /** ReportCatalogCompanyItem */
+        ReportCatalogCompanyItem: {
+            /** Company Id */
+            company_id: string;
+            /** Company Name */
+            company_name: string;
+            /** Default Reporting Scope */
+            default_reporting_scope: string;
+        };
+        /** ReportCatalogMetricItem */
+        ReportCatalogMetricItem: {
+            /** Metric Id */
+            metric_id: string;
+            /** Metric Name */
+            metric_name: string;
+            /** Canonical Unit */
+            canonical_unit: string;
+            /** Aggregation Method */
+            aggregation_method: string;
+        };
+        /** ReportCatalogPeriodItem */
+        ReportCatalogPeriodItem: {
+            /** Period Id */
+            period_id: string;
+            /** Fiscal Period Code */
+            fiscal_period_code: string;
+            /** Period Label */
+            period_label: string;
+        };
+        /** ReportCatalogScopeItem */
+        ReportCatalogScopeItem: {
+            /** Scope Group */
+            scope_group: string;
+            /** Label */
+            label: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+        };
+        /**
+         * ReportChartSeries
+         * @description Series specification used both for Next.js ECharts and Jinja2 SVG charts.
+         */
+        ReportChartSeries: {
+            /** Name */
+            name: string;
+            /** Company Id */
+            company_id?: string | null;
+            /** Color */
+            color?: string | null;
+            /** Data */
+            data?: (number | null)[];
+            /**
+             * Secondary Data
+             * @description Optional paired values (e.g., upper bound for HHI bands or comparison period bars).
+             */
+            secondary_data?: (number | null)[];
+        };
+        /**
+         * ReportChartSpec
+         * @description Portable visualization specification rendered to ECharts (UI) and inline SVG (HTML/PDF).
+         */
+        ReportChartSpec: {
+            /** Chart Id */
+            chart_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Subtitle
+             * @default
+             */
+            subtitle: string;
+            /**
+             * Section Key
+             * @enum {string}
+             */
+            section_key: "executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references";
+            /**
+             * Chart Type
+             * @enum {string}
+             */
+            chart_type: "bar" | "grouped_bar" | "line" | "stacked_bar" | "waterfall" | "hhi_band";
+            /**
+             * X Label
+             * @default
+             */
+            x_label: string;
+            /**
+             * Y Label
+             * @default
+             */
+            y_label: string;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /** Categories */
+            categories?: string[];
+            /** Series */
+            series?: components["schemas"]["ReportChartSeries"][];
+            /**
+             * Scope Note
+             * @default
+             */
+            scope_note: string;
+            /** Annotations */
+            annotations?: string[];
+            /** Sources */
+            sources?: components["schemas"]["ReportSourceReference"][];
+        };
+        /**
+         * ReportClaimRecord
+         * @description Single auditable claim distinguishing observed facts, management commentary, and interpretation.
+         */
+        ReportClaimRecord: {
+            /** Claim Id */
+            claim_id: string;
+            /**
+             * Section Key
+             * @enum {string}
+             */
+            section_key: "executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references";
+            /**
+             * Claim Type
+             * @enum {string}
+             */
+            claim_type: "observed_fact" | "management_commentary" | "analytical_interpretation" | "limitation";
+            /** Statement */
+            statement: string;
+            /** Company Ids */
+            company_ids?: string[];
+            /** Period Id */
+            period_id?: string | null;
+            /** Scope Group */
+            scope_group?: string | null;
+            /** Cited Source Ids */
+            cited_source_ids?: string[];
+            /** Cited Doc Ids */
+            cited_doc_ids?: string[];
+            /** Numeric Tokens Checked */
+            numeric_tokens_checked?: number[];
+            /**
+             * Verified
+             * @default true
+             */
+            verified: boolean;
+            /** Issues */
+            issues?: string[];
+            /** Evidence Chunk Ids */
+            evidence_chunk_ids?: string[];
+        };
+        /**
+         * ReportConfig
+         * @description Typed request & artifact configuration governing reproducible report generation.
+         */
+        ReportConfig: {
+            /**
+             * Industry Id
+             * @default telecom
+             */
+            industry_id: string;
+            /**
+             * Report Type
+             * @default quarterly_industry_benchmark
+             * @enum {string}
+             */
+            report_type: "quarterly_industry_benchmark" | "company_intelligence_briefing" | "competitive_benchmarking_report" | "data_integrity_coverage_report";
+            /** Company Ids */
+            company_ids?: string[];
+            /**
+             * Reporting Period
+             * @default 2026-Q3
+             */
+            reporting_period: string;
+            /**
+             * Comparison Period
+             * @default 2026-Q2
+             */
+            comparison_period: string | null;
+            /** Selected Sections */
+            selected_sections?: ("executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references")[];
+            /** Metrics */
+            metrics?: string[];
+            /**
+             * Reporting Scope
+             * @default india_operator_reported
+             */
+            reporting_scope: string;
+            /**
+             * Research Depth
+             * @default standard
+             * @enum {string}
+             */
+            research_depth: "executive" | "standard" | "deep_dive";
+            /**
+             * Synthesis Mode
+             * @default deterministic
+             * @enum {string}
+             */
+            synthesis_mode: "deterministic" | "ai_assisted";
+            /**
+             * Include Rag Evidence
+             * @default true
+             */
+            include_rag_evidence: boolean;
+            /**
+             * Materiality Overrides
+             * @description Optional override mapping `<metric_id>_<basis>` or `<metric_id>` -> medium threshold.
+             */
+            materiality_overrides?: {
+                [key: string]: number;
+            };
+            /**
+             * Max Rag Passages Per Topic
+             * @default 4
+             */
+            max_rag_passages_per_topic: number;
+            /**
+             * Max Charts
+             * @default 6
+             */
+            max_charts: number;
+        };
+        /** ReportConfigOptionsResponse */
+        ReportConfigOptionsResponse: {
+            /** Supported Industries */
+            supported_industries: string[];
+            /** Industry Id */
+            industry_id: string;
+            /** Dataset Version */
+            dataset_version: string;
+            /** Companies */
+            companies: components["schemas"]["ReportCatalogCompanyItem"][];
+            /** Periods */
+            periods: components["schemas"]["ReportCatalogPeriodItem"][];
+            /** Metrics */
+            metrics: components["schemas"]["ReportCatalogMetricItem"][];
+            /** Scope Groups */
+            scope_groups: components["schemas"]["ReportCatalogScopeItem"][];
+            /** Templates */
+            templates: components["schemas"]["ReportTemplateMetadata"][];
+            /** Sections */
+            sections: components["schemas"]["ReportSectionOptionItem"][];
+            /** Default Materiality Rules */
+            default_materiality_rules: components["schemas"]["MaterialityThresholdRule"][];
+            /** Rag Ready */
+            rag_ready: boolean;
+            /** Rag Mode */
+            rag_mode: string;
+            /** Index Version */
+            index_version?: string | null;
+            /** Llm Enabled */
+            llm_enabled: boolean;
+            /** Configured Provider */
+            configured_provider: string;
+            /** Rate Limit Rpm */
+            rate_limit_rpm: number;
+            /** Max Sections */
+            max_sections: number;
+            /** Generation Timeout Seconds */
+            generation_timeout_seconds: number;
+            /** Disk Save Enabled */
+            disk_save_enabled: boolean;
+        };
+        /**
+         * ReportDiagnostic
+         * @description Structured diagnostic emitted during orchestration, comparability gating, or RAG loading.
+         */
+        ReportDiagnostic: {
+            /** Code */
+            code: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "INFO" | "WARNING" | "ERROR";
+            /** Message */
+            message: string;
+            /** Details */
+            details?: {
+                [key: string]: unknown;
+            };
+        };
+        /** ReportExportRequest */
+        ReportExportRequest: {
+            artifact: components["schemas"]["ReportArtifact"];
+            /**
+             * Format
+             * @default markdown
+             * @enum {string}
+             */
+            format: "html" | "markdown" | "csv" | "json";
+        };
+        /** ReportGenerateRequest */
+        ReportGenerateRequest: {
+            config?: components["schemas"]["ReportConfig"];
+            /**
+             * Save Artifact
+             * @description Persist JSON into configured reports_dir only when QUANTOUR_REPORTS_ALLOW_DISK_SAVE=true.
+             * @default false
+             */
+            save_artifact: boolean;
+        };
+        /**
+         * ReportGenerationTelemetry
+         * @description Execution telemetry and provider fallback audit record.
+         */
+        ReportGenerationTelemetry: {
+            /**
+             * Synthesis Mode Requested
+             * @enum {string}
+             */
+            synthesis_mode_requested: "deterministic" | "ai_assisted";
+            /**
+             * Synthesis Mode Effective
+             * @enum {string}
+             */
+            synthesis_mode_effective: "deterministic" | "ai_assisted";
+            /**
+             * Provider Name
+             * @default deterministic
+             */
+            provider_name: string;
+            /**
+             * Model Name
+             * @default none
+             */
+            model_name: string;
+            /**
+             * Llm Used
+             * @default false
+             */
+            llm_used: boolean;
+            /**
+             * Llm Fallback Used
+             * @default false
+             */
+            llm_fallback_used: boolean;
+            /** Llm Fallback Reason */
+            llm_fallback_reason?: string | null;
+            /**
+             * Llm Tokens Used
+             * @default 0
+             */
+            llm_tokens_used: number;
+            /**
+             * Rag Enabled
+             * @default false
+             */
+            rag_enabled: boolean;
+            /**
+             * Rag Retrieval Mode
+             * @default unavailable
+             */
+            rag_retrieval_mode: string;
+            /**
+             * Rag Passages Used
+             * @default 0
+             */
+            rag_passages_used: number;
+            /**
+             * Generation Latency Ms
+             * @default 0
+             */
+            generation_latency_ms: number;
+            /**
+             * Reproducible Deterministic Mode
+             * @default true
+             */
+            reproducible_deterministic_mode: boolean;
+        };
+        /**
+         * ReportObservationRecord
+         * @description Exact DuckDB observation preserved inside the report artifact for independent audit.
+         */
+        ReportObservationRecord: {
+            /** Company Id */
+            company_id: string;
+            /** Company Name */
+            company_name: string;
+            /** Metric Id */
+            metric_id: string;
+            /** Metric Name */
+            metric_name: string;
+            /** Period Id */
+            period_id: string;
+            /** Fiscal Period Code */
+            fiscal_period_code?: string | null;
+            /** Reporting Scope */
+            reporting_scope: string;
+            /** Scope Group */
+            scope_group: string;
+            /** Value */
+            value?: number | null;
+            /** Unit */
+            unit: string;
+            /** Currency */
+            currency: string;
+            /** Validation Status */
+            validation_status: string;
+            /** Null Reason Type */
+            null_reason_type?: string | null;
+            /** Review Reason */
+            review_reason?: string | null;
+            /** Source Id */
+            source_id?: string | null;
+            /** Page Number */
+            page_number?: number | null;
+            /** Document Url */
+            document_url?: string | null;
+        };
+        /** ReportReviewRequest */
+        ReportReviewRequest: {
+            artifact: components["schemas"]["ReportArtifact"];
+            /** Reviewer Name */
+            reviewer_name: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+            /**
+             * Approved
+             * @default true
+             */
+            approved: boolean;
+        };
+        /**
+         * ReportSectionArtifact
+         * @description Single assembled, verified section inside a Quantour research report.
+         */
+        ReportSectionArtifact: {
+            /**
+             * Section Key
+             * @enum {string}
+             */
+            section_key: "executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references";
+            /** Title */
+            title: string;
+            /** Order */
+            order: number;
+            /**
+             * Status
+             * @default ok
+             * @enum {string}
+             */
+            status: "ok" | "partial_data" | "insufficient_data" | "not_applicable";
+            /** Summary */
+            summary: string;
+            /** Observed Facts */
+            observed_facts?: components["schemas"]["ReportClaimRecord"][];
+            /** Management Commentary */
+            management_commentary?: components["schemas"]["ReportClaimRecord"][];
+            /** Analytical Interpretation */
+            analytical_interpretation?: components["schemas"]["ReportClaimRecord"][];
+            /** Tables */
+            tables?: components["schemas"]["ReportTableSpec"][];
+            /** Charts */
+            charts?: components["schemas"]["ReportChartSpec"][];
+            /** Methodology Note */
+            methodology_note?: string | null;
+            /** Formulas */
+            formulas?: string[];
+            /** Limitations */
+            limitations?: string[];
+            /** Diagnostics */
+            diagnostics?: components["schemas"]["ReportDiagnostic"][];
+            /** Sources */
+            sources?: components["schemas"]["ReportSourceReference"][];
+            /** Rag Citations */
+            rag_citations?: components["schemas"]["ClaimCitation"][];
+        };
+        /** ReportSectionOptionItem */
+        ReportSectionOptionItem: {
+            /**
+             * Section Key
+             * @enum {string}
+             */
+            section_key: "executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references";
+            /** Order */
+            order: number;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+        };
+        /**
+         * ReportSourceReference
+         * @description Traceable primary disclosure or regulatory citation attached to report artifacts.
+         */
+        ReportSourceReference: {
+            /** Source Id */
+            source_id: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Publisher
+             * @default
+             */
+            publisher: string;
+            /** Publication Date */
+            publication_date?: string | null;
+            /** Page Number */
+            page_number?: number | null;
+            /** Document Url */
+            document_url?: string | null;
+            /** Landing Page Url */
+            landing_page_url?: string | null;
+            /** Sha256 Checksum */
+            sha256_checksum?: string | null;
+            /** Evidence Snippet */
+            evidence_snippet?: string | null;
+        };
+        /**
+         * ReportTableColumn
+         * @description Column specification for structured report tables across HTML, Markdown, CSV, and React.
+         */
+        ReportTableColumn: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Unit */
+            unit?: string | null;
+            /**
+             * Format Hint
+             * @default text
+             * @enum {string}
+             */
+            format_hint: "text" | "inr_cr" | "inr" | "pct" | "pp" | "millions" | "integer" | "hhi" | "badge";
+            /**
+             * Align
+             * @default left
+             * @enum {string}
+             */
+            align: "left" | "right" | "center";
+        };
+        /**
+         * ReportTableSpec
+         * @description Deterministic structured analytical table backing a report section.
+         */
+        ReportTableSpec: {
+            /** Table Id */
+            table_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Subtitle
+             * @default
+             */
+            subtitle: string;
+            /**
+             * Section Key
+             * @enum {string}
+             */
+            section_key: "executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references";
+            /** Columns */
+            columns?: components["schemas"]["ReportTableColumn"][];
+            /** Rows */
+            rows?: {
+                [key: string]: string | number | boolean | null;
+            }[];
+            /** Notes */
+            notes?: string[];
+            /** Sources */
+            sources?: components["schemas"]["ReportSourceReference"][];
+        };
+        /**
+         * ReportTemplateMetadata
+         * @description Metadata describing one supported report template (R3).
+         */
+        ReportTemplateMetadata: {
+            /**
+             * Report Type
+             * @enum {string}
+             */
+            report_type: "quarterly_industry_benchmark" | "company_intelligence_briefing" | "competitive_benchmarking_report" | "data_integrity_coverage_report";
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Template Version */
+            template_version: string;
+            /**
+             * Is Flagship
+             * @default false
+             */
+            is_flagship: boolean;
+            /** Min Companies */
+            min_companies: number;
+            /** Max Companies */
+            max_companies: number;
+            /** Default Companies */
+            default_companies?: string[];
+            /**
+             * Default Scope Group
+             * @default india_operator_reported
+             */
+            default_scope_group: string;
+            /** Supported Sections */
+            supported_sections?: ("executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references")[];
+            /** Default Sections By Depth */
+            default_sections_by_depth?: {
+                [key: string]: ("executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references")[];
+            };
+            /** Default Metrics */
+            default_metrics?: string[];
+            /** Notes */
+            notes?: string[];
+        };
+        /** ReportTemplatesResponse */
+        ReportTemplatesResponse: {
+            /** Templates */
+            templates: components["schemas"]["ReportTemplateMetadata"][];
+            /** Total */
+            total: number;
+        };
+        /** ReportValidateRequest */
+        ReportValidateRequest: {
+            artifact: components["schemas"]["ReportArtifact"];
+        };
+        /**
+         * ReportValidationFinding
+         * @description Detailed automated validation or claim-audit issue attached to a report.
+         */
+        ReportValidationFinding: {
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "INFO" | "WARNING" | "ERROR";
+            /** Code */
+            code: string;
+            /** Section Key */
+            section_key: string;
+            /** Claim Id */
+            claim_id?: string | null;
+            /** Message */
+            message: string;
+            /** Details */
+            details?: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * ReportValidationSummary
+         * @description Verification outcome and review-state governance envelope (R8).
+         */
+        ReportValidationSummary: {
+            /** Validation Passed */
+            validation_passed: boolean;
+            /**
+             * Review State
+             * @enum {string}
+             */
+            review_state: "draft" | "validated" | "validation_failed" | "reviewed";
+            /**
+             * Automated Validation Is Not Human Review
+             * @default true
+             */
+            automated_validation_is_not_human_review: boolean;
+            /**
+             * Total Claims Checked
+             * @default 0
+             */
+            total_claims_checked: number;
+            /**
+             * Verified Claims Count
+             * @default 0
+             */
+            verified_claims_count: number;
+            /**
+             * Numeric Checks Total
+             * @default 0
+             */
+            numeric_checks_total: number;
+            /**
+             * Numeric Checks Passed
+             * @default 0
+             */
+            numeric_checks_passed: number;
+            /**
+             * Unit Checks Passed
+             * @default true
+             */
+            unit_checks_passed: boolean;
+            /**
+             * Period Alignment Passed
+             * @default true
+             */
+            period_alignment_passed: boolean;
+            /**
+             * Scope Compatibility Passed
+             * @default true
+             */
+            scope_compatibility_passed: boolean;
+            /**
+             * Formula Checks Passed
+             * @default true
+             */
+            formula_checks_passed: boolean;
+            /**
+             * Citation Checks Total
+             * @default 0
+             */
+            citation_checks_total: number;
+            /**
+             * Citation Checks Valid
+             * @default 0
+             */
+            citation_checks_valid: number;
+            /**
+             * Unsupported Claims Count
+             * @default 0
+             */
+            unsupported_claims_count: number;
+            /**
+             * Contradicted Claims Count
+             * @default 0
+             */
+            contradicted_claims_count: number;
+            /**
+             * Causal Violations Count
+             * @default 0
+             */
+            causal_violations_count: number;
+            /** Insufficient Data Sections */
+            insufficient_data_sections?: string[];
+            /** Findings */
+            findings?: components["schemas"]["ReportValidationFinding"][];
+            human_review?: components["schemas"]["HumanReviewRecord"] | null;
         };
         /**
          * RetrievalConflictModel
@@ -5245,6 +6501,275 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EvaluationBenchmarkMetaResponse"];
+                };
+            };
+        };
+    };
+    get_report_config_options_api_v1_reports_config_get: {
+        parameters: {
+            query?: {
+                /** @description Supported industry vertical ID. */
+                industry_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportConfigOptionsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_report_templates_api_v1_reports_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportTemplatesResponse"];
+                };
+            };
+        };
+    };
+    list_report_artifacts_api_v1_reports_artifacts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportArtifactListResponse"];
+                };
+            };
+        };
+    };
+    get_report_artifact_api_v1_reports_artifacts__report_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportArtifact"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_saved_report_artifact_api_v1_reports_artifacts__report_id__export_get: {
+        parameters: {
+            query?: {
+                /** @description Export format. */
+                format?: "html" | "markdown" | "csv" | "json";
+            };
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_report_endpoint_api_v1_reports_generate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportGenerateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportArtifact"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    validate_report_endpoint_api_v1_reports_validate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportValidateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportArtifact"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_report_endpoint_api_v1_reports_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportArtifact"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_stateless_report_api_v1_reports_export_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

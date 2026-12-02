@@ -18,6 +18,10 @@ const PHASE7_SCREENSHOT_DIR = path.resolve(
   __dirname,
   "../../../docs/screenshots/phase7",
 );
+const PHASE8_SCREENSHOT_DIR = path.resolve(
+  __dirname,
+  "../../../docs/screenshots/phase8",
+);
 
 interface ErrorTracker {
   pageErrors: string[];
@@ -726,6 +730,73 @@ test("10. Evaluation Lab renders 6-system ablations, confusion matrix, category 
 
   await page.screenshot({
     path: path.join(PHASE7_SCREENSHOT_DIR, "03_evaluation_lab_failures_and_judge.png"),
+    fullPage: true,
+  });
+
+  assertNoUnexpectedErrors(tracker);
+});
+
+test("11. Research Studio loads bundled reports, generates custom briefings, audits claims, records human review, and exports formats", async ({
+  page,
+}) => {
+  fs.mkdirSync(PHASE8_SCREENSHOT_DIR, { recursive: true });
+  const tracker = attachErrorTracker(page);
+
+  await page.goto("/reports");
+  await expect(
+    page.getByRole("heading", { name: "Research Studio & Automated Briefings" }),
+  ).toBeVisible();
+
+  // Bundled flagship deliverable loads immediately with charts & editorial prose
+  await expect(
+    page.getByRole("heading", {
+      name: /Indian Telecom Quarterly Industry Performance Benchmark/i,
+    }),
+  ).toBeVisible();
+  await expect(page.getByText(/Validated \(Not Human-Reviewed\)/i).first()).toBeVisible();
+  await assertCanvasesRendered(page.locator("canvas"), 2);
+
+  // Inspect claim evidence & DuckDB lineage via Audit trigger, then close the Sheet drawer
+  const auditButton = page.getByRole("button", { name: "Audit", exact: true }).first();
+  await expect(auditButton).toBeVisible();
+  await auditButton.click();
+  const auditDialog = page.getByRole("dialog");
+  await expect(auditDialog).toBeVisible();
+  await expect(auditDialog.getByText("Claim Evidence & Grounding Audit")).toBeVisible();
+
+  await page.screenshot({
+    path: path.join(PHASE8_SCREENSHOT_DIR, "01_research_studio_flagship_report.png"),
+    fullPage: true,
+  });
+
+  await auditDialog.getByRole("button", { name: "Close" }).click();
+  await expect(auditDialog).toBeHidden();
+
+  // Switch template to Company Intelligence Briefing (auto-selects Airtel) & generate live custom report
+  await page.locator("#report-type-select").click();
+  await page.getByRole("option", { name: /Company Intelligence Briefing/i }).click();
+  await page.getByRole("button", { name: "Generate Report", exact: true }).click();
+
+  await expect(
+    page.getByRole("heading", { name: /Company Intelligence Briefing: Bharti Airtel/i }),
+  ).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByText(/Validated \(Not Human-Reviewed\)/i).first()).toBeVisible();
+
+  // Re-run stateless verification & record explicit Human Review sign-off
+  await page.getByRole("button", { name: "Re-run Verification", exact: true }).click();
+  await page.locator("#reviewer-name").fill("E2E Analyst");
+  await page.locator("#review-notes").fill("Checked Airtel India Mobile scope & citations");
+  await page.getByRole("button", { name: "Record Human Review", exact: true }).click();
+  await expect(page.getByText("Human Reviewed", { exact: true }).first()).toBeVisible({
+    timeout: 15_000,
+  });
+
+  // Verify publication export triggers cleanly without errors
+  await page.getByRole("button", { name: "Markdown", exact: true }).click();
+  await expect(page.getByText(/Exported .*\.md/i).first()).toBeVisible({ timeout: 10_000 });
+
+  await page.screenshot({
+    path: path.join(PHASE8_SCREENSHOT_DIR, "02_research_studio_airtel_reviewed.png"),
     fullPage: true,
   });
 
