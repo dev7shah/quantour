@@ -172,6 +172,132 @@ DEFAULT_MATERIALITY_RULES: tuple[MaterialityThresholdRule, ...] = (
         unit_label="event",
         rationale="Quarantined observations, structural breaks, or newly unreported required disclosures in target period.",
     ),
+    MaterialityThresholdRule(
+        metric_id="deposits",
+        metric_label="Total Deposits",
+        comparison_basis="qoq_pct",
+        medium_threshold=2.0,
+        high_threshold=5.0,
+        unit_label="%",
+        rationale="Sequential deposit mobilization move >=2.0% (5.0% high) tracks funding capture.",
+    ),
+    MaterialityThresholdRule(
+        metric_id="deposits",
+        metric_label="Total Deposits",
+        comparison_basis="yoy_pct",
+        medium_threshold=8.0,
+        high_threshold=15.0,
+        unit_label="%",
+        rationale="Annual deposit expansion >=8.0% (15.0% high) measures balance sheet funding scale.",
+    ),
+    MaterialityThresholdRule(
+        metric_id="advances",
+        metric_label="Net Advances",
+        comparison_basis="qoq_pct",
+        medium_threshold=2.5,
+        high_threshold=6.0,
+        unit_label="%",
+        rationale="Sequential Net Advances swing >=2.5% (6.0% high) tracks credit deployment cadence.",
+    ),
+    MaterialityThresholdRule(
+        metric_id="advances",
+        metric_label="Net Advances",
+        comparison_basis="yoy_pct",
+        medium_threshold=10.0,
+        high_threshold=18.0,
+        unit_label="%",
+        rationale="Annual loan-book expansion >=10.0% (18.0% high) highlights asset growth above nominal GDP.",
+    ),
+    MaterialityThresholdRule(
+        metric_id="net_interest_income",
+        metric_label="Net Interest Income (NII)",
+        comparison_basis="yoy_pct",
+        medium_threshold=5.0,
+        high_threshold=12.0,
+        unit_label="%",
+        rationale="Annual NII growth >=5.0% (12.0% high) captures core spread-income trajectory.",
+    ),
+    MaterialityThresholdRule(
+        metric_id="net_interest_margin",
+        metric_label="Net Interest Margin (NIM)",
+        comparison_basis="qoq_pp",
+        medium_threshold=0.08,
+        high_threshold=0.18,
+        unit_label="pp",
+        rationale="Quarterly NIM change >=8 bps (0.08 pp; 18 bps high) signals rate-cycle or deposit-repricing margin shift.",
+    ),
+    MaterialityThresholdRule(
+        metric_id="net_interest_margin",
+        metric_label="Net Interest Margin (NIM)",
+        comparison_basis="yoy_pp",
+        medium_threshold=0.12,
+        high_threshold=0.30,
+        unit_label="pp",
+        rationale="Annual NIM shift >=12 bps (0.12 pp; 30 bps high) tracks sustained yield-vs-cost dynamics.",
+    ),
+    MaterialityThresholdRule(
+        metric_id="casa_ratio",
+        metric_label="CASA Ratio",
+        comparison_basis="yoy_pp",
+        medium_threshold=1.0,
+        high_threshold=2.5,
+        unit_label="pp",
+        rationale="CASA share move >=100 bps (1.0 pp; 250 bps high) signals funding-mix migration toward term deposits.",
+    ),
+    MaterialityThresholdRule(
+        metric_id="credit_to_deposit_ratio",
+        metric_label="Credit-to-Deposit Ratio",
+        comparison_basis="qoq_pp",
+        medium_threshold=1.5,
+        high_threshold=3.5,
+        unit_label="pp",
+        rationale="Sequential CD ratio move >=150 bps (1.5 pp; 350 bps high) indicates loan growth outpacing/lagging deposits.",
+    ),
+    MaterialityThresholdRule(
+        metric_id="gross_npa_ratio",
+        metric_label="Gross NPA Ratio",
+        comparison_basis="qoq_pp",
+        medium_threshold=0.05,
+        high_threshold=0.15,
+        unit_label="pp",
+        rationale="Sequential GNPA shift >=5 bps (0.05 pp; 15 bps high) highlights asset-quality inflection.",
+    ),
+    MaterialityThresholdRule(
+        metric_id="gross_npa_ratio",
+        metric_label="Gross NPA Ratio",
+        comparison_basis="yoy_pp",
+        medium_threshold=0.15,
+        high_threshold=0.35,
+        unit_label="pp",
+        rationale="Annual GNPA ratio shift >=15 bps (35 bps high) measures multi-quarter credit cleanup or stress.",
+    ),
+    MaterialityThresholdRule(
+        metric_id="cost_to_income_ratio",
+        metric_label="Cost-to-Income Ratio",
+        comparison_basis="qoq_pp",
+        medium_threshold=1.5,
+        high_threshold=4.0,
+        unit_label="pp",
+        rationale="Operating efficiency swing >=150 bps (400 bps high) flags branch/tech spend or treasury income effects.",
+    ),
+    MaterialityThresholdRule(
+        metric_id="crar",
+        metric_label="Basel III CRAR",
+        comparison_basis="qoq_pp",
+        medium_threshold=0.3,
+        high_threshold=0.8,
+        unit_label="pp",
+        rationale="Quarterly CRAR shift >=30 bps (80 bps high) signals capital consumption or accretion.",
+    ),
+    MaterialityThresholdRule(
+        metric_id="profit_after_tax",
+        metric_label="Profit After Tax (PAT)",
+        comparison_basis="yoy_pct",
+        medium_threshold=8.0,
+        high_threshold=20.0,
+        unit_label="%",
+        rationale="Annual bottom-line earnings growth >=8.0% (20.0% high).",
+    ),
 )
 
 _METRIC_FRIENDLY_NAMES: dict[str, str] = {
@@ -183,6 +309,26 @@ _METRIC_FRIENDLY_NAMES: dict[str, str] = {
     "arpu": "Monthly ARPU",
     "subscribers": "Subscribers",
     "market_share": "TRAI Wireless Market Share",
+    "interest_income": "Interest Income",
+    "interest_expense": "Interest Expense",
+    "net_interest_income": "Net Interest Income (NII)",
+    "net_interest_margin": "Net Interest Margin (NIM)",
+    "operating_income": "Operating Income",
+    "operating_profit": "Operating Profit (PPOP)",
+    "profit_after_tax": "Profit After Tax (PAT)",
+    "cost_to_income_ratio": "Cost-to-Income Ratio",
+    "roa": "Return on Assets (Annualised)",
+    "gross_npa": "Gross NPA (INR Cr)",
+    "gross_npa_ratio": "Gross NPA Ratio",
+    "net_npa_ratio": "Net NPA Ratio",
+    "provision_coverage_ratio": "Specific Provision Coverage Ratio",
+    "deposits": "Total Deposits",
+    "advances": "Net Advances",
+    "casa_ratio": "CASA Ratio",
+    "credit_to_deposit_ratio": "Credit-to-Deposit Ratio",
+    "total_assets": "Total Assets",
+    "crar": "Basel III CRAR",
+    "cet1_ratio": "CET1 Ratio",
 }
 
 _COMPANY_NAMES: dict[str, str] = {
@@ -190,6 +336,10 @@ _COMPANY_NAMES: dict[str, str] = {
     "airtel": "Bharti Airtel",
     "vi": "Vodafone Idea",
     "sector_top3": "Covered Top-3 Operators",
+    "hdfc": "HDFC Bank",
+    "icici": "ICICI Bank",
+    "axis": "Axis Bank",
+    "rbi": "Reserve Bank of India (SCB)",
 }
 
 
@@ -496,14 +646,21 @@ def detect_material_changes(
                         )
 
     # 4. Competitive ranking shifts across comparable peer metrics
+    rank_candidates = (
+        ("net_interest_margin", "deposits", "advances", "gross_npa_ratio", "cost_to_income_ratio", "crar")
+        if industry_id == "banking"
+        else ("revenue", "ebitda_margin", "arpu", "subscribers")
+    )
     if comparison_period and len(company_ids) >= 2:
-        for metric_id in [m for m in ("revenue", "ebitda_margin", "arpu", "subscribers") if m in metrics]:
+        for metric_id in [m for m in rank_candidates if m in metrics]:
             target_scope = scope_group
+            higher_ok = metric_id not in {"gross_npa_ratio", "net_npa_ratio", "cost_to_income_ratio", "credit_to_deposit_ratio"}
             curr_ranks = compute_peer_ranking(
                 metric_id=metric_id,
                 period_id=reporting_period,
                 scope_group=target_scope,
                 company_id=company_ids,
+                higher_is_better=higher_ok,
                 db=db,
                 industry_id=industry_id,
                 raise_on_incompatible=False,
@@ -513,6 +670,7 @@ def detect_material_changes(
                 period_id=comparison_period,
                 scope_group=target_scope,
                 company_id=company_ids,
+                higher_is_better=higher_ok,
                 db=db,
                 industry_id=industry_id,
                 raise_on_incompatible=False,

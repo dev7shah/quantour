@@ -65,6 +65,7 @@ def _evaluate_single_case(
     if out.infrastructure_error:
         outcome = CaseEvaluationOutcome(
             benchmark_id=case.benchmark_id,
+            industry_id=case.industry_id,
             split=case.split,
             leakage_group=case.leakage_group,
             category=case.category,
@@ -241,6 +242,7 @@ def _evaluate_single_case(
 
     outcome = CaseEvaluationOutcome(
         benchmark_id=case.benchmark_id,
+        industry_id=case.industry_id,
         split=case.split,
         leakage_group=case.leakage_group,
         category=case.category,

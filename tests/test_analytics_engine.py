@@ -1030,10 +1030,22 @@ def test_analytics_engine_enforces_readonly_db_and_preserves_db_integrity(tmp_pa
                 call()
 
     with open_analytics_db(REPO_DB) as ro_db:
-        obs_cnt = ro_db.query_df("SELECT COUNT(*) AS cnt FROM observations").iloc[0]["cnt"]
-        valid_cnt = ro_db.query_df("SELECT COUNT(*) AS cnt FROM v_valid_observations").iloc[0]["cnt"]
+        obs_cnt = ro_db.query_df(
+            "SELECT COUNT(*) AS cnt FROM observations WHERE industry_id = 'telecom'"
+        ).iloc[0]["cnt"]
+        valid_cnt = ro_db.query_df(
+            "SELECT COUNT(*) AS cnt FROM v_valid_observations WHERE industry_id = 'telecom'"
+        ).iloc[0]["cnt"]
         assert int(obs_cnt) == 212
         assert int(valid_cnt) == 186
+        bank_obs_cnt = ro_db.query_df(
+            "SELECT COUNT(*) AS cnt FROM observations WHERE industry_id = 'banking'"
+        ).iloc[0]["cnt"]
+        bank_valid_cnt = ro_db.query_df(
+            "SELECT COUNT(*) AS cnt FROM v_valid_observations WHERE industry_id = 'banking'"
+        ).iloc[0]["cnt"]
+        assert int(bank_obs_cnt) == 591
+        assert int(bank_valid_cnt) == 561
 
 
 def test_centralized_db_wrappers_type_hints_and_json_lineage_contracts() -> None:

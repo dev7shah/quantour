@@ -1521,7 +1521,16 @@ def process_corpus(
     try:
         adapter = get_adapter(industry_id)
         company_name_map = {c.company_id: c.company_name for c in adapter.get_companies()}
-        resolved_sources = list(sources) if sources is not None else adapter.get_sources()
+        if sources is not None:
+            resolved_sources = list(sources)
+        else:
+            # Skip non-PDF structured feeds (e.g., XBRL XML, RBI XLSX) during PDF document indexing
+            resolved_sources = [
+                s
+                for s in adapter.get_sources()
+                if not s.local_relative_path
+                or Path(s.local_relative_path).suffix.lower() in {"", ".pdf"}
+            ]
     except ValueError:
         if sources is None:
             raise

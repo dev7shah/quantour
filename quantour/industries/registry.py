@@ -9,7 +9,7 @@ from __future__ import annotations
 from quantour.industries.base import IndustryAdapter
 
 
-SUPPORTED_INDUSTRIES: tuple[str, ...] = ("telecom",)
+SUPPORTED_INDUSTRIES: tuple[str, ...] = ("telecom", "banking")
 
 
 def list_supported_industries() -> list[str]:
@@ -24,6 +24,10 @@ def get_adapter(industry_id: str) -> IndustryAdapter:
         from quantour.industries.telecom.extractor import TelecomAdapter
 
         return TelecomAdapter()
+    if normalized == "banking":
+        from quantour.industries.banking.extractor import BankingAdapter
+
+        return BankingAdapter()
 
     supported = list_supported_industries()
     raise ValueError(

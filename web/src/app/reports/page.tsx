@@ -32,6 +32,8 @@ import type {
   ReportExportFormatLiteral,
   ReportTableSpecModel,
 } from "@/lib/api/types";
+import { getDefaultScopeForIndustry } from "@/lib/constants";
+import { useGlobalFilters } from "@/lib/filters";
 
 const SESSION_STORAGE_KEY = "quantour_phase8_session_reports_v1";
 
@@ -57,7 +59,8 @@ function summarizeClientArtifact(a: ReportArtifactModel): ReportArtifactSummaryM
     reporting_period: a.config.reporting_period,
     comparison_period: a.config.comparison_period ?? null,
     company_ids: a.config.company_ids ?? [],
-    reporting_scope: a.config.reporting_scope ?? "india_operator_reported",
+    reporting_scope:
+      a.config.reporting_scope ?? getDefaultScopeForIndustry(a.config.industry_id),
     synthesis_mode: a.generation_metadata.synthesis_mode_effective,
     dataset_version: a.dataset_version,
     index_version: a.index_version ?? null,
@@ -72,8 +75,9 @@ function summarizeClientArtifact(a: ReportArtifactModel): ReportArtifactSummaryM
 }
 
 export default function ResearchStudioPage() {
-  const configQuery = useReportConfig("telecom");
-  const artifactsQuery = useReportArtifacts();
+  const { industryId, periodId, scopeGroup } = useGlobalFilters();
+  const configQuery = useReportConfig(industryId);
+  const artifactsQuery = useReportArtifacts(industryId);
 
   const bundledList = artifactsQuery.data?.items ?? [];
   const defaultBundledId = bundledList[0]?.report_id ?? null;
@@ -85,20 +89,68 @@ export default function ResearchStudioPage() {
   const [exportStatusMsg, setExportStatusMsg] = useState<string | null>(null);
 
   const [draftConfig, setDraftConfig] = useState<ReportConfigModel>({
-    industry_id: "telecom",
-    report_type: "quarterly_industry_benchmark",
-    company_ids: ["jio", "airtel", "vi"],
-    reporting_period: "2026-Q3",
+    industry_id: industryId,
+    report_type:
+      industryId === "banking"
+        ? "quarterly_banking_benchmark"
+        : "quarterly_industry_benchmark",
+    company_ids:
+      industryId === "banking" ? ["hdfc", "icici", "axis"] : ["jio", "airtel", "vi"],
+    reporting_period: periodId || "2026-Q3",
     comparison_period: "2026-Q2",
     selected_sections: [],
-    metrics: ["revenue", "ebitda", "ebitda_margin", "capex", "arpu", "subscribers", "market_share"],
-    reporting_scope: "india_operator_reported",
+    metrics: [],
+    reporting_scope: scopeGroup || getDefaultScopeForIndustry(industryId),
     research_depth: "standard",
     synthesis_mode: "deterministic",
     include_rag_evidence: true,
     max_rag_passages_per_topic: 4,
     max_charts: 6,
   });
+
+  // Reset active preview and sync draftConfig defaults cleanly whenever industry switches
+  useEffect(() => {
+    setSelectedBundledId(null);
+    setActiveArtifact(null);
+    setInspectedClaim(null);
+    setExportStatusMsg(null);
+  }, [industryId]);
+
+  useEffect(() => {
+    if (!configQuery.data) return;
+    const defaultReportType =
+      industryId === "banking"
+        ? "quarterly_banking_benchmark"
+        : "quarterly_industry_benchmark";
+    const tmpl =
+      configQuery.data.templates.find((t) => t.report_type === defaultReportType) ??
+      configQuery.data.templates[0];
+    if (!tmpl) return;
+
+    setDraftConfig((prev) => {
+      if (prev.industry_id === industryId && (prev.selected_sections ?? []).length > 0) {
+        return prev;
+      }
+      const depth = prev.research_depth ?? "standard";
+      return {
+        ...prev,
+        industry_id: industryId,
+        report_type: tmpl.report_type,
+        company_ids: [...(tmpl.default_companies ?? configQuery.data.companies.map((c) => c.company_id))],
+        reporting_scope:
+          tmpl.default_scope_group ?? getDefaultScopeForIndustry(industryId),
+        selected_sections: [
+          ...(tmpl.default_sections_by_depth?.[depth] ??
+            tmpl.supported_sections ??
+            []),
+        ],
+        metrics: [
+          ...(tmpl.default_metrics ??
+            configQuery.data.metrics.map((m) => m.metric_id)),
+        ],
+      };
+    });
+  }, [configQuery.data, industryId]);
 
   // Restore session reports from browser localStorage (stateless free-tier safe)
   useEffect(() => {
@@ -114,26 +166,6 @@ export default function ResearchStudioPage() {
       // Ignore storage errors cleanly
     }
   }, []);
-
-  // Initialize selected section defaults from live template config
-  useEffect(() => {
-    if (!configQuery.data) return;
-    if ((draftConfig.selected_sections ?? []).length === 0) {
-      const flagship = configQuery.data.templates.find(
-        (t) => t.report_type === draftConfig.report_type,
-      );
-      if (flagship) {
-        setDraftConfig((prev) => ({
-          ...prev,
-          selected_sections: [
-            ...(flagship.default_sections_by_depth?.standard ??
-              flagship.supported_sections ??
-              []),
-          ],
-        }));
-      }
-    }
-  }, [configQuery.data, draftConfig.report_type, draftConfig.selected_sections]);
 
   // Select default bundled report cleanly once artifacts load
   const effectiveBundledId = selectedBundledId ?? defaultBundledId;

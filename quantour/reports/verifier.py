@@ -40,7 +40,7 @@ _FORECAST_CLAIM_RE = re.compile(
 )
 
 _REPORT_BENIGN_EXTRA_RE = re.compile(
-    r"(?<![A-Za-z0-9])(?:Section\s+\d+(?:\.\d+)*|Table\s+\d+(?:\.\d+)*|Chart\s+\d+(?:\.\d+)*|Reg(?:ulation)?\.?\s*33|Clause\s+\d+(?:\.\d+)*|[2345]G|Ind\s*AS\s*116|HHI|No\.\s*\d+(?:/\d+)?|pp?\.\s*\d+(?:\s*[-–]\s*\d+)?|pages?\s*\d+(?:\s*[-–]\s*\d+)?)\b",
+    r"(?<![A-Za-z0-9])(?:Section\s+\d+(?:\.\d+)*|Table\s+\d+(?:\.\d+)*|Chart\s+\d+(?:\.\d+)*|Reg(?:ulation)?\.?\s*33|Clause\s+\d+(?:\.\d+)*|[2345]G|Ind\s*AS\s*116|HHI|Basel\s*(?:III|II|3|2)|Tier\s*[12]|CET\s*1|Schedule\s*(?:3|9|18)|3[- ]bank|D-SIB|No\.\s*\d+(?:/\d+)?|pp?\.\s*\d+(?:\s*[-–]\s*\d+)?|pages?\s*\d+(?:\s*[-–]\s*\d+)?)\b",
     re.IGNORECASE,
 )
 
@@ -49,6 +49,8 @@ _ISOLATED_SCOPE_MARKERS: dict[str, tuple[str, ...]] = {
     "airtel_consolidated_group": ("consolidated_group", "global consolidated", "africa", "isolated"),
     "pre_indas116_cash": ("cash ebitda", "pre-ind as 116", "cash_ebitda_pre_indas116", "wedge", "reconcil"),
     "trai_regulatory_wireless": ("trai", "regulatory", "wireless", "qpir", "hhi"),
+    "banking_consolidated": ("banking_consolidated", "consolidated", "subsidiaries", "isolated"),
+    "hdfc_non_annualised_roa": ("non-annualised", "non annualised", "quarantined", "hdfc_non_annualised", "isolated"),
 }
 
 

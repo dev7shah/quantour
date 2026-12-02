@@ -5,6 +5,9 @@ import {
   fetchAnalystCatalog,
   fetchAnalystStatus,
   fetchAnalystSuggestions,
+  fetchBankingOverview,
+  fetchBankingPillar,
+  fetchBankingSectorContext,
   fetchBenchmarkMatrix,
   fetchBenchmarks,
   fetchCapexIntensity,
@@ -50,6 +53,12 @@ import type {
   AnalystStatusResponse,
   AnalystSuggestionsParams,
   AnalystSuggestionsResponse,
+  BankingOverviewParams,
+  BankingOverviewResponse,
+  BankingPillarAnalyticsResponse,
+  BankingPillarParams,
+  BankingSectorContextParams,
+  BankingSectorContextResponse,
   BenchmarkMatrixParams,
   BenchmarkMatrixResponse,
   BenchmarksParams,
@@ -88,6 +97,7 @@ import type {
   RagCoverageResponse,
   RagSearchRequest,
   RagSearchResponse,
+  RagStatusParams,
   RagStatusResponse,
   ReportArtifactListResponse,
   ReportArtifactModel,
@@ -159,6 +169,12 @@ export const quantourQueryKeys = {
     ] as const,
   capexIntensity: (params?: CapexIntensityParams) =>
     ["quantour", "/api/v1/analytics/telecom/capex-intensity", params ?? {}] as const,
+  bankingOverview: (params?: BankingOverviewParams) =>
+    ["quantour", "/api/v1/analytics/banking/overview", params ?? {}] as const,
+  bankingPillar: (pillar: string, params?: BankingPillarParams) =>
+    ["quantour", `/api/v1/analytics/banking/${pillar}`, params ?? {}] as const,
+  bankingSectorContext: (params?: BankingSectorContextParams) =>
+    ["quantour", "/api/v1/analytics/banking/sector-context", params ?? {}] as const,
   insights: (params?: InsightsParams) =>
     ["quantour", "/api/v1/insights", params ?? {}] as const,
   observationEvidence: (params?: ObservationEvidenceParams) =>
@@ -179,17 +195,20 @@ export const quantourQueryKeys = {
   analystCatalog: () => ["quantour", "/api/v1/analyst/catalog", {}] as const,
   analystSuggestions: (params?: AnalystSuggestionsParams) =>
     ["quantour", "/api/v1/analyst/suggestions", params ?? {}] as const,
-  ragStatus: () => ["quantour", "/api/v1/rag/status", {}] as const,
+  ragStatus: (params?: RagStatusParams) =>
+    ["quantour", "/api/v1/rag/status", params ?? {}] as const,
   ragCoverage: (params?: RagCoverageParams) =>
     ["quantour", "/api/v1/rag/coverage", params ?? {}] as const,
-  evaluationLatest: () => ["quantour", "/api/v1/evaluation/latest", {}] as const,
+  evaluationLatest: (industryId = "telecom") =>
+    ["quantour", "/api/v1/evaluation/latest", { industryId }] as const,
   evaluationCases: (params?: EvaluationCasesParams) =>
     ["quantour", "/api/v1/evaluation/cases", params ?? {}] as const,
-  evaluationBenchmarkMeta: () =>
-    ["quantour", "/api/v1/evaluation/benchmark-meta", {}] as const,
+  evaluationBenchmarkMeta: (industryId = "telecom") =>
+    ["quantour", "/api/v1/evaluation/benchmark-meta", { industryId }] as const,
   reportConfig: (industryId = "telecom") =>
     ["quantour", "/api/v1/reports/config", { industryId }] as const,
-  reportArtifacts: () => ["quantour", "/api/v1/reports/artifacts", {}] as const,
+  reportArtifacts: (industryId?: string) =>
+    ["quantour", "/api/v1/reports/artifacts", { industryId: industryId ?? "all" }] as const,
   reportArtifact: (reportId: string) =>
     ["quantour", "/api/v1/reports/artifacts/{report_id}", { reportId }] as const,
 };
@@ -437,6 +456,52 @@ export function useCapexIntensity(
   });
 }
 
+export function useBankingOverview(
+  params?: BankingOverviewParams,
+  options?: QuantourQueryOptions<BankingOverviewResponse>,
+) {
+  return useQuery({
+    queryKey: quantourQueryKeys.bankingOverview(params),
+    queryFn: ({ signal }) => fetchBankingOverview(params, signal),
+    staleTime: STALE_ANALYTICS_MS,
+    retry: shouldRetryQuantourQuery,
+    ...options,
+  });
+}
+
+export function useBankingPillar(
+  pillar:
+    | "nii-nim"
+    | "deposits-advances"
+    | "funding-casa"
+    | "asset-quality"
+    | "profitability"
+    | "capital-adequacy",
+  params?: BankingPillarParams,
+  options?: QuantourQueryOptions<BankingPillarAnalyticsResponse>,
+) {
+  return useQuery({
+    queryKey: quantourQueryKeys.bankingPillar(pillar, params),
+    queryFn: ({ signal }) => fetchBankingPillar(pillar, params, signal),
+    staleTime: STALE_ANALYTICS_MS,
+    retry: shouldRetryQuantourQuery,
+    ...options,
+  });
+}
+
+export function useBankingSectorContext(
+  params?: BankingSectorContextParams,
+  options?: QuantourQueryOptions<BankingSectorContextResponse>,
+) {
+  return useQuery({
+    queryKey: quantourQueryKeys.bankingSectorContext(params),
+    queryFn: ({ signal }) => fetchBankingSectorContext(params, signal),
+    staleTime: STALE_ANALYTICS_MS,
+    retry: shouldRetryQuantourQuery,
+    ...options,
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Intelligence, Evidence & Quality Hooks
 // ---------------------------------------------------------------------------
@@ -579,11 +644,12 @@ export function useAskAnalyst(
 // ---------------------------------------------------------------------------
 
 export function useRagStatus(
+  params?: RagStatusParams,
   options?: QuantourQueryOptions<RagStatusResponse>,
 ) {
   return useQuery({
-    queryKey: quantourQueryKeys.ragStatus(),
-    queryFn: ({ signal }) => fetchRagStatus(signal),
+    queryKey: quantourQueryKeys.ragStatus(params),
+    queryFn: ({ signal }) => fetchRagStatus(params, signal),
     staleTime: STALE_HEALTH_MS,
     retry: shouldRetryQuantourQuery,
     ...options,
@@ -620,11 +686,12 @@ export function useRagSearch(
 // ---------------------------------------------------------------------------
 
 export function useEvaluationLatest(
+  industryId = "telecom",
   options?: QuantourQueryOptions<EvaluationLatestResponse>,
 ) {
   return useQuery({
-    queryKey: quantourQueryKeys.evaluationLatest(),
-    queryFn: ({ signal }) => fetchEvaluationLatest(signal),
+    queryKey: quantourQueryKeys.evaluationLatest(industryId),
+    queryFn: ({ signal }) => fetchEvaluationLatest(industryId, signal),
     staleTime: STALE_CATALOG_MS,
     retry: shouldRetryQuantourQuery,
     ...options,
@@ -645,11 +712,12 @@ export function useEvaluationCases(
 }
 
 export function useEvaluationBenchmarkMeta(
+  industryId = "telecom",
   options?: QuantourQueryOptions<EvaluationBenchmarkMetaResponse>,
 ) {
   return useQuery({
-    queryKey: quantourQueryKeys.evaluationBenchmarkMeta(),
-    queryFn: ({ signal }) => fetchEvaluationBenchmarkMeta(signal),
+    queryKey: quantourQueryKeys.evaluationBenchmarkMeta(industryId),
+    queryFn: ({ signal }) => fetchEvaluationBenchmarkMeta(industryId, signal),
     staleTime: STALE_CATALOG_MS,
     retry: shouldRetryQuantourQuery,
     ...options,
@@ -674,11 +742,12 @@ export function useReportConfig(
 }
 
 export function useReportArtifacts(
+  industryId?: string,
   options?: QuantourQueryOptions<ReportArtifactListResponse>,
 ) {
   return useQuery({
-    queryKey: quantourQueryKeys.reportArtifacts(),
-    queryFn: ({ signal }) => fetchReportArtifacts(signal),
+    queryKey: quantourQueryKeys.reportArtifacts(industryId),
+    queryFn: ({ signal }) => fetchReportArtifacts(industryId, signal),
     staleTime: STALE_ANALYTICS_MS,
     retry: shouldRetryQuantourQuery,
     ...options,

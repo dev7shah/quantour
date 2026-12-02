@@ -77,6 +77,7 @@ class GoldenBenchmarkCase(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     benchmark_id: str
+    industry_id: str = "telecom"
     split: BenchmarkSplit
     leakage_group: str
     category: BenchmarkCategory
@@ -244,6 +245,7 @@ class CaseEvaluationOutcome(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     benchmark_id: str
+    industry_id: str = "telecom"
     split: BenchmarkSplit
     leakage_group: str
     category: BenchmarkCategory
@@ -313,6 +315,7 @@ class FailureRecord(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     benchmark_id: str
+    industry_id: str = "telecom"
     split: BenchmarkSplit
     system_id: SystemConfigId
     category: BenchmarkCategory

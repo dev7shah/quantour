@@ -65,8 +65,17 @@ export function ReportBuilderPanel({
     onChangeConfig({
       ...draftConfig,
       report_type: nextType,
-      company_ids: [...(tmpl.default_companies ?? ["jio", "airtel", "vi"])],
-      reporting_scope: tmpl.default_scope_group ?? "india_operator_reported",
+      company_ids: [
+        ...(tmpl.default_companies ??
+          (draftConfig.industry_id === "banking"
+            ? ["hdfc", "icici", "axis"]
+            : ["jio", "airtel", "vi"])),
+      ],
+      reporting_scope:
+        tmpl.default_scope_group ??
+        (draftConfig.industry_id === "banking"
+          ? "banking_standalone"
+          : "india_operator_reported"),
       selected_sections: [...defSections],
       metrics: [...(tmpl.default_metrics ?? draftConfig.metrics ?? [])],
     });

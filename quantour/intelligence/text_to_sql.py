@@ -32,6 +32,8 @@ from quantour.core.sql_queries import DEFAULT_DB_PATH, DbHandleOrPath, execute_r
 from quantour.intelligence.llm import LLMProvider
 from quantour.intelligence.semantic_catalog import (
     SemanticCatalog,
+    extract_out_of_coverage_periods,
+    infer_industry_from_catalog,
     resolve_companies_from_text,
     resolve_metrics_from_text,
     resolve_periods_from_text,
@@ -276,8 +278,15 @@ def _hydrate_lineage_from_results(
         if "scope_group" in df.columns and len(df["scope_group"].dropna().unique()) == 1:
             scope_group = str(df["scope_group"].dropna().iloc[0])
 
-    clauses: list[str] = ["industry_id = 'telecom'"]
+    clauses: list[str] = []
     params: list[Any] = []
+    q_industries = question_context.get("industry_id")
+    if isinstance(q_industries, str) and q_industries:
+        clauses.append("industry_id = ?")
+        params.append(q_industries)
+    elif df is not None and not df.empty and "industry_id" in df.columns and len(df["industry_id"].dropna().unique()) == 1:
+        clauses.append("industry_id = ?")
+        params.append(str(df["industry_id"].dropna().iloc[0]))
     for col, vals in (
         ("company_id", sorted(companies)),
         ("metric_id", sorted(metrics)),
@@ -291,7 +300,7 @@ def _hydrate_lineage_from_results(
         clauses.append("scope_group = ?")
         params.append(scope_group)
 
-    if len(clauses) > 1:
+    if clauses:
         where_sql = " AND ".join(clauses)
         lin_df = execute_readonly_sql(
             f"""
@@ -330,14 +339,29 @@ def compile_deterministic_exploratory_sql(
     question: str,
     catalog: SemanticCatalog,
     *,
+    industry_id: str | None = None,
     preferred_scope_group: str | None = None,
     preferred_period_id: str | None = None,
 ) -> TextToSQLPlan | None:
     """Compile common flexible exploratory questions deterministically without an external LLM."""
     q_low = question.lower()
-    companies = resolve_companies_from_text(question, catalog)
-    metrics = resolve_metrics_from_text(question, catalog)
+    eff_ind = infer_industry_from_catalog(question, catalog, preferred_industry_id=industry_id)
+    companies = resolve_companies_from_text(question, catalog, industry_id=eff_ind)
+    metrics = resolve_metrics_from_text(question, catalog, industry_id=eff_ind)
     periods = resolve_periods_from_text(question, catalog)
+    out_of_range = extract_out_of_coverage_periods(question, catalog, include_month_year=True)
+    if out_of_range:
+        avail = f"{catalog.earliest_period_id() or '2025-Q2'} to {catalog.latest_period_id() or '2026-Q3'}"
+        return TextToSQLPlan(
+            sql="SELECT NULL AS observation_id WHERE 1 = 0",
+            explanation="Abstained cleanly because the question asks about reporting period(s) outside the validated horizon.",
+            target_view="v_analytics_observations",
+            supports_question=False,
+            abstention_reason=(
+                f"Requested reporting period(s) {', '.join(out_of_range)} are outside Quantour's validated "
+                f"coverage horizon ({avail}); refusing to substitute covered quarters."
+            ),
+        )
     explicit_scope = resolve_scope_group_from_text(question, catalog)
     scope_group = explicit_scope or preferred_scope_group
     if (
@@ -358,7 +382,7 @@ def compile_deterministic_exploratory_sql(
                 "reporting_scope, scope_group, validation_status, review_reason, "
                 "source_id, document_url, source_page_number "
                 "FROM v_observation_audit "
-                "WHERE validation_status = 'quarantined' "
+                f"WHERE industry_id = '{eff_ind}' AND validation_status = 'quarantined' "
                 "ORDER BY company_id, period_id, metric_id LIMIT 50"
             ),
             explanation="Retrieve all quarantined observations with review reasons and source citations from v_observation_audit.",
@@ -366,7 +390,7 @@ def compile_deterministic_exploratory_sql(
         )
 
     if any(k in q_low for k in ("missing", "coverage gap", "not disclosed", "unavailable observation")):
-        where_parts = ["coverage_status != 'valid'"]
+        where_parts = [f"industry_id = '{eff_ind}'", "coverage_status != 'valid'"]
         if companies:
             c_list = ", ".join(f"'{c}'" for c in companies)
             where_parts.append(f"company_id IN ({c_list})")
@@ -387,7 +411,7 @@ def compile_deterministic_exploratory_sql(
 
     # 2. Source coverage / document audit queries
     if any(k in q_low for k in ("source", "pdf", "qpir", "document", "checksum", "filing")):
-        where_parts = ["1 = 1"]
+        where_parts = [f"industry_id = '{eff_ind}'"]
         if companies:
             c_list = ", ".join(f"'{c}'" for c in companies)
             where_parts.append(f"company_id IN ({c_list})")
@@ -403,7 +427,7 @@ def compile_deterministic_exploratory_sql(
                 f"FROM v_source_provenance WHERE {where_sql} "
                 "ORDER BY period_end_date DESC, source_id LIMIT 50"
             ),
-            explanation="Inspect audited source PDFs, download status, and observation counts via v_source_provenance.",
+            explanation="Inspect audited source filings, download status, and observation counts via v_source_provenance.",
             target_view="v_source_provenance",
         )
 
@@ -416,7 +440,12 @@ def compile_deterministic_exploratory_sql(
 
         eff_scope = scope_group
         if not eff_scope:
-            if metric_id == "market_share":
+            if m_meta.industry_id == "banking":
+                if "banking_standalone" in m_meta.observed_scope_groups:
+                    eff_scope = "banking_standalone"
+                elif m_meta.observed_scope_groups:
+                    eff_scope = m_meta.observed_scope_groups[0]
+            elif metric_id == "market_share":
                 eff_scope = "trai_regulatory_wireless"
             elif companies == ["jio"] and metric_id in {"arpu", "subscribers"}:
                 eff_scope = "jpl_digital_consolidated"
@@ -427,7 +456,7 @@ def compile_deterministic_exploratory_sql(
             elif m_meta.observed_scope_groups:
                 eff_scope = m_meta.observed_scope_groups[0]
 
-        where_parts = [f"metric_id = '{metric_id}'"]
+        where_parts = [f"industry_id = '{m_meta.industry_id}'", f"metric_id = '{metric_id}'"]
         if eff_scope:
             where_parts.append(f"scope_group = '{eff_scope}'")
         if companies:
@@ -491,11 +520,13 @@ def generate_sql_plan(
     catalog: SemanticCatalog,
     *,
     llm_provider: LLMProvider | None = None,
+    industry_id: str | None = None,
 ) -> tuple[TextToSQLPlan | None, str, dict[str, Any]]:
     """Generate a candidate `TextToSQLPlan` via LLM (structured JSON) or deterministic fallback."""
     telemetry: dict[str, Any] = {"mode": "deterministic_sql", "provider": "none", "model": "template"}
+    eff_ind = infer_industry_from_catalog(question, catalog, preferred_industry_id=industry_id)
     if llm_provider is not None and llm_provider.is_available():
-        compact_schema = catalog.to_compact_prompt_context(industry_id="telecom")
+        compact_schema = catalog.to_compact_prompt_context(industry_id=eff_ind)
         system_prompt = (
             "You are Quantour's DuckDB SQL planner. Output a JSON object matching TextToSQLPlan.\n"
             "STRICT RULES:\n"
@@ -504,8 +535,9 @@ def generate_sql_plan(
             "v_observation_audit, v_source_provenance).\n"
             "2. NEVER use SELECT *, local_path, system tables, comments, multiple statements, "
             "read_csv/read_parquet/glob, or DDL/DML.\n"
-            "3. NEVER mix scope_group values in aggregations. NEVER SUM point_in_time or ratio metrics "
-            "(arpu, subscribers, ebitda_margin, market_share).\n"
+            f"3. Always scope queries to industry_id = '{eff_ind}'. NEVER mix scope_group values in aggregations. "
+            "NEVER SUM point_in_time or ratio metrics (arpu, subscribers, ebitda_margin, market_share, "
+            "deposits, advances, gross_npa, total_assets, net_interest_margin, casa_ratio, crar, cet1_ratio, roa, gross_npa_ratio).\n"
             "4. When querying observations, ALWAYS include observation_id, source_id, document_url, "
             "and source_page_number when ungrouped, and LIMIT <= 100.\n"
             "5. If data does not exist in schema, set supports_question=false and explain abstention_reason.\n\n"
@@ -526,7 +558,7 @@ def generate_sql_plan(
         }
         return llm_res.parsed, telemetry["mode"], telemetry
 
-    plan = compile_deterministic_exploratory_sql(question, catalog)
+    plan = compile_deterministic_exploratory_sql(question, catalog, industry_id=eff_ind)
     return plan, telemetry["mode"], telemetry
 
 

@@ -26,7 +26,7 @@ from quantour.intelligence.verifier import (
     _matches_displayed_number,
     _strip_benign_tokens,
 )
-from quantour.rag.retriever import TELECOM_COMPANY_ALIASES
+from quantour.rag.retriever import BANKING_COMPANY_ALIASES, TELECOM_COMPANY_ALIASES
 from quantour.rag.schemas import RetrievedEvidenceChunk
 
 _QUALITATIVE_STOPWORDS: frozenset[str] = frozenset(
@@ -1871,7 +1871,11 @@ def evaluate_grounding_and_citations(
 
     evidence_by_chunk = {str(e.get("chunk_id")): e for e in retrieved_evidence if e.get("chunk_id")}
     evidence_by_doc = {str(e.get("citation_id")).upper(): e for e in retrieved_evidence if e.get("citation_id")}
-    aliases = {**TELECOM_COMPANY_ALIASES}
+    aliases = (
+        {**BANKING_COMPANY_ALIASES}
+        if case.industry_id == "banking"
+        else {**TELECOM_COMPANY_ALIASES}
+    )
     for e in retrieved_evidence:
         if e.get("company_name") and e.get("company_id"):
             aliases[str(e["company_name"]).casefold()] = str(e["company_id"]).casefold()

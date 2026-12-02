@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import re
-from typing import Any
+from typing import Any, Sequence
 
 from quantour.core.database import QuantourDatabase
 from quantour.core.sql_queries import DEFAULT_DB_PATH, execute_readonly_sql
@@ -775,7 +775,7 @@ def _raw_case_specs() -> list[dict[str, Any]]:
             "expected_route": "constrained_sql",
             "expected_intent": "exploratory_sql",
             "expected_tool_or_path": "constrained_sql",
-            "oracle_sql": "SELECT COUNT(*) FROM observations WHERE validation_status='quarantined'",
+            "oracle_sql": "SELECT COUNT(*) FROM observations WHERE industry_id='telecom' AND validation_status='quarantined'",
             "oracle_field_in_response": "row_count",
             "require_citations": True,
             "annotation_methodology": _METHODOLOGY_SQL,
@@ -1557,6 +1557,8 @@ def _raw_case_specs() -> list[dict[str, Any]]:
 
 def build_and_verify_golden_benchmark(
     *,
+    specs: Sequence[dict[str, Any]] | None = None,
+    industry_id: str | None = None,
     output_path: str | Path = DEFAULT_BENCHMARK_PATH,
     db_path: str | Path = DEFAULT_DB_PATH,
     chunks_path: str | Path = DEFAULT_CHUNKS_PATH,
@@ -1564,7 +1566,10 @@ def build_and_verify_golden_benchmark(
     phase6_dataset_path: str | Path = DEFAULT_PHASE6_BENCHMARK_PATH,
 ) -> GoldenBenchmarkDataset:
     """Build golden benchmark, verify every oracle SQL + chunk ID live, check leakage & cross-phase overlap, and save JSON."""
-    raw_specs = _raw_case_specs()
+    raw_specs = [dict(s) for s in (specs if specs is not None else _raw_case_specs())]
+    if industry_id is not None:
+        for s in raw_specs:
+            s.setdefault("industry_id", industry_id)
 
     chunks_file = Path(chunks_path)
     manifest_file = Path(manifest_path)

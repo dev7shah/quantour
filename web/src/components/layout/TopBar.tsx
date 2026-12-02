@@ -59,7 +59,11 @@ export function TopBar({ onOpenMobileNav }: TopBarProps) {
       {
         industry_id: industryId,
         industry_name:
-          industryId === "telecom" ? "Indian Telecommunications" : industryId,
+          industryId === "telecom"
+            ? "Indian Telecommunications"
+            : industryId === "banking"
+              ? "Indian Banking"
+              : industryId,
       },
     ];
   }, [industriesData, industryId]);

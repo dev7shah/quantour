@@ -109,10 +109,15 @@ def get_cached_retriever(
 )
 def get_rag_status(
     request: Request,
+    industry_id: str | None = Query(
+        default=None,
+        description="Optional industry vertical filter for industry-scoped chunk and source counts.",
+    ),
     settings: ApiSettings = Depends(get_settings),
     db: QuantourDatabase = Depends(get_ro_db),
 ) -> RagStatusResponse:
     """Inspect RAG index readiness without crashing dashboards if index artifacts are absent."""
+    norm_industry = validate_supported_industry(industry_id) if industry_id is not None else None
     expected_model = (
         "disabled"
         if settings.rag_retrieval_mode == "bm25_only" or settings.rag_embedding_backend == "disabled"
@@ -156,6 +161,21 @@ def get_rag_status(
         else ("vector_only" if (vec_ready and settings.rag_retrieval_mode == "vector_only") else "bm25_only")
     )
     status_label = "ready" if vec_ready else "degraded_bm25_only"
+    chunk_count = m.chunk_count
+    source_count = m.source_count
+    inaccessible_sources = list(m.inaccessible_sources)
+    if norm_industry is not None:
+        manifest_sources = get_adapter(norm_industry).get_sources()
+        manifest_source_ids = {s.source_id for s in manifest_sources}
+        industry_chunks = [
+            ch
+            for ch in retriever.index.chunks
+            if getattr(ch, "industry_id", None) == norm_industry or ch.source_id in manifest_source_ids
+        ]
+        chunk_count = len(industry_chunks)
+        source_count = len({ch.source_id for ch in industry_chunks})
+        inaccessible_sources = [s for s in m.inaccessible_sources if s in manifest_source_ids]
+
     return RagStatusResponse(
         status=status_label,
         compatible=compat.compatible,
@@ -172,9 +192,9 @@ def get_rag_status(
         embedding_backend=m.embedding_backend,
         embedding_model_id=m.embedding_model_id,
         embedding_dimension=m.embedding_dimension,
-        chunk_count=m.chunk_count,
-        source_count=m.source_count,
-        inaccessible_sources=m.inaccessible_sources,
+        chunk_count=chunk_count,
+        source_count=source_count,
+        inaccessible_sources=inaccessible_sources,
         built_at=m.built_at,
         artifact_sizes_bytes=dict(m.artifact_sizes_bytes),
         warnings=compat.warnings,
@@ -197,11 +217,18 @@ def get_rag_coverage(
     norm_industry = validate_supported_industry(industry_id)
     adapter = get_adapter(norm_industry)
     manifest_sources = adapter.get_sources()
+    manifest_source_ids = {s.source_id for s in manifest_sources}
     company_map = {c.company_id: c.company_name for c in adapter.get_companies()}
-    company_map["industry_regulator"] = "TRAI (Industry Regulator)"
+    company_map["industry_regulator"] = (
+        "RBI (Reserve Bank of India)" if norm_industry == "banking" else "TRAI (Industry Regulator)"
+    )
 
     retriever, _ = get_cached_retriever(request, settings, db)
-    chunks = retriever.index.chunks if retriever is not None else []
+    chunks = [
+        ch
+        for ch in (retriever.index.chunks if retriever is not None else [])
+        if getattr(ch, "industry_id", None) == norm_industry or ch.source_id in manifest_source_ids
+    ]
     chunks_by_source: dict[str, list] = {}
     chunks_by_type: Counter[str] = Counter()
     chunks_by_quality: Counter[str] = Counter()

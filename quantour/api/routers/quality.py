@@ -44,6 +44,7 @@ router = APIRouter(tags=["Data Quality & Governance"])
 
 def _build_unresolved_limitations(
     *,
+    industry_id: str,
     quarantined_records: list[ObservationEvidenceModel],
     missing_records: list[ObservationEvidenceModel],
     validation_issues: list[ValidationIssueModel],
@@ -51,6 +52,98 @@ def _build_unresolved_limitations(
     has_pre_indas116_scope: bool,
 ) -> list[LimitationItem]:
     limitations: list[LimitationItem] = []
+
+    if industry_id == "banking":
+        non_ann_q = [r for r in quarantined_records if r.scope_group == "hdfc_non_annualised_roa"]
+        if non_ann_q:
+            limitations.append(
+                LimitationItem(
+                    limitation_id="lim_hdfc_non_annualised_roa",
+                    category="annualisation_basis",
+                    severity="WARNING",
+                    title="HDFC Bank Non-Annualised XBRL ROA Quarantined",
+                    description=(
+                        "HDFC Bank SEBI Reg 33 XBRL reports non-annualised quarterly ROA (~0.45%-0.49% per quarter), "
+                        "whereas ICICI Bank and Axis Bank disclose annualised ROA (~1.2%-2.5%). Isolated under "
+                        "hdfc_non_annualised_roa and excluded from peer ROA rankings."
+                    ),
+                    affected_entities=sorted({r.company_id for r in non_ann_q}),
+                    affected_periods=sorted({r.period_id for r in non_ann_q}),
+                )
+            )
+        na_bank = [r for r in missing_records if r.null_reason_type == "not_applicable"]
+        if na_bank:
+            limitations.append(
+                LimitationItem(
+                    limitation_id="lim_bank_consolidated_npa_na",
+                    category="scope_boundary",
+                    severity="INFO",
+                    title="Consolidated NPA Placeholder Preserved as N/A",
+                    description=(
+                        "HDFC Bank consolidated SEBI Reg 33 XBRL uses 0.0 placeholder for consolidated NPA ratios across "
+                        "bank and insurance/NBFC subsidiaries; preserved as SQL NULL (not_applicable)."
+                    ),
+                    affected_entities=sorted({r.company_id for r in na_bank}),
+                    affected_periods=sorted({r.period_id for r in na_bank}),
+                )
+            )
+        limitations.append(
+            LimitationItem(
+                limitation_id="lim_bank_casa_basis_meb_vs_qab",
+                category="methodology_comparability",
+                severity="INFO",
+                title="CASA Methodology Divergence (MEB vs. QAB)",
+                description=(
+                    "HDFC Bank and Axis Bank headline Period-End (MEB) CASA ratios whereas ICICI Bank headlines "
+                    "Quarterly Average Balance (QAB) CASA ratios; compare peer levels alongside basis notes."
+                ),
+                affected_entities=["hdfc", "icici", "axis"],
+                affected_periods=[],
+            )
+        )
+        limitations.append(
+            LimitationItem(
+                limitation_id="lim_bank_covered_peer_share",
+                category="sector_coverage",
+                severity="INFO",
+                title="Covered 3-Bank Scope vs. RBI Scheduled Commercial Bank Totals",
+                description=(
+                    "HDFC Bank, ICICI Bank, and Axis Bank represent ~24-25% of RBI Scheduled Commercial Bank deposits; "
+                    "covered 3-bank sums must never be interpreted as Indian banking-sector totals."
+                ),
+                affected_entities=["hdfc", "icici", "axis"],
+                affected_periods=[],
+            )
+        )
+        if period_count < 8:
+            limitations.append(
+                LimitationItem(
+                    limitation_id="lim_short_historical_horizon",
+                    category="statistical_horizon",
+                    severity="INFO",
+                    title=f"Short Historical Sample Horizon (n={period_count} Quarters)",
+                    description=(
+                        f"Only {period_count} quarters exist in the current store; multi-year CAGR is gated at "
+                        "min_periods=8 and min_years=2.0 by default, and findings are strictly descriptive."
+                    ),
+                    affected_entities=[],
+                    affected_periods=[],
+                )
+            )
+        if any(issue.severity == "ERROR" for issue in validation_issues):
+            err_issues = [i for i in validation_issues if i.severity == "ERROR"]
+            limitations.append(
+                LimitationItem(
+                    limitation_id="lim_validation_errors",
+                    category="validation_error",
+                    severity="ERROR",
+                    title=f"Validation Errors Detected ({len(err_issues)})",
+                    description="One or more ERROR-severity validation findings exist in validation_issues.",
+                    affected_entities=sorted({i.entity_ref for i in err_issues}),
+                    affected_periods=[],
+                )
+            )
+        return limitations
 
     if quarantined_records:
         structural_q = [
@@ -294,8 +387,10 @@ def get_quality_overview(
         """
         SELECT issue_seq, run_timestamp, rule_id, severity, category, entity_ref, message, details_json
         FROM validation_issues
+        WHERE industry_id = ?
         ORDER BY issue_seq ASC
         """,
+        [norm_industry],
         db=db,
     )
     validation_issues: list[ValidationIssueModel] = []
@@ -350,6 +445,7 @@ def get_quality_overview(
         not obs_df.empty and "pre_indas116_cash" in set(obs_df["scope_group"].dropna().astype(str))
     )
     unresolved_limitations = _build_unresolved_limitations(
+        industry_id=norm_industry,
         quarantined_records=quarantined_records,
         missing_records=missing_records,
         validation_issues=validation_issues,

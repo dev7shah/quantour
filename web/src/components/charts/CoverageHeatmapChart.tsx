@@ -312,7 +312,7 @@ export function BenchmarkHeatmapChart({
       }
     }
 
-    const defaultOrder = ["jio", "airtel", "vi"];
+    const defaultOrder = ["jio", "airtel", "vi", "hdfc", "icici", "axis"];
     const orderedCompanies = Array.from(compSet).sort((a, b) => {
       const ia = defaultOrder.indexOf(a);
       const ib = defaultOrder.indexOf(b);

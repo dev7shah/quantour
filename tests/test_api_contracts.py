@@ -88,7 +88,7 @@ def test_system_root_health_meta_docs_and_openapi(client: TestClient) -> None:
     assert h["status"] == "ok"
     assert h["database_ready"] is True
     assert h["read_only"] is True
-    assert h["supported_industries"] == ["telecom"]
+    assert h["supported_industries"] == ["telecom", "banking"]
     assert len(h["dataset_version"]) == 16
 
     meta = client.get("/api/v1/meta/dataset")
@@ -96,18 +96,18 @@ def test_system_root_health_meta_docs_and_openapi(client: TestClient) -> None:
     m = meta.json()
     assert m["read_only"] is True
     assert m["dataset_version"] == h["dataset_version"]
-    assert m["supported_industries"] == ["telecom"]
+    assert m["supported_industries"] == ["telecom", "banking"]
     assert m["counts"] == {
-        "industries": 1,
-        "companies": 3,
+        "industries": 2,
+        "companies": 6,
         "periods": 6,
-        "metrics": 7,
-        "sources": 28,
-        "observations_total": 212,
-        "observations_valid": 186,
-        "observations_quarantined": 10,
-        "observations_missing": 16,
-        "validation_issues": 32,
+        "metrics": 27,
+        "sources": 129,
+        "observations_total": 803,
+        "observations_valid": 747,
+        "observations_quarantined": 16,
+        "observations_missing": 40,
+        "validation_issues": 77,
     }
     assert m["period_span"] == {
         "min_period_id": "2025-Q2",
@@ -148,16 +148,20 @@ def test_catalog_endpoints_and_unsupported_industries(client: TestClient) -> Non
     ind_resp = client.get("/api/v1/industries")
     assert ind_resp.status_code == 200
     ind_data = ind_resp.json()
-    assert ind_data["total"] == 1
-    assert [i["industry_id"] for i in ind_data["items"]] == ["telecom"]
-    assert ind_data["items"][0]["company_count"] == 3
-    assert ind_data["items"][0]["metric_count"] == 7
-    assert ind_data["items"][0]["valid_observation_count"] == 186
+    assert ind_data["total"] == 2
+    by_ind = {item["industry_id"]: item for item in ind_data["items"]}
+    assert set(by_ind.keys()) == {"telecom", "banking"}
+    assert by_ind["telecom"]["company_count"] == 3
+    assert by_ind["telecom"]["metric_count"] == 7
+    assert by_ind["telecom"]["valid_observation_count"] == 186
+    assert by_ind["banking"]["company_count"] == 3
+    assert by_ind["banking"]["metric_count"] == 20
+    assert by_ind["banking"]["valid_observation_count"] == 561
 
     for bad_path in (
-        "/api/v1/industries/banking/companies",
+        "/api/v1/industries/it_services/companies",
         "/api/v1/industries/retail/metrics",
-        "/api/v1/industries/banking/periods",
+        "/api/v1/industries/it_services/periods",
         "/api/v1/industries/retail/scopes",
     ):
         _assert_error_envelope(

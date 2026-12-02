@@ -293,7 +293,7 @@ def test_analyst_fastapi_contracts_security_and_rate_limit(tmp_path: Path) -> No
     # Unsupported industry -> 404
     bad_ind = client.post(
         "/api/v1/analyst/ask",
-        json={"question": "Show revenue", "industry_id": "banking"},
+        json={"question": "Show revenue", "industry_id": "it_services"},
     )
     assert bad_ind.status_code == 404
     assert bad_ind.json()["error"]["code"] == "UNSUPPORTED_INDUSTRY"

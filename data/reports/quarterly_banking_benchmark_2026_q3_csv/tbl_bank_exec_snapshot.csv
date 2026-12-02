@@ -1,0 +1,8 @@
+﻿Benchmark Dimension,2026-Q3,Unit,Aggregation Note
+Total Deposits (Peer Aggregate),6829389.32,INR_CRORE,Covered 3-bank sum (NOT sector total)
+Net Advances (Peer Aggregate),6400872.71,INR_CRORE,Covered 3-bank sum (NOT sector total)
+Quarterly NII (Peer Aggregate),75329.29,INR_CRORE,Covered 3-bank sum (NOT sector total)
+Quarterly PAT (Peer Aggregate),41356.27,INR_CRORE,Covered 3-bank sum (NOT sector total)
+Reported NIM (Peer Unweighted Mean),3.61,PERCENT,Unweighted 3-bank peer mean
+Gross NPA Ratio (Peer Unweighted Mean),1.16,PERCENT,Unweighted 3-bank peer mean
+Basel III CRAR (Peer Unweighted Mean),17.28,PERCENT,Unweighted 3-bank peer mean

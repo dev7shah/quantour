@@ -32,14 +32,16 @@ def _sha256(path: Path) -> str:
 
 
 def test_template_registry_sections_and_config_validation() -> None:
-    templates = list_report_templates()
+    templates = list_report_templates("telecom")
     assert [t.report_type for t in templates] == [
         "quarterly_industry_benchmark",
         "company_intelligence_briefing",
         "competitive_benchmarking_report",
         "data_integrity_coverage_report",
     ]
-    assert len(SECTION_CATALOG) == 13
+    banking_templates = list_report_templates("banking")
+    assert [t.report_type for t in banking_templates] == ["quarterly_banking_benchmark"]
+    assert len(SECTION_CATALOG) == 19
 
     with open_analytics_db(REPO_DB) as ro_db:
         valid_cfg = ReportConfig(
@@ -112,7 +114,7 @@ def test_template_registry_sections_and_config_validation() -> None:
 
 
 def test_materiality_rules_detection_and_threshold_overrides() -> None:
-    assert len(DEFAULT_MATERIALITY_RULES) == 16
+    assert len(DEFAULT_MATERIALITY_RULES) == 30
     assert "statistical" in STATISTICAL_VS_MATERIALITY_NOTE.lower()
 
     default_map = resolve_materiality_rules()

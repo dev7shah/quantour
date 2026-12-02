@@ -56,15 +56,16 @@ export function SidebarContent({ onNavigate }: SidebarContentProps) {
           <span>Active Vertical</span>
           <span className="inline-flex items-center gap-1 rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            Telecom Active
+            {industryId === "banking" ? "Banking Active" : "Telecom Active"}
           </span>
         </div>
         <p className="mt-1 truncate text-xs font-medium text-slate-200">
-          {currentIndustry?.industry_name ?? "Indian Telecommunications"}
+          {currentIndustry?.industry_name ??
+            (industryId === "banking" ? "Indian Banking" : "Indian Telecommunications")}
         </p>
         <p className="mt-0.5 text-[11px] text-slate-400">
           {activeIndustries.length > 0
-            ? `${activeIndustries.length} implemented industry adapter`
+            ? `${activeIndustries.length} implemented industry ${activeIndustries.length === 1 ? "adapter" : "adapters"}`
             : "Only implemented verticals active"}
         </p>
       </div>

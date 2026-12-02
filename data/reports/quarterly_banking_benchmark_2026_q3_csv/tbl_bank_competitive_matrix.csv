@@ -1,0 +1,14 @@
+﻿Metric,Rank #1 Peer,Leader Value,Peer Mean,Peer Median,Unit,Order Rule
+deposits,HDFC Bank,3327448.93,2276463.11,2049874.18,INR_CRORE,Higher is better
+advances,HDFC Bank,3195566.06,2133624.24,1831579.85,INR_CRORE,Higher is better
+net_interest_income,HDFC Bank,34619.18,25109.76,25338.69,INR_CRORE,Higher is better
+net_interest_margin,ICICI Bank,4.18,3.61,3.36,PERCENT,Higher is better
+profit_after_tax,HDFC Bank,19509.96,13785.42,14843.03,INR_CRORE,Higher is better
+cost_to_income_ratio,ICICI Bank,38.37,42.31,39.15,PERCENT,Lower is better
+gross_npa_ratio,HDFC Bank,1.11,1.16,1.16,PERCENT,Lower is better
+net_npa_ratio,ICICI Bank,0.3,0.34,0.35,PERCENT,Lower is better
+provision_coverage_ratio,ICICI Bank,75.0,70.67,70.0,PERCENT,Higher is better
+casa_ratio,Axis Bank,36.0,34.47,35.8,PERCENT,Higher is better
+credit_to_deposit_ratio,ICICI Bank,89.35,93.33,94.6,PERCENT,Lower is better
+crar,HDFC Bank,18.9,17.28,16.68,PERCENT,Higher is better
+cet1_ratio,HDFC Bank,17.1,15.91,16.01,PERCENT,Higher is better

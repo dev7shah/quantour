@@ -7,6 +7,12 @@ import type {
   AnalystSuggestionsParams,
   AnalystSuggestionsResponse,
   ApiErrorEnvelope,
+  BankingOverviewParams,
+  BankingOverviewResponse,
+  BankingPillarAnalyticsResponse,
+  BankingPillarParams,
+  BankingSectorContextParams,
+  BankingSectorContextResponse,
   BenchmarkMatrixParams,
   BenchmarkMatrixResponse,
   BenchmarksParams,
@@ -46,6 +52,7 @@ import type {
   RagCoverageResponse,
   RagSearchRequest,
   RagSearchResponse,
+  RagStatusParams,
   RagStatusResponse,
   ReportArtifactListResponse,
   ReportArtifactModel,
@@ -444,6 +451,53 @@ export function fetchCapexIntensity(
   );
 }
 
+// ---------------------------------------------------------------------------
+// Banking Analytics Fetchers (Phase 9)
+// ---------------------------------------------------------------------------
+
+export function fetchBankingOverview(
+  params?: BankingOverviewParams,
+  signal?: AbortSignal,
+): Promise<BankingOverviewResponse> {
+  return apiFetch<BankingOverviewResponse>("/api/v1/analytics/banking/overview", {
+    params: params as Record<string, QueryParamValue> | undefined,
+    signal,
+  });
+}
+
+export function fetchBankingPillar(
+  pillar:
+    | "nii-nim"
+    | "deposits-advances"
+    | "funding-casa"
+    | "asset-quality"
+    | "profitability"
+    | "capital-adequacy",
+  params?: BankingPillarParams,
+  signal?: AbortSignal,
+): Promise<BankingPillarAnalyticsResponse> {
+  return apiFetch<BankingPillarAnalyticsResponse>(
+    `/api/v1/analytics/banking/${pillar}`,
+    {
+      params: params as Record<string, QueryParamValue> | undefined,
+      signal,
+    },
+  );
+}
+
+export function fetchBankingSectorContext(
+  params?: BankingSectorContextParams,
+  signal?: AbortSignal,
+): Promise<BankingSectorContextResponse> {
+  return apiFetch<BankingSectorContextResponse>(
+    "/api/v1/analytics/banking/sector-context",
+    {
+      params: params as Record<string, QueryParamValue> | undefined,
+      signal,
+    },
+  );
+}
+
 export function fetchInsights(
   params?: InsightsParams,
   signal?: AbortSignal,
@@ -556,9 +610,13 @@ export function postAnalystAsk(
 // ---------------------------------------------------------------------------
 
 export function fetchRagStatus(
+  params?: RagStatusParams,
   signal?: AbortSignal,
 ): Promise<RagStatusResponse> {
-  return apiFetch<RagStatusResponse>("/api/v1/rag/status", { signal });
+  return apiFetch<RagStatusResponse>("/api/v1/rag/status", {
+    params: params as Record<string, QueryParamValue> | undefined,
+    signal,
+  });
 }
 
 export function fetchRagCoverage(
@@ -592,9 +650,11 @@ export function postRagSearch(
 // ---------------------------------------------------------------------------
 
 export function fetchEvaluationLatest(
+  industryId = "telecom",
   signal?: AbortSignal,
 ): Promise<EvaluationLatestResponse> {
   return apiFetch<EvaluationLatestResponse>("/api/v1/evaluation/latest", {
+    params: { industry_id: industryId },
     signal,
   });
 }
@@ -610,11 +670,15 @@ export function fetchEvaluationCases(
 }
 
 export function fetchEvaluationBenchmarkMeta(
+  industryId = "telecom",
   signal?: AbortSignal,
 ): Promise<EvaluationBenchmarkMetaResponse> {
   return apiFetch<EvaluationBenchmarkMetaResponse>(
     "/api/v1/evaluation/benchmark-meta",
-    { signal },
+    {
+      params: { industry_id: industryId },
+      signal,
+    },
   );
 }
 
@@ -633,17 +697,21 @@ export function fetchReportConfig(
 }
 
 export function fetchReportTemplates(
+  industryId?: string,
   signal?: AbortSignal,
 ): Promise<ReportTemplatesResponse> {
   return apiFetch<ReportTemplatesResponse>("/api/v1/reports/templates", {
+    params: industryId ? { industry_id: industryId } : undefined,
     signal,
   });
 }
 
 export function fetchReportArtifacts(
+  industryId?: string,
   signal?: AbortSignal,
 ): Promise<ReportArtifactListResponse> {
   return apiFetch<ReportArtifactListResponse>("/api/v1/reports/artifacts", {
+    params: industryId ? { industry_id: industryId } : undefined,
     signal,
   });
 }

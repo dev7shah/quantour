@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   ChevronDown,
@@ -31,11 +31,49 @@ import type {
 } from "@/lib/api/types";
 import { RagEvidencePanel } from "./RagEvidencePanel";
 
-const SAMPLE_DOC_QUERIES = [
+const TELECOM_SAMPLE_DOC_QUERIES = [
   "Vodafone Idea turnaround momentum and Aditya Birla equity infusion",
   "Jio AirFiber UBR fixed wireless broadband strategy",
   "Bharti Airtel 5G rollout smartphone net additions tariff ARPU",
   "TRAI September 2026 5G FWA UBR M2M cellular connections",
+];
+
+const BANKING_SAMPLE_DOC_QUERIES = [
+  "Axis Bank Q2 FY27 operating performance, NII, and asset quality highlights",
+  "HDFC Bank NIM yield on assets and deposit growth Q2 FY27",
+  "ICICI Bank Net NPA ratio, slippages, and retail loan book commentary",
+  "RBI Financial Stability Report Scheduled Commercial Banks CRAR and NIMs",
+];
+
+const TELECOM_ENTITY_OPTIONS = [
+  { id: "airtel", label: "Bharti Airtel" },
+  { id: "jio", label: "Reliance Jio / RIL" },
+  { id: "vi", label: "Vodafone Idea" },
+  { id: "industry_regulator", label: "TRAI (Regulator)" },
+];
+
+const BANKING_ENTITY_OPTIONS = [
+  { id: "hdfc", label: "HDFC Bank" },
+  { id: "icici", label: "ICICI Bank" },
+  { id: "axis", label: "Axis Bank" },
+  { id: "industry_regulator", label: "RBI (Regulator)" },
+];
+
+const TELECOM_DOC_TYPE_OPTIONS = [
+  { id: "investor_presentation", label: "Investor Presentations" },
+  { id: "quarterly_report", label: "Quarterly Reports" },
+  { id: "media_release", label: "Media / Press Releases" },
+  { id: "financial_results", label: "BSE Financial Results" },
+  { id: "regulator_report", label: "TRAI QPIR Reports" },
+  { id: "regulator_press_release", label: "TRAI Subscription PRs" },
+];
+
+const BANKING_DOC_TYPE_OPTIONS = [
+  { id: "investor_presentation", label: "Investor Presentations" },
+  { id: "press_release", label: "Earnings Press Releases" },
+  { id: "earnings_transcript", label: "Earnings Call Transcripts" },
+  { id: "financial_results", label: "Key Metrics / Financials" },
+  { id: "rbi_publication", label: "RBI FSR & Trend/Progress PDFs" },
 ];
 
 export interface RagSearchTabProps {
@@ -43,6 +81,11 @@ export interface RagSearchTabProps {
 }
 
 export function RagSearchTab({ industryId }: RagSearchTabProps) {
+  const isBanking = industryId === "banking";
+  const sampleQueries = isBanking ? BANKING_SAMPLE_DOC_QUERIES : TELECOM_SAMPLE_DOC_QUERIES;
+  const entityOptions = isBanking ? BANKING_ENTITY_OPTIONS : TELECOM_ENTITY_OPTIONS;
+  const docTypeOptions = isBanking ? BANKING_DOC_TYPE_OPTIONS : TELECOM_DOC_TYPE_OPTIONS;
+
   const [query, setQuery] = useState("");
   const [companyFilter, setCompanyFilter] = useState<string>("all");
   const [periodFilter, setPeriodFilter] = useState<string>("all");
@@ -52,6 +95,12 @@ export function RagSearchTab({ industryId }: RagSearchTabProps) {
   const [excludeOcrNoisy, setExcludeOcrNoisy] = useState(false);
   const [showCoverage, setShowCoverage] = useState(true);
   const [lastResult, setLastResult] = useState<RagSearchResponse | null>(null);
+
+  useEffect(() => {
+    setCompanyFilter("all");
+    setDocTypeFilter("all");
+    setLastResult(null);
+  }, [industryId]);
 
   const searchMutation = useRagSearch({
     onSuccess: (data) => {
@@ -201,7 +250,11 @@ export function RagSearchTab({ industryId }: RagSearchTabProps) {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search qualitative disclosures, MD&A commentary, 5G rollout, tariff revisions, AGR..."
+              placeholder={
+                isBanking
+                  ? "Search banking disclosures, NII/NIM commentary, GNPA/slippages, CASA funding, RBI FSR..."
+                  : "Search qualitative disclosures, MD&A commentary, 5G rollout, tariff revisions, AGR..."
+              }
               aria-label="Document search query"
               className="h-10 flex-1 border-[#CBD5E1] bg-[#F8FAFC] text-sm focus-visible:bg-white"
               data-testid="rag-search-input"
@@ -229,10 +282,11 @@ export function RagSearchTab({ industryId }: RagSearchTabProps) {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Entities</SelectItem>
-                <SelectItem value="airtel">Bharti Airtel</SelectItem>
-                <SelectItem value="jio">Reliance Jio / RIL</SelectItem>
-                <SelectItem value="vi">Vodafone Idea</SelectItem>
-                <SelectItem value="industry_regulator">TRAI (Regulator)</SelectItem>
+                {entityOptions.map((ent) => (
+                  <SelectItem key={ent.id} value={ent.id}>
+                    {ent.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
 
@@ -257,12 +311,11 @@ export function RagSearchTab({ industryId }: RagSearchTabProps) {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Document Types</SelectItem>
-                <SelectItem value="investor_presentation">Investor Presentations</SelectItem>
-                <SelectItem value="quarterly_report">Quarterly Reports</SelectItem>
-                <SelectItem value="media_release">Media / Press Releases</SelectItem>
-                <SelectItem value="financial_results">BSE Financial Results</SelectItem>
-                <SelectItem value="regulator_report">TRAI QPIR Reports</SelectItem>
-                <SelectItem value="regulator_press_release">TRAI Subscription PRs</SelectItem>
+                {docTypeOptions.map((dt) => (
+                  <SelectItem key={dt.id} value={dt.id}>
+                    {dt.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
 
@@ -303,7 +356,7 @@ export function RagSearchTab({ industryId }: RagSearchTabProps) {
           </div>
 
           <div className="flex flex-wrap gap-1.5">
-            {SAMPLE_DOC_QUERIES.map((sq) => (
+            {sampleQueries.map((sq) => (
               <Button
                 key={sq}
                 type="button"

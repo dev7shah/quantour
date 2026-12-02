@@ -25,6 +25,12 @@ InsightCategoryLiteral = Literal[
     "market_structure",
     "capital_intensity",
     "accounting_reconciliation",
+    "funding_growth",
+    "margin_spread",
+    "asset_quality",
+    "capital_adequacy",
+    "operating_efficiency",
+    "sector_context",
 ]
 
 
@@ -1194,7 +1200,7 @@ class AnalystAskRequest(BaseModel):
     )
     industry_id: str = Field(
         default="telecom",
-        description="Canonical industry ID (currently implemented: telecom).",
+        description="Canonical industry ID (e.g., telecom or banking).",
     )
     preferred_scope_group: str | None = Field(
         default=None,
@@ -1703,3 +1709,128 @@ class EvaluationBenchmarkMetaResponse(ApiBaseModel):
     dev_leakage_groups: int = 0
     heldout_leakage_groups: int = 0
     annotation_summary: str | None = None
+
+
+# ---------------------------------------------------------------------------
+# Phase 9: Multi-Industry Banking Analytics Schemas
+# ---------------------------------------------------------------------------
+
+
+class BankingSectorContextItemModel(ApiBaseModel):
+    """Covered 3-bank deposits/credit vs RBI Weekly Statistical Supplement SCB totals."""
+
+    period_id: str
+    covered_banks_count: int = 0
+    covered_3bank_deposits_cr: float | None = None
+    covered_3bank_advances_cr: float | None = None
+    covered_3bank_cd_ratio_pct: float | None = None
+    rbi_wss_source_id: str | None = None
+    rbi_wss_as_on: str | None = None
+    scb_aggregate_deposits_cr: float | None = None
+    scb_bank_credit_cr: float | None = None
+    scb_cd_ratio_pct: float | None = None
+    covered_share_of_scb_deposits_pct: float | None = None
+    covered_share_of_scb_credit_pct: float | None = None
+
+
+class BankingSectorContextResponse(ApiBaseModel):
+    """Macro banking sector context strictly distinguishing 3 covered peers from RBI SCB totals."""
+
+    industry_id: str = "banking"
+    scope_group: str
+    period_id: str | None = None
+    status: AnalyticsStatusLiteral
+    is_full_market_total: bool = False
+    covered_market_label: str = (
+        "Covered 3 Private Banks (HDFC Bank, ICICI Bank, Axis Bank — ~24-25% of Indian SCB Deposits)"
+    )
+    sector_context: list[BankingSectorContextItemModel] = Field(default_factory=list)
+    sources: list[SourceReferenceModel] = Field(default_factory=list)
+    diagnostics: list[DiagnosticMessageModel] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
+
+
+class BankingOverviewKpisModel(ApiBaseModel):
+    """Banking KPI rankings, aggregates, and HDFC ROA comparability guardrails for target quarter."""
+
+    is_full_market_total: bool = False
+    covered_market_label: str = (
+        "Covered 3 Private Banks (HDFC Bank, ICICI Bank, Axis Bank)"
+    )
+    deposits_aggregate: PeerAggregateModel
+    deposits_rankings: list[PeerRankEntryModel] = Field(default_factory=list)
+    advances_aggregate: PeerAggregateModel
+    advances_rankings: list[PeerRankEntryModel] = Field(default_factory=list)
+    nii_aggregate: PeerAggregateModel
+    nii_rankings: list[PeerRankEntryModel] = Field(default_factory=list)
+    pat_aggregate: PeerAggregateModel
+    pat_rankings: list[PeerRankEntryModel] = Field(default_factory=list)
+    nim_weighted: PeerAggregateModel
+    nim_rankings: list[PeerRankEntryModel] = Field(default_factory=list)
+    gnpa_ratio_rankings: list[PeerRankEntryModel] = Field(default_factory=list)
+    nnpa_ratio_rankings: list[PeerRankEntryModel] = Field(default_factory=list)
+    casa_ratio_rankings: list[PeerRankEntryModel] = Field(default_factory=list)
+    cd_ratio_rankings: list[PeerRankEntryModel] = Field(default_factory=list)
+    crar_rankings: list[PeerRankEntryModel] = Field(default_factory=list)
+    roa_rankings: list[PeerRankEntryModel] = Field(default_factory=list)
+    hdfc_quarantined_roa_note: str | None = None
+
+
+class BankingOverviewHistoricalSeriesModel(ApiBaseModel):
+    """Multi-quarter banking series for overview trajectory charting."""
+
+    deposits: list[GrowthObservationModel] = Field(default_factory=list)
+    advances: list[GrowthObservationModel] = Field(default_factory=list)
+    net_interest_income: list[GrowthObservationModel] = Field(default_factory=list)
+    net_interest_margin: list[GrowthObservationModel] = Field(default_factory=list)
+    profit_after_tax: list[GrowthObservationModel] = Field(default_factory=list)
+    gross_npa_ratio: list[GrowthObservationModel] = Field(default_factory=list)
+    casa_ratio: list[GrowthObservationModel] = Field(default_factory=list)
+    crar: list[GrowthObservationModel] = Field(default_factory=list)
+
+
+class BankingOverviewResponse(ApiBaseModel):
+    """Executive overview of covered private-sector banks, RBI SCB context, insights, and integrity."""
+
+    industry_id: str = "banking"
+    period_id: str
+    scope_group: str
+    dataset_version: str
+    is_full_market_total: bool = False
+    headline_kpis: BankingOverviewKpisModel
+    historical_series: BankingOverviewHistoricalSeriesModel
+    sector_context: list[BankingSectorContextItemModel] = Field(default_factory=list)
+    latest_sector_context: BankingSectorContextItemModel | None = None
+    top_insights: list[InsightItemModel] = Field(default_factory=list)
+    total_insights_count: int = 0
+    coverage_summary: MarketOverviewCoverageSummaryModel
+    sources: list[SourceReferenceModel] = Field(default_factory=list)
+    diagnostics: list[DiagnosticMessageModel] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
+    non_causal_disclaimer: str
+
+
+class BankingMetricBundleModel(ApiBaseModel):
+    """Standardized metric analytics bundle inside a banking domain pillar."""
+
+    metric_id: str
+    growth_series: list[GrowthObservationModel] = Field(default_factory=list)
+    indexed_series: list[IndexedPointModel] = Field(default_factory=list)
+    peer_rankings: list[PeerRankEntryModel] = Field(default_factory=list)
+    peer_aggregates: list[PeerAggregateModel] = Field(default_factory=list)
+
+
+class BankingPillarAnalyticsResponse(ApiBaseModel):
+    """Unified response contract for NII/NIM, Deposits/Advances, CASA, Asset Quality, Profitability & CRAR."""
+
+    industry_id: str = "banking"
+    pillar: str
+    scope_group: str
+    period_id: str | None = None
+    status: AnalyticsStatusLiteral
+    metrics: dict[str, BankingMetricBundleModel] = Field(default_factory=dict)
+    comparisons: list[dict[str, object]] = Field(default_factory=list)
+    comparison_kind: str | None = None
+    sources: list[SourceReferenceModel] = Field(default_factory=list)
+    diagnostics: list[DiagnosticMessageModel] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)

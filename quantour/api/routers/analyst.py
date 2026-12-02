@@ -139,6 +139,52 @@ def _get_llm_provider(request: Request, settings: ApiSettings):
     )
 
 
+_BANKING_SUGGESTED_QUESTIONS: tuple[AnalystSuggestionItem, ...] = (
+    AnalystSuggestionItem(
+        id="bank_nii_nim_trend",
+        category="Margin & Spread Intelligence",
+        question="What was HDFC Bank Net Interest Income and NIM trajectory from 2025-Q2 to 2026-Q3?",
+        expected_path="analytical_tool (analyze_nii_and_nim / growth_qoq_yoy)",
+        note="Fetches exact 3-month standalone NII flows and bank-reported annualised NIM without mixing consolidated scope.",
+    ),
+    AnalystSuggestionItem(
+        id="bank_gnpa_ranking",
+        category="Asset Quality Benchmarking",
+        question="Rank HDFC Bank, ICICI Bank, and Axis Bank by lowest Gross NPA ratio in 2026-Q3",
+        expected_path="analytical_tool (compute_peer_ranking, higher_is_better=False)",
+        note="Applies inverse ordering for Gross NPA ratio under comparable standalone banking_standalone scope.",
+    ),
+    AnalystSuggestionItem(
+        id="bank_icici_rag",
+        category="Document Intelligence (RAG)",
+        question="What did ICICI Bank press release say about CASA deposits, credit growth, and asset quality?",
+        expected_path="qualitative_document (Hybrid BM25+FAISS RRF)",
+        note="Retrieves page-cited passages from verified ICICI Bank quarterly filings strictly isolated to banking.",
+    ),
+    AnalystSuggestionItem(
+        id="bank_hybrid_axis_nim_rag",
+        category="Hybrid SQL + RAG",
+        question="Compare Axis Bank NII and NIM in 2026-Q3 alongside management commentary on deposit mobilization and asset quality",
+        expected_path="hybrid_sql_rag (SQL + Banking Hybrid RAG)",
+        note="Combines verified DuckDB financials with Axis Bank press release & investor presentation commentary.",
+    ),
+    AnalystSuggestionItem(
+        id="bank_roa_quarantine",
+        category="Comparability & Quarantine Guard",
+        question="Which banking observations were quarantined and why?",
+        expected_path="constrained_sql (v_observation_audit)",
+        note="Surfaces HDFC Bank's non-annualised quarterly XBRL ROA quarantine (0.45%-0.49%) with source provenance.",
+    ),
+    AnalystSuggestionItem(
+        id="bank_capital_adequacy",
+        category="Capital Resilience",
+        question="Compare Basel III CRAR and CET1 capital ratios across HDFC Bank, ICICI Bank, and Axis Bank in 2026-Q3",
+        expected_path="analytical_tool (benchmark_peers_with_aggregates)",
+        note="Uses verified Earnings Release profit-inclusive ratios (excluding distorted HDFC XBRL CET1 field).",
+    ),
+)
+
+
 @router.get(
     "/status",
     response_model=AnalystStatusResponse,
@@ -237,11 +283,16 @@ def get_analyst_suggestions(
     """Return suggested research prompts backed by validated tools and constrained SQL."""
     norm_industry = validate_supported_industry(industry_id)
     dataset_version = compute_dataset_version(db, settings.db_path)
+    items = (
+        list(_BANKING_SUGGESTED_QUESTIONS)
+        if norm_industry == "banking"
+        else list(_SUGGESTED_QUESTIONS)
+    )
     return AnalystSuggestionsResponse(
         industry_id=norm_industry,
         dataset_version=dataset_version,
         deterministic_fallback_supported=True,
-        items=list(_SUGGESTED_QUESTIONS),
+        items=items,
     )
 
 
@@ -291,6 +342,7 @@ def ask_analyst(
     resp = orchestrator.answer(
         payload.question,
         db=db,
+        industry_id=payload.industry_id,
         preferred_scope_group=payload.preferred_scope_group,
         preferred_period_id=payload.preferred_period_id,
         rag_mode=payload.rag_mode,

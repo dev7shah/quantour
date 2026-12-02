@@ -486,6 +486,50 @@ def generate_telecom_insights(
         return _run_rules(ro_db)
 
 
+def generate_banking_insights(
+    *,
+    db: Any = None,
+    db_path: str | Path = DEFAULT_DB_PATH,
+    raw_dir: str | Path = Path("data/raw"),
+    scope_group: str = "banking_standalone",
+    thresholds: Any = None,
+) -> list[InsightRecord]:
+    """Delegate deterministic Indian Banking insight generation to the banking vertical module."""
+    from quantour.industries.banking.insights import generate_banking_insights as _gen_banking
+
+    return _gen_banking(
+        db=db,
+        db_path=db_path,
+        raw_dir=raw_dir,
+        scope_group=scope_group,
+        thresholds=thresholds,
+    )
+
+
+def generate_insights(
+    industry_id: str = "telecom",
+    *,
+    db: Any = None,
+    db_path: str | Path = DEFAULT_DB_PATH,
+    raw_dir: str | Path = Path("data/raw"),
+    scope_group: str | None = None,
+    thresholds: Any = None,
+) -> list[InsightRecord]:
+    """Generate deterministic, evidence-backed insights for any registered industry vertical."""
+    normalized = industry_id.strip().lower()
+    if normalized == "telecom":
+        return generate_telecom_insights(db=db, db_path=db_path)
+    if normalized == "banking":
+        return generate_banking_insights(
+            db=db,
+            db_path=db_path,
+            raw_dir=raw_dir,
+            scope_group=scope_group or "banking_standalone",
+            thresholds=thresholds,
+        )
+    raise ValueError(f"Unsupported industry_id={industry_id!r} for insight generation.")
+
+
 def _run_rules(ro_db: Any) -> list[InsightRecord]:
     all_insights: list[InsightRecord] = []
     all_insights.extend(_rule_revenue_growth_despite_subscriber_decline(ro_db))

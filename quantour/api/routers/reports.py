@@ -253,6 +253,14 @@ def get_report_config_options(
         else ("bm25_only" if retriever is not None else "unavailable")
     )
 
+    industry_templates = list_report_templates(norm_industry)
+    allowed_sections = {sk for t in industry_templates for sk in t.supported_sections}
+    industry_metrics = {str(r["metric_id"]) for _, r in met_df.iterrows()} | {
+        m for t in industry_templates for m in t.default_metrics
+    }
+    if norm_industry == "telecom":
+        industry_metrics.add("capex_intensity")
+    shared_rule_ids = {"rank_shift", "data_quality"}
     sections = [
         ReportSectionOptionItem(
             section_key=k,
@@ -261,6 +269,12 @@ def get_report_config_options(
             description=meta[2],
         )
         for k, meta in sorted(SECTION_CATALOG.items(), key=lambda it: it[1][0])
+        if k in allowed_sections
+    ]
+    industry_materiality_rules = [
+        rule
+        for rule in DEFAULT_MATERIALITY_RULES
+        if rule.metric_id in industry_metrics or rule.metric_id in shared_rule_ids
     ]
 
     return ReportConfigOptionsResponse(
@@ -293,9 +307,9 @@ def get_report_config_options(
             for _, r in met_df.iterrows()
         ],
         scope_groups=scope_items,
-        templates=list_report_templates(),
+        templates=industry_templates,
         sections=sections,
-        default_materiality_rules=list(DEFAULT_MATERIALITY_RULES),
+        default_materiality_rules=industry_materiality_rules,
         rag_ready=bool(retriever is not None and retriever.index.bm25_ready),
         rag_mode=rag_mode,
         index_version=compat.index_version,
@@ -313,9 +327,12 @@ def get_report_config_options(
     response_model=ReportTemplatesResponse,
     summary="List supported report templates and their comparability constraints",
 )
-def get_report_templates() -> ReportTemplatesResponse:
-    """Return metadata for the 4 implemented research report templates."""
-    items = list_report_templates()
+def get_report_templates(
+    industry_id: str | None = Query(default=None, description="Optional industry vertical filter."),
+) -> ReportTemplatesResponse:
+    """Return metadata for implemented research report templates."""
+    norm = validate_supported_industry(industry_id) if industry_id is not None else None
+    items = list_report_templates(norm)
     return ReportTemplatesResponse(templates=items, total=len(items))
 
 
@@ -325,10 +342,14 @@ def get_report_templates() -> ReportTemplatesResponse:
     summary="List pre-generated or saved report artifacts",
 )
 def list_report_artifacts(
+    industry_id: str | None = Query(default=None, description="Optional industry vertical filter."),
     settings: ApiSettings = Depends(get_settings),
 ) -> ReportArtifactListResponse:
     """List persisted JSON report artifacts cleanly without touching verified historical data."""
+    norm = validate_supported_industry(industry_id) if industry_id is not None else None
     items = load_saved_report_artifacts(settings.reports_dir)
+    if norm is not None:
+        items = [it for it in items if getattr(it, "industry_id", None) == norm or f"_{norm}_" in it.report_id]
     return ReportArtifactListResponse(
         reports_dir=settings.reports_dir.as_posix(),
         total=len(items),

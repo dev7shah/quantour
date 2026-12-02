@@ -53,35 +53,65 @@ SECTION_CATALOG: dict[SectionKey, tuple[int, str, str]] = {
         "Market Share & Concentration",
         "TRAI regulatory wireless market shares, structural breaks, and coverage-gated HHI bounds.",
     ),
-    "competitive_benchmarking": (
+    "deposit_loan_growth": (
+        3,
+        "Deposit & Loan Growth",
+        "Total deposits, net advances, QoQ/YoY balance sheet momentum, and RBI SCB macro comparison.",
+    ),
+    "funding_composition": (
+        4,
+        "Funding Composition & CASA",
+        "CASA funding mix (MEB vs QAB methodology notes) and Credit-to-Deposit ratio shifts.",
+    ),
+    "nii_net_interest_margin": (
+        5,
+        "Net Interest Income & Margins",
+        "Interest income/expense spread, NII trajectory, and bank-reported annualised NIM trends.",
+    ),
+    "banking_profitability": (
+        6,
+        "Profitability & Operating Efficiency",
+        "Operating income, PPOP, PAT, Cost-to-Income efficiency, and annualised ROA (excluding non-annualised XBRL cells).",
+    ),
+    "asset_quality": (
+        7,
+        "Asset Quality (GNPA, NNPA & PCR)",
+        "Gross NPA quantum, GNPA% and NNPA% credit cycle shifts, and Specific Provision Coverage Ratio.",
+    ),
+    "capital_adequacy": (
         8,
+        "Capital Adequacy (CRAR & CET1)",
+        "Basel III Total CRAR and CET1 buffers relative to RBI regulatory minimums including D-SIB context.",
+    ),
+    "competitive_benchmarking": (
+        9,
         "Competitive Benchmarking",
-        "Cross-operator rankings, peer means/medians, and variance against comparable peers.",
+        "Cross-peer rankings, peer means/medians, and variance against comparable peers.",
     ),
     "revenue_growth_decomposition": (
-        9,
+        10,
         "Revenue Growth Decomposition",
         "Discrete subscriber volume, ARPU pricing, and interaction decomposition over valid intervals.",
     ),
     "strategic_commentary": (
-        10,
+        11,
         "Strategic Developments & Management Commentary",
         "Grounded qualitative disclosures and management statements extracted with [DOC-k] provenance.",
     ),
     "risks_limitations": (
-        11,
+        12,
         "Risks, Uncertainties & Analytical Limitations",
         "Quarantined series, unresolved data quality gaps, small-sample constraints, and scope caveats.",
     ),
     "calculation_methodology": (
-        12,
+        13,
         "Calculation Methodology",
         "Exact mathematical definitions, additivity rules, materiality thresholds, and scope guards.",
     ),
     "source_references": (
-        13,
+        14,
         "Source References",
-        "Verified primary investor releases, BSE filings, and TRAI regulatory document registry.",
+        "Verified primary investor releases, exchange filings, and regulatory document registry.",
     ),
 }
 
@@ -366,13 +396,112 @@ REPORT_TEMPLATES: dict[ReportType, ReportTemplateMetadata] = {
             "Never interpolates missing disclosures or overrides quarantined regulatory records.",
         ],
     ),
+    "quarterly_banking_benchmark": ReportTemplateMetadata(
+        report_type="quarterly_banking_benchmark",
+        template_version=TEMPLATE_VERSION,
+        title="Quarterly Banking Performance Benchmark",
+        description=(
+            "Executive banking intelligence report covering deposit and net advances momentum, CASA funding mix, "
+            "NII and reported NIM, operating efficiency, annualised ROA (isolating non-annualised XBRL quirks), "
+            "GNPA/NNPA/Specific PCR asset quality, Basel III CRAR & CET1 capital buffers, peer rankings, and "
+            "management/RBI commentary."
+        ),
+        is_flagship=True,
+        min_companies=1,
+        max_companies=3,
+        default_companies=["hdfc", "icici", "axis"],
+        supported_sections=[
+            "executive_summary",
+            "deposit_loan_growth",
+            "funding_composition",
+            "nii_net_interest_margin",
+            "banking_profitability",
+            "asset_quality",
+            "capital_adequacy",
+            "competitive_benchmarking",
+            "strategic_commentary",
+            "risks_limitations",
+            "calculation_methodology",
+            "source_references",
+        ],
+        default_sections_by_depth={
+            "executive": [
+                "executive_summary",
+                "deposit_loan_growth",
+                "nii_net_interest_margin",
+                "asset_quality",
+                "risks_limitations",
+            ],
+            "standard": [
+                "executive_summary",
+                "deposit_loan_growth",
+                "funding_composition",
+                "nii_net_interest_margin",
+                "banking_profitability",
+                "asset_quality",
+                "capital_adequacy",
+                "competitive_benchmarking",
+                "strategic_commentary",
+                "risks_limitations",
+                "calculation_methodology",
+                "source_references",
+            ],
+            "deep_dive": [
+                "executive_summary",
+                "deposit_loan_growth",
+                "funding_composition",
+                "nii_net_interest_margin",
+                "banking_profitability",
+                "asset_quality",
+                "capital_adequacy",
+                "competitive_benchmarking",
+                "strategic_commentary",
+                "risks_limitations",
+                "calculation_methodology",
+                "source_references",
+            ],
+        },
+        default_metrics=[
+            "deposits",
+            "advances",
+            "credit_to_deposit_ratio",
+            "casa_ratio",
+            "net_interest_income",
+            "net_interest_margin",
+            "operating_profit",
+            "profit_after_tax",
+            "cost_to_income_ratio",
+            "roa",
+            "gross_npa_ratio",
+            "net_npa_ratio",
+            "provision_coverage_ratio",
+            "crar",
+            "cet1_ratio",
+        ],
+        notes=[
+            "Standalone banking perimeter is strictly separated from Consolidated filings and HDFC non-annualised XBRL ROA.",
+            "Covered 3-bank totals (~24-25% of Indian SCB deposits) are never presented as Indian banking-sector totals.",
+        ],
+    ),
 }
 
 
-def list_report_templates() -> list[ReportTemplateMetadata]:
-    """Return ordered supported report templates (flagship quarterly report first)."""
+def list_report_templates(industry_id: str | None = None) -> list[ReportTemplateMetadata]:
+    """Return ordered supported report templates filtered cleanly by optional `industry_id`."""
+    if industry_id == "banking":
+        return [
+            REPORT_TEMPLATES["quarterly_banking_benchmark"],
+        ]
+    if industry_id == "telecom":
+        return [
+            REPORT_TEMPLATES["quarterly_industry_benchmark"],
+            REPORT_TEMPLATES["company_intelligence_briefing"],
+            REPORT_TEMPLATES["competitive_benchmarking_report"],
+            REPORT_TEMPLATES["data_integrity_coverage_report"],
+        ]
     return [
         REPORT_TEMPLATES["quarterly_industry_benchmark"],
+        REPORT_TEMPLATES["quarterly_banking_benchmark"],
         REPORT_TEMPLATES["company_intelligence_briefing"],
         REPORT_TEMPLATES["competitive_benchmarking_report"],
         REPORT_TEMPLATES["data_integrity_coverage_report"],
@@ -432,6 +561,14 @@ def validate_report_config(
         )
 
     template = get_report_template(config.report_type)
+    if config.report_type == "quarterly_banking_benchmark" and config.industry_id != "banking":
+        raise ValueError(
+            "Report template 'quarterly_banking_benchmark' is only valid for industry_id='banking'."
+        )
+    if config.report_type == "quarterly_industry_benchmark" and config.industry_id != "telecom":
+        raise ValueError(
+            "Report template 'quarterly_industry_benchmark' is only valid for industry_id='telecom'; use 'quarterly_banking_benchmark' for banking."
+        )
     adapter = get_adapter(config.industry_id)
 
     comp_df = execute_readonly_sql(

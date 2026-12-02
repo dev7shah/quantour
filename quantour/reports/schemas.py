@@ -7,7 +7,7 @@ import json
 import math
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from quantour.intelligence.rag_grounding import ClaimCitation
 
@@ -15,6 +15,7 @@ REPORT_SCHEMA_VERSION = "phase8-reports-v1"
 
 ReportType = Literal[
     "quarterly_industry_benchmark",
+    "quarterly_banking_benchmark",
     "company_intelligence_briefing",
     "competitive_benchmarking_report",
     "data_integrity_coverage_report",
@@ -28,6 +29,12 @@ SectionKey = Literal[
     "capex_intensity",
     "arpu_subscribers",
     "market_share_hhi",
+    "deposit_loan_growth",
+    "funding_composition",
+    "nii_net_interest_margin",
+    "banking_profitability",
+    "asset_quality",
+    "capital_adequacy",
     "competitive_benchmarking",
     "revenue_growth_decomposition",
     "strategic_commentary",
@@ -159,6 +166,24 @@ class ReportConfig(ReportBaseModel):
             if norm and norm not in seen:
                 seen.append(norm)
         return seen
+
+    @model_validator(mode="after")
+    def _resolve_industry_defaults(self) -> ReportConfig:
+        if self.industry_id != "telecom":
+            if "company_ids" not in self.model_fields_set:
+                self.company_ids = []
+            if "metrics" not in self.model_fields_set:
+                self.metrics = []
+            if "reporting_scope" not in self.model_fields_set:
+                from quantour.industries.registry import get_adapter
+
+                try:
+                    self.reporting_scope = get_adapter(self.industry_id).get_primary_analytical_scope_group()
+                except Exception:
+                    pass
+            if "report_type" not in self.model_fields_set and self.industry_id == "banking":
+                self.report_type = "quarterly_banking_benchmark"
+        return self
 
 
 class ReportObservationRecord(ReportBaseModel):
@@ -498,6 +523,7 @@ def build_stable_report_id(
     """Compute a deterministic report identifier from canonical config + dataset/index versions."""
     type_slug = {
         "quarterly_industry_benchmark": "qib",
+        "quarterly_banking_benchmark": "qbb",
         "company_intelligence_briefing": "cib",
         "competitive_benchmarking_report": "cbr",
         "data_integrity_coverage_report": "dic",

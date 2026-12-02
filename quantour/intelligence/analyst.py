@@ -37,6 +37,8 @@ from quantour.intelligence.llm import (
 from quantour.intelligence.semantic_catalog import (
     SemanticCatalog,
     build_semantic_catalog,
+    extract_out_of_coverage_periods,
+    infer_industry_from_catalog,
     resolve_companies_from_text,
     resolve_metrics_from_text,
     resolve_periods_from_text,
@@ -64,6 +66,7 @@ from quantour.intelligence.tools import (
     RevenueDecompositionArgs,
     ToolArgumentError,
     ToolExecutionResult,
+    ToolInvocationRecord,
     run_capex_intensity,
     run_compare_entities,
     run_deterministic_insights,
@@ -175,6 +178,44 @@ _UNSUPPORTED_METRIC_TERMS: tuple[str, ...] = (
     "net interest margin",
     "nim",
     "gnpa",
+)
+
+_BANKING_UNSUPPORTED_COMPANY_TERMS: tuple[str, ...] = (
+    "sbi",
+    "state bank",
+    "kotak",
+    "indusind",
+    "yes bank",
+    "pnb",
+    "bank of baroda",
+    "canara bank",
+    "bandhan bank",
+    "idfc first",
+    "federal bank",
+    "infosys",
+    "tcs",
+    "wipro",
+)
+
+_BANKING_UNSUPPORTED_METRIC_TERMS: tuple[str, ...] = (
+    "roe",
+    "return on equity",
+    "credit cost",
+    "risk weighted assets",
+    "rwa",
+    "net debt",
+    "debt to equity",
+    "ev/ebitda",
+    "pe ratio",
+    "p/e",
+    "stock price",
+    "share price",
+    "market cap",
+    "roce",
+    "eps",
+    "dividend",
+    "free cash flow",
+    "fcf",
 )
 
 _FORECAST_OR_ADVICE_TERMS: tuple[str, ...] = (
@@ -372,6 +413,24 @@ _EXPLICIT_RAG_CUES: tuple[str, ...] = (
     "accounting polic",
     "results of operations",
     "free cash flow",
+    "basel iii",
+    "basel 3",
+    "asset quality",
+    "slippage",
+    "deposit mobilization",
+    "deposit mobilisation",
+    "credit growth",
+    "loan growth",
+    "margin outlook",
+    "nim outlook",
+    "repo rate",
+    "financial stability report",
+    "investor presentation",
+    "earnings release",
+    "performance review",
+    "key performance",
+    "treasury",
+    "lcr",
 )
 
 _QUALITATIVE_QUESTION_PATTERN_RE = re.compile(
@@ -399,37 +458,80 @@ def _has_qualitative_rag_cues(question: str) -> bool:
 
 
 def _detect_unsupported_request(
-    question: str, catalog: SemanticCatalog, companies: list[str], metrics: list[str]
+    question: str,
+    catalog: SemanticCatalog,
+    companies: list[str],
+    metrics: list[str],
+    *,
+    industry_id: str = "telecom",
 ) -> str | None:
     q_low = question.lower()
     has_rag_cue = _has_qualitative_rag_cues(question)
-    for term in _UNSUPPORTED_COMPANY_TERMS:
-        if re.search(rf"\b{re.escape(term)}\b", q_low):
-            return (
-                f"Quantour currently covers Indian Telecom operators (Reliance Jio, Bharti Airtel, Vodafone Idea) "
-                f"and TRAI regulatory disclosures; validated filings for '{term.upper()}' are not implemented."
-            )
+    if industry_id == "banking":
+        for term in _BANKING_UNSUPPORTED_COMPANY_TERMS:
+            if re.search(rf"\b{re.escape(term)}\b", q_low):
+                return (
+                    f"Quantour Indian Banking vertical currently covers HDFC Bank, ICICI Bank, Axis Bank, and RBI SCB macro "
+                    f"statistics; validated filings for '{term.upper()}' are not implemented."
+                )
+        for cid in resolve_companies_from_text(question, catalog):
+            c_meta = catalog.get_company(cid)
+            if c_meta and c_meta.industry_id != "banking":
+                return (
+                    f"Entity '{c_meta.company_name}' belongs to the '{c_meta.industry_id}' vertical, not Indian Banking."
+                )
+    else:
+        for term in _UNSUPPORTED_COMPANY_TERMS:
+            if re.search(rf"\b{re.escape(term)}\b", q_low):
+                return (
+                    f"Quantour currently covers Indian Telecom operators (Reliance Jio, Bharti Airtel, Vodafone Idea) "
+                    f"and TRAI regulatory disclosures; validated filings for '{term.upper()}' are not implemented."
+                )
     for term in _FORECAST_OR_ADVICE_TERMS:
         if term in q_low:
             return (
                 "Quantour provides evidence-backed historical financial analytics across 2025-Q2 to 2026-Q3; "
                 "forward forecasts, target prices, and investment recommendations are outside platform scope."
             )
-    for term in _UNSUPPORTED_METRIC_TERMS:
+    unsup_metrics = (
+        _BANKING_UNSUPPORTED_METRIC_TERMS if industry_id == "banking" else _UNSUPPORTED_METRIC_TERMS
+    )
+    for term in unsup_metrics:
         if re.search(rf"\b{re.escape(term)}\b", q_low) and not metrics and not has_rag_cue:
+            ind_metrics = [m.metric_id for m in catalog.metrics if m.industry_id == industry_id]
             return (
-                f"Metric '{term}' is not in the implemented Quantour metric catalog. "
-                f"Supported KPIs: {', '.join(m.metric_id for m in catalog.metrics)}."
+                f"Metric '{term}' is not in the implemented Quantour {industry_id} metric catalog. "
+                f"Supported KPIs: {', '.join(ind_metrics)}."
             )
     if _PURE_CAUSAL_RE.search(q_low) and "decompos" not in q_low and not has_rag_cue:
         return (
             "Quantour reports arithmetic relationships and audited period movements, but cannot infer "
-            "unverified root causes outside disclosed company/TRAI filings. Try asking for ARPU-vs-subscriber "
-            "revenue growth decomposition or management commentary retrieval instead."
+            "unverified root causes outside disclosed official filings. Try asking for verified trends, peer comparisons, "
+            "or management commentary retrieval instead."
         )
     domain_cues = (
         "telecom",
         "operator",
+        "banking",
+        "bank",
+        "npa",
+        "gnpa",
+        "nnpa",
+        "pcr",
+        "casa",
+        "crar",
+        "cet1",
+        "nim",
+        "nii",
+        "roa",
+        "advances",
+        "deposits",
+        "credit",
+        "loan",
+        "basel",
+        "rbi",
+        "asset quality",
+        "capital adequacy",
         "industry",
         "sector",
         "insight",
@@ -467,6 +569,11 @@ def _detect_unsupported_request(
         "vi protect",
     )
     if not companies and not metrics and not has_rag_cue and not any(cue in q_low for cue in domain_cues):
+        if industry_id == "banking":
+            return (
+                "Question could not be matched to any supported Quantour banking entity, metric, scope, or disclosure topic. "
+                "Supported entities: HDFC Bank, ICICI Bank, Axis Bank, RBI."
+            )
         return (
             "Question could not be matched to any supported Quantour telecom entity, metric, scope, or disclosure topic. "
             "Supported entities: Reliance Jio, Bharti Airtel, Vodafone Idea, TRAI; metrics: revenue, ebitda, ebitda_margin, "
@@ -479,12 +586,24 @@ def _infer_explicit_scope(
     question: str,
     companies: list[str],
     catalog: SemanticCatalog,
+    *,
+    industry_id: str = "telecom",
 ) -> str | None:
     """Resolve explicit scope cues from question text, handling word-order and possessive variants."""
     direct = resolve_scope_group_from_text(question, catalog)
     if direct:
         return direct
     q_low = question.lower().replace("’", "'")
+    if industry_id == "banking":
+        if "non-annualis" in q_low or "non annualis" in q_low or "non-annualiz" in q_low:
+            return "hdfc_non_annualised_roa"
+        has_cons = "consolidated" in q_low
+        has_stand = "standalone" in q_low
+        if has_cons and not has_stand:
+            return "banking_consolidated"
+        if has_stand and not has_cons:
+            return "banking_standalone"
+        return None
     if ("pre-ind" in q_low or "pre ind" in q_low or "cash ebitda" in q_low or "cash margin" in q_low) and "reconcil" not in q_low:
         return "pre_indas116_cash"
     if companies == ["airtel"] and ("global" in q_low or ("consolidated" in q_low and "india" not in q_low)):
@@ -576,6 +695,7 @@ def _check_ambiguity(
     periods: list[str],
     scope_group: str | None,
     preferred_period_id: str | None = None,
+    industry_id: str = "telecom",
 ) -> tuple[str, list[ClarificationOption]] | None:
     """Detect underspecified entity/metric/scope ambiguity requiring explicit user clarification."""
     q_low = question.lower()
@@ -611,6 +731,56 @@ def _check_ambiguity(
     # 1. No metric resolved cleanly
     if not metrics:
         target_period = periods[0] if periods else (preferred_period_id or catalog.latest_period_id() or "2026-Q3")
+        if industry_id == "banking":
+            if len(companies) == 1:
+                co = catalog.get_company(companies[0])
+                co_name = co.company_name if co else companies[0]
+                return (
+                    f"Which banking KPI would you like to inspect for {co_name} ({target_period})?",
+                    [
+                        ClarificationOption(
+                            label=f"{co_name} Net Interest Income Trend",
+                            refined_question=f"Show {co_name} standalone NII trend across all quarters",
+                            metric_id="net_interest_income",
+                            scope_group="banking_standalone",
+                        ),
+                        ClarificationOption(
+                            label=f"{co_name} Net Interest Margin",
+                            refined_question=f"Show {co_name} NIM trend across all quarters",
+                            metric_id="net_interest_margin",
+                            scope_group="banking_standalone",
+                        ),
+                        ClarificationOption(
+                            label=f"{co_name} Gross NPA Ratio",
+                            refined_question=f"Show {co_name} standalone Gross NPA ratio across all quarters",
+                            metric_id="gross_npa_ratio",
+                            scope_group="banking_standalone",
+                        ),
+                    ],
+                )
+            return (
+                "Your question does not specify which banking KPI to analyze. Choose a metric below to run a verified analysis:",
+                [
+                    ClarificationOption(
+                        label=f"NIM Benchmarking ({target_period})",
+                        refined_question=f"Compare Net Interest Margin across HDFC Bank, ICICI Bank, and Axis Bank in {target_period}",
+                        metric_id="net_interest_margin",
+                        scope_group="banking_standalone",
+                    ),
+                    ClarificationOption(
+                        label=f"Deposits Ranking ({target_period})",
+                        refined_question=f"Rank HDFC Bank, ICICI Bank, and Axis Bank by standalone deposits in {target_period}",
+                        metric_id="deposits",
+                        scope_group="banking_standalone",
+                    ),
+                    ClarificationOption(
+                        label=f"Asset Quality / GNPA% ({target_period})",
+                        refined_question=f"Rank banks by lowest Gross NPA ratio in {target_period}",
+                        metric_id="gross_npa_ratio",
+                        scope_group="banking_standalone",
+                    ),
+                ],
+            )
         if len(companies) == 1:
             co = catalog.get_company(companies[0])
             co_name = co.company_name if co else companies[0]
@@ -734,15 +904,26 @@ def _rule_classify_intent_core(
     question: str,
     catalog: SemanticCatalog,
     *,
+    industry_id: str = "telecom",
     default_period_id: str | None = None,
     default_scope_group: str | None = None,
 ) -> tuple[IntentLabel, dict[str, Any]]:
     """Deterministic fallback classifier & parameter resolver for structured analytics."""
     q_low = question.lower()
-    companies = resolve_companies_from_text(question, catalog)
-    metrics = resolve_metrics_from_text(question, catalog)
-    explicit_periods = resolve_periods_from_text(question, catalog)
-    explicit_scope = _infer_explicit_scope(question, companies, catalog)
+    companies = resolve_companies_from_text(question, catalog, industry_id=industry_id)
+    metrics = resolve_metrics_from_text(question, catalog, industry_id=industry_id)
+    matched_periods = resolve_periods_from_text(question, catalog)
+    out_of_range_periods = extract_out_of_coverage_periods(
+        question,
+        catalog,
+        include_month_year=not _has_qualitative_rag_cues(question),
+    )
+    explicit_periods = (
+        [*out_of_range_periods, *[p for p in matched_periods if p not in out_of_range_periods]]
+        if out_of_range_periods
+        else matched_periods
+    )
+    explicit_scope = _infer_explicit_scope(question, companies, catalog, industry_id=industry_id)
 
     latest_p = catalog.latest_period_id() or "2026-Q3"
     earliest_p = catalog.earliest_period_id() or "2025-Q2"
@@ -756,8 +937,10 @@ def _rule_classify_intent_core(
     if not periods and explicit_latest:
         periods = [latest_p]
 
-    # Check explicit domain analytical intents first
-    if "decompos" in q_low or ("arpu effect" in q_low) or ("subscriber effect" in q_low):
+    # Check explicit domain analytical intents first (telecom-specific)
+    if industry_id == "telecom" and (
+        "decompos" in q_low or ("arpu effect" in q_low) or ("subscriber effect" in q_low)
+    ):
         target_co = companies[0] if companies else "airtel"
         r_scope, s_group = _resolve_decomposition_scope_and_reporting(
             company_id=target_co,
@@ -846,6 +1029,7 @@ def _rule_classify_intent_core(
             "company_id": companies[0] if len(companies) == 1 else None,
             "metric_id": metrics[0] if metrics else None,
             "period_id": ins_period,
+            "industry_id": industry_id,
         }
 
     # Exploratory SQL route for audit, quarantine, coverage gaps, sources, and custom SQL aggregations
@@ -880,10 +1064,13 @@ def _rule_classify_intent_core(
     metric_id = metrics[0] if metrics else None
     if metric_id:
         eff_scope = explicit_scope or default_scope_group
-        if explicit_scope is None and any(k in q_low for k in ("consolidated", "global")) and "airtel" in companies:
-            eff_scope = "airtel_consolidated_group"
-        elif explicit_scope is None and ("cash" in q_low or "pre-ind" in q_low):
-            eff_scope = "pre_indas116_cash"
+        if explicit_scope is None:
+            if industry_id == "banking":
+                eff_scope = eff_scope or "banking_standalone"
+            elif any(k in q_low for k in ("consolidated", "global")) and "airtel" in companies:
+                eff_scope = "airtel_consolidated_group"
+            elif "cash" in q_low or "pre-ind" in q_low:
+                eff_scope = "pre_indas116_cash"
 
         # Growth intent (strictly bind single explicit period to start=end=period!)
         if any(k in q_low for k in ("qoq", "yoy", "cagr", "growth", "change from", "quarter-on-quarter", "year-on-year")):
@@ -910,21 +1097,41 @@ def _rule_classify_intent_core(
 
         # Ranking intent
         if any(k in q_low for k in ("rank", "highest", "lowest", "leader", "top ", "largest", "smallest", "best")):
+            lower_is_better_metrics = {
+                "gross_npa_ratio",
+                "gross_npa",
+                "net_npa_ratio",
+                "cost_to_income_ratio",
+                "credit_to_deposit_ratio",
+            }
+            if any(w in q_low for w in ("lowest", "smallest")):
+                higher_is_better = False
+            elif any(w in q_low for w in ("highest", "largest", "biggest")):
+                higher_is_better = True
+            elif metric_id in lower_is_better_metrics and any(w in q_low for w in ("best", "rank", "leader", "top ")):
+                higher_is_better = False
+            else:
+                higher_is_better = True
             return "competitive_ranking", {
                 "metric_id": metric_id,
                 "period_id": explicit_periods[0] if explicit_periods else fallback_period,
                 "scope_group": eff_scope,
                 "company_ids": companies,
-                "higher_is_better": not any(w in q_low for w in ("lowest", "smallest")),
+                "higher_is_better": higher_is_better,
             }
 
         # Peer benchmarking / head-to-head comparison
         if any(k in q_low for k in ("compare", "vs", "versus", "benchmark", "peer mean", "peer average", "between", "against")):
+            banking_mixed_scope = (
+                industry_id == "banking"
+                and "consolidated" in q_low
+                and "standalone" in q_low
+            )
             # If user explicitly named 2 distinct companies + India/global/consolidated conflict -> compare_entities catches it
             if len(companies) == 2 and "peer mean" not in q_low and "benchmark" not in q_low:
                 # Special handling when user deliberately asks to compare incompatible consolidated scopes!
                 forced_scope = explicit_scope or default_scope_group
-                if "global consolidated" in q_low or ("consolidated" in q_low and "india" in q_low):
+                if "global consolidated" in q_low or ("consolidated" in q_low and "india" in q_low) or banking_mixed_scope:
                     forced_scope = None
                 return "peer_benchmarking", {
                     "mode": "compare_two",
@@ -933,6 +1140,16 @@ def _rule_classify_intent_core(
                     "metric_id": metric_id,
                     "period_id": explicit_periods[0] if explicit_periods else fallback_period,
                     "scope_group": forced_scope,
+                    **(
+                        {
+                            "incompatible_scope_note": (
+                                "Cannot directly compare consolidated bank disclosures (`banking_consolidated`) "
+                                "against standalone bank disclosures (`banking_standalone`). Query each reporting scope separately."
+                            )
+                        }
+                        if banking_mixed_scope
+                        else {}
+                    ),
                 }
             return "peer_benchmarking", {
                 "mode": "peer_summary",
@@ -941,6 +1158,16 @@ def _rule_classify_intent_core(
                 "scope_group": eff_scope,
                 "company_ids": companies,
                 "include_sum": any(w in q_low for w in ("sum", "combined", "total")),
+                **(
+                    {
+                        "incompatible_scope_note": (
+                            "Cannot aggregate or compare consolidated bank disclosures (`banking_consolidated`) "
+                            "against standalone bank disclosures (`banking_standalone`)."
+                        )
+                    }
+                    if banking_mixed_scope
+                    else {}
+                ),
             }
 
         # Default metric lookup / timeseries
@@ -971,15 +1198,26 @@ def _rule_classify_intent(
     question: str,
     catalog: SemanticCatalog,
     *,
+    industry_id: str = "telecom",
     default_period_id: str | None = None,
     default_scope_group: str | None = None,
 ) -> tuple[IntentLabel, dict[str, Any]]:
     """Deterministic fallback classifier routing SQL, qualitative RAG, and Hybrid SQL+RAG."""
     q_low = question.lower()
-    companies = resolve_companies_from_text(question, catalog)
-    metrics = resolve_metrics_from_text(question, catalog)
-    explicit_periods = resolve_periods_from_text(question, catalog)
-    explicit_scope = _infer_explicit_scope(question, companies, catalog)
+    companies = resolve_companies_from_text(question, catalog, industry_id=industry_id)
+    metrics = resolve_metrics_from_text(question, catalog, industry_id=industry_id)
+    matched_periods = resolve_periods_from_text(question, catalog)
+    out_of_range_periods = extract_out_of_coverage_periods(
+        question,
+        catalog,
+        include_month_year=not _has_qualitative_rag_cues(question),
+    )
+    explicit_periods = (
+        [*out_of_range_periods, *[p for p in matched_periods if p not in out_of_range_periods]]
+        if out_of_range_periods
+        else matched_periods
+    )
+    explicit_scope = _infer_explicit_scope(question, companies, catalog, industry_id=industry_id)
 
     if _has_qualitative_rag_cues(question):
         has_join_or_comp = any(c in q_low for c in _HYBRID_JOIN_CUES) or any(
@@ -989,7 +1227,7 @@ def _rule_classify_intent(
         # must stay qualitative_document unless an explicit SQL+RAG join or computation verb is present.
         pure_reg_doc_query = bool(
             re.search(
-                r"\b(?:press\s+release|qpir|performance\s+indicators|license\s+fee|m2m\s+cellular)\b",
+                r"\b(?:press\s+release|qpir|performance\s+indicators|license\s+fee|m2m\s+cellular|financial\s+stability\s+report)\b",
                 q_low,
             )
         ) and not has_join_or_comp
@@ -1004,7 +1242,10 @@ def _rule_classify_intent(
             has_join_or_comp or bool(non_reg_explicit_scope)
         )
         rag_companies = list(companies)
-        if re.search(r"\b(?:trai|qpir|license\s+fee|regulator|m2m|press\s+release\s+no\.?\s*140)\b", q_low):
+        if re.search(
+            r"\b(?:trai|qpir|license\s+fee|regulator|m2m|press\s+release\s+no\.?\s*140|rbi|financial\s+stability\s+report|wss|bsr)\b",
+            q_low,
+        ):
             if "industry_regulator" not in rag_companies:
                 rag_companies.append("industry_regulator")
         if not has_quant_intent:
@@ -1016,6 +1257,7 @@ def _rule_classify_intent(
         sql_intent, sql_params = _rule_classify_intent_core(
             question,
             catalog,
+            industry_id=industry_id,
             default_period_id=default_period_id,
             default_scope_group=default_scope_group,
         )
@@ -1034,6 +1276,7 @@ def _rule_classify_intent(
     return _rule_classify_intent_core(
         question,
         catalog,
+        industry_id=industry_id,
         default_period_id=default_period_id,
         default_scope_group=default_scope_group,
     )
@@ -1086,6 +1329,35 @@ def _execute_tool_for_intent(
             db=db,
         )
     if intent == "peer_benchmarking":
+        if params.get("incompatible_scope_note"):
+            note = str(params["incompatible_scope_note"])
+            return ToolExecutionResult(
+                tool_invocation=ToolInvocationRecord(
+                    tool_name=(
+                        "compare_companies_head_to_head"
+                        if params.get("mode") == "compare_two"
+                        else "benchmark_peers_with_aggregates"
+                    ),
+                    arguments={k: v for k, v in params.items() if v is not None},
+                    wrapped_functions=["quantour.analytics.engine.compare_entities"],
+                ),
+                status="incompatible_scope",
+                rows=[],
+                columns=[],
+                units=[],
+                periods=[str(params["period_id"])] if params.get("period_id") else [],
+                scope_groups=[],
+                methodology="Strict scope-boundary comparability enforcement prevented mixing consolidated and standalone bank disclosures.",
+                diagnostics=[
+                    DiagnosticMessage(
+                        code="INCOMPATIBLE_SCOPE",
+                        severity="ERROR",
+                        message=note,
+                    )
+                ],
+                limitations=[note],
+                abstention_reason=note,
+            )
         if params.get("mode") == "compare_two":
             return run_compare_entities(
                 CompareEntitiesArgs(
@@ -1152,6 +1424,7 @@ def _execute_tool_for_intent(
                 company_id=params.get("company_id"),
                 metric_id=params.get("metric_id"),
                 period_id=params.get("period_id"),
+                industry_id=params.get("industry_id"),
             ),
             catalog,
             db=db,
@@ -1325,6 +1598,7 @@ class AnalystOrchestrator:
         *,
         db: DbHandleOrPath = None,
         db_path: str | Path = DEFAULT_DB_PATH,
+        industry_id: str | None = None,
         preferred_scope_group: str | None = None,
         preferred_period_id: str | None = None,
         allow_llm_synthesis: bool = True,
@@ -1343,6 +1617,7 @@ class AnalystOrchestrator:
             return self._answer_with_db(
                 question,
                 db=db,
+                industry_id=industry_id,
                 preferred_scope_group=preferred_scope_group,
                 preferred_period_id=preferred_period_id,
                 allow_llm_synthesis=allow_llm_synthesis,
@@ -1357,6 +1632,7 @@ class AnalystOrchestrator:
             return self._answer_with_db(
                 question,
                 db=ro_db,
+                industry_id=industry_id,
                 preferred_scope_group=preferred_scope_group,
                 preferred_period_id=preferred_period_id,
                 allow_llm_synthesis=allow_llm_synthesis,
@@ -1374,6 +1650,7 @@ class AnalystOrchestrator:
         clean_q: str,
         catalog: SemanticCatalog,
         db: QuantourDatabase,
+        industry_id: str,
         companies: list[str],
         metrics: list[str],
         periods: list[str],
@@ -1395,7 +1672,7 @@ class AnalystOrchestrator:
             if can_llm_sql:
                 try:
                     sql_plan, _mode, sql_tel = generate_sql_plan(
-                        clean_q, catalog, llm_provider=self.llm_provider
+                        clean_q, catalog, llm_provider=self.llm_provider, industry_id=industry_id
                     )
                     usage = sql_tel.get("usage") or {}
                     if usage.get("total_tokens"):
@@ -1412,6 +1689,7 @@ class AnalystOrchestrator:
                     sql_plan = compile_deterministic_exploratory_sql(
                         clean_q,
                         catalog,
+                        industry_id=industry_id,
                         preferred_scope_group=explicit_scope or preferred_scope_group,
                         preferred_period_id=preferred_period_id,
                     )
@@ -1419,6 +1697,7 @@ class AnalystOrchestrator:
                 sql_plan = compile_deterministic_exploratory_sql(
                     clean_q,
                     catalog,
+                    industry_id=industry_id,
                     preferred_scope_group=explicit_scope or preferred_scope_group,
                     preferred_period_id=preferred_period_id,
                 )
@@ -1451,6 +1730,7 @@ class AnalystOrchestrator:
                     memory_limit=self.sql_memory_limit,
                     max_concurrency=self.sql_max_concurrency,
                     question_context={
+                        "industry_id": industry_id,
                         "companies": companies,
                         "metrics": metrics,
                         "periods": periods,
@@ -1527,6 +1807,23 @@ class AnalystOrchestrator:
             diagnostics.append(
                 DiagnosticMessage(code=exc.code, severity="WARNING", message=str(exc))
             )
+            intent_to_tool = {
+                "historical_lookup": ("analytical_tool", "lookup_metric_timeseries"),
+                "growth_qoq_yoy": ("analytical_tool", "compute_growth_analytics"),
+                "competitive_ranking": ("analytical_tool", "rank_peers"),
+                "peer_benchmarking": (
+                    "analytical_tool",
+                    "compare_companies_head_to_head"
+                    if quant_params.get("mode") == "compare_two"
+                    else "benchmark_peers_with_aggregates",
+                ),
+                "market_share_hhi": ("analytical_tool", "compute_trai_market_share_hhi"),
+                "revenue_decomposition": ("analytical_tool", "decompose_revenue_driver_effects"),
+                "deterministic_insights": ("analytical_tool", "get_deterministic_insights"),
+                "indas116_reconciliation": ("analytical_tool", "reconcile_indas116"),
+                "capex_intensity": ("analytical_tool", "analyze_capex_intensity"),
+            }
+            exec_path, t_name = intent_to_tool.get(quant_intent, ("none", "none"))
             return {
                 "early_abort": True,
                 "status": "abstained",
@@ -1534,7 +1831,11 @@ class AnalystOrchestrator:
                 "diagnostics": diagnostics,
                 "limitations": [str(exc)],
                 "executed_sql": None,
-                "tool_trace": AnalystToolTrace(execution_path="none"),
+                "tool_trace": AnalystToolTrace(
+                    execution_path=exec_path,  # type: ignore[arg-type]
+                    tool_name=None if t_name == "none" else t_name,
+                    arguments={k: v for k, v in quant_params.items() if v is not None},
+                ),
                 "llm_tokens": llm_tokens,
                 "llm_fallback": True,
             }
@@ -1578,6 +1879,7 @@ class AnalystOrchestrator:
         clean_q: str,
         catalog: SemanticCatalog,
         db_path: Path | None,
+        industry_id: str,
         document_types: list[str] | None,
         rag_mode: str | None,
         rag_top_k: int | None,
@@ -1597,7 +1899,13 @@ class AnalystOrchestrator:
                 "insufficiency_reason": reason,
             }
 
-        explicit_periods = resolve_periods_from_text(clean_q, catalog)
+        matched_periods = resolve_periods_from_text(clean_q, catalog)
+        out_periods = extract_out_of_coverage_periods(clean_q, catalog, include_month_year=False)
+        explicit_periods = (
+            [*out_periods, *[p for p in matched_periods if p not in out_periods]]
+            if out_periods
+            else matched_periods
+        )
         # Only inherit dashboard period into RAG if user explicitly wants latest/narrow period AND asked for single-period lookup;
         # otherwise keep RAG broad unless query names a period.
         filter_periods = explicit_periods or (
@@ -1606,7 +1914,7 @@ class AnalystOrchestrator:
             else []
         )
         filters = RetrievalFilters(
-            industry_id="telecom",
+            industry_id=industry_id,
             period_ids=filter_periods,
             document_types=list(document_types or []),
         )
@@ -1647,6 +1955,7 @@ class AnalystOrchestrator:
         question: str,
         *,
         db: QuantourDatabase,
+        industry_id: str | None = None,
         preferred_scope_group: str | None,
         preferred_period_id: str | None,
         allow_llm_synthesis: bool,
@@ -1657,6 +1966,7 @@ class AnalystOrchestrator:
     ) -> AnalystResponse:
         catalog = build_semantic_catalog(db=db, db_path=db.db_path)
         clean_q = re.sub(r"[\x00-\x1f\x7f]+", " ", (question or "")).strip()
+        active_industry_id = infer_industry_from_catalog(clean_q, catalog, preferred_industry_id=industry_id)
 
         def _base_telemetry(fallback_used: bool = False, ver_ok: bool = True, tokens: int | None = None) -> AnalystLLMTelemetry:
             is_ext_used = self.llm_provider.is_available() and not fallback_used
@@ -1764,12 +2074,24 @@ class AnalystOrchestrator:
                 llm_telemetry=_base_telemetry(fallback_used=True),
             )
 
-        companies = resolve_companies_from_text(clean_q, catalog)
-        metrics = resolve_metrics_from_text(clean_q, catalog)
-        periods = resolve_periods_from_text(clean_q, catalog)
-        explicit_scope = _infer_explicit_scope(clean_q, companies, catalog)
+        companies = resolve_companies_from_text(clean_q, catalog, industry_id=active_industry_id)
+        metrics = resolve_metrics_from_text(clean_q, catalog, industry_id=active_industry_id)
+        matched_periods = resolve_periods_from_text(clean_q, catalog)
+        out_of_range_periods = extract_out_of_coverage_periods(
+            clean_q,
+            catalog,
+            include_month_year=not _has_qualitative_rag_cues(clean_q),
+        )
+        periods = (
+            [*out_of_range_periods, *[p for p in matched_periods if p not in out_of_range_periods]]
+            if out_of_range_periods
+            else matched_periods
+        )
+        explicit_scope = _infer_explicit_scope(clean_q, companies, catalog, industry_id=active_industry_id)
 
-        unsup_reason = _detect_unsupported_request(clean_q, catalog, companies, metrics)
+        unsup_reason = _detect_unsupported_request(
+            clean_q, catalog, companies, metrics, industry_id=active_industry_id
+        )
         if unsup_reason:
             return AnalystResponse(
                 status="abstained",
@@ -1790,6 +2112,25 @@ class AnalystOrchestrator:
                 llm_telemetry=_base_telemetry(fallback_used=True),
             )
 
+        if out_of_range_periods and not metrics and not _has_qualitative_rag_cues(clean_q):
+            avail = [p.period_id for p in catalog.reporting_periods]
+            msg = (
+                f"Requested reporting period(s) {', '.join(out_of_range_periods)} are not in Quantour's covered dataset. "
+                f"Available periods: {avail}."
+            )
+            return AnalystResponse(
+                status="abstained",
+                question=clean_q,
+                resolved_intent="unsupported",
+                interpretation=msg,
+                diagnostics=[DiagnosticMessage(code="UNKNOWN_PERIOD", severity="WARNING", message=msg).to_dict()],
+                limitations=[msg],
+                execution_ms=round((time.perf_counter() - started) * 1000.0, 2),
+                dataset_version=catalog.dataset_version,
+                catalog_version=catalog.catalog_version,
+                llm_telemetry=_base_telemetry(fallback_used=True),
+            )
+
         # Check underspecified / scope ambiguity BEFORE executing metrics
         ambig = _check_ambiguity(
             clean_q,
@@ -1799,6 +2140,7 @@ class AnalystOrchestrator:
             periods=periods,
             scope_group=explicit_scope or preferred_scope_group,
             preferred_period_id=preferred_period_id,
+            industry_id=active_industry_id,
         )
         if ambig:
             clarify_msg, options = ambig
@@ -1829,6 +2171,7 @@ class AnalystOrchestrator:
         det_intent, det_params = _rule_classify_intent(
             clean_q,
             catalog,
+            industry_id=active_industry_id,
             default_period_id=preferred_period_id,
             default_scope_group=explicit_scope or preferred_scope_group,
         )
@@ -1842,7 +2185,7 @@ class AnalystOrchestrator:
             llm_fallback_used = True
 
         if can_llm:
-            compact_ctx = catalog.to_compact_prompt_context(industry_id="telecom")
+            compact_ctx = catalog.to_compact_prompt_context(industry_id=active_industry_id)
             sys_prompt = (
                 "You are Quantour's structured financial intent classifier. Output JSON matching LLMIntentDecision.\n"
                 "Choose the single best intent from: historical_lookup, growth_qoq_yoy, competitive_ranking, "
@@ -1955,6 +2298,7 @@ class AnalystOrchestrator:
                     sql_intent, sql_params = _rule_classify_intent_core(
                         clean_q,
                         catalog,
+                        industry_id=active_industry_id,
                         default_period_id=preferred_period_id,
                         default_scope_group=explicit_scope or preferred_scope_group,
                     )
@@ -1965,6 +2309,7 @@ class AnalystOrchestrator:
                     clean_q=clean_q,
                     catalog=catalog,
                     db=db,
+                    industry_id=active_industry_id,
                     companies=companies,
                     metrics=metrics,
                     periods=periods,
@@ -2016,6 +2361,7 @@ class AnalystOrchestrator:
                 clean_q=clean_q,
                 catalog=catalog,
                 db_path=db.db_path,
+                industry_id=active_industry_id,
                 document_types=rag_source_types,
                 rag_mode=rag_mode,
                 rag_top_k=rag_top_k,
@@ -2141,6 +2487,7 @@ class AnalystOrchestrator:
                 clean_q=clean_q,
                 catalog=catalog,
                 db=db,
+                industry_id=active_industry_id,
                 companies=companies,
                 metrics=metrics,
                 periods=periods,

@@ -58,7 +58,7 @@ function AnalystWorkspaceInner() {
   const { industryId, periodId, scopeGroup } = useGlobalFilters();
 
   const { data: statusData } = useAnalystStatus();
-  const { data: ragStatusData } = useRagStatus();
+  const { data: ragStatusData } = useRagStatus({ industry_id: industryId });
   const { data: suggestionsData, isLoading: suggestionsLoading } =
     useAnalystSuggestions({ industry_id: industryId });
   const { data: catalogData } = useAnalystCatalog();

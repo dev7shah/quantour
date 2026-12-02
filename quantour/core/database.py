@@ -128,6 +128,7 @@ CREATE TABLE IF NOT EXISTS observations (
 
 CREATE TABLE IF NOT EXISTS validation_issues (
     issue_seq INTEGER PRIMARY KEY,
+    industry_id VARCHAR NOT NULL DEFAULT 'telecom',
     run_timestamp TIMESTAMP NOT NULL,
     rule_id VARCHAR NOT NULL,
     severity VARCHAR NOT NULL,
@@ -1048,6 +1049,16 @@ class QuantourDatabase:
                 self.conn.execute(f"DROP VIEW IF EXISTS {view_name}")
             for col_def in missing_cols:
                 self.conn.execute(f"ALTER TABLE observations ADD COLUMN IF NOT EXISTS {col_def}")
+        existing_vi_cols = {
+            row[1] for row in self.conn.execute("PRAGMA table_info('validation_issues')").fetchall()
+        }
+        if "industry_id" not in existing_vi_cols:
+            self.conn.execute(
+                "ALTER TABLE validation_issues ADD COLUMN industry_id VARCHAR DEFAULT 'telecom'"
+            )
+            self.conn.execute(
+                "UPDATE validation_issues SET industry_id = 'telecom' WHERE industry_id IS NULL"
+            )
         for _, view_sql in VIEW_DDLS:
             self.conn.execute(view_sql)
 
@@ -1346,16 +1357,34 @@ class QuantourDatabase:
         )
         return self.upsert_observations(observations)
 
-    def replace_validation_issues(self, issues: Sequence[ValidationIssue]) -> int:
-        """Store the latest validation run findings cleanly."""
+    def replace_validation_issues(
+        self,
+        issues: Sequence[ValidationIssue],
+        *,
+        industry_id: str | None = None,
+    ) -> int:
+        """Store the latest validation run findings cleanly, scoped per industry when specified."""
         self._require_writable("replace_validation_issues")
         now = datetime.now(timezone.utc).replace(tzinfo=None)
-        self.conn.execute("DELETE FROM validation_issues")
+        if industry_id:
+            self.conn.execute(
+                "DELETE FROM validation_issues WHERE industry_id = ?",
+                [industry_id],
+            )
+            max_seq_row = self.conn.execute(
+                "SELECT COALESCE(MAX(issue_seq), 0) FROM validation_issues"
+            ).fetchone()
+            base_seq = int(max_seq_row[0]) if max_seq_row else 0
+        else:
+            self.conn.execute("DELETE FROM validation_issues")
+            base_seq = 0
         if not issues:
             return 0
+        target_industry = industry_id or "telecom"
         rows = [
             (
-                idx + 1,
+                base_seq + idx + 1,
+                target_industry,
                 now,
                 issue.rule_id,
                 issue.severity,
@@ -1369,9 +1398,9 @@ class QuantourDatabase:
         self.conn.executemany(
             """
             INSERT INTO validation_issues (
-                issue_seq, run_timestamp, rule_id, severity, category,
+                issue_seq, industry_id, run_timestamp, rule_id, severity, category,
                 entity_ref, message, details_json
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             rows,
         )

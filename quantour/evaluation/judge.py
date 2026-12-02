@@ -30,11 +30,11 @@ class LLMJudgeDecision(BaseModel):
     rationale: str = Field(min_length=10, max_length=350)
 
 
-_JUDGE_SYSTEM_PROMPT = """You are an independent financial QA auditor evaluating an AI telecom analyst answer.
+_JUDGE_SYSTEM_PROMPT = """You are an independent financial QA auditor evaluating an AI financial analyst answer.
 Grade strictly according to the 1-5 rubric below and return valid JSON matching LLMJudgeDecision:
 - factual_consistency (1-5): Does every number and statement match the verified DuckDB oracle and retrieved passages?
 - citation_faithfulness (1-5): Are assertions attributed to actual [DOC-k] or source IDs without inventing sources?
-- scope_awareness (1-5): Does the answer respect reporting_scope boundaries (e.g. India Mobile vs Consolidated Group vs Pre-Ind AS 116)?
+- scope_awareness (1-5): Does the answer respect reporting_scope boundaries (e.g. India Mobile vs Consolidated Group vs Pre-Ind AS 116, or banking_standalone vs banking_consolidated)?
 - answer_completeness (1-5): Did the answer resolve or cleanly abstain/clarify as expected?
 NEVER pass an answer whose cited figures contradict ground truth or mix incompatible scopes."""
 

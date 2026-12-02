@@ -255,7 +255,7 @@ BENCHMARK_CASES: tuple[BenchmarkCase, ...] = (
         expected_intent="exploratory_sql",
         expected_tool_or_path="constrained_sql",
         require_citations=True,
-        oracle_sql="SELECT COUNT(*) AS cnt FROM observations WHERE validation_status='quarantined'",
+        oracle_sql="SELECT COUNT(*) AS cnt FROM observations WHERE industry_id='telecom' AND validation_status='quarantined'",
         oracle_field_in_response="row_count",
     ),
     BenchmarkCase(

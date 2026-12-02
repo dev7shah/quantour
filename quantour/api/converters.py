@@ -68,6 +68,15 @@ INSIGHT_CATEGORY_MAP: dict[str, InsightCategoryLiteral] = {
     "RULE_MARKET_CONCENTRATION_AND_SHARE_SHIFT": "market_structure",
     "RULE_CAPEX_INTENSITY_SURGE": "capital_intensity",
     "RULE_INDAS116_ACCOUNTING_WEDGE": "accounting_reconciliation",
+    "BANK_LOAN_EXCEEDS_DEPOSIT_GROWTH": "funding_growth",
+    "BANK_NII_GROWTH_WITH_NIM_COMPRESSION": "margin_spread",
+    "BANK_ASSET_QUALITY_SHIFT": "asset_quality",
+    "BANK_CASA_RATIO_SHIFT": "funding_growth",
+    "BANK_NIM_TRAJECTORY": "margin_spread",
+    "BANK_PROFITABILITY_AND_EFFICIENCY": "operating_efficiency",
+    "BANK_CAPITAL_ADEQUACY_BUFFER": "capital_adequacy",
+    "BANK_PEER_POSITION_SHIFT": "peer_leadership",
+    "BANK_SECTOR_SCALE_AND_CD_DIVERGENCE": "sector_context",
 }
 
 
@@ -469,6 +478,24 @@ def collect_unavailable_peer_diagnostics(
                     "Jio ARPU is reported under digital_services_jpl (jpl_digital_consolidated)."
                 ),
                 details={"company_id": "jio", "available_scope_group": "jpl_digital_consolidated"},
+            )
+        )
+    if (
+        industry_id == "banking"
+        and metric_id == "roa"
+        and scope_group == "banking_standalone"
+        and (company_ids is None or "hdfc" in company_ids)
+        and (ranked_companies is None or "hdfc" not in ranked_companies)
+    ):
+        diags.append(
+            DiagnosticMessageModel(
+                code="INCOMPATIBLE_SCOPE",
+                severity="INFO",
+                message=(
+                    "HDFC Bank SEBI Reg 33 XBRL reports non-annualised quarterly ROA (~0.45%-0.49%), "
+                    "which is isolated under hdfc_non_annualised_roa and excluded from annualised ROA peer rankings."
+                ),
+                details={"company_id": "hdfc", "available_scope_group": "hdfc_non_annualised_roa"},
             )
         )
 

@@ -36,6 +36,32 @@ def _df_to_markdown(df: pd.DataFrame) -> str:
     return "\n".join([header, sep, *rows])
 
 
+def _default_industry_header_and_notes(industry_id: str | None) -> tuple[str, str, list[str]]:
+    if (industry_id or "telecom").lower() == "banking":
+        return (
+            "Quantour Phase 9 — Banking Data Quality & Profiling Report",
+            "Indian Private Sector Banking (`hdfc`, `icici`, `axis`) + RBI SCB Context (`rbi`) across `2025-Q2`–`2026-Q3`",
+            [
+                "1. **Standalone vs. Consolidated Scope Isolation:** Never mix `banking_standalone` (bank entity Indian GAAP) with `banking_consolidated` (includes insurance, AMC, broking, and NBFC subsidiaries) or `banking_rbi_system` (system-wide SCB totals).",
+                "2. **Gross vs. Net Advances Distinction:** Balance sheet statutory filings (`NSE XBRL Advances`, `ICICI Summary Balance Sheet`, `Axis PR`) report **Net Advances**, whereas HDFC Bank press releases headline **Gross Advances** separately from Abridged Balance Sheet **Net Advances**.",
+                "3. **Annualised vs. Non-Annualised Ratios:** In NSE XBRL `ReturnOnAssets`, HDFC Bank tags non-annualised quarterly ROA (`~0.45%–0.49%`) whereas ICICI Bank and Axis Bank tag annualised ROA (`~1.23%–2.49%`). Analytical views harmonize on annualised ratios and block incompatible comparisons.",
+                "4. **SEBI Reg 33 Balance Sheet Cadence & Hybrid Structured+PDF Extraction:** NSE Integrated Filing XBRL provides 100% structured P&L, GNPA/NNPA, and Total Assets across all 6 quarters, plus half-yearly (`Sep`, `Mar`) Deposits/Advances, while Q1/Q3 Deposits/Advances and bank-reported NIM/CASA/CRAR ratios fall back cleanly to official bank disclosures.",
+                "5. **RBI System Benchmarks vs. Covered Peers:** `rbi` system-wide Scheduled Commercial Bank metrics (from official RBI WSS `.XLSX` and Financial Stability Report / Trend & Progress) serve as macro reference only and are never summed with covered private banks or mislabeled as peer totals.",
+            ],
+        )
+    return (
+        "Quantour Phase 2 — Data Quality & Profiling Report",
+        "Indian Telecommunications (`jio`, `airtel`, `vi`, `trai`) across `2025-Q2`–`2026-Q3`",
+        [
+            "1. **Company Perimeter Differences:** Never compare `airtel_consolidated_group` (global India + Africa + Indus Towers) directly against `india_operator_reported` (`india_mobile` / `vi` `consolidated_india` / `jio` `rjil_standalone`), or `jpl_digital_consolidated` against pure-play telecom EBITDA without accounting for digital platform revenue.",
+            "2. **Ind AS 116 Lease Accounting:** Vodafone Idea reports both post-Ind AS 116 EBITDA (`india_operator_reported`) and Cash EBITDA excluding lease rentals (`pre_indas116_cash`). Mixing these scopes understates/overstates EBITDA margin by ~20 percentage points.",
+            "3. **TRAI Structural Break (`2025-Q4`):** Bharti Airtel's Dec 2025 TRAI wireless subscriber base reflects M2M cellular connection consolidation (`+71.72M` QoQ); quarantined for analyst adjustment prior to QoQ share modeling.",
+            "4. **TRAI Q2 FY27 Pending QPIR (`2026-Q3`):** Sep 2026 subscriber shares are derived from `PR No. 140/2026` Annexures II+V+VI and remain quarantined until TRAI releases the official Q2 FY27 Performance Indicators Report.",
+            "5. **Small Sample Horizon (`n = 6` quarters):** Only 5 QoQ transitions and 2 YoY comparisons (`2026-Q2`, `2026-Q3`) exist in Phase 1 data; statistical correlations must be treated as descriptive, not causal.",
+        ],
+    )
+
+
 def generate_data_quality_report(
     db_path: str | Path,
     output_path: str | Path,
@@ -43,12 +69,25 @@ def generate_data_quality_report(
     companies: Sequence[str],
     periods: Sequence[str],
     metrics: Sequence[str],
+    industry_id: str | None = None,
 ) -> Path:
-    """Query `db_path`, profile observations, and write `docs/data_quality_report.md`."""
+    """Query `db_path`, profile observations, and write an industry-scoped Data Quality Report."""
+    active_ind = industry_id or (
+        "banking" if any(c in {"hdfc", "icici", "axis", "rbi"} for c in companies) else "telecom"
+    )
     with QuantourDatabase(db_path, read_only=True) as db:
-        obs_df = db.query_df("SELECT * FROM observations ORDER BY company_id, period_id, metric_id")
-        sources_df = db.query_df("SELECT * FROM sources ORDER BY source_id")
-        issues_df = db.query_df("SELECT severity, category, rule_id, entity_ref, message FROM validation_issues ORDER BY issue_seq")
+        obs_df = db.query_df(
+            "SELECT * FROM observations WHERE industry_id = ? ORDER BY company_id, period_id, metric_id",
+            [active_ind],
+        )
+        sources_df = db.query_df(
+            "SELECT * FROM sources WHERE industry_id = ? ORDER BY source_id",
+            [active_ind],
+        )
+        issues_df = db.query_df(
+            "SELECT severity, category, rule_id, entity_ref, message FROM validation_issues WHERE industry_id = ? ORDER BY issue_seq",
+            [active_ind],
+        )
 
     profile = run_full_profile(
         obs_df,
@@ -107,12 +146,14 @@ def generate_data_quality_report(
     )
 
     generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    report_title, scope_subtitle, limitation_bullets = _default_industry_header_and_notes(active_ind)
+    quarantined_csv_path = f"data/processed/{active_ind}_quarantined_observations.csv"
     lines = [
-        "# Quantour Phase 2 — Data Quality & Profiling Report",
+        f"# {report_title}",
         "",
         f"**Generated:** {generated_at}  ",
         f"**Database:** `{Path(db_path).as_posix()}`  ",
-        "**Industry Scope:** Indian Telecommunications (`jio`, `airtel`, `vi`, `trai`) across `2025-Q2`–`2026-Q3`",
+        f"**Industry Scope:** {scope_subtitle}",
         "",
         "---",
         "",
@@ -160,7 +201,7 @@ def generate_data_quality_report(
         "",
         "## 6. Quarantined & Unresolved Observations (`v_quarantined_observations`)",
         "",
-        "These rows remain auditable in `observations` and `data/processed/telecom_quarantined_observations.csv`, but are excluded from `v_valid_observations` and default EDA comparisons unless explicitly requested:",
+        f"These rows remain auditable in `observations` and `{quarantined_csv_path}`, but are excluded from `v_valid_observations` and default EDA comparisons unless explicitly requested:",
         "",
         _df_to_markdown(quarantined_df),
         "",
@@ -174,11 +215,7 @@ def generate_data_quality_report(
         "",
         "## 8. Scope Consistency & Comparability Limitations",
         "",
-        "1. **Company Perimeter Differences:** Never compare `airtel_consolidated_group` (global India + Africa + Indus Towers) directly against `india_operator_reported` (`india_mobile` / `vi` `consolidated_india` / `jio` `rjil_standalone`), or `jpl_digital_consolidated` against pure-play telecom EBITDA without accounting for digital platform revenue.",
-        "2. **Ind AS 116 Lease Accounting:** Vodafone Idea reports both post-Ind AS 116 EBITDA (`india_operator_reported`) and Cash EBITDA excluding lease rentals (`pre_indas116_cash`). Mixing these scopes understates/overstates EBITDA margin by ~20 percentage points.",
-        "3. **TRAI Structural Break (`2025-Q4`):** Bharti Airtel's Dec 2025 TRAI wireless subscriber base reflects M2M cellular connection consolidation (`+71.72M` QoQ); quarantined for analyst adjustment prior to QoQ share modeling.",
-        "4. **TRAI Q2 FY27 Pending QPIR (`2026-Q3`):** Sep 2026 subscriber shares are derived from `PR No. 140/2026` Annexures II+V+VI and remain quarantined until TRAI releases the official Q2 FY27 Performance Indicators Report.",
-        "5. **Small Sample Horizon (`n = 6` quarters):** Only 5 QoQ transitions and 2 YoY comparisons (`2026-Q2`, `2026-Q3`) exist in Phase 1 data; statistical correlations must be treated as descriptive, not causal.",
+        *limitation_bullets,
         "",
         "### Active Metric × Scope Matrix",
         "",

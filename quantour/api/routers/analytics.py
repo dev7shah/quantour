@@ -47,6 +47,13 @@ from quantour.api.dependencies import (
 )
 from quantour.api.errors import InvalidParameterError, UnsupportedIndustryError
 from quantour.api.schemas import (
+    BankingMetricBundleModel,
+    BankingOverviewHistoricalSeriesModel,
+    BankingOverviewKpisModel,
+    BankingOverviewResponse,
+    BankingPillarAnalyticsResponse,
+    BankingSectorContextItemModel,
+    BankingSectorContextResponse,
     BenchmarkMatrixPeriodItem,
     BenchmarkMatrixResponse,
     CapexIntensityResponse,
@@ -81,6 +88,15 @@ from quantour.core.sql_queries import (
     query_data_coverage_gaps,
     query_valid_observations,
 )
+from quantour.industries.banking.analytics import (
+    analyze_asset_quality_trend,
+    analyze_capital_adequacy,
+    analyze_deposits_and_advances,
+    analyze_funding_and_casa,
+    analyze_nii_and_nim,
+    analyze_profitability_and_efficiency,
+    compute_banking_sector_context,
+)
 from quantour.industries.telecom.analytics import (
     analyze_capex_intensity,
     analyze_ebitda_margin,
@@ -90,7 +106,11 @@ from quantour.industries.telecom.analytics import (
     compare_indas116_vs_cash_ebitda,
     decompose_revenue_growth,
 )
-from quantour.intelligence.insights import NON_CAUSAL_DISCLAIMER, generate_telecom_insights
+from quantour.intelligence.insights import (
+    NON_CAUSAL_DISCLAIMER,
+    generate_banking_insights,
+    generate_telecom_insights,
+)
 
 router = APIRouter(prefix="/analytics", tags=["Analytics"])
 
@@ -102,7 +122,31 @@ def _require_telecom(industry_id: str) -> str:
     return norm
 
 
-def _resolve_latest_period_id(db: QuantourDatabase) -> str:
+def _require_banking(industry_id: str) -> str:
+    norm = validate_supported_industry(industry_id)
+    if norm != "banking":
+        raise UnsupportedIndustryError(norm, ["banking"])
+    return norm
+
+
+def _resolve_latest_period_id(db: QuantourDatabase, industry_id: str | None = None) -> str:
+    if industry_id:
+        df = execute_readonly_sql(
+            """
+            SELECT rp.period_id
+            FROM reporting_periods rp
+            WHERE EXISTS (
+                SELECT 1 FROM observations o
+                WHERE o.period_id = rp.period_id AND o.industry_id = ?
+            )
+            ORDER BY rp.period_start_date DESC
+            LIMIT 1
+            """,
+            params=[industry_id],
+            db=db,
+        )
+        if not df.empty:
+            return clean_req_str(df["period_id"].iloc[0])
     df = execute_readonly_sql(
         "SELECT period_id FROM reporting_periods ORDER BY period_start_date DESC LIMIT 1",
         db=db,
@@ -1046,11 +1090,22 @@ def get_benchmark_matrix(
     agg_method = clean_req_str(m_df["aggregation_method"].iloc[0]) if not m_df.empty else ""
     include_sum = agg_method == "flow_sum"
 
-    default_weight_metric: str | None = None
-    if metric_id == "arpu":
-        default_weight_metric = "subscribers"
-    elif metric_id == "ebitda_margin":
-        default_weight_metric = "revenue"
+    default_weight_metric: str | None = {
+        "arpu": "subscribers",
+        "ebitda_margin": "revenue",
+        "credit_to_deposit_ratio": "deposits",
+        "cost_to_income_ratio": "operating_income",
+        "net_npa_ratio": "advances",
+        "roa": "total_assets",
+    }.get(metric_id)
+    higher_is_better = metric_id not in {
+        "gross_npa_ratio",
+        "net_npa_ratio",
+        "gross_npa",
+        "cost_to_income_ratio",
+        "credit_to_deposit_ratio",
+        "interest_expense",
+    }
 
     periods_df = execute_readonly_sql(
         "SELECT period_id, fiscal_period_code, period_label FROM reporting_periods ORDER BY period_start_date ASC",
@@ -1092,7 +1147,7 @@ def get_benchmark_matrix(
             reporting_scope=None,
             company_ids=parsed_companies,
             tie_method=tie_method,
-            higher_is_better=True,
+            higher_is_better=higher_is_better,
             weight_metric_id=eff_weight,
             include_sum=include_sum,
             strict=False,
@@ -1373,4 +1428,524 @@ def get_capex_intensity(
         sources=dedup_source_models(s for i in items for s in i.sources),
         diagnostics=dedup_diagnostic_models(d for i in items for d in i.diagnostics),
         limitations=dedup_strings(l for i in items for l in i.limitations),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Banking Vertical Endpoints (Phase 9)
+# ---------------------------------------------------------------------------
+
+
+def _banking_metric_bundle_to_model(metric_key: str, raw_bundle: dict[str, object]) -> BankingMetricBundleModel:
+    raw_pr = raw_bundle.get("peer_rankings", [])
+    if isinstance(raw_pr, dict):
+        peer_ranking_items = [
+            peer_rank_to_model(r)
+            for pid in sorted(raw_pr.keys())
+            for r in (raw_pr[pid] if isinstance(raw_pr[pid], list) else [])
+        ]
+    else:
+        peer_ranking_items = [peer_rank_to_model(r) for r in raw_pr]  # type: ignore[union-attr]
+    return BankingMetricBundleModel(
+        metric_id=str(raw_bundle.get("metric_id") or metric_key),
+        growth_series=[growth_to_model(g) for g in raw_bundle.get("growth_series", [])],  # type: ignore[arg-type]
+        indexed_series=[indexed_to_model(i) for i in raw_bundle.get("indexed_series", [])],  # type: ignore[arg-type]
+        peer_rankings=peer_ranking_items,
+        peer_aggregates=[peer_agg_to_model(a) for a in raw_bundle.get("peer_aggregates", [])],  # type: ignore[arg-type]
+    )
+
+
+def _banking_pillar_to_response(
+    pillar: str,
+    raw: dict[str, object],
+    *,
+    metric_keys: tuple[str, ...],
+    comparison_key: str | None = None,
+) -> BankingPillarAnalyticsResponse:
+    metrics_map: dict[str, BankingMetricBundleModel] = {}
+    for key in metric_keys:
+        bundle = raw.get(key)
+        if isinstance(bundle, dict):
+            metrics_map[key] = _banking_metric_bundle_to_model(key, bundle)
+
+    comparisons: list[dict[str, object]] = []
+    if comparison_key and isinstance(raw.get(comparison_key), list):
+        comparisons = [dict(item) for item in raw[comparison_key] if isinstance(item, dict)]  # type: ignore[index]
+
+    return BankingPillarAnalyticsResponse(
+        industry_id="banking",
+        pillar=pillar,
+        scope_group=str(raw.get("scope_group") or "banking_standalone"),
+        period_id=None if raw.get("period_id") is None else str(raw["period_id"]),
+        status=str(raw.get("status") or "ok"),  # type: ignore[arg-type]
+        metrics=metrics_map,
+        comparisons=comparisons,
+        comparison_kind=comparison_key,
+        sources=[source_ref_to_model(s) for s in raw.get("sources", [])],  # type: ignore[arg-type]
+        diagnostics=[diagnostic_to_model(d) for d in raw.get("diagnostics", [])],  # type: ignore[arg-type]
+        limitations=dedup_strings(str(x) for x in raw.get("limitations", [])),  # type: ignore[arg-type]
+    )
+
+
+def _banking_rank_and_agg(
+    db: QuantourDatabase,
+    *,
+    metric_id: str,
+    period_id: str,
+    scope_group: str,
+    higher_is_better: bool = True,
+    weight_metric_id: str | None = None,
+    include_sum: bool = False,
+) -> tuple[PeerAggregateModel, list[PeerRankEntryModel]]:
+    ranks = [
+        peer_rank_to_model(r)
+        for r in compute_peer_ranking(
+            metric_id=metric_id,
+            period_id=period_id,
+            scope_group=scope_group,
+            higher_is_better=higher_is_better,
+            db=db,
+            industry_id="banking",
+            raise_on_incompatible=False,
+        )
+    ]
+    agg = peer_agg_to_model(
+        compute_peer_aggregates(
+            metric_id=metric_id,
+            period_id=period_id,
+            scope_group=scope_group,
+            weight_metric_id=weight_metric_id,
+            include_sum=include_sum,
+            db=db,
+            industry_id="banking",
+            raise_on_incompatible=False,
+        )
+    )
+    return agg, ranks
+
+
+@router.get(
+    "/banking/overview",
+    response_model=BankingOverviewResponse,
+    summary="Banking executive overview with RBI SCB macro context, KPIs, and insights",
+)
+def get_banking_overview(
+    industry_id: str = Query(default="banking", description="Supported industry ID (banking)."),
+    period_id: str | None = Query(default=None, description="Target quarter ID (defaults to latest banking period)."),
+    scope_group: str = Query(default="banking_standalone", description="Primary comparable banking scope group."),
+    settings: ApiSettings = Depends(get_settings),
+    db: QuantourDatabase = Depends(get_ro_db),
+) -> BankingOverviewResponse:
+    """Return covered private-bank KPIs, RBI SCB sector context, historical trajectories, and banking insights."""
+    norm_industry = _require_banking(industry_id)
+    target_period = period_id or _resolve_latest_period_id(db, norm_industry)
+    validate_catalog_ids(
+        db,
+        industry_id=norm_industry,
+        period_ids=[target_period],
+        scope_group=scope_group,
+    )
+    dataset_version = compute_dataset_version(db, settings.db_path)
+    seq_map = _get_period_seq_map(db)
+    target_seq = seq_map.get(target_period, 10**6)
+
+    deposits_agg, deposits_ranks = _banking_rank_and_agg(
+        db, metric_id="deposits", period_id=target_period, scope_group=scope_group, include_sum=True
+    )
+    advances_agg, advances_ranks = _banking_rank_and_agg(
+        db, metric_id="advances", period_id=target_period, scope_group=scope_group, include_sum=True
+    )
+    nii_agg, nii_ranks = _banking_rank_and_agg(
+        db, metric_id="net_interest_income", period_id=target_period, scope_group=scope_group, include_sum=True
+    )
+    pat_agg, pat_ranks = _banking_rank_and_agg(
+        db, metric_id="profit_after_tax", period_id=target_period, scope_group=scope_group, include_sum=True
+    )
+    nim_agg, nim_ranks = _banking_rank_and_agg(
+        db, metric_id="net_interest_margin", period_id=target_period, scope_group=scope_group
+    )
+    _, gnpa_ranks = _banking_rank_and_agg(
+        db, metric_id="gross_npa_ratio", period_id=target_period, scope_group=scope_group, higher_is_better=False
+    )
+    _, nnpa_ranks = _banking_rank_and_agg(
+        db, metric_id="net_npa_ratio", period_id=target_period, scope_group=scope_group, higher_is_better=False
+    )
+    _, casa_ranks = _banking_rank_and_agg(
+        db, metric_id="casa_ratio", period_id=target_period, scope_group=scope_group
+    )
+    _, cd_ranks = _banking_rank_and_agg(
+        db, metric_id="credit_to_deposit_ratio", period_id=target_period, scope_group=scope_group,
+        higher_is_better=False, weight_metric_id="deposits"
+    )
+    _, crar_ranks = _banking_rank_and_agg(
+        db, metric_id="crar", period_id=target_period, scope_group=scope_group
+    )
+    _, roa_ranks = _banking_rank_and_agg(
+        db, metric_id="roa", period_id=target_period, scope_group=scope_group, weight_metric_id="total_assets"
+    )
+
+    def _hist(mid: str) -> list:
+        return [
+            growth_to_model(g)
+            for g in compute_growth_series(
+                metric_id=mid,
+                scope_group=scope_group,
+                db=db,
+                industry_id=norm_industry,
+                raise_on_incompatible=False,
+            )
+            if seq_map.get(g.period, 0) <= target_seq
+        ]
+
+    deposits_hist = _hist("deposits")
+    advances_hist = _hist("advances")
+    nii_hist = _hist("net_interest_income")
+    nim_hist = _hist("net_interest_margin")
+    pat_hist = _hist("profit_after_tax")
+    gnpa_hist = _hist("gross_npa_ratio")
+    casa_hist = _hist("casa_ratio")
+    crar_hist = _hist("crar")
+
+    raw_dir = settings.db_path.parent.parent / "raw"
+    sec_raw = compute_banking_sector_context(
+        period_id=None,
+        scope_group=scope_group,
+        raw_dir=raw_dir,
+        db=db,
+    )
+    sector_items = [
+        BankingSectorContextItemModel.model_validate(item)
+        for item in sec_raw.get("sector_context", [])
+        if seq_map.get(str(item.get("period_id", "")), 0) <= target_seq
+    ]
+    latest_sector = next(
+        (item for item in sector_items if item.period_id == target_period),
+        sector_items[-1] if sector_items else None,
+    )
+
+    all_insights = [insight_to_model(ins) for ins in generate_banking_insights(db=db)]
+    snapshot_insights = [
+        item for item in all_insights
+        if item.period_range.replace("->", "..").split("..")[-1] == target_period
+        and (item.scope_group == scope_group or item.scope_group == "banking_standalone")
+    ]
+    top_insights = (snapshot_insights or all_insights)[:6]
+
+    cov_res = get_coverage_diagnostics(industry_id=norm_industry, db=db)
+    cov_val = cov_res.value if isinstance(cov_res.value, dict) else {}
+    coverage_summary = MarketOverviewCoverageSummaryModel(
+        total_cells=int(cov_val.get("total_cells", 0)),
+        counts_by_status={str(k): int(v) for k, v in cov_val.get("counts_by_status", {}).items()},
+        source_provenance_count=int(cov_val.get("source_provenance_count", 0)),
+        diagnostics=[diagnostic_to_model(d) for d in cov_res.diagnostics],
+    )
+
+    covered_label = (
+        f"Covered private banks ({', '.join(deposits_agg.companies) or 'none'}) inside scope_group='{scope_group}' — "
+        "reflects covered peer aggregates (~24-25% of Indian SCB deposits), never an all-India banking total."
+    )
+    headline_kpis = BankingOverviewKpisModel(
+        is_full_market_total=False,
+        covered_market_label=covered_label,
+        deposits_aggregate=deposits_agg,
+        deposits_rankings=deposits_ranks,
+        advances_aggregate=advances_agg,
+        advances_rankings=advances_ranks,
+        nii_aggregate=nii_agg,
+        nii_rankings=nii_ranks,
+        pat_aggregate=pat_agg,
+        pat_rankings=pat_ranks,
+        nim_weighted=nim_agg,
+        nim_rankings=nim_ranks,
+        gnpa_ratio_rankings=gnpa_ranks,
+        nnpa_ratio_rankings=nnpa_ranks,
+        casa_ratio_rankings=casa_ranks,
+        cd_ratio_rankings=cd_ranks,
+        crar_rankings=crar_ranks,
+        roa_rankings=roa_ranks,
+        hdfc_quarantined_roa_note=(
+            "HDFC Bank SEBI Reg 33 XBRL non-annualised quarterly ROA (~0.45%-0.49%) is quarantined under "
+            "hdfc_non_annualised_roa; standalone annualised ROA for HDFC Bank is explicitly retained as unknown_not_disclosed."
+        ),
+    )
+
+    extra_sources = [source_ref_to_model(s) for s in sec_raw.get("sources", [])]
+    extra_diags = [diagnostic_to_model(d) for d in sec_raw.get("diagnostics", [])]
+    all_sources = dedup_source_models(
+        [
+            *deposits_agg.sources,
+            *advances_agg.sources,
+            *nii_agg.sources,
+            *pat_agg.sources,
+            *nim_agg.sources,
+            *extra_sources,
+            *(s for g in deposits_hist for s in g.sources),
+        ]
+    )
+    all_diags = dedup_diagnostic_models(
+        [
+            *deposits_agg.diagnostics,
+            *advances_agg.diagnostics,
+            *nii_agg.diagnostics,
+            *pat_agg.diagnostics,
+            *nim_agg.diagnostics,
+            *extra_diags,
+            *coverage_summary.diagnostics,
+        ]
+    )
+    limitations = dedup_strings(
+        [
+            "Covered 3-bank peer aggregates (HDFC Bank, ICICI Bank, Axis Bank) equal ~24-25% of Indian Scheduled Commercial Bank deposits per RBI WSS Table 4 and must not be represented as total Indian banking-sector aggregates.",
+            "Advances follow Balance Sheet Schedule 9 Period-End Net Advances; Gross NPA Ratio uses bank-reported Gross Advances as denominator.",
+            "ICICI Bank reports quarterly average CASA (QAB) whereas HDFC Bank and Axis Bank report period-end CASA (MEB); CASA comparisons note this structural difference.",
+            "HDFC Bank non-annualised quarterly ROA (~0.45%-0.49%) is isolated and quarantined under hdfc_non_annualised_roa.",
+            *[str(x) for x in sec_raw.get("limitations", [])],
+        ]
+    )
+
+    return BankingOverviewResponse(
+        industry_id=norm_industry,
+        period_id=target_period,
+        scope_group=scope_group,
+        dataset_version=dataset_version,
+        is_full_market_total=False,
+        headline_kpis=headline_kpis,
+        historical_series=BankingOverviewHistoricalSeriesModel(
+            deposits=deposits_hist,
+            advances=advances_hist,
+            net_interest_income=nii_hist,
+            net_interest_margin=nim_hist,
+            profit_after_tax=pat_hist,
+            gross_npa_ratio=gnpa_hist,
+            casa_ratio=casa_hist,
+            crar=crar_hist,
+        ),
+        sector_context=sector_items,
+        latest_sector_context=latest_sector,
+        top_insights=top_insights,
+        total_insights_count=len(all_insights),
+        coverage_summary=coverage_summary,
+        sources=all_sources,
+        diagnostics=all_diags,
+        limitations=limitations,
+        non_causal_disclaimer=NON_CAUSAL_DISCLAIMER,
+    )
+
+
+def _run_banking_pillar(
+    db: QuantourDatabase,
+    *,
+    industry_id: str,
+    scope_group: str,
+    period_id: str | None,
+    company_ids: list[str] | None,
+) -> tuple[str, list[str] | str | None]:
+    norm_industry = _require_banking(industry_id)
+    parsed_companies = parse_multi_value_param(company_ids)
+    validate_catalog_ids(
+        db,
+        industry_id=norm_industry,
+        scope_group=scope_group,
+        company_ids=parsed_companies,
+        period_ids=[period_id] if period_id else None,
+    )
+    company_filter: list[str] | str | None = (
+        parsed_companies[0] if parsed_companies and len(parsed_companies) == 1 else parsed_companies
+    )
+    return norm_industry, company_filter
+
+
+@router.get(
+    "/banking/nii-nim",
+    response_model=BankingPillarAnalyticsResponse,
+    summary="Banking NII, Net Interest Margin, and margin-vs-volume divergence analytics",
+)
+def get_banking_nii_nim(
+    industry_id: str = Query(default="banking", description="Supported industry ID (banking)."),
+    period_id: str | None = Query(default=None, description="Optional target period filter."),
+    scope_group: str = Query(default="banking_standalone", description="Banking comparability scope group."),
+    company_ids: list[str] | None = Query(default=None, description="Optional company filter."),
+    db: QuantourDatabase = Depends(get_ro_db),
+) -> BankingPillarAnalyticsResponse:
+    _, company_filter = _run_banking_pillar(
+        db, industry_id=industry_id, scope_group=scope_group, period_id=period_id, company_ids=company_ids
+    )
+    raw = analyze_nii_and_nim(
+        period_id=period_id, scope_group=scope_group, company_id=company_filter, db=db
+    )
+    return _banking_pillar_to_response(
+        "nii_nim",
+        raw,
+        metric_keys=("net_interest_income", "net_interest_margin", "interest_income", "interest_expense"),
+        comparison_key="margin_volume_divergence",
+    )
+
+
+@router.get(
+    "/banking/deposits-advances",
+    response_model=BankingPillarAnalyticsResponse,
+    summary="Banking deposits, Schedule 9 net advances, and Credit-to-Deposit growth analytics",
+)
+def get_banking_deposits_advances(
+    industry_id: str = Query(default="banking", description="Supported industry ID (banking)."),
+    period_id: str | None = Query(default=None, description="Optional target period filter."),
+    scope_group: str = Query(default="banking_standalone", description="Banking comparability scope group."),
+    company_ids: list[str] | None = Query(default=None, description="Optional company filter."),
+    db: QuantourDatabase = Depends(get_ro_db),
+) -> BankingPillarAnalyticsResponse:
+    _, company_filter = _run_banking_pillar(
+        db, industry_id=industry_id, scope_group=scope_group, period_id=period_id, company_ids=company_ids
+    )
+    raw = analyze_deposits_and_advances(
+        period_id=period_id, scope_group=scope_group, company_id=company_filter, db=db
+    )
+    return _banking_pillar_to_response(
+        "deposits_advances",
+        raw,
+        metric_keys=("deposits", "advances", "credit_to_deposit_ratio"),
+        comparison_key="loan_vs_deposit_comparison",
+    )
+
+
+@router.get(
+    "/banking/funding-casa",
+    response_model=BankingPillarAnalyticsResponse,
+    summary="Banking CASA ratio and funding composition with QAB vs MEB caveats",
+)
+def get_banking_funding_casa(
+    industry_id: str = Query(default="banking", description="Supported industry ID (banking)."),
+    period_id: str | None = Query(default=None, description="Optional target period filter."),
+    scope_group: str = Query(default="banking_standalone", description="Banking comparability scope group."),
+    company_ids: list[str] | None = Query(default=None, description="Optional company filter."),
+    db: QuantourDatabase = Depends(get_ro_db),
+) -> BankingPillarAnalyticsResponse:
+    _, company_filter = _run_banking_pillar(
+        db, industry_id=industry_id, scope_group=scope_group, period_id=period_id, company_ids=company_ids
+    )
+    raw = analyze_funding_and_casa(
+        period_id=period_id, scope_group=scope_group, company_id=company_filter, db=db
+    )
+    return _banking_pillar_to_response(
+        "funding_casa",
+        raw,
+        metric_keys=("casa_ratio", "credit_to_deposit_ratio", "deposits"),
+        comparison_key="funding_composition",
+    )
+
+
+@router.get(
+    "/banking/asset-quality",
+    response_model=BankingPillarAnalyticsResponse,
+    summary="Banking Gross NPA, Net NPA, and Specific Provision Coverage analytics",
+)
+def get_banking_asset_quality(
+    industry_id: str = Query(default="banking", description="Supported industry ID (banking)."),
+    period_id: str | None = Query(default=None, description="Optional target period filter."),
+    scope_group: str = Query(default="banking_standalone", description="Banking comparability scope group."),
+    company_ids: list[str] | None = Query(default=None, description="Optional company filter."),
+    db: QuantourDatabase = Depends(get_ro_db),
+) -> BankingPillarAnalyticsResponse:
+    _, company_filter = _run_banking_pillar(
+        db, industry_id=industry_id, scope_group=scope_group, period_id=period_id, company_ids=company_ids
+    )
+    raw = analyze_asset_quality_trend(
+        period_id=period_id, scope_group=scope_group, company_id=company_filter, db=db
+    )
+    return _banking_pillar_to_response(
+        "asset_quality",
+        raw,
+        metric_keys=("gross_npa_ratio", "net_npa_ratio", "gross_npa", "provision_coverage_ratio"),
+    )
+
+
+@router.get(
+    "/banking/profitability",
+    response_model=BankingPillarAnalyticsResponse,
+    summary="Banking PAT, Operating Profit, Cost-to-Income, and annualised ROA benchmarking",
+)
+def get_banking_profitability(
+    industry_id: str = Query(default="banking", description="Supported industry ID (banking)."),
+    period_id: str | None = Query(default=None, description="Optional target period filter."),
+    scope_group: str = Query(default="banking_standalone", description="Banking comparability scope group."),
+    company_ids: list[str] | None = Query(default=None, description="Optional company filter."),
+    db: QuantourDatabase = Depends(get_ro_db),
+) -> BankingPillarAnalyticsResponse:
+    _, company_filter = _run_banking_pillar(
+        db, industry_id=industry_id, scope_group=scope_group, period_id=period_id, company_ids=company_ids
+    )
+    raw = analyze_profitability_and_efficiency(
+        period_id=period_id, scope_group=scope_group, company_id=company_filter, db=db
+    )
+    return _banking_pillar_to_response(
+        "profitability",
+        raw,
+        metric_keys=("profit_after_tax", "operating_profit", "operating_income", "cost_to_income_ratio", "roa"),
+    )
+
+
+@router.get(
+    "/banking/capital-adequacy",
+    response_model=BankingPillarAnalyticsResponse,
+    summary="Banking Basel III CRAR, CET1 ratio, and regulatory buffer headroom",
+)
+def get_banking_capital_adequacy(
+    industry_id: str = Query(default="banking", description="Supported industry ID (banking)."),
+    period_id: str | None = Query(default=None, description="Optional target period filter."),
+    scope_group: str = Query(default="banking_standalone", description="Banking comparability scope group."),
+    company_ids: list[str] | None = Query(default=None, description="Optional company filter."),
+    db: QuantourDatabase = Depends(get_ro_db),
+) -> BankingPillarAnalyticsResponse:
+    _, company_filter = _run_banking_pillar(
+        db, industry_id=industry_id, scope_group=scope_group, period_id=period_id, company_ids=company_ids
+    )
+    raw = analyze_capital_adequacy(
+        period_id=period_id, scope_group=scope_group, company_id=company_filter, db=db
+    )
+    return _banking_pillar_to_response(
+        "capital_adequacy",
+        raw,
+        metric_keys=("crar", "cet1_ratio"),
+        comparison_key="regulatory_headroom",
+    )
+
+
+@router.get(
+    "/banking/sector-context",
+    response_model=BankingSectorContextResponse,
+    summary="Covered 3-bank deposits/credit share vs RBI WSS Scheduled Commercial Bank totals",
+)
+def get_banking_sector_context(
+    industry_id: str = Query(default="banking", description="Supported industry ID (banking)."),
+    period_id: str | None = Query(default=None, description="Optional target period filter."),
+    scope_group: str = Query(default="banking_standalone", description="Banking comparability scope group."),
+    settings: ApiSettings = Depends(get_settings),
+    db: QuantourDatabase = Depends(get_ro_db),
+) -> BankingSectorContextResponse:
+    norm_industry = _require_banking(industry_id)
+    validate_catalog_ids(
+        db,
+        industry_id=norm_industry,
+        scope_group=scope_group,
+        period_ids=[period_id] if period_id else None,
+    )
+    raw_dir = settings.db_path.parent.parent / "raw"
+    raw = compute_banking_sector_context(
+        period_id=period_id,
+        scope_group=scope_group,
+        raw_dir=raw_dir,
+        db=db,
+    )
+    return BankingSectorContextResponse(
+        industry_id="banking",
+        scope_group=str(raw.get("scope_group") or scope_group),
+        period_id=None if raw.get("period_id") is None else str(raw["period_id"]),
+        status=str(raw.get("status") or "ok"),  # type: ignore[arg-type]
+        is_full_market_total=False,
+        sector_context=[
+            BankingSectorContextItemModel.model_validate(item)
+            for item in raw.get("sector_context", [])
+        ],
+        sources=[source_ref_to_model(s) for s in raw.get("sources", [])],
+        diagnostics=[diagnostic_to_model(d) for d in raw.get("diagnostics", [])],
+        limitations=dedup_strings(str(x) for x in raw.get("limitations", [])),
     )

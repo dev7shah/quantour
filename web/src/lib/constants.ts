@@ -16,11 +16,26 @@ export const DEFAULT_API_BASE_URL = "http://127.0.0.1:8000";
 export const DEFAULT_INDUSTRY_ID = "telecom";
 export const DEFAULT_PERIOD_ID = "2026-Q3";
 export const DEFAULT_SCOPE_GROUP = "india_operator_reported";
+export const DEFAULT_SCOPE_BY_INDUSTRY: Record<string, string> = {
+  telecom: "india_operator_reported",
+  banking: "banking_standalone",
+};
+
+export function getDefaultScopeForIndustry(
+  industryId: string | null | undefined,
+): string {
+  if (!industryId) return DEFAULT_SCOPE_GROUP;
+  return DEFAULT_SCOPE_BY_INDUSTRY[industryId.toLowerCase()] ?? DEFAULT_SCOPE_GROUP;
+}
 
 export const COMPANY_COLORS: Record<string, string> = {
   jio: "#1D4ED8",
   airtel: "#DC2626",
   vi: "#D97706",
+  hdfc: "#0F4C81",
+  icici: "#C2410C",
+  axis: "#7C2D12",
+  industry_regulator: "#0D9488",
   sector_top3: "#0F766E",
   uncovered: "#94A3B8",
 };
@@ -29,7 +44,11 @@ export const COMPANY_DISPLAY_NAMES: Record<string, string> = {
   jio: "Reliance Jio",
   airtel: "Bharti Airtel",
   vi: "Vodafone Idea",
-  sector_top3: "Covered Top-3 Operators",
+  hdfc: "HDFC Bank",
+  icici: "ICICI Bank",
+  axis: "Axis Bank",
+  industry_regulator: "Regulator (TRAI / RBI)",
+  sector_top3: "Covered Top-3 Peers",
   uncovered: "Uncovered / Rest of Market",
 };
 
@@ -37,6 +56,10 @@ export const COMPANY_SHORT_NAMES: Record<string, string> = {
   jio: "Jio",
   airtel: "Airtel",
   vi: "Vi",
+  hdfc: "HDFC",
+  icici: "ICICI",
+  axis: "Axis",
+  industry_regulator: "Regulator",
   sector_top3: "Top-3",
   uncovered: "Rest",
 };
@@ -52,6 +75,14 @@ export function getCompanyName(
 ): string {
   if (!companyId) return fallback ?? "—";
   return COMPANY_DISPLAY_NAMES[companyId.toLowerCase()] ?? fallback ?? companyId;
+}
+
+export function getCompanyShortName(
+  companyId: string | null | undefined,
+  fallback?: string,
+): string {
+  if (!companyId) return fallback ?? "—";
+  return COMPANY_SHORT_NAMES[companyId.toLowerCase()] ?? fallback ?? companyId;
 }
 
 export interface ScopeGroupMeta {
@@ -102,6 +133,38 @@ export const SCOPE_GROUP_METADATA: Record<string, ScopeGroupMeta> = {
     description:
       "Telecom Regulatory Authority of India (TRAI) standardized wireless subscriber counts and market shares across operators.",
     peerComparable: true,
+  },
+  banking_standalone: {
+    id: "banking_standalone",
+    label: "Banking Standalone (India Bank-Level)",
+    shortLabel: "Standalone",
+    description:
+      "RBI / SEBI Reg 33 standalone bank-level disclosures across HDFC Bank, ICICI Bank, and Axis Bank. Primary peer-comparable perimeter.",
+    peerComparable: true,
+  },
+  banking_consolidated: {
+    id: "banking_consolidated",
+    label: "Banking Consolidated (Group incl. Subsidiaries)",
+    shortLabel: "Consolidated",
+    description:
+      "Group consolidated banking financials including NBFC, AMC, and insurance subsidiaries. Never mixed with standalone bank figures.",
+    peerComparable: false,
+  },
+  hdfc_non_annualised_roa: {
+    id: "hdfc_non_annualised_roa",
+    label: "HDFC Non-Annualised Quarterly ROA (Quarantined)",
+    shortLabel: "Non-Annualised ROA",
+    description:
+      "HDFC Bank SEBI Reg 33 XBRL reports quarterly unannualised Return on Assets (~0.45%-0.49%); strictly quarantined from annualised ICICI & Axis ROA (~1.3%-2.5%).",
+    peerComparable: false,
+  },
+  rbi_macro_system: {
+    id: "rbi_macro_system",
+    label: "RBI Scheduled Commercial Banks (Macro System)",
+    shortLabel: "RBI SCB System",
+    description:
+      "All-India Scheduled Commercial Bank aggregate deposits and credit from RBI Weekly Statistical Supplement Table 4.",
+    peerComparable: false,
   },
 };
 
@@ -205,21 +268,21 @@ export const NAV_ITEMS: NavItem[] = [
     href: "/",
     label: "Market Overview",
     shortLabel: "Overview",
-    description: "Sector KPIs, TRAI concentration & headline insights",
+    description: "Sector KPIs, market structure & headline insights",
     icon: LayoutDashboard,
   },
   {
     href: "/benchmarking",
     label: "Competitive Benchmarking",
     shortLabel: "Benchmarking",
-    description: "Scope-isolated peer rankings, head-to-head & HHI",
+    description: "Scope-isolated peer rankings & head-to-head comparisons",
     icon: BarChart3,
   },
   {
     href: "/companies",
     label: "Company Deep-Dive",
     shortLabel: "Companies",
-    description: "Trends, ARPU-subscriber decomposition & Ind AS 116",
+    description: "Trends, industry pillars & accounting perimeters",
     icon: Building2,
   },
   {

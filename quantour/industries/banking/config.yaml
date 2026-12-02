@@ -1,0 +1,421 @@
+industry:
+  industry_id: banking
+  industry_name: Indian Banking
+  description: >
+    Quarterly competitive, balance sheet, profitability, asset quality, funding, and
+    capital adequacy intelligence across India's largest private-sector banks (HDFC Bank,
+    ICICI Bank, Axis Bank) benchmarked alongside Reserve Bank of India (RBI) Scheduled
+    Commercial Bank (SCB) macro statistics.
+  default_currency: INR
+
+primary_analytical_scope_group: banking_standalone
+
+companies:
+  - company_id: hdfc
+    company_name: HDFC Bank
+    legal_entity_name: HDFC Bank Limited
+    ticker: HDFCBANK.NS
+    exchange: NSE/BSE
+    parent_company: HDFC Bank Limited
+    reporting_fiscal_start_month: 4
+    default_reporting_scope: hdfc_standalone
+
+  - company_id: icici
+    company_name: ICICI Bank
+    legal_entity_name: ICICI Bank Limited
+    ticker: ICICIBANK.NS
+    exchange: NSE/BSE
+    parent_company: ICICI Bank Limited
+    reporting_fiscal_start_month: 4
+    default_reporting_scope: icici_standalone
+
+  - company_id: axis
+    company_name: Axis Bank
+    legal_entity_name: Axis Bank Limited
+    ticker: AXISBANK.NS
+    exchange: NSE/BSE
+    parent_company: Axis Bank Limited
+    reporting_fiscal_start_month: 4
+    default_reporting_scope: axis_standalone
+
+periods:
+  - period_id: "2025-Q2"
+    fiscal_period_code: Q1_FY26
+    fiscal_year: FY2026
+    period_label: "Jun 2025 (Q1 FY26)"
+    period_start_date: "2025-04-01"
+    period_end_date: "2025-06-30"
+    duration_days: 91
+  - period_id: "2025-Q3"
+    fiscal_period_code: Q2_FY26
+    fiscal_year: FY2026
+    period_label: "Sep 2025 (Q2 FY26)"
+    period_start_date: "2025-07-01"
+    period_end_date: "2025-09-30"
+    duration_days: 92
+  - period_id: "2025-Q4"
+    fiscal_period_code: Q3_FY26
+    fiscal_year: FY2026
+    period_label: "Dec 2025 (Q3 FY26)"
+    period_start_date: "2025-10-01"
+    period_end_date: "2025-12-31"
+    duration_days: 92
+  - period_id: "2026-Q1"
+    fiscal_period_code: Q4_FY26
+    fiscal_year: FY2026
+    period_label: "Mar 2026 (Q4 FY26)"
+    period_start_date: "2026-01-01"
+    period_end_date: "2026-03-31"
+    duration_days: 90
+  - period_id: "2026-Q2"
+    fiscal_period_code: Q1_FY27
+    fiscal_year: FY2027
+    period_label: "Jun 2026 (Q1 FY27)"
+    period_start_date: "2026-04-01"
+    period_end_date: "2026-06-30"
+    duration_days: 91
+  - period_id: "2026-Q3"
+    fiscal_period_code: Q2_FY27
+    fiscal_year: FY2027
+    period_label: "Sep 2026 (Q2 FY27)"
+    period_start_date: "2026-07-01"
+    period_end_date: "2026-09-30"
+    duration_days: 92
+
+scope_groups:
+  banking_standalone:
+    - hdfc_standalone
+    - icici_standalone
+    - axis_standalone
+  banking_consolidated:
+    - hdfc_consolidated
+    - icici_consolidated
+    - axis_consolidated
+  hdfc_non_annualised_roa:
+    - hdfc_non_annualised_xbrl
+
+metrics:
+  - metric_id: interest_income
+    metric_name: Interest Income
+    category: profitability
+    canonical_unit: INR_CRORE
+    aggregation_method: flow_sum
+    expected_min: 1000.0
+    expected_max: 250000.0
+    comparability_notes: >
+      Standalone quarterly interest earned (3M context) under Indian GAAP (SEBI Reg 33 Banking
+      Format XBRL InterestEarned). Do not mix banking_standalone with banking_consolidated.
+
+  - metric_id: interest_expense
+    metric_name: Interest Expense
+    category: profitability
+    canonical_unit: INR_CRORE
+    aggregation_method: flow_sum
+    expected_min: 500.0
+    expected_max: 150000.0
+    comparability_notes: >
+      Standalone quarterly interest expended (3M context) under Indian GAAP (XBRL InterestExpended).
+
+  - metric_id: net_interest_income
+    metric_name: Net Interest Income (NII)
+    category: profitability
+    canonical_unit: INR_CRORE
+    aggregation_method: flow_sum
+    expected_min: 500.0
+    expected_max: 100000.0
+    comparability_notes: >
+      Derived flow = InterestEarned - InterestExpended from SEBI XBRL 3M contexts. Core banking
+      spread income before other income and operating expenses.
+
+  - metric_id: operating_income
+    metric_name: Net Operating Income
+    category: profitability
+    canonical_unit: INR_CRORE
+    aggregation_method: flow_sum
+    expected_min: 1000.0
+    expected_max: 150000.0
+    comparability_notes: >
+      Derived flow = NII + OtherIncome (bank net total income / net revenue) from XBRL 3M contexts.
+      Distinct from gross total income (InterestEarned + OtherIncome).
+
+  - metric_id: operating_profit
+    metric_name: Operating Profit (PPOP)
+    category: profitability
+    canonical_unit: INR_CRORE
+    aggregation_method: flow_sum
+    expected_min: 500.0
+    expected_max: 100000.0
+    comparability_notes: >
+      Pre-Provision Operating Profit before provisions and contingencies (XBRL tag
+      OperatingProfitBeforeProvisionAndContingencies).
+
+  - metric_id: profit_after_tax
+    metric_name: Profit After Tax (PAT)
+    category: profitability
+    canonical_unit: INR_CRORE
+    aggregation_method: flow_sum
+    expected_min: 0.0
+    expected_max: 60000.0
+    comparability_notes: >
+      Quarterly net profit after tax (XBRL ProfitLossForThePeriod). Consolidated PAT includes
+      insurance, AMC, broking, and NBFC subsidiaries and must not be compared with standalone PAT.
+
+  - metric_id: net_interest_margin
+    metric_name: Net Interest Margin (NIM)
+    category: profitability
+    canonical_unit: PERCENT
+    aggregation_method: ratio
+    expected_min: 1.0
+    expected_max: 10.0
+    comparability_notes: >
+      Bank-reported annualised Net Interest Margin on interest-earning assets (prefers reported ratio
+      from official key parameters/press releases because daily average interest-earning assets are
+      not uniformly disclosed in XBRL). Non-additive across quarters and entities.
+
+  - metric_id: cost_to_income_ratio
+    metric_name: Cost-to-Income Ratio
+    category: profitability
+    canonical_unit: PERCENT
+    aggregation_method: ratio
+    expected_min: 15.0
+    expected_max: 85.0
+    comparability_notes: >
+      OperatingExpenses / (NII + OtherIncome) * 100 derived from same-scope XBRL P&L. HDFC Q1 FY26
+      (2025-Q2) GAAP C/I (32.79%) includes one-time HDB Financial Services IPO stake-sale gain
+      (core C/I excluding gain was 39.6%).
+
+  - metric_id: roa
+    metric_name: Return on Assets (Annualised)
+    category: profitability
+    canonical_unit: PERCENT
+    aggregation_method: ratio
+    expected_min: 0.0
+    expected_max: 6.0
+    comparability_notes: >
+      Annualised Return on Assets (%). ICICI Bank and Axis Bank publish quarterly annualised ROA;
+      HDFC Bank's XBRL ReturnOnAssets tag reports non-annualised quarterly ROA (~0.45%-0.49%) which
+      is isolated/quarantined to prevent false non-annualised comparisons.
+
+  - metric_id: gross_npa
+    metric_name: Gross Non-Performing Assets (GNPA)
+    category: asset_quality
+    canonical_unit: INR_CRORE
+    aggregation_method: point_in_time
+    expected_min: 0.0
+    expected_max: 200000.0
+    comparability_notes: >
+      Period-end Gross NPA stock at banking_standalone scope. HDFC Bank consolidated XBRL uses a
+      0.0 placeholder; consolidated GNPA is marked missing_not_applicable. Non-additive across time.
+
+  - metric_id: gross_npa_ratio
+    metric_name: Gross NPA Ratio
+    category: asset_quality
+    canonical_unit: PERCENT
+    aggregation_method: ratio
+    expected_min: 0.0
+    expected_max: 25.0
+    comparability_notes: >
+      Reported Gross NPAs as percentage of Gross Advances (XBRL PercentageOfGrossNpa * 100).
+
+  - metric_id: net_npa_ratio
+    metric_name: Net NPA Ratio
+    category: asset_quality
+    canonical_unit: PERCENT
+    aggregation_method: ratio
+    expected_min: 0.0
+    expected_max: 15.0
+    comparability_notes: >
+      Reported Net NPAs as percentage of Net Advances (XBRL PercentageOfNpa * 100).
+
+  - metric_id: provision_coverage_ratio
+    metric_name: Provision Coverage Ratio (Specific PCR)
+    category: asset_quality
+    canonical_unit: PERCENT
+    aggregation_method: ratio
+    expected_min: 20.0
+    expected_max: 100.0
+    comparability_notes: >
+      Specific Provision Coverage Ratio excluding technical write-offs and floating/contingent
+      buffers so all three banks share a comparable definition (~66%-76%).
+
+  - metric_id: deposits
+    metric_name: Total Deposits
+    category: balance_sheet_funding
+    canonical_unit: INR_CRORE
+    aggregation_method: point_in_time
+    expected_min: 50000.0
+    expected_max: 10000000.0
+    comparability_notes: >
+      Period-end total deposits stock (INR Crore). Sourced from SEBI XBRL in H1/FY quarters
+      (Sep/Mar) and official bank balance-sheet disclosures in Q1/Q3 (Jun/Dec). Never sum across quarters.
+
+  - metric_id: advances
+    metric_name: Net Advances
+    category: balance_sheet_funding
+    canonical_unit: INR_CRORE
+    aggregation_method: point_in_time
+    expected_min: 50000.0
+    expected_max: 10000000.0
+    comparability_notes: >
+      Period-end Net Advances stock (strictly net of provisions across all banks and SEBI Balance
+      Sheet XBRL). Do not confuse with HDFC Bank headline Gross Advances. Never sum across quarters.
+
+  - metric_id: casa_ratio
+    metric_name: CASA Ratio
+    category: balance_sheet_funding
+    canonical_unit: PERCENT
+    aggregation_method: ratio
+    expected_min: 10.0
+    expected_max: 80.0
+    comparability_notes: >
+      Current Account + Savings Account deposits share of total deposits (%). HDFC Bank and Axis Bank
+      primary ratio reflects period-end (MEB) share; ICICI Bank press releases publish quarterly
+      average (QAB) CASA ratio (35.8%-39.2%), flagged explicitly for methodology awareness.
+
+  - metric_id: credit_to_deposit_ratio
+    metric_name: Credit-to-Deposit Ratio (CD Ratio)
+    category: balance_sheet_funding
+    canonical_unit: PERCENT
+    aggregation_method: ratio
+    expected_min: 30.0
+    expected_max: 140.0
+    comparability_notes: >
+      Derived balance-sheet ratio = (Period-End Net Advances / Period-End Total Deposits) * 100 at
+      identical reporting scope. Useful gauge of balance sheet funding tightness and deposit vs loan growth.
+
+  - metric_id: total_assets
+    metric_name: Total Assets
+    category: balance_sheet_funding
+    canonical_unit: INR_CRORE
+    aggregation_method: point_in_time
+    expected_min: 100000.0
+    expected_max: 15000000.0
+    comparability_notes: >
+      Period-end Balance Sheet size (XBRL Assets / NetSegmentAssets when UnAllocableAssets = 0).
+
+  - metric_id: crar
+    metric_name: Capital Adequacy Ratio (CRAR)
+    category: capital
+    canonical_unit: PERCENT
+    aggregation_method: ratio
+    expected_min: 8.0
+    expected_max: 35.0
+    comparability_notes: >
+      Basel III Total Capital Adequacy Ratio (Tier 1 + Tier 2 / RWA) from official bank capital
+      disclosures at standalone scope. Regulatory minimum including CCB + D-SIB surcharge varies by bank.
+
+  - metric_id: cet1_ratio
+    metric_name: CET1 Ratio
+    category: capital
+    canonical_unit: PERCENT
+    aggregation_method: ratio
+    expected_min: 5.0
+    expected_max: 30.0
+    comparability_notes: >
+      Common Equity Tier-1 Ratio under Basel III. Note: HDFC Bank maps Total CAR (~18.87%-19.96%)
+      into SEBI XBRL CET1Ratio, so Quantour sources HDFC CET1 directly from official press releases
+      (17.1%-17.5%) to ensure apples-to-apples CET1 benchmarking across HDFC, ICICI, and Axis.
+
+aliases:
+  companies:
+    "hdfc bank": hdfc
+    "hdfc bank limited": hdfc
+    "hdfcbank": hdfc
+    "hdfc": hdfc
+    "icici bank": icici
+    "icici bank limited": icici
+    "icicibank": icici
+    "icici": icici
+    "axis bank": axis
+    "axis bank limited": axis
+    "axisbank": axis
+    "axis": axis
+  metrics:
+    "interest earned": interest_income
+    "interest income": interest_income
+    "interest expended": interest_expense
+    "interest expense": interest_expense
+    "nii": net_interest_income
+    "net interest income": net_interest_income
+    "operating income": operating_income
+    "net revenue": operating_income
+    "net total income": operating_income
+    "ppop": operating_profit
+    "operating profit": operating_profit
+    "pre provision operating profit": operating_profit
+    "pat": profit_after_tax
+    "net profit": profit_after_tax
+    "profit after tax": profit_after_tax
+    "nim": net_interest_margin
+    "net interest margin": net_interest_margin
+    "cost to income": cost_to_income_ratio
+    "cost to income ratio": cost_to_income_ratio
+    "cost-to-income": cost_to_income_ratio
+    "c/i": cost_to_income_ratio
+    "roa": roa
+    "return on assets": roa
+    "gnpa": gross_npa
+    "gross npa": gross_npa
+    "gross non performing assets": gross_npa
+    "gnpa ratio": gross_npa_ratio
+    "gross npa ratio": gross_npa_ratio
+    "gnpa %": gross_npa_ratio
+    "nnpa ratio": net_npa_ratio
+    "net npa ratio": net_npa_ratio
+    "nnpa": net_npa_ratio
+    "pcr": provision_coverage_ratio
+    "provision coverage": provision_coverage_ratio
+    "provision coverage ratio": provision_coverage_ratio
+    "deposits": deposits
+    "total deposits": deposits
+    "advances": advances
+    "net advances": advances
+    "loans": advances
+    "loan book": advances
+    "casa": casa_ratio
+    "casa ratio": casa_ratio
+    "cd ratio": credit_to_deposit_ratio
+    "ldr": credit_to_deposit_ratio
+    "credit to deposit ratio": credit_to_deposit_ratio
+    "credit-to-deposit ratio": credit_to_deposit_ratio
+    "total assets": total_assets
+    "balance sheet": total_assets
+    "assets": total_assets
+    "crar": crar
+    "car": crar
+    "capital adequacy ratio": crar
+    "cet1": cet1_ratio
+    "cet1 ratio": cet1_ratio
+    "common equity tier 1": cet1_ratio
+  scope_groups:
+    "standalone": banking_standalone
+    "banking standalone": banking_standalone
+    "bank standalone": banking_standalone
+    "consolidated": banking_consolidated
+    "group consolidated": banking_consolidated
+    "banking consolidated": banking_consolidated
+  periods:
+    "june 2025": "2025-Q2"
+    "jun 2025": "2025-Q2"
+    "q1 fy26": "2025-Q2"
+    "q1fy26": "2025-Q2"
+    "september 2025": "2025-Q3"
+    "sep 2025": "2025-Q3"
+    "q2 fy26": "2025-Q3"
+    "q2fy26": "2025-Q3"
+    "december 2025": "2025-Q4"
+    "dec 2025": "2025-Q4"
+    "q3 fy26": "2025-Q4"
+    "q3fy26": "2025-Q4"
+    "march 2026": "2026-Q1"
+    "mar 2026": "2026-Q1"
+    "q4 fy26": "2026-Q1"
+    "q4fy26": "2026-Q1"
+    "june 2026": "2026-Q2"
+    "jun 2026": "2026-Q2"
+    "q1 fy27": "2026-Q2"
+    "q1fy27": "2026-Q2"
+    "september 2026": "2026-Q3"
+    "sep 2026": "2026-Q3"
+    "q2 fy27": "2026-Q3"
+    "q2fy27": "2026-Q3"

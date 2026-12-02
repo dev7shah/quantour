@@ -28,14 +28,24 @@ from quantour.core.ingestion import (
 from quantour.core.normalization import deduplicate_and_reconcile
 from quantour.core.sql_queries import DEFAULT_DB_PATH, query_observation_audit
 from quantour.core.validation import partition_observations, validate_observations
-from quantour.industries.registry import get_adapter
+from quantour.industries.banking.analytics import (
+    analyze_asset_quality_trend,
+    analyze_capital_adequacy,
+    analyze_deposits_and_advances,
+    analyze_funding_and_casa,
+    analyze_nii_and_nim,
+    analyze_profitability_and_efficiency,
+    compute_banking_sector_context,
+    summarize_banking_overview,
+)
+from quantour.industries.registry import get_adapter, list_supported_industries
 from quantour.industries.telecom.analytics import (
     analyze_capex_intensity,
     benchmark_arpu,
     compute_hhi_concentration,
     decompose_revenue_growth,
 )
-from quantour.intelligence.insights import generate_telecom_insights
+from quantour.intelligence.insights import generate_insights, generate_telecom_insights
 
 DEFAULT_TABLE_KEYWORDS = [
     "arpu",
@@ -78,12 +88,14 @@ def run_quality_report(
     """Regenerate the Markdown Data Quality Report from DuckDB."""
     adapter = get_adapter(industry_id)
     db_path = data_dir / "processed" / "quantour.duckdb"
+    report_filename = "data_quality_report.md" if industry_id == "telecom" else f"{industry_id}_data_quality_report.md"
     return generate_data_quality_report(
         db_path,
-        docs_dir / "data_quality_report.md",
+        docs_dir / report_filename,
         companies=[c.company_id for c in adapter.get_companies()],
         periods=[p.period_id for p in adapter.get_periods()],
         metrics=[m.metric_id for m in adapter.get_metrics()],
+        industry_id=industry_id,
     )
 
 
@@ -115,16 +127,22 @@ def run_ingestion(
     )
     write_manifest_files(sources, download_records, raw_dir)
 
+    table_keywords = getattr(adapter, "get_table_keywords", lambda: DEFAULT_TABLE_KEYWORDS)()
     for src in sources:
         rec = download_records.get(src.source_id)
-        if rec and rec.local_path and rec.download_status in {"downloaded", "cached"}:
+        if (
+            rec
+            and rec.local_path
+            and rec.download_status in {"downloaded", "cached"}
+            and str(rec.local_path).lower().endswith(".pdf")
+        ):
             extract_pdf_to_staging(
                 rec.local_path,
                 src.source_id,
                 staging_dir,
                 sha256_checksum=rec.sha256_checksum,
                 extract_tables=True,
-                table_keywords=DEFAULT_TABLE_KEYWORDS,
+                table_keywords=table_keywords,
                 force=force_stage,
             )
 
@@ -159,7 +177,7 @@ def run_ingestion(
         db.upsert_metrics(metrics)
         db.upsert_sources(sources, download_records)
         db.replace_industry_observations(industry.industry_id, persisted_obs)
-        db.replace_validation_issues(all_issues)
+        db.replace_validation_issues(all_issues, industry_id=industry.industry_id)
         _export_processed_csvs(db, processed_dir, industry.industry_id)
 
     report_path = run_quality_report(industry_id, data_dir=data_dir, docs_dir=docs_dir)
@@ -200,8 +218,8 @@ def main(argv: list[str] | None = None) -> int:
     an_cmd.add_argument("--industry", default="telecom", help="Industry adapter ID")
     an_cmd.add_argument("--db-path", default=str(DEFAULT_DB_PATH), help="Path to read-only DuckDB database")
     an_cmd.add_argument("--period", default="2026-Q3", help="Target reporting period for peer snapshot")
-    an_cmd.add_argument("--scope-group", default="india_operator_reported",
-                        help="Reporting scope group for company analyses. HHI covers the full TRAI wireless market.")
+    an_cmd.add_argument("--scope-group", default=None,
+                        help="Reporting scope group for company analyses (defaults to each industry's primary scope group).")
     an_cmd.add_argument("--format", choices=["table", "json"], default="table", help="Output format")
 
     in_cmd = subparsers.add_parser("insights", help="Generate deterministic, evidence-backed insights (read-only)")
@@ -210,7 +228,7 @@ def main(argv: list[str] | None = None) -> int:
     in_cmd.add_argument("--format", choices=["table", "json"], default="table", help="Output format")
 
     rag_build = subparsers.add_parser("build-rag-index", help="Run offline PDF processing, chunking, embeddings, and FAISS/BM25 index build")
-    rag_build.add_argument("--industry", default="telecom", help="Industry adapter ID")
+    rag_build.add_argument("--industry", default="all", help="Industry adapter ID or 'all' to index every registered vertical")
     rag_build.add_argument("--data-dir", default="data", help="Root data directory")
     rag_build.add_argument("--model-id", default="BAAI/bge-small-en-v1.5", help="Sentence Transformers model identifier")
     rag_build.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda"], help="Embedding device")
@@ -229,14 +247,16 @@ def main(argv: list[str] | None = None) -> int:
     rag_ev.add_argument("--top-k", type=int, default=5, help="Cutoff K for Recall@K / Precision@K / MRR")
     rag_ev.add_argument("--format", choices=["table", "json"], default="table", help="Output format")
 
-    b_bench = subparsers.add_parser("build-benchmark", help="Build and validate the Phase 7 golden benchmark dataset against DuckDB & RAG chunks")
-    b_bench.add_argument("--output", default="tests/data/golden_benchmark_v1.json", help="Output JSON path")
+    b_bench = subparsers.add_parser("build-benchmark", help="Build and validate the golden benchmark dataset against DuckDB & RAG chunks")
+    b_bench.add_argument("--industry", default="telecom", help="Industry adapter ID (telecom or banking)")
+    b_bench.add_argument("--output", default=None, help="Output JSON path (defaults cleanly by industry)")
     b_bench.add_argument("--db-path", default=str(DEFAULT_DB_PATH), help="Path to read-only DuckDB database")
     b_bench.add_argument("--format", choices=["table", "json"], default="table", help="Output format")
 
-    eval_cmd = subparsers.add_parser("evaluate", help="Run Phase 7 AI comparative evaluation suite and persist sanitized results")
-    eval_cmd.add_argument("--benchmark", default="tests/data/golden_benchmark_v1.json", help="Golden benchmark JSON path")
-    eval_cmd.add_argument("--output", default="data/evaluation/phase7_benchmark_results.json", help="Persisted results artifact path")
+    eval_cmd = subparsers.add_parser("evaluate", help="Run AI comparative evaluation suite and persist sanitized results")
+    eval_cmd.add_argument("--industry", default="telecom", help="Industry adapter ID (telecom or banking)")
+    eval_cmd.add_argument("--benchmark", default=None, help="Golden benchmark JSON path (defaults cleanly by industry)")
+    eval_cmd.add_argument("--output", default=None, help="Persisted results artifact path (defaults cleanly by industry)")
     eval_cmd.add_argument("--db-path", default=str(DEFAULT_DB_PATH), help="Path to read-only DuckDB database")
     eval_cmd.add_argument("--split", choices=["all", "dev", "heldout"], default="all", help="Benchmark split filter")
     eval_cmd.add_argument("--systems", nargs="*", default=None, help="Optional subset of system IDs to evaluate")
@@ -250,19 +270,20 @@ def main(argv: list[str] | None = None) -> int:
     gen_rep.add_argument(
         "--type",
         dest="report_type",
-        default="quarterly_industry_benchmark",
+        default=None,
         choices=[
             "quarterly_industry_benchmark",
+            "quarterly_banking_benchmark",
             "company_intelligence_briefing",
             "competitive_benchmarking_report",
             "data_integrity_coverage_report",
         ],
-        help="Report template type",
+        help="Report template type (defaults per industry)",
     )
     gen_rep.add_argument("--companies", nargs="*", default=None, help="Target company IDs (default per template)")
     gen_rep.add_argument("--period", default="2026-Q3", help="Target reporting period ID")
     gen_rep.add_argument("--comparison-period", default="2026-Q2", help="Baseline comparison period ID")
-    gen_rep.add_argument("--scope-group", default="india_operator_reported", help="Primary reporting scope_group")
+    gen_rep.add_argument("--scope-group", default=None, help="Primary reporting scope_group (defaults per industry)")
     gen_rep.add_argument("--depth", choices=["executive", "standard", "deep_dive"], default="standard", help="Research depth")
     gen_rep.add_argument("--synthesis-mode", choices=["deterministic", "ai_assisted"], default="deterministic", help="Synthesis mode")
     gen_rep.add_argument("--no-rag", action="store_true", help="Skip RAG qualitative evidence retrieval")
@@ -309,16 +330,56 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Data quality report written to {out}")
         return 0
     if args.command == "analyze":
-        if args.industry != "telecom":
-            get_adapter(args.industry)
+        adapter = get_adapter(args.industry)
+        scope_group = args.scope_group or adapter.get_primary_analytical_scope_group()
         db_p = Path(args.db_path)
-        arpu = benchmark_arpu(period_id=args.period, scope_group=args.scope_group, db_path=db_p)
+        if args.industry == "banking":
+            overview = summarize_banking_overview(period_id=args.period, scope_group=scope_group, db_path=db_p)
+            nii_nim = analyze_nii_and_nim(period_id=args.period, scope_group=scope_group, db_path=db_p)
+            dep_adv = analyze_deposits_and_advances(period_id=args.period, scope_group=scope_group, db_path=db_p)
+            funding = analyze_funding_and_casa(period_id=args.period, scope_group=scope_group, db_path=db_p)
+            asset_q = analyze_asset_quality_trend(period_id=args.period, scope_group=scope_group, db_path=db_p)
+            prof = analyze_profitability_and_efficiency(period_id=args.period, scope_group=scope_group, db_path=db_p)
+            cap = analyze_capital_adequacy(period_id=args.period, scope_group=scope_group, db_path=db_p)
+            sector = compute_banking_sector_context(period_id=args.period, scope_group=scope_group, db_path=db_p)
+            payload = {
+                "industry": "banking",
+                "period": args.period,
+                "scope_group": scope_group,
+                "overview": overview,
+                "nii_and_nim": nii_nim,
+                "deposits_and_advances": dep_adv,
+                "funding_and_casa": funding,
+                "asset_quality": asset_q,
+                "profitability_and_efficiency": prof,
+                "capital_adequacy": cap,
+                "sector_context": sector,
+            }
+            if args.format == "json":
+                print(json.dumps(payload, indent=2))
+            else:
+                print(f"Quantour Read-Only Banking Analytics (period={args.period}, scope_group={scope_group})")
+                print("\n[Deposits & Net Advances Rankings]")
+                for r in dep_adv["deposits"]["peer_rankings"].get(args.period, []):
+                    print(f"  Deposits #{r['rank']} {r['company_id']}: {r['value']:,.0f} {r['unit']}")
+                for r in nii_nim["net_interest_margin"]["peer_rankings"].get(args.period, []):
+                    print(f"  NIM #{r['rank']} {r['company_id']}: {r['value']:.2f} {r['unit']}")
+                for r in asset_q["gross_npa_ratio"]["peer_rankings"].get(args.period, []):
+                    print(f"  GNPA% #{r['rank']} {r['company_id']}: {r['value']:.2f} {r['unit']}")
+                for row in sector.get("sector_context", []):
+                    print(
+                        f"\n[RBI SCB Context {row['period_id']}] Covered 3-bank deposits={row['covered_3bank_deposits_cr']} Cr "
+                        f"({row['covered_share_of_scb_deposits_pct']}% of RBI SCB {row['scb_aggregate_deposits_cr']} Cr)"
+                    )
+            return 0
+
+        arpu = benchmark_arpu(period_id=args.period, scope_group=scope_group, db_path=db_p)
         rev_ranks = [
             r.to_dict()
             for r in compute_peer_ranking(
                 metric_id="revenue",
                 period_id=args.period,
-                scope_group=args.scope_group,
+                scope_group=scope_group,
                 db_path=db_p,
                 industry_id=args.industry,
             )
@@ -326,20 +387,20 @@ def main(argv: list[str] | None = None) -> int:
         hhi = [h.to_dict() for h in compute_hhi_concentration(period_id=args.period, db_path=db_p)]
         capex = [
             c.to_dict() for c in analyze_capex_intensity(
-                period_id=args.period, scope_group=args.scope_group, db_path=db_p
+                period_id=args.period, scope_group=scope_group, db_path=db_p
             )
         ]
         start_period = "2025-Q2"
         revenues = query_observation_audit(
             db_path=db_p, industry_id=args.industry, metric_id="revenue",
-            scope_group=args.scope_group, period_id=[start_period, args.period],
+            scope_group=scope_group, period_id=[start_period, args.period],
         )
         targets = revenues[["company_id", "reporting_scope"]].drop_duplicates()
         decomp = [
             decompose_revenue_growth(
                 company_id=comp,
                 reporting_scope=scope,
-                scope_group=args.scope_group,
+                scope_group=scope_group,
                 start_period_id=start_period,
                 end_period_id=args.period,
                 db_path=db_p,
@@ -349,7 +410,7 @@ def main(argv: list[str] | None = None) -> int:
         payload = {
             "industry": args.industry,
             "period": args.period,
-            "scope_group": args.scope_group,
+            "scope_group": scope_group,
             "arpu_benchmark": arpu,
             "revenue_rankings": rev_ranks,
             "hhi_concentration": hhi,
@@ -360,7 +421,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.format == "json":
             print(json.dumps(payload, indent=2))
         else:
-            print(f"Quantour Read-Only Analytics ({args.industry}, period={args.period}, scope_group={args.scope_group})")
+            print(f"Quantour Read-Only Analytics ({args.industry}, period={args.period}, scope_group={scope_group})")
             print("\n[Revenue Rankings]")
             for r in rev_ranks:
                 print(f"  #{r['rank']} {r['company_id']} ({r['reporting_scope']}): {r['value']:.1f} {r['unit']} (vs mean {r['delta_vs_peer_mean']:+.1f})")
@@ -372,9 +433,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  {d['company_id']}.{d['reporting_scope']}: status={d['status']} dRep={d['reported_revenue_change']} dMod={d['model_revenue_change']} (Sub={d['subscriber_effect']}, ARPU={d['arpu_effect']}, Inter={d['interaction_effect']})")
         return 0
     if args.command == "insights":
-        if args.industry != "telecom":
-            get_adapter(args.industry)
-        insights = generate_telecom_insights(db_path=Path(args.db_path))
+        get_adapter(args.industry)
+        insights = generate_insights(args.industry, db_path=Path(args.db_path))
         if args.format == "json":
             print(json.dumps([ins.to_dict() for ins in insights], indent=2))
         else:
@@ -394,15 +454,25 @@ def main(argv: list[str] | None = None) -> int:
         from quantour.rag.index_store import build_and_save_index
 
         root = Path(args.data_dir)
-        docs, report = process_corpus(
-            industry_id=args.industry,
-            raw_dir=root / "raw",
-            staging_dir=root / "staging",
-            processed_dir=root / "rag" / "processed",
-            force=args.force,
+        target_industries = (
+            list_supported_industries()
+            if args.industry.strip().lower() == "all"
+            else [args.industry]
         )
+        all_docs = []
+        all_inaccessible: list[str] = []
+        for ind_id in target_industries:
+            ind_docs, ind_report = process_corpus(
+                industry_id=ind_id,
+                raw_dir=root / "raw",
+                staging_dir=root / "staging",
+                processed_dir=root / "rag" / "processed",
+                force=args.force,
+            )
+            all_docs.extend(ind_docs)
+            all_inaccessible.extend(ind_report.inaccessible_source_ids)
         cfg = ChunkerConfig()
-        chunks = chunk_documents(docs, config=cfg)
+        chunks = chunk_documents(all_docs, config=cfg)
         vectors = None
         provider = None
         emb_stats: dict[str, object] = {"mode": "bm25_only"}
@@ -425,7 +495,7 @@ def main(argv: list[str] | None = None) -> int:
             vectors=vectors,
             provider=provider,
             chunking_config=cfg,
-            inaccessible_sources=report.inaccessible_source_ids,
+            inaccessible_sources=all_inaccessible,
             db_path=root / "processed" / "quantour.duckdb",
         )
         print(
@@ -478,25 +548,42 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "build-benchmark":
         from quantour.evaluation.benchmark_builder import build_and_verify_golden_benchmark
-
-        ds = build_and_verify_golden_benchmark(
-            output_path=Path(args.output),
-            db_path=Path(args.db_path),
+        from quantour.industries.banking.benchmark_builder import (
+            DEFAULT_BANKING_BENCHMARK_PATH,
+            build_and_verify_banking_benchmark,
         )
+
+        out_path = Path(args.output) if args.output else (
+            DEFAULT_BANKING_BENCHMARK_PATH if args.industry == "banking" else Path("tests/data/golden_benchmark_v1.json")
+        )
+        if args.industry == "banking":
+            ds = build_and_verify_banking_benchmark(output_path=out_path, db_path=Path(args.db_path))
+        else:
+            ds = build_and_verify_golden_benchmark(output_path=out_path, db_path=Path(args.db_path))
         if args.format == "json":
             print(ds.model_dump_json(indent=2))
         else:
             print(
-                f"Built & verified Golden Benchmark v{ds.benchmark_version}: "
-                f"total={ds.total_cases} splits={ds.split_counts} leakage_disjoint={ds.leakage_groups_disjoint} -> {args.output}"
+                f"Built & verified {args.industry} Golden Benchmark v{ds.benchmark_version}: "
+                f"total={ds.total_cases} splits={ds.split_counts} leakage_disjoint={ds.leakage_groups_disjoint} -> {out_path}"
             )
         return 0
     if args.command == "evaluate":
         from quantour.evaluation.runner import run_phase7_evaluation
+        from quantour.industries.banking.benchmark_builder import (
+            DEFAULT_BANKING_BENCHMARK_PATH,
+            DEFAULT_BANKING_EVAL_RESULTS_PATH,
+        )
 
+        bench_path = Path(args.benchmark) if args.benchmark else (
+            DEFAULT_BANKING_BENCHMARK_PATH if args.industry == "banking" else Path("tests/data/golden_benchmark_v1.json")
+        )
+        out_path = Path(args.output) if args.output else (
+            DEFAULT_BANKING_EVAL_RESULTS_PATH if args.industry == "banking" else Path("data/evaluation/phase7_benchmark_results.json")
+        )
         bundle = run_phase7_evaluation(
-            benchmark_path=Path(args.benchmark),
-            output_path=Path(args.output),
+            benchmark_path=bench_path,
+            output_path=out_path,
             db_path=Path(args.db_path),
             systems=args.systems,
             split=args.split,
@@ -508,7 +595,7 @@ def main(argv: list[str] | None = None) -> int:
             print(bundle.model_dump_json(indent=2))
         else:
             print(
-                f"Quantour Phase 7 Experiment {bundle.experiment_id} ({bundle.total_benchmark_cases} cases, split={bundle.split_filter})"
+                f"Quantour Evaluation Experiment {bundle.experiment_id} ({args.industry}, {bundle.total_benchmark_cases} cases, split={bundle.split_filter})"
             )
             for run in bundle.runs:
                 print(
@@ -519,7 +606,7 @@ def main(argv: list[str] | None = None) -> int:
                     f"F1={run.confusion_matrix.f1_score:.3f} | MeanMs={run.latency_stats_ms.get('mean_ms', 0):.2f} | "
                     f"[{run.provider_kind}]"
                 )
-            print(f"Failure records: {len(bundle.failures)} | Judge sample: {len(bundle.judge_sample)} | Written: {args.output}")
+            print(f"Failure records: {len(bundle.failures)} | Judge sample: {len(bundle.judge_sample)} | Written: {out_path}")
         return 0
     if args.command == "generate-report":
         from quantour.reports import (
@@ -529,15 +616,20 @@ def main(argv: list[str] | None = None) -> int:
             write_report_exports,
         )
 
-        tmpl = get_report_template(args.report_type)
+        adapter = get_adapter(args.industry)
+        resolved_report_type = args.report_type or (
+            "quarterly_banking_benchmark" if args.industry == "banking" else "quarterly_industry_benchmark"
+        )
+        resolved_scope = args.scope_group or adapter.get_primary_analytical_scope_group()
+        tmpl = get_report_template(resolved_report_type)
         root = Path(args.data_dir)
         cfg = ReportConfig(
             industry_id=args.industry,
-            report_type=args.report_type,
+            report_type=resolved_report_type,
             company_ids=args.companies if args.companies else list(tmpl.default_companies),
             reporting_period=args.period,
             comparison_period=args.comparison_period,
-            reporting_scope=args.scope_group,
+            reporting_scope=resolved_scope,
             research_depth=args.depth,
             synthesis_mode=args.synthesis_mode,
             include_rag_evidence=not args.no_rag,

@@ -9,7 +9,7 @@ from quantour.api.dependencies import get_ro_db, validate_supported_industry
 from quantour.api.schemas import InsightCategoryLiteral, InsightItemModel, InsightsListResponse
 from quantour.api.utils import period_in_range
 from quantour.core.database import QuantourDatabase
-from quantour.intelligence.insights import NON_CAUSAL_DISCLAIMER, generate_telecom_insights
+from quantour.intelligence.insights import NON_CAUSAL_DISCLAIMER, generate_insights
 
 router = APIRouter(tags=["Intelligence"])
 
@@ -32,6 +32,24 @@ def _matches_metric(item: InsightItemModel, metric_id: str) -> bool:
         return True
     if target == "capex" and item.rule_id == "RULE_CAPEX_INTENSITY_SURGE":
         return True
+    banking_rule_map = {
+        "net_interest_income": ("BANK_NII",),
+        "net_interest_margin": ("BANK_NIM", "BANK_NII", "BANK_PEER"),
+        "gross_npa_ratio": ("BANK_ASSET_QUALITY", "BANK_PEER"),
+        "net_npa_ratio": ("BANK_ASSET_QUALITY",),
+        "provision_coverage_ratio": ("BANK_ASSET_QUALITY",),
+        "advances": ("BANK_LOAN", "BANK_SECTOR"),
+        "deposits": ("BANK_LOAN", "BANK_SECTOR"),
+        "credit_to_deposit_ratio": ("BANK_LOAN", "BANK_SECTOR"),
+        "casa_ratio": ("BANK_CASA",),
+        "crar": ("BANK_CAPITAL",),
+        "cet1_ratio": ("BANK_CAPITAL",),
+        "profit_after_tax": ("BANK_PROFITABILITY",),
+        "cost_to_income_ratio": ("BANK_PROFITABILITY",),
+        "roa": ("BANK_PROFITABILITY",),
+    }
+    if any(item.rule_id.startswith(p) for p in banking_rule_map.get(target, ())):
+        return True
     return False
 
 
@@ -42,8 +60,8 @@ def _matches_metric(item: InsightItemModel, metric_id: str) -> bool:
 )
 def list_insights(
     industry_id: str = Query(default="telecom", description="Supported industry vertical ID."),
-    company_id: str | None = Query(default=None, description="Optional company filter (e.g., jio, airtel, vi, sector_top3)."),
-    metric_id: str | None = Query(default=None, description="Optional metric filter (e.g., revenue, arpu, ebitda_margin, capex, subscribers, market_share)."),
+    company_id: str | None = Query(default=None, description="Optional company filter (e.g., jio, airtel, vi, hdfc, icici, axis)."),
+    metric_id: str | None = Query(default=None, description="Optional metric filter (e.g., revenue, arpu, net_interest_margin, gross_npa_ratio)."),
     category: InsightCategoryLiteral | None = Query(default=None, description="Optional deterministic insight category filter."),
     period_id: str | None = Query(default=None, description="Optional period filter (matches exact period or enclosing range)."),
     scope_group: str | None = Query(default=None, description="Optional scope_group filter."),
@@ -51,7 +69,7 @@ def list_insights(
 ) -> InsightsListResponse:
     """Return deterministic, zero-LLM insights backed by validated filings and official sources."""
     norm_industry = validate_supported_industry(industry_id)
-    raw_insights = generate_telecom_insights(db=db) if norm_industry == "telecom" else []
+    raw_insights = generate_insights(norm_industry, db=db)
     all_models = [insight_to_model(ins) for ins in raw_insights]
 
     categories_available = list(dict.fromkeys(m.category for m in all_models))

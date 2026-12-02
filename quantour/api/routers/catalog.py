@@ -313,6 +313,18 @@ def list_industry_scopes(
         cfg_groups = load_telecom_config().get("scope_groups", {})
         if isinstance(cfg_groups, dict):
             raw_scope_cfg = cfg_groups
+    elif norm_industry == "banking":
+        from quantour.industries.banking.metrics import get_scope_groups
+
+        desc_map = {
+            "banking_standalone": "Standalone Indian bank disclosures (SEBI Reg 33 / RBI IRAC); primary peer-comparable perimeter.",
+            "banking_consolidated": "Consolidated financial group disclosures incl. insurance/NBFC/wealth subsidiaries.",
+            "hdfc_non_annualised_roa": "Quarantined non-annualised quarterly HDFC XBRL ROA (~0.45%-0.49%); never mix with annualised ROA.",
+        }
+        raw_scope_cfg = {
+            k: {"description": desc_map.get(k, ""), "compatible_scopes": list(v)}
+            for k, v in get_scope_groups().items()
+        }
     elif hasattr(adapter, "get_scope_groups"):
         raw_scope_cfg = {
             str(k): {"description": "", "compatible_scopes": list(v)}

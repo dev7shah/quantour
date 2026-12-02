@@ -19,6 +19,7 @@ from quantour.intelligence.rag_grounding import (
     sanitize_retrieved_passages,
 )
 from quantour.rag.retriever import HybridRetriever
+from quantour.rag.schemas import RetrievalFilters
 
 
 @dataclass
@@ -310,6 +311,7 @@ class QuantourOrchestratorAdapter:
             resp = self.orchestrator.answer(
                 case.question,
                 db=db,
+                industry_id=case.industry_id,
                 preferred_period_id=case.preferred_period_id,
                 preferred_scope_group=case.preferred_scope_group,
                 allow_llm_synthesis=False,
@@ -379,6 +381,7 @@ class RetrievalOnlyAdapter:
                 mode=self.retrieve_mode,
                 top_k=self.top_k,
                 use_reranker=self.use_reranker,
+                filters=RetrievalFilters(industry_id=case.industry_id),
             )
             sanitized, inj_diags = sanitize_retrieved_passages(res.evidence)
             all_diags = list(res.diagnostics) + [d.to_dict() for d in inj_diags]

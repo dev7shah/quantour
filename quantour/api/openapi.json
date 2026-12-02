@@ -1459,6 +1459,733 @@
         }
       }
     },
+    "/api/v1/analytics/banking/overview": {
+      "get": {
+        "tags": [
+          "Analytics"
+        ],
+        "summary": "Banking executive overview with RBI SCB macro context, KPIs, and insights",
+        "description": "Return covered private-bank KPIs, RBI SCB sector context, historical trajectories, and banking insights.",
+        "operationId": "get_banking_overview_api_v1_analytics_banking_overview_get",
+        "parameters": [
+          {
+            "name": "industry_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Supported industry ID (banking).",
+              "default": "banking",
+              "title": "Industry Id"
+            },
+            "description": "Supported industry ID (banking)."
+          },
+          {
+            "name": "period_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Target quarter ID (defaults to latest banking period).",
+              "title": "Period Id"
+            },
+            "description": "Target quarter ID (defaults to latest banking period)."
+          },
+          {
+            "name": "scope_group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Primary comparable banking scope group.",
+              "default": "banking_standalone",
+              "title": "Scope Group"
+            },
+            "description": "Primary comparable banking scope group."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankingOverviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/banking/nii-nim": {
+      "get": {
+        "tags": [
+          "Analytics"
+        ],
+        "summary": "Banking NII, Net Interest Margin, and margin-vs-volume divergence analytics",
+        "operationId": "get_banking_nii_nim_api_v1_analytics_banking_nii_nim_get",
+        "parameters": [
+          {
+            "name": "industry_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Supported industry ID (banking).",
+              "default": "banking",
+              "title": "Industry Id"
+            },
+            "description": "Supported industry ID (banking)."
+          },
+          {
+            "name": "period_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional target period filter.",
+              "title": "Period Id"
+            },
+            "description": "Optional target period filter."
+          },
+          {
+            "name": "scope_group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Banking comparability scope group.",
+              "default": "banking_standalone",
+              "title": "Scope Group"
+            },
+            "description": "Banking comparability scope group."
+          },
+          {
+            "name": "company_ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional company filter.",
+              "title": "Company Ids"
+            },
+            "description": "Optional company filter."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankingPillarAnalyticsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/banking/deposits-advances": {
+      "get": {
+        "tags": [
+          "Analytics"
+        ],
+        "summary": "Banking deposits, Schedule 9 net advances, and Credit-to-Deposit growth analytics",
+        "operationId": "get_banking_deposits_advances_api_v1_analytics_banking_deposits_advances_get",
+        "parameters": [
+          {
+            "name": "industry_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Supported industry ID (banking).",
+              "default": "banking",
+              "title": "Industry Id"
+            },
+            "description": "Supported industry ID (banking)."
+          },
+          {
+            "name": "period_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional target period filter.",
+              "title": "Period Id"
+            },
+            "description": "Optional target period filter."
+          },
+          {
+            "name": "scope_group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Banking comparability scope group.",
+              "default": "banking_standalone",
+              "title": "Scope Group"
+            },
+            "description": "Banking comparability scope group."
+          },
+          {
+            "name": "company_ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional company filter.",
+              "title": "Company Ids"
+            },
+            "description": "Optional company filter."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankingPillarAnalyticsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/banking/funding-casa": {
+      "get": {
+        "tags": [
+          "Analytics"
+        ],
+        "summary": "Banking CASA ratio and funding composition with QAB vs MEB caveats",
+        "operationId": "get_banking_funding_casa_api_v1_analytics_banking_funding_casa_get",
+        "parameters": [
+          {
+            "name": "industry_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Supported industry ID (banking).",
+              "default": "banking",
+              "title": "Industry Id"
+            },
+            "description": "Supported industry ID (banking)."
+          },
+          {
+            "name": "period_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional target period filter.",
+              "title": "Period Id"
+            },
+            "description": "Optional target period filter."
+          },
+          {
+            "name": "scope_group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Banking comparability scope group.",
+              "default": "banking_standalone",
+              "title": "Scope Group"
+            },
+            "description": "Banking comparability scope group."
+          },
+          {
+            "name": "company_ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional company filter.",
+              "title": "Company Ids"
+            },
+            "description": "Optional company filter."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankingPillarAnalyticsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/banking/asset-quality": {
+      "get": {
+        "tags": [
+          "Analytics"
+        ],
+        "summary": "Banking Gross NPA, Net NPA, and Specific Provision Coverage analytics",
+        "operationId": "get_banking_asset_quality_api_v1_analytics_banking_asset_quality_get",
+        "parameters": [
+          {
+            "name": "industry_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Supported industry ID (banking).",
+              "default": "banking",
+              "title": "Industry Id"
+            },
+            "description": "Supported industry ID (banking)."
+          },
+          {
+            "name": "period_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional target period filter.",
+              "title": "Period Id"
+            },
+            "description": "Optional target period filter."
+          },
+          {
+            "name": "scope_group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Banking comparability scope group.",
+              "default": "banking_standalone",
+              "title": "Scope Group"
+            },
+            "description": "Banking comparability scope group."
+          },
+          {
+            "name": "company_ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional company filter.",
+              "title": "Company Ids"
+            },
+            "description": "Optional company filter."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankingPillarAnalyticsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/banking/profitability": {
+      "get": {
+        "tags": [
+          "Analytics"
+        ],
+        "summary": "Banking PAT, Operating Profit, Cost-to-Income, and annualised ROA benchmarking",
+        "operationId": "get_banking_profitability_api_v1_analytics_banking_profitability_get",
+        "parameters": [
+          {
+            "name": "industry_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Supported industry ID (banking).",
+              "default": "banking",
+              "title": "Industry Id"
+            },
+            "description": "Supported industry ID (banking)."
+          },
+          {
+            "name": "period_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional target period filter.",
+              "title": "Period Id"
+            },
+            "description": "Optional target period filter."
+          },
+          {
+            "name": "scope_group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Banking comparability scope group.",
+              "default": "banking_standalone",
+              "title": "Scope Group"
+            },
+            "description": "Banking comparability scope group."
+          },
+          {
+            "name": "company_ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional company filter.",
+              "title": "Company Ids"
+            },
+            "description": "Optional company filter."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankingPillarAnalyticsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/banking/capital-adequacy": {
+      "get": {
+        "tags": [
+          "Analytics"
+        ],
+        "summary": "Banking Basel III CRAR, CET1 ratio, and regulatory buffer headroom",
+        "operationId": "get_banking_capital_adequacy_api_v1_analytics_banking_capital_adequacy_get",
+        "parameters": [
+          {
+            "name": "industry_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Supported industry ID (banking).",
+              "default": "banking",
+              "title": "Industry Id"
+            },
+            "description": "Supported industry ID (banking)."
+          },
+          {
+            "name": "period_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional target period filter.",
+              "title": "Period Id"
+            },
+            "description": "Optional target period filter."
+          },
+          {
+            "name": "scope_group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Banking comparability scope group.",
+              "default": "banking_standalone",
+              "title": "Scope Group"
+            },
+            "description": "Banking comparability scope group."
+          },
+          {
+            "name": "company_ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional company filter.",
+              "title": "Company Ids"
+            },
+            "description": "Optional company filter."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankingPillarAnalyticsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/banking/sector-context": {
+      "get": {
+        "tags": [
+          "Analytics"
+        ],
+        "summary": "Covered 3-bank deposits/credit share vs RBI WSS Scheduled Commercial Bank totals",
+        "operationId": "get_banking_sector_context_api_v1_analytics_banking_sector_context_get",
+        "parameters": [
+          {
+            "name": "industry_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Supported industry ID (banking).",
+              "default": "banking",
+              "title": "Industry Id"
+            },
+            "description": "Supported industry ID (banking)."
+          },
+          {
+            "name": "period_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional target period filter.",
+              "title": "Period Id"
+            },
+            "description": "Optional target period filter."
+          },
+          {
+            "name": "scope_group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Banking comparability scope group.",
+              "default": "banking_standalone",
+              "title": "Scope Group"
+            },
+            "description": "Banking comparability scope group."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankingSectorContextResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/insights": {
       "get": {
         "tags": [
@@ -1493,10 +2220,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Optional company filter (e.g., jio, airtel, vi, sector_top3).",
+              "description": "Optional company filter (e.g., jio, airtel, vi, hdfc, icici, axis).",
               "title": "Company Id"
             },
-            "description": "Optional company filter (e.g., jio, airtel, vi, sector_top3)."
+            "description": "Optional company filter (e.g., jio, airtel, vi, hdfc, icici, axis)."
           },
           {
             "name": "metric_id",
@@ -1511,10 +2238,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Optional metric filter (e.g., revenue, arpu, ebitda_margin, capex, subscribers, market_share).",
+              "description": "Optional metric filter (e.g., revenue, arpu, net_interest_margin, gross_npa_ratio).",
               "title": "Metric Id"
             },
-            "description": "Optional metric filter (e.g., revenue, arpu, ebitda_margin, capex, subscribers, market_share)."
+            "description": "Optional metric filter (e.g., revenue, arpu, net_interest_margin, gross_npa_ratio)."
           },
           {
             "name": "category",
@@ -1530,7 +2257,13 @@
                     "peer_leadership",
                     "market_structure",
                     "capital_intensity",
-                    "accounting_reconciliation"
+                    "accounting_reconciliation",
+                    "funding_growth",
+                    "margin_spread",
+                    "asset_quality",
+                    "capital_adequacy",
+                    "operating_efficiency",
+                    "sector_context"
                   ],
                   "type": "string"
                 },
@@ -2267,6 +3000,26 @@
         "summary": "RAG index integrity, version compatibility, and artifact telemetry",
         "description": "Inspect RAG index readiness without crashing dashboards if index artifacts are absent.",
         "operationId": "get_rag_status_api_v1_rag_status_get",
+        "parameters": [
+          {
+            "name": "industry_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional industry vertical filter for industry-scoped chunk and source counts.",
+              "title": "Industry Id"
+            },
+            "description": "Optional industry vertical filter for industry-scoped chunk and source counts."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2274,6 +3027,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RagStatusResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -2375,6 +3138,20 @@
         "summary": "Read-only latest Phase 7 evaluation & ablation scorecard bundle",
         "description": "Return latest persisted Phase 7 evaluation artifact or explicit `not_evaluated` state.",
         "operationId": "get_evaluation_latest_api_v1_evaluation_latest_get",
+        "parameters": [
+          {
+            "name": "industry_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Supported industry vertical ID.",
+              "default": "telecom",
+              "title": "Industry Id"
+            },
+            "description": "Supported industry vertical ID."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2382,6 +3159,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/EvaluationLatestResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -2398,6 +3185,18 @@
         "description": "Filter evaluated outcomes by system, split, category, pass/fail, and failure taxonomy.",
         "operationId": "get_evaluation_cases_api_v1_evaluation_cases_get",
         "parameters": [
+          {
+            "name": "industry_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Supported industry vertical ID.",
+              "default": "telecom",
+              "title": "Industry Id"
+            },
+            "description": "Supported industry vertical ID."
+          },
           {
             "name": "system_id",
             "in": "query",
@@ -2566,6 +3365,20 @@
         "summary": "Golden benchmark dataset metadata, split breakdown, and leakage status",
         "description": "Return golden dataset composition & dev/heldout leakage check status.",
         "operationId": "get_evaluation_benchmark_meta_api_v1_evaluation_benchmark_meta_get",
+        "parameters": [
+          {
+            "name": "industry_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Supported industry vertical ID.",
+              "default": "telecom",
+              "title": "Industry Id"
+            },
+            "description": "Supported industry vertical ID."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2573,6 +3386,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/EvaluationBenchmarkMetaResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -2632,8 +3455,28 @@
           "Research Reports"
         ],
         "summary": "List supported report templates and their comparability constraints",
-        "description": "Return metadata for the 4 implemented research report templates.",
+        "description": "Return metadata for implemented research report templates.",
         "operationId": "get_report_templates_api_v1_reports_templates_get",
+        "parameters": [
+          {
+            "name": "industry_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional industry vertical filter.",
+              "title": "Industry Id"
+            },
+            "description": "Optional industry vertical filter."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2641,6 +3484,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ReportTemplatesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -2656,6 +3509,26 @@
         "summary": "List pre-generated or saved report artifacts",
         "description": "List persisted JSON report artifacts cleanly without touching verified historical data.",
         "operationId": "list_report_artifacts_api_v1_reports_artifacts_get",
+        "parameters": [
+          {
+            "name": "industry_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional industry vertical filter.",
+              "title": "Industry Id"
+            },
+            "description": "Optional industry vertical filter."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2663,6 +3536,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ReportArtifactListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -3002,7 +3885,7 @@
           "industry_id": {
             "type": "string",
             "title": "Industry Id",
-            "description": "Canonical industry ID (currently implemented: telecom).",
+            "description": "Canonical industry ID (e.g., telecom or banking).",
             "default": "telecom"
           },
           "preferred_scope_group": {
@@ -4163,6 +5046,638 @@
         ],
         "title": "ApiRootResponse",
         "description": "Concise API root metadata with links to documentation and health endpoints."
+      },
+      "BankingMetricBundleModel": {
+        "properties": {
+          "metric_id": {
+            "type": "string",
+            "title": "Metric Id"
+          },
+          "growth_series": {
+            "items": {
+              "$ref": "#/components/schemas/GrowthObservationModel"
+            },
+            "type": "array",
+            "title": "Growth Series"
+          },
+          "indexed_series": {
+            "items": {
+              "$ref": "#/components/schemas/IndexedPointModel"
+            },
+            "type": "array",
+            "title": "Indexed Series"
+          },
+          "peer_rankings": {
+            "items": {
+              "$ref": "#/components/schemas/PeerRankEntryModel"
+            },
+            "type": "array",
+            "title": "Peer Rankings"
+          },
+          "peer_aggregates": {
+            "items": {
+              "$ref": "#/components/schemas/PeerAggregateModel"
+            },
+            "type": "array",
+            "title": "Peer Aggregates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metric_id"
+        ],
+        "title": "BankingMetricBundleModel",
+        "description": "Standardized metric analytics bundle inside a banking domain pillar."
+      },
+      "BankingOverviewHistoricalSeriesModel": {
+        "properties": {
+          "deposits": {
+            "items": {
+              "$ref": "#/components/schemas/GrowthObservationModel"
+            },
+            "type": "array",
+            "title": "Deposits"
+          },
+          "advances": {
+            "items": {
+              "$ref": "#/components/schemas/GrowthObservationModel"
+            },
+            "type": "array",
+            "title": "Advances"
+          },
+          "net_interest_income": {
+            "items": {
+              "$ref": "#/components/schemas/GrowthObservationModel"
+            },
+            "type": "array",
+            "title": "Net Interest Income"
+          },
+          "net_interest_margin": {
+            "items": {
+              "$ref": "#/components/schemas/GrowthObservationModel"
+            },
+            "type": "array",
+            "title": "Net Interest Margin"
+          },
+          "profit_after_tax": {
+            "items": {
+              "$ref": "#/components/schemas/GrowthObservationModel"
+            },
+            "type": "array",
+            "title": "Profit After Tax"
+          },
+          "gross_npa_ratio": {
+            "items": {
+              "$ref": "#/components/schemas/GrowthObservationModel"
+            },
+            "type": "array",
+            "title": "Gross Npa Ratio"
+          },
+          "casa_ratio": {
+            "items": {
+              "$ref": "#/components/schemas/GrowthObservationModel"
+            },
+            "type": "array",
+            "title": "Casa Ratio"
+          },
+          "crar": {
+            "items": {
+              "$ref": "#/components/schemas/GrowthObservationModel"
+            },
+            "type": "array",
+            "title": "Crar"
+          }
+        },
+        "type": "object",
+        "title": "BankingOverviewHistoricalSeriesModel",
+        "description": "Multi-quarter banking series for overview trajectory charting."
+      },
+      "BankingOverviewKpisModel": {
+        "properties": {
+          "is_full_market_total": {
+            "type": "boolean",
+            "title": "Is Full Market Total",
+            "default": false
+          },
+          "covered_market_label": {
+            "type": "string",
+            "title": "Covered Market Label",
+            "default": "Covered 3 Private Banks (HDFC Bank, ICICI Bank, Axis Bank)"
+          },
+          "deposits_aggregate": {
+            "$ref": "#/components/schemas/PeerAggregateModel"
+          },
+          "deposits_rankings": {
+            "items": {
+              "$ref": "#/components/schemas/PeerRankEntryModel"
+            },
+            "type": "array",
+            "title": "Deposits Rankings"
+          },
+          "advances_aggregate": {
+            "$ref": "#/components/schemas/PeerAggregateModel"
+          },
+          "advances_rankings": {
+            "items": {
+              "$ref": "#/components/schemas/PeerRankEntryModel"
+            },
+            "type": "array",
+            "title": "Advances Rankings"
+          },
+          "nii_aggregate": {
+            "$ref": "#/components/schemas/PeerAggregateModel"
+          },
+          "nii_rankings": {
+            "items": {
+              "$ref": "#/components/schemas/PeerRankEntryModel"
+            },
+            "type": "array",
+            "title": "Nii Rankings"
+          },
+          "pat_aggregate": {
+            "$ref": "#/components/schemas/PeerAggregateModel"
+          },
+          "pat_rankings": {
+            "items": {
+              "$ref": "#/components/schemas/PeerRankEntryModel"
+            },
+            "type": "array",
+            "title": "Pat Rankings"
+          },
+          "nim_weighted": {
+            "$ref": "#/components/schemas/PeerAggregateModel"
+          },
+          "nim_rankings": {
+            "items": {
+              "$ref": "#/components/schemas/PeerRankEntryModel"
+            },
+            "type": "array",
+            "title": "Nim Rankings"
+          },
+          "gnpa_ratio_rankings": {
+            "items": {
+              "$ref": "#/components/schemas/PeerRankEntryModel"
+            },
+            "type": "array",
+            "title": "Gnpa Ratio Rankings"
+          },
+          "nnpa_ratio_rankings": {
+            "items": {
+              "$ref": "#/components/schemas/PeerRankEntryModel"
+            },
+            "type": "array",
+            "title": "Nnpa Ratio Rankings"
+          },
+          "casa_ratio_rankings": {
+            "items": {
+              "$ref": "#/components/schemas/PeerRankEntryModel"
+            },
+            "type": "array",
+            "title": "Casa Ratio Rankings"
+          },
+          "cd_ratio_rankings": {
+            "items": {
+              "$ref": "#/components/schemas/PeerRankEntryModel"
+            },
+            "type": "array",
+            "title": "Cd Ratio Rankings"
+          },
+          "crar_rankings": {
+            "items": {
+              "$ref": "#/components/schemas/PeerRankEntryModel"
+            },
+            "type": "array",
+            "title": "Crar Rankings"
+          },
+          "roa_rankings": {
+            "items": {
+              "$ref": "#/components/schemas/PeerRankEntryModel"
+            },
+            "type": "array",
+            "title": "Roa Rankings"
+          },
+          "hdfc_quarantined_roa_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hdfc Quarantined Roa Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "deposits_aggregate",
+          "advances_aggregate",
+          "nii_aggregate",
+          "pat_aggregate",
+          "nim_weighted"
+        ],
+        "title": "BankingOverviewKpisModel",
+        "description": "Banking KPI rankings, aggregates, and HDFC ROA comparability guardrails for target quarter."
+      },
+      "BankingOverviewResponse": {
+        "properties": {
+          "industry_id": {
+            "type": "string",
+            "title": "Industry Id",
+            "default": "banking"
+          },
+          "period_id": {
+            "type": "string",
+            "title": "Period Id"
+          },
+          "scope_group": {
+            "type": "string",
+            "title": "Scope Group"
+          },
+          "dataset_version": {
+            "type": "string",
+            "title": "Dataset Version"
+          },
+          "is_full_market_total": {
+            "type": "boolean",
+            "title": "Is Full Market Total",
+            "default": false
+          },
+          "headline_kpis": {
+            "$ref": "#/components/schemas/BankingOverviewKpisModel"
+          },
+          "historical_series": {
+            "$ref": "#/components/schemas/BankingOverviewHistoricalSeriesModel"
+          },
+          "sector_context": {
+            "items": {
+              "$ref": "#/components/schemas/BankingSectorContextItemModel"
+            },
+            "type": "array",
+            "title": "Sector Context"
+          },
+          "latest_sector_context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BankingSectorContextItemModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "top_insights": {
+            "items": {
+              "$ref": "#/components/schemas/InsightItemModel"
+            },
+            "type": "array",
+            "title": "Top Insights"
+          },
+          "total_insights_count": {
+            "type": "integer",
+            "title": "Total Insights Count",
+            "default": 0
+          },
+          "coverage_summary": {
+            "$ref": "#/components/schemas/MarketOverviewCoverageSummaryModel"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceReferenceModel"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "diagnostics": {
+            "items": {
+              "$ref": "#/components/schemas/DiagnosticMessageModel"
+            },
+            "type": "array",
+            "title": "Diagnostics"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Limitations"
+          },
+          "non_causal_disclaimer": {
+            "type": "string",
+            "title": "Non Causal Disclaimer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period_id",
+          "scope_group",
+          "dataset_version",
+          "headline_kpis",
+          "historical_series",
+          "coverage_summary",
+          "non_causal_disclaimer"
+        ],
+        "title": "BankingOverviewResponse",
+        "description": "Executive overview of covered private-sector banks, RBI SCB context, insights, and integrity."
+      },
+      "BankingPillarAnalyticsResponse": {
+        "properties": {
+          "industry_id": {
+            "type": "string",
+            "title": "Industry Id",
+            "default": "banking"
+          },
+          "pillar": {
+            "type": "string",
+            "title": "Pillar"
+          },
+          "scope_group": {
+            "type": "string",
+            "title": "Scope Group"
+          },
+          "period_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "insufficient_data",
+              "blocked"
+            ],
+            "title": "Status"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BankingMetricBundleModel"
+            },
+            "type": "object",
+            "title": "Metrics"
+          },
+          "comparisons": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Comparisons"
+          },
+          "comparison_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comparison Kind"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceReferenceModel"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "diagnostics": {
+            "items": {
+              "$ref": "#/components/schemas/DiagnosticMessageModel"
+            },
+            "type": "array",
+            "title": "Diagnostics"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Limitations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pillar",
+          "scope_group",
+          "status"
+        ],
+        "title": "BankingPillarAnalyticsResponse",
+        "description": "Unified response contract for NII/NIM, Deposits/Advances, CASA, Asset Quality, Profitability & CRAR."
+      },
+      "BankingSectorContextItemModel": {
+        "properties": {
+          "period_id": {
+            "type": "string",
+            "title": "Period Id"
+          },
+          "covered_banks_count": {
+            "type": "integer",
+            "title": "Covered Banks Count",
+            "default": 0
+          },
+          "covered_3bank_deposits_cr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Covered 3Bank Deposits Cr"
+          },
+          "covered_3bank_advances_cr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Covered 3Bank Advances Cr"
+          },
+          "covered_3bank_cd_ratio_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Covered 3Bank Cd Ratio Pct"
+          },
+          "rbi_wss_source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rbi Wss Source Id"
+          },
+          "rbi_wss_as_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rbi Wss As On"
+          },
+          "scb_aggregate_deposits_cr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scb Aggregate Deposits Cr"
+          },
+          "scb_bank_credit_cr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scb Bank Credit Cr"
+          },
+          "scb_cd_ratio_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scb Cd Ratio Pct"
+          },
+          "covered_share_of_scb_deposits_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Covered Share Of Scb Deposits Pct"
+          },
+          "covered_share_of_scb_credit_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Covered Share Of Scb Credit Pct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period_id"
+        ],
+        "title": "BankingSectorContextItemModel",
+        "description": "Covered 3-bank deposits/credit vs RBI Weekly Statistical Supplement SCB totals."
+      },
+      "BankingSectorContextResponse": {
+        "properties": {
+          "industry_id": {
+            "type": "string",
+            "title": "Industry Id",
+            "default": "banking"
+          },
+          "scope_group": {
+            "type": "string",
+            "title": "Scope Group"
+          },
+          "period_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "insufficient_data",
+              "blocked"
+            ],
+            "title": "Status"
+          },
+          "is_full_market_total": {
+            "type": "boolean",
+            "title": "Is Full Market Total",
+            "default": false
+          },
+          "covered_market_label": {
+            "type": "string",
+            "title": "Covered Market Label",
+            "default": "Covered 3 Private Banks (HDFC Bank, ICICI Bank, Axis Bank \u2014 ~24-25% of Indian SCB Deposits)"
+          },
+          "sector_context": {
+            "items": {
+              "$ref": "#/components/schemas/BankingSectorContextItemModel"
+            },
+            "type": "array",
+            "title": "Sector Context"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceReferenceModel"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "diagnostics": {
+            "items": {
+              "$ref": "#/components/schemas/DiagnosticMessageModel"
+            },
+            "type": "array",
+            "title": "Diagnostics"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Limitations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scope_group",
+          "status"
+        ],
+        "title": "BankingSectorContextResponse",
+        "description": "Macro banking sector context strictly distinguishing 3 covered peers from RBI SCB totals."
       },
       "BenchmarkMatrixPeriodItem": {
         "properties": {
@@ -7570,7 +9085,13 @@
               "peer_leadership",
               "market_structure",
               "capital_intensity",
-              "accounting_reconciliation"
+              "accounting_reconciliation",
+              "funding_growth",
+              "margin_spread",
+              "asset_quality",
+              "capital_adequacy",
+              "operating_efficiency",
+              "sector_context"
             ],
             "title": "Category"
           },
@@ -7670,7 +9191,13 @@
                 "peer_leadership",
                 "market_structure",
                 "capital_intensity",
-                "accounting_reconciliation"
+                "accounting_reconciliation",
+                "funding_growth",
+                "margin_spread",
+                "asset_quality",
+                "capital_adequacy",
+                "operating_efficiency",
+                "sector_context"
               ]
             },
             "type": "array",
@@ -10143,6 +11670,7 @@
             "type": "string",
             "enum": [
               "quarterly_industry_benchmark",
+              "quarterly_banking_benchmark",
               "company_intelligence_briefing",
               "competitive_benchmarking_report",
               "data_integrity_coverage_report"
@@ -10324,6 +11852,7 @@
             "type": "string",
             "enum": [
               "quarterly_industry_benchmark",
+              "quarterly_banking_benchmark",
               "company_intelligence_briefing",
               "competitive_benchmarking_report",
               "data_integrity_coverage_report"
@@ -10633,6 +12162,12 @@
               "capex_intensity",
               "arpu_subscribers",
               "market_share_hhi",
+              "deposit_loan_growth",
+              "funding_composition",
+              "nii_net_interest_margin",
+              "banking_profitability",
+              "asset_quality",
+              "capital_adequacy",
               "competitive_benchmarking",
               "revenue_growth_decomposition",
               "strategic_commentary",
@@ -10730,6 +12265,12 @@
               "capex_intensity",
               "arpu_subscribers",
               "market_share_hhi",
+              "deposit_loan_growth",
+              "funding_composition",
+              "nii_net_interest_margin",
+              "banking_profitability",
+              "asset_quality",
+              "capital_adequacy",
               "competitive_benchmarking",
               "revenue_growth_decomposition",
               "strategic_commentary",
@@ -10847,6 +12388,7 @@
             "type": "string",
             "enum": [
               "quarterly_industry_benchmark",
+              "quarterly_banking_benchmark",
               "company_intelligence_briefing",
               "competitive_benchmarking_report",
               "data_integrity_coverage_report"
@@ -10892,6 +12434,12 @@
                 "capex_intensity",
                 "arpu_subscribers",
                 "market_share_hhi",
+                "deposit_loan_growth",
+                "funding_composition",
+                "nii_net_interest_margin",
+                "banking_profitability",
+                "asset_quality",
+                "capital_adequacy",
                 "competitive_benchmarking",
                 "revenue_growth_decomposition",
                 "strategic_commentary",
@@ -11447,6 +12995,12 @@
               "capex_intensity",
               "arpu_subscribers",
               "market_share_hhi",
+              "deposit_loan_growth",
+              "funding_composition",
+              "nii_net_interest_margin",
+              "banking_profitability",
+              "asset_quality",
+              "capital_adequacy",
               "competitive_benchmarking",
               "revenue_growth_decomposition",
               "strategic_commentary",
@@ -11585,6 +13139,12 @@
               "capex_intensity",
               "arpu_subscribers",
               "market_share_hhi",
+              "deposit_loan_growth",
+              "funding_composition",
+              "nii_net_interest_margin",
+              "banking_profitability",
+              "asset_quality",
+              "capital_adequacy",
               "competitive_benchmarking",
               "revenue_growth_decomposition",
               "strategic_commentary",
@@ -11790,6 +13350,12 @@
               "capex_intensity",
               "arpu_subscribers",
               "market_share_hhi",
+              "deposit_loan_growth",
+              "funding_composition",
+              "nii_net_interest_margin",
+              "banking_profitability",
+              "asset_quality",
+              "capital_adequacy",
               "competitive_benchmarking",
               "revenue_growth_decomposition",
               "strategic_commentary",
@@ -11863,6 +13429,7 @@
             "type": "string",
             "enum": [
               "quarterly_industry_benchmark",
+              "quarterly_banking_benchmark",
               "company_intelligence_briefing",
               "competitive_benchmarking_report",
               "data_integrity_coverage_report"
@@ -11919,6 +13486,12 @@
                 "capex_intensity",
                 "arpu_subscribers",
                 "market_share_hhi",
+                "deposit_loan_growth",
+                "funding_composition",
+                "nii_net_interest_margin",
+                "banking_profitability",
+                "asset_quality",
+                "capital_adequacy",
                 "competitive_benchmarking",
                 "revenue_growth_decomposition",
                 "strategic_commentary",
@@ -11942,6 +13515,12 @@
                   "capex_intensity",
                   "arpu_subscribers",
                   "market_share_hhi",
+                  "deposit_loan_growth",
+                  "funding_composition",
+                  "nii_net_interest_margin",
+                  "banking_profitability",
+                  "asset_quality",
+                  "capital_adequacy",
                   "competitive_benchmarking",
                   "revenue_growth_decomposition",
                   "strategic_commentary",

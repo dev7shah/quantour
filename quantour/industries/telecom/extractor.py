@@ -949,6 +949,10 @@ class TelecomAdapter:
     def get_scope_groups(self) -> dict[str, list[str]]:
         return get_scope_groups()
 
+    def get_primary_analytical_scope_group(self) -> str:
+        """Return the primary peer-comparable analytical scope group for Telecom."""
+        return "india_operator_reported"
+
     def get_aliases(self) -> dict[str, dict[str, str]]:
         return get_telecom_aliases()
 

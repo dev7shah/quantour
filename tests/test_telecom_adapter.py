@@ -21,8 +21,10 @@ def test_registry_loads_telecom_and_rejects_unimplemented_industries() -> None:
     assert len(adapter.get_periods()) == 6
     assert len(adapter.get_metrics()) == 7
 
+    assert get_adapter("banking").industry_id == "banking"
+
     with pytest.raises(ValueError, match="Unsupported industry"):
-        get_adapter("banking")
+        get_adapter("it_services")
 
 
 def test_telecom_sources_manifest_has_no_placeholder_urls() -> None:

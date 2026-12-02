@@ -322,9 +322,13 @@ def test_reports_api_contracts_review_gate_stateless_guard_and_rate_limit() -> N
     assert len(cfg_data["default_materiality_rules"]) == 16
     assert cfg_data["disk_save_enabled"] is False
 
-    tmpl_resp = client.get("/api/v1/reports/templates")
+    tmpl_resp = client.get("/api/v1/reports/templates?industry_id=telecom")
     assert tmpl_resp.status_code == 200
     assert tmpl_resp.json()["total"] == 4
+
+    all_tmpl_resp = client.get("/api/v1/reports/templates")
+    assert all_tmpl_resp.status_code == 200
+    assert all_tmpl_resp.json()["total"] >= 5
 
     # GET /artifacts & /artifacts/{id} & /artifacts/{id}/export
     list_resp = client.get("/api/v1/reports/artifacts")

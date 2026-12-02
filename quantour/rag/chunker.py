@@ -198,7 +198,7 @@ def infer_chunk_reporting_scope(
     section_heading: str,
     doc: ProcessedDocument,
 ) -> tuple[str, ScopeConfidence]:
-    """Classify reporting scope strictly, returning `unknown` when ambiguous or non-telecom."""
+    """Classify reporting scope strictly, returning `unknown` when ambiguous or non-matching."""
     heading_low = section_heading.lower()
     text_low = text.lower()
     combined = f"{heading_low}\n{text_low}"
@@ -209,6 +209,23 @@ def infer_chunk_reporting_scope(
 
     company_id = (doc.company_id or "").lower()
     source_type = (doc.source_type or "").lower()
+    industry_id = (doc.industry_id or "").lower()
+
+    if industry_id == "banking":
+        if company_id in ("industry_regulator", "rbi") or source_type in (
+            "regulator_report",
+            "regulator_press_release",
+        ):
+            return "rbi_macro_system", "explicit"
+        if company_id in ("hdfc", "icici", "axis"):
+            if "consolidated" in heading_low and "standalone" not in heading_low:
+                return f"{company_id}_consolidated", "explicit"
+            if "standalone" in heading_low:
+                return f"{company_id}_standalone", "explicit"
+            if "consolidated" in text_low[:400] and "standalone" not in text_low[:400]:
+                return f"{company_id}_consolidated", "inferred"
+            return f"{company_id}_standalone", ("explicit" if "standalone" in text_low[:400] else "inferred")
+        return "unknown", "unknown"
 
     # TRAI regulatory disclosures
     if company_id in ("industry_regulator", "trai") or source_type in (

@@ -56,6 +56,7 @@ import {
   useEvaluationCases,
   useEvaluationLatest,
 } from "@/lib/api/queries";
+import { useGlobalFilters } from "@/lib/filters";
 import type {
   EvaluationCaseOutcome,
   EvaluationConfusionMatrix,
@@ -65,8 +66,9 @@ import type {
 } from "@/lib/api/types";
 
 export default function EvaluationLabPage() {
-  const latestQuery = useEvaluationLatest();
-  const benchmarkMetaQuery = useEvaluationBenchmarkMeta();
+  const { industryId } = useGlobalFilters();
+  const latestQuery = useEvaluationLatest(industryId);
+  const benchmarkMetaQuery = useEvaluationBenchmarkMeta(industryId);
 
   const latest = latestQuery.data;
   const benchmarkMeta = benchmarkMetaQuery.data;
@@ -93,6 +95,7 @@ export default function EvaluationLabPage() {
 
   const casesParams = useMemo(
     () => ({
+      industry_id: industryId,
       system_id: caseSystemFilter === "all" ? undefined : caseSystemFilter,
       split: caseSplitFilter === "all" ? undefined : caseSplitFilter,
       category: caseCategoryFilter === "all" ? undefined : caseCategoryFilter,
@@ -107,6 +110,7 @@ export default function EvaluationLabPage() {
       offset: 0,
     }),
     [
+      industryId,
       caseSystemFilter,
       caseSplitFilter,
       caseCategoryFilter,
@@ -365,7 +369,7 @@ export default function EvaluationLabPage() {
             title="Evaluation Artifacts Not Generated Yet"
             message={
               latest?.message ??
-              "No persisted Phase 7 evaluation artifact was found. This read-only endpoint never launches live LLM benchmark sweeps on HTTP requests. Generate sanitized results locally via `.venv/bin/quantour evaluate --split all`."
+              `No persisted ${industryId} evaluation artifact was found. This read-only endpoint never launches live LLM benchmark sweeps on HTTP requests. Generate sanitized results locally via \`.venv/bin/quantour evaluate --industry ${industryId} --split all\`.`
             }
             code="NOT_EVALUATED"
           />

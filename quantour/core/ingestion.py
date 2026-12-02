@@ -22,6 +22,8 @@ import logging
 from pathlib import Path
 import time
 from typing import Iterable, Sequence
+import xml.etree.ElementTree as ET
+import zipfile
 
 import pandas as pd
 import pymupdf as fitz
@@ -51,6 +53,43 @@ def is_valid_pdf(file_path: Path) -> bool:
     with file_path.open("rb") as handle:
         header = handle.read(8)
     return header.startswith(b"%PDF-")
+
+
+def is_valid_source_file(file_path: Path) -> bool:
+    """Verify downloaded artifact integrity by extension (PDF, XBRL XML, XLSX/XLS, CSV/JSON)."""
+    if not file_path.exists() or file_path.stat().st_size < 16:
+        return False
+    ext = file_path.suffix.lower()
+    if ext == ".pdf":
+        return is_valid_pdf(file_path)
+    if ext in {".xml", ".xbrl"}:
+        try:
+            head = file_path.read_bytes()[:256].decode("utf-8-sig", errors="ignore").lstrip()
+            if head.lower().startswith(("<!doctype html", "<html")):
+                return False
+            ET.parse(file_path)
+            return True
+        except Exception:
+            return False
+    if ext == ".xlsx":
+        if not zipfile.is_zipfile(file_path):
+            return False
+        try:
+            with zipfile.ZipFile(file_path, "r") as zf:
+                return any(name.startswith("xl/") for name in zf.namelist())
+        except Exception:
+            return False
+    if ext == ".xls":
+        with file_path.open("rb") as handle:
+            hdr = handle.read(8)
+        return hdr.startswith(b"\xd0\xcf\x11\xe0")
+    if ext in {".csv", ".json"}:
+        try:
+            head = file_path.read_text(encoding="utf-8-sig", errors="strict")[:256].lstrip().lower()
+            return bool(head) and not head.startswith(("<!doctype html", "<html"))
+        except Exception:
+            return False
+    return is_valid_pdf(file_path)
 
 
 def count_pdf_pages(file_path: Path) -> int:
@@ -107,10 +146,10 @@ class DocumentDownloader:
         target_path = self.raw_dir / source.local_relative_path
         target_path.parent.mkdir(parents=True, exist_ok=True)
 
-        if not force and is_valid_pdf(target_path):
+        if not force and is_valid_source_file(target_path):
             checksum = compute_sha256(target_path)
-            pages = count_pdf_pages(target_path)
-            logger.info("Cached PDF verified for %s (%s pages)", source.source_id, pages)
+            pages = count_pdf_pages(target_path) if target_path.suffix.lower() == ".pdf" else 1
+            logger.info("Cached source verified for %s (%s pages)", source.source_id, pages)
             return DownloadRecord(
                 source_id=source.source_id,
                 download_status="cached",
@@ -145,8 +184,12 @@ class DocumentDownloader:
                     self.max_retries,
                     source.document_url,
                 )
+                req_headers = {"Referer": source.landing_page_url} if source.landing_page_url else None
                 with self.session.get(
-                    source.document_url, stream=True, timeout=self.timeout_seconds
+                    source.document_url,
+                    stream=True,
+                    timeout=self.timeout_seconds,
+                    headers=req_headers,
                 ) as response:
                     last_status = response.status_code
 
@@ -178,9 +221,9 @@ class DocumentDownloader:
                                 if chunk:
                                     handle.write(chunk)
 
-                        if not is_valid_pdf(part_path):
+                        if not is_valid_source_file(part_path):
                             part_path.unlink(missing_ok=True)
-                            msg = "Downloaded payload is not a valid PDF (possible HTML gate/error page)."
+                            msg = "Downloaded payload failed file-format verification (possible HTML gate/error page)."
                             logger.warning("%s: %s", source.source_id, msg)
                             return DownloadRecord(
                                 source_id=source.source_id,
@@ -191,7 +234,7 @@ class DocumentDownloader:
 
                         part_path.replace(target_path)
                         checksum = compute_sha256(target_path)
-                        pages = count_pdf_pages(target_path)
+                        pages = count_pdf_pages(target_path) if target_path.suffix.lower() == ".pdf" else 1
                         return DownloadRecord(
                             source_id=source.source_id,
                             download_status="downloaded",
@@ -348,6 +391,28 @@ def write_manifest_files(
 
     json_path = out_dir / "source_manifest.json"
     csv_path = out_dir / "source_manifest.csv"
-    json_path.write_text(json.dumps(rows, indent=2), encoding="utf-8")
-    pd.DataFrame(rows).to_csv(csv_path, index=False)
+    current_industries = {str(r["industry_id"]) for r in rows}
+    merged_rows = list(rows)
+    if json_path.exists() and current_industries:
+        try:
+            existing = json.loads(json_path.read_text(encoding="utf-8"))
+            if isinstance(existing, list):
+                kept = [
+                    r for r in existing
+                    if isinstance(r, dict) and r.get("industry_id") not in current_industries
+                ]
+                merged_rows = sorted(
+                    [*kept, *rows],
+                    key=lambda r: (
+                        str(r.get("industry_id", "")),
+                        str(r.get("period_id", "")),
+                        str(r.get("company_id", "")),
+                        str(r.get("source_id", "")),
+                    ),
+                )
+        except Exception:
+            merged_rows = rows
+
+    json_path.write_text(json.dumps(merged_rows, indent=2), encoding="utf-8")
+    pd.DataFrame(merged_rows).to_csv(csv_path, index=False)
     return json_path, csv_path

@@ -30,7 +30,7 @@ APPROVED_VIEW_DEFINITIONS: dict[str, dict[str, Any]] = {
     "v_analytics_observations": {
         "purpose": "Primary validated observations view enriched with company, metric, period calendar, currency, aggregation_method, and full PDF provenance.",
         "grain": "1 row per (industry_id, company_id, period_id, metric_id, reporting_scope) valid observation",
-        "default_filter": "industry_id = 'telecom' (already filtered to validation_status = 'valid' AND canonical_value IS NOT NULL)",
+        "default_filter": "Filter by industry_id ('telecom' or 'banking'); already filtered to validation_status = 'valid' AND canonical_value IS NOT NULL",
         "provenance_columns": ["observation_id", "source_id", "document_url", "source_page_number"],
         "excluded_columns": [],
     },
@@ -87,6 +87,20 @@ TELECOM_FORMULAS: dict[str, str] = {
     "hhi": "SUM(market_share_pct_i^2) across valid TRAI wireless shares (scale 0..10,000; covered share >= 80%)",
     "revenue_growth_decomposition": "Delta Revenue = ARPU_Effect + Subscriber_Effect + Interaction_Effect, where Revenue(t) ≈ ARPU(t) * Subscribers(t) * 0.3",
     "indas116_wedge_inr_cr": "Reported_EBITDA (post-Ind AS 116) - Cash_EBITDA (pre-Ind AS 116)",
+}
+
+BANKING_FORMULAS: dict[str, str] = {
+    "net_interest_income": "Interest Earned (Interest Income) - Interest Expended (Interest Expense) within identical 3-month standalone/consolidated filing context",
+    "operating_income": "Net Interest Income + Other Income (Fee, Treasury, Recoveries) within exact 3-month flow context",
+    "operating_profit": "Operating Income - Operating Expenses (Pre-Provision Operating Profit / PPOP)",
+    "cost_to_income_ratio": "(Operating Expenses / Operating Income) * 100",
+    "net_interest_margin": "Bank-reported quarterly annualised Net Interest Income / Average Earning Assets (%)",
+    "credit_to_deposit_ratio": "(Period-End Net Advances / Period-End Total Deposits) * 100",
+    "gross_npa_ratio": "(Gross Non-Performing Assets / Gross Advances) * 100",
+    "net_npa_ratio": "(Net Non-Performing Assets / Net Advances) * 100",
+    "provision_coverage_ratio": "Specific Loan-Loss Provisions / Gross Non-Performing Assets (%) excluding technical write-offs",
+    "crar": "Basel III Total Capital (Tier 1 + Tier 2) / Risk-Weighted Assets (%)",
+    "roa": "Annualised Profit After Tax / Average Total Assets (%) [HDFC non-annualised quarterly XBRL ROA is isolated outside peer comparison]",
 }
 
 
@@ -169,6 +183,7 @@ class SemanticMetric(BaseModel):
 class SemanticScopeGroup(BaseModel):
     model_config = ConfigDict(extra="forbid")
     scope_group: str
+    industry_id: str | None = None
     description: str
     compatible_scopes: list[str]
     peer_comparable: bool
@@ -270,7 +285,12 @@ class SemanticCatalog(BaseModel):
                 f"- {m.metric_id}: {m.metric_name} | unit={m.canonical_unit} ({m.default_currency}) | agg={m.aggregation_method} | time_sum={m.is_time_additive} peer_sum={m.is_peer_summable} | scopes={','.join(m.observed_scope_groups)}"
             )
         lines.append("SCOPE_GROUPS:")
+        ind_companies = {c.company_id for c in self.companies if c.industry_id == industry_id}
         for sg in self.scope_groups:
+            if sg.industry_id is not None and sg.industry_id != industry_id:
+                continue
+            if sg.industry_id is None and sg.observed_companies and not (set(sg.observed_companies) & ind_companies):
+                continue
             lines.append(
                 f"- {sg.scope_group} (peer_comparable={sg.peer_comparable}): scopes=[{','.join(sg.compatible_scopes)}] companies=[{','.join(sg.observed_companies)}]"
             )
@@ -280,6 +300,11 @@ class SemanticCatalog(BaseModel):
             lines.append(f"- {v.view_name}: {v.purpose} Columns: {col_list}")
         lines.append("COMPARABILITY_RULES:")
         for idx, rule in enumerate(self.comparability_constraints, 1):
+            r_low = rule.lower()
+            if industry_id == "banking" and any(t in r_low for t in ("ind as 116", "trai", "jio", "airtel", "ebitda", "tele")):
+                continue
+            if industry_id == "telecom" and any(b in r_low for b in ("banking", "hdfc", "icici", "axis", "casa", "gnpa", "crar", "advances")):
+                continue
             lines.append(f"{idx}. {rule}")
         text = "\n".join(lines)
         if len(text) > max_chars:
@@ -316,6 +341,7 @@ def build_semantic_catalog(
     *,
     db: DbHandleOrPath = None,
     db_path: str | Path = DEFAULT_DB_PATH,
+    industry_id: str | None = None,
 ) -> SemanticCatalog:
     """Build the live versioned `SemanticCatalog` from read-only DuckDB + adapters."""
     if isinstance(db, QuantourDatabase):
@@ -323,15 +349,27 @@ def build_semantic_catalog(
             raise PermissionError(
                 "build_semantic_catalog requires a read_only=True QuantourDatabase."
             )
-        return _build_catalog_from_ro_db(db, db.db_path)
+        return _build_catalog_from_ro_db(db, db.db_path, industry_id=industry_id)
 
     target_path = Path(db) if db is not None else Path(db_path)
     with QuantourDatabase(target_path, read_only=True) as ro_db:
-        return _build_catalog_from_ro_db(ro_db, target_path)
+        return _build_catalog_from_ro_db(ro_db, target_path, industry_id=industry_id)
 
 
-def _build_catalog_from_ro_db(db: QuantourDatabase, db_path: Path) -> SemanticCatalog:
-    supported = list_supported_industries()
+def _build_catalog_from_ro_db(
+    db: QuantourDatabase,
+    db_path: Path,
+    *,
+    industry_id: str | None = None,
+) -> SemanticCatalog:
+    all_supported = list_supported_industries()
+    if industry_id is not None:
+        norm_ind = industry_id.strip().lower()
+        if norm_ind not in all_supported:
+            raise ValueError(f"Unsupported industry_id={industry_id!r}; expected one of {all_supported}.")
+        supported = [norm_ind]
+    else:
+        supported = all_supported
     dataset_version = _compute_dataset_fingerprint(db, db_path)
 
     placeholders = ", ".join("?" for _ in supported)
@@ -360,38 +398,41 @@ def _build_catalog_from_ro_db(db: QuantourDatabase, db_path: Path) -> SemanticCa
     company_aliases: dict[str, str] = {}
     metric_aliases: dict[str, str] = {}
     period_aliases: dict[str, str] = {}
-    scope_aliases: dict[str, str] = {
-        "india mobile": "india_operator_reported",
-        "india reported": "india_operator_reported",
-        "india operator": "india_operator_reported",
-        "rjil": "india_operator_reported",
-        "rjil standalone": "india_operator_reported",
-        "jio standalone": "india_operator_reported",
-        "india operations": "india_operator_reported",
-        "consolidated india": "india_operator_reported",
-        "jpl": "jpl_digital_consolidated",
-        "jpl consolidated": "jpl_digital_consolidated",
-        "jio platforms": "jpl_digital_consolidated",
-        "jio platforms consolidated": "jpl_digital_consolidated",
-        "digital services": "jpl_digital_consolidated",
-        "digital services jpl": "jpl_digital_consolidated",
-        "airtel consolidated": "airtel_consolidated_group",
-        "airtel global": "airtel_consolidated_group",
-        "global consolidated": "airtel_consolidated_group",
-        "consolidated group": "airtel_consolidated_group",
-        "cash ebitda": "pre_indas116_cash",
-        "pre ind as 116": "pre_indas116_cash",
-        "pre indas 116": "pre_indas116_cash",
-        "pre indas116": "pre_indas116_cash",
-        "trai": "trai_regulatory_wireless",
-        "regulatory": "trai_regulatory_wireless",
-        "trai wireless": "trai_regulatory_wireless",
-    }
-
+    scope_aliases: dict[str, str] = {}
     raw_scope_cfg: dict[str, dict[str, Any]] = {}
+    scope_industry_map: dict[str, str] = {}
     if "telecom" in supported:
         from quantour.industries.telecom.metrics import get_telecom_aliases, load_telecom_config
 
+        scope_aliases.update(
+            {
+                "india mobile": "india_operator_reported",
+                "india reported": "india_operator_reported",
+                "india operator": "india_operator_reported",
+                "rjil": "india_operator_reported",
+                "rjil standalone": "india_operator_reported",
+                "jio standalone": "india_operator_reported",
+                "india operations": "india_operator_reported",
+                "consolidated india": "india_operator_reported",
+                "jpl": "jpl_digital_consolidated",
+                "jpl consolidated": "jpl_digital_consolidated",
+                "jio platforms": "jpl_digital_consolidated",
+                "jio platforms consolidated": "jpl_digital_consolidated",
+                "digital services": "jpl_digital_consolidated",
+                "digital services jpl": "jpl_digital_consolidated",
+                "airtel consolidated": "airtel_consolidated_group",
+                "airtel global": "airtel_consolidated_group",
+                "global consolidated": "airtel_consolidated_group",
+                "consolidated group": "airtel_consolidated_group",
+                "cash ebitda": "pre_indas116_cash",
+                "pre ind as 116": "pre_indas116_cash",
+                "pre indas 116": "pre_indas116_cash",
+                "pre indas116": "pre_indas116_cash",
+                "trai": "trai_regulatory_wireless",
+                "regulatory": "trai_regulatory_wireless",
+                "trai wireless": "trai_regulatory_wireless",
+            }
+        )
         t_aliases = get_telecom_aliases()
         for k, v in t_aliases.get("companies", {}).items():
             company_aliases[_normalize_text_for_match(k)] = v
@@ -401,7 +442,53 @@ def _build_catalog_from_ro_db(db: QuantourDatabase, db_path: Path) -> SemanticCa
             period_aliases[_normalize_text_for_match(k)] = v
         cfg_groups = load_telecom_config().get("scope_groups", {})
         if isinstance(cfg_groups, dict):
-            raw_scope_cfg = cfg_groups
+            for sg_name, sg_val in cfg_groups.items():
+                raw_scope_cfg[str(sg_name)] = sg_val if isinstance(sg_val, dict) else {"compatible_scopes": list(sg_val)}
+                scope_industry_map[str(sg_name)] = "telecom"
+
+    if "banking" in supported:
+        from quantour.industries.banking.metrics import get_banking_aliases, load_banking_config
+
+        scope_aliases.update(
+            {
+                "banking standalone": "banking_standalone",
+                "bank standalone": "banking_standalone",
+                "standalone bank": "banking_standalone",
+                "standalone banking": "banking_standalone",
+                "standalone": "banking_standalone",
+                "banking consolidated": "banking_consolidated",
+                "consolidated banking": "banking_consolidated",
+                "hdfc consolidated": "banking_consolidated",
+                "icici consolidated": "banking_consolidated",
+                "axis consolidated": "banking_consolidated",
+                "non annualised roa": "hdfc_non_annualised_roa",
+                "non annualized roa": "hdfc_non_annualised_roa",
+            }
+        )
+        b_cfg = load_banking_config()
+        b_aliases = get_banking_aliases()
+        for k, v in b_aliases.get("companies", {}).items():
+            company_aliases[_normalize_text_for_match(k)] = v
+        for k, v in b_aliases.get("metrics", {}).items():
+            metric_aliases[_normalize_text_for_match(k)] = v
+        for k, v in b_aliases.get("periods", {}).items():
+            period_aliases[_normalize_text_for_match(k)] = v
+        b_groups = b_cfg.get("scope_groups", {})
+        if isinstance(b_groups, dict):
+            for sg_name, sg_scopes_list in b_groups.items():
+                raw_scope_cfg[str(sg_name)] = {
+                    "compatible_scopes": list(sg_scopes_list) if isinstance(sg_scopes_list, list) else [],
+                    "description": (
+                        "Standalone Indian Bank filings (SEBI Reg 33 / RBI IRAC)"
+                        if sg_name == "banking_standalone"
+                        else (
+                            "Consolidated Group filings incl. non-banking subsidiaries"
+                            if sg_name == "banking_consolidated"
+                            else "Quarantined non-annualised quarterly HDFC XBRL ROA"
+                        )
+                    ),
+                }
+                scope_industry_map[str(sg_name)] = "banking"
 
     # Companies + observed scopes
     comp_df = execute_readonly_sql(
@@ -482,26 +569,84 @@ def _build_catalog_from_ro_db(db: QuantourDatabase, db_path: Path) -> SemanticCa
         )
 
     # Extra common phrasing aliases for metrics
-    metric_aliases.update(
-        {
-            "rev": "revenue",
-            "sales": "revenue",
-            "top line": "revenue",
-            "margin": "ebitda_margin",
-            "operating margin": "ebitda_margin",
-            "ebitda %": "ebitda_margin",
-            "capex intensity": "capex",
-            "capital intensity": "capex",
-            "subs": "subscribers",
-            "customer": "subscribers",
-            "customers": "subscribers",
-            "subscriber": "subscribers",
-            "wireless subscribers": "subscribers",
-            "hhi": "market_share",
-            "market concentration": "market_share",
-            "share": "market_share",
-        }
-    )
+    if "telecom" in supported:
+        metric_aliases.update(
+            {
+                "rev": "revenue",
+                "sales": "revenue",
+                "top line": "revenue",
+                "margin": "ebitda_margin",
+                "operating margin": "ebitda_margin",
+                "ebitda %": "ebitda_margin",
+                "capex intensity": "capex",
+                "capital intensity": "capex",
+                "subs": "subscribers",
+                "customer": "subscribers",
+                "customers": "subscribers",
+                "subscriber": "subscribers",
+                "wireless subscribers": "subscribers",
+                "hhi": "market_share",
+                "market concentration": "market_share",
+                "share": "market_share",
+            }
+        )
+    if "banking" in supported:
+        metric_aliases.update(
+            {
+                "nii": "net_interest_income",
+                "net interest income": "net_interest_income",
+                "nim": "net_interest_margin",
+                "net interest margin": "net_interest_margin",
+                "gnpa": "gross_npa_ratio",
+                "gnpa ratio": "gross_npa_ratio",
+                "gross npa ratio": "gross_npa_ratio",
+                "gross npa %": "gross_npa_ratio",
+                "gross npa": "gross_npa",
+                "nnpa": "net_npa_ratio",
+                "net npa ratio": "net_npa_ratio",
+                "net npa": "net_npa_ratio",
+                "pcr": "provision_coverage_ratio",
+                "provision coverage": "provision_coverage_ratio",
+                "provision coverage ratio": "provision_coverage_ratio",
+                "casa": "casa_ratio",
+                "casa ratio": "casa_ratio",
+                "cd ratio": "credit_to_deposit_ratio",
+                "credit to deposit": "credit_to_deposit_ratio",
+                "credit deposit ratio": "credit_to_deposit_ratio",
+                "ldr": "credit_to_deposit_ratio",
+                "loan to deposit": "credit_to_deposit_ratio",
+                "crar": "crar",
+                "car": "crar",
+                "capital adequacy": "crar",
+                "capital adequacy ratio": "crar",
+                "cet1": "cet1_ratio",
+                "cet 1": "cet1_ratio",
+                "cet1 ratio": "cet1_ratio",
+                "roa": "roa",
+                "return on assets": "roa",
+                "pat": "profit_after_tax",
+                "net profit": "profit_after_tax",
+                "profit after tax": "profit_after_tax",
+                "ppop": "operating_profit",
+                "operating profit": "operating_profit",
+                "operating income": "operating_income",
+                "cti": "cost_to_income_ratio",
+                "cost to income": "cost_to_income_ratio",
+                "cost to income ratio": "cost_to_income_ratio",
+                "advances": "advances",
+                "net advances": "advances",
+                "loan book": "advances",
+                "loans": "advances",
+                "deposits": "deposits",
+                "total deposits": "deposits",
+                "total assets": "total_assets",
+                "assets": "total_assets",
+                "interest income": "interest_income",
+                "interest earned": "interest_income",
+                "interest expense": "interest_expense",
+                "interest expended": "interest_expense",
+            }
+        )
 
     met_df = execute_readonly_sql(
         f"""
@@ -515,7 +660,13 @@ def _build_catalog_from_ro_db(db: QuantourDatabase, db_path: Path) -> SemanticCa
         db=db,
     )
     met_sg_df = execute_readonly_sql(
-        "SELECT DISTINCT metric_id, scope_group FROM v_analytics_observations ORDER BY metric_id, scope_group",
+        f"""
+        SELECT DISTINCT metric_id, scope_group
+        FROM v_analytics_observations
+        WHERE industry_id IN ({placeholders})
+        ORDER BY metric_id, scope_group
+        """,
+        supported,
         db=db,
     )
     met_sg_map: dict[str, list[str]] = {}
@@ -527,6 +678,7 @@ def _build_catalog_from_ro_db(db: QuantourDatabase, db_path: Path) -> SemanticCa
         "capex": TELECOM_FORMULAS["capex_intensity_pct"],
         "market_share": TELECOM_FORMULAS["hhi"],
         "revenue": TELECOM_FORMULAS["revenue_growth_decomposition"],
+        **BANKING_FORMULAS,
     }
     metrics: list[SemanticMetric] = []
     for _, r in met_df.iterrows():
@@ -561,11 +713,13 @@ def _build_catalog_from_ro_db(db: QuantourDatabase, db_path: Path) -> SemanticCa
 
     # Scope groups
     sg_obs_df = execute_readonly_sql(
-        """
-        SELECT DISTINCT scope_group, reporting_scope, company_id, metric_id
+        f"""
+        SELECT DISTINCT scope_group, reporting_scope, company_id, metric_id, industry_id
         FROM v_analytics_observations
+        WHERE industry_id IN ({placeholders})
         ORDER BY scope_group, company_id, metric_id
         """,
+        supported,
         db=db,
     )
     sg_scopes: dict[str, set[str]] = {}
@@ -576,6 +730,8 @@ def _build_catalog_from_ro_db(db: QuantourDatabase, db_path: Path) -> SemanticCa
         sg_scopes.setdefault(sg, set()).add(str(row["reporting_scope"]))
         sg_cos.setdefault(sg, set()).add(str(row["company_id"]))
         sg_mets.setdefault(sg, set()).add(str(row["metric_id"]))
+        if sg not in scope_industry_map and row.get("industry_id"):
+            scope_industry_map[sg] = str(row["industry_id"])
 
     ordered_sgs = list(dict.fromkeys([*raw_scope_cfg.keys(), *sorted(sg_scopes.keys())]))
     scope_groups: list[SemanticScopeGroup] = []
@@ -592,6 +748,7 @@ def _build_catalog_from_ro_db(db: QuantourDatabase, db_path: Path) -> SemanticCa
         scope_groups.append(
             SemanticScopeGroup(
                 scope_group=sg,
+                industry_id=scope_industry_map.get(sg),
                 description=str(cfg.get("description", "")).strip() if isinstance(cfg, dict) else "",
                 compatible_scopes=compat,
                 peer_comparable=len(companies_in_sg) >= 2,
@@ -661,6 +818,46 @@ def _build_catalog_from_ro_db(db: QuantourDatabase, db_path: Path) -> SemanticCa
     for ind_id in supported:
         get_adapter(ind_id)
 
+    active_formulas: dict[str, str] = {}
+    agg_rules: dict[str, str] = {
+        "flow_sum": "Quarterly flow metrics (revenue, ebitda, capex, interest_income, net_interest_income, profit_after_tax) can be summed across contiguous periods or comparable peers within identical industry, unit, currency, and scope_group.",
+        "point_in_time": "Stock/rate KPIs (subscribers, arpu, deposits, advances, gross_npa, total_assets) MUST NEVER be summed across quarters; use latest snapshot or point-in-time comparisons.",
+        "ratio": "Percentages/ratios (ebitda_margin, net_interest_margin, casa_ratio, crar, cet1_ratio, gross_npa_ratio, net_npa_ratio, provision_coverage_ratio, cost_to_income_ratio, credit_to_deposit_ratio, roa) MUST NEVER be summed across quarters or peers.",
+    }
+    caveats: list[str] = []
+    if "telecom" in supported:
+        active_formulas.update(TELECOM_FORMULAS)
+        agg_rules["share_percent"] = (
+            "TRAI subscriber market share; covered-peer sum <= 100%, remainder belongs to uncovered operators (e.g., BSNL/MTNL)."
+        )
+        caveats.extend(
+            [
+                "Never mix scope_group='india_operator_reported' with 'airtel_consolidated_group' (includes Africa/Indus Towers) or 'jpl_digital_consolidated' (includes digital platforms/FTTH).",
+                "Never mix post-Ind AS 116 EBITDA (scope_group='india_operator_reported') with Cash EBITDA pre-Ind AS 116 (scope_group='pre_indas116_cash').",
+                "Authoritative market_share and regulatory subscribers live ONLY under scope_group='trai_regulatory_wireless' (2026-Q3 pending QPIR, 2025-Q4 Airtel quarantined for M2M consolidation).",
+                "Reliance Jio quarterly standalone capex is not broken out (validation_status='missing'); RJIL EBITDA margin is disclosed for 2025-Q2, 2025-Q3, and 2026-Q3 only.",
+                "Covered top-3 telecom totals (Jio + Airtel + Vi) are not full Indian telecom sector totals.",
+            ]
+        )
+    if "banking" in supported:
+        active_formulas.update(BANKING_FORMULAS)
+        caveats.extend(
+            [
+                "Never mix scope_group='banking_standalone' with 'banking_consolidated' (Consolidated includes insurance/NBFC subsidiaries and omits certain bank-only Basel III/NPA breakdowns).",
+                "HDFC Bank SEBI Reg 33 XBRL reports non-annualised quarterly ROA (~0.45%-0.49%) quarantined under 'hdfc_non_annualised_roa'; never average or compare it against annualised ICICI and Axis ROA.",
+                "Advances strictly measure Period-End Net Advances (Schedule 9), never Gross Advances.",
+                "HDFC Bank and Axis Bank headline Period-End (MEB) CASA Ratio whereas ICICI Bank headlines Quarterly Average (QAB) CASA Ratio.",
+                "Covered 3-bank totals (HDFC Bank + ICICI Bank + Axis Bank, ~24-25% of SCB deposits) MUST NOT be presented as Indian banking-sector totals.",
+            ]
+        )
+    caveats.extend(
+        [
+            "Never mix observations across industry_id ('telecom' vs 'banking') inside aggregates or comparisons.",
+            "Never fabricate missing values or render missing NULLs as 0.0.",
+            "Distinguish percentage changes (% QoQ/YoY on flows/stocks) from percentage-point/bps changes (pp/bps QoQ/YoY on margins, CASA, GNPA, CRAR).",
+        ]
+    )
+
     return SemanticCatalog(
         catalog_version=CATALOG_VERSION,
         dataset_version=dataset_version,
@@ -672,22 +869,9 @@ def _build_catalog_from_ro_db(db: QuantourDatabase, db_path: Path) -> SemanticCa
         scope_groups=scope_groups,
         approved_views=approved_views,
         table_relationships=relationships,
-        formulas=dict(TELECOM_FORMULAS),
-        aggregation_rules={
-            "flow_sum": "Quarterly flow metrics (revenue, ebitda, capex) can be summed across contiguous periods or comparable peers within identical unit, currency, and scope_group.",
-            "point_in_time": "Stock/rate KPIs (subscribers, arpu) MUST NEVER be summed across quarters or peers; use average or point-in-time comparisons.",
-            "ratio": "Percentages/ratios (ebitda_margin) MUST NEVER be summed across quarters or peers; report unweighted mean or recalculate ratio from summed numerator/denominator.",
-            "share_percent": "TRAI subscriber market share; covered-peer sum <= 100%, remainder belongs to uncovered operators (e.g., BSNL/MTNL).",
-        },
-        comparability_constraints=[
-            "Never mix scope_group='india_operator_reported' with 'airtel_consolidated_group' (includes Africa/Indus Towers) or 'jpl_digital_consolidated' (includes digital platforms/FTTH).",
-            "Never mix post-Ind AS 116 EBITDA (scope_group='india_operator_reported') with Cash EBITDA pre-Ind AS 116 (scope_group='pre_indas116_cash').",
-            "Authoritative market_share and regulatory subscribers live ONLY under scope_group='trai_regulatory_wireless' (2026-Q3 pending QPIR, 2025-Q4 Airtel quarantined for M2M consolidation).",
-            "Reliance Jio quarterly standalone capex is not broken out (validation_status='missing'); RJIL EBITDA margin is disclosed for 2025-Q2, 2025-Q3, and 2026-Q3 only.",
-            "Never fabricate missing values or render missing NULLs as 0.0.",
-            "Distinguish percentage changes (% QoQ/YoY on revenue/subscribers/ARPU) from percentage-point changes (pp QoQ/YoY on EBITDA margin/market share/CAPEX intensity).",
-            "Covered top-3 totals (Jio + Airtel + Vi) are not full Indian telecom sector totals.",
-        ],
+        formulas=active_formulas,
+        aggregation_rules=agg_rules,
+        comparability_constraints=caveats,
         provenance_requirements=[
             "Every numeric result row must trace back to valid DuckDB observations and preserve source_id, document_url, and source_page_number when available.",
             "Descriptive analytics must never assert unverified causal reasons.",
@@ -725,19 +909,149 @@ def resolve_aliases_in_text(
     return ordered
 
 
-def resolve_companies_from_text(text: str, catalog: SemanticCatalog) -> list[str]:
+def resolve_companies_from_text(
+    text: str,
+    catalog: SemanticCatalog,
+    *,
+    industry_id: str | None = None,
+) -> list[str]:
     """Deterministically resolve canonical company IDs mentioned in natural language."""
-    return resolve_aliases_in_text(text, catalog.company_aliases)
+    matches = resolve_aliases_in_text(text, catalog.company_aliases)
+    if industry_id is None:
+        return matches
+    allowed = {c.company_id for c in catalog.companies if c.industry_id == industry_id}
+    return [m for m in matches if m in allowed]
 
 
-def resolve_metrics_from_text(text: str, catalog: SemanticCatalog) -> list[str]:
+def resolve_metrics_from_text(
+    text: str,
+    catalog: SemanticCatalog,
+    *,
+    industry_id: str | None = None,
+) -> list[str]:
     """Deterministically resolve canonical metric IDs mentioned in natural language."""
+    if industry_id is not None:
+        allowed = {m.metric_id for m in catalog.metrics if m.industry_id == industry_id}
+        filtered_aliases = {k: v for k, v in catalog.metric_aliases.items() if v in allowed}
+        return resolve_aliases_in_text(text, filtered_aliases)
     return resolve_aliases_in_text(text, catalog.metric_aliases)
+
+
+def infer_industry_from_catalog(
+    text: str,
+    catalog: SemanticCatalog,
+    *,
+    preferred_industry_id: str | None = None,
+) -> str:
+    """Infer target `industry_id` ('telecom' or 'banking') from text cues and matched catalog symbols."""
+    if preferred_industry_id and preferred_industry_id in catalog.supported_industries:
+        return preferred_industry_id
+    q_low = text.lower()
+    companies = resolve_companies_from_text(text, catalog)
+    metrics = resolve_metrics_from_text(text, catalog)
+    scope = resolve_scope_group_from_text(text, catalog)
+
+    ind_scores: dict[str, int] = {ind: 0 for ind in catalog.supported_industries}
+    for cid in companies:
+        c = catalog.get_company(cid)
+        if c and c.industry_id in ind_scores:
+            ind_scores[c.industry_id] += 3
+    for mid in metrics:
+        m = catalog.get_metric(mid)
+        if m and m.industry_id in ind_scores:
+            ind_scores[m.industry_id] += 2
+    if scope:
+        for sg in catalog.scope_groups:
+            if sg.scope_group == scope and sg.industry_id in ind_scores:
+                ind_scores[sg.industry_id] += 3
+
+    banking_cues = (
+        "bank", "banking", "npa", "gnpa", "nnpa", "nim", "nii", "casa", "crar", "cet1",
+        "rbi", "advances", "deposits", "roa", "credit cost", "pcr", "loan", "basel",
+    )
+    telecom_cues = (
+        "telecom", "arpu", "ebitda", "trai", "subscriber", "airfiber", "5g", "ind as 116",
+        "capex intensity", "qpir", "operator",
+    )
+    if any(re.search(rf"\b{re.escape(c)}\b", q_low) for c in banking_cues) and "banking" in ind_scores:
+        ind_scores["banking"] += 2
+    if any(re.search(rf"\b{re.escape(c)}\b", q_low) for c in telecom_cues) and "telecom" in ind_scores:
+        ind_scores["telecom"] += 2
+
+    best = max(ind_scores.items(), key=lambda item: (item[1], item[0] == "telecom"))
+    if best[1] > 0:
+        return best[0]
+    return "telecom" if "telecom" in catalog.supported_industries else catalog.supported_industries[0]
+
+
+_CALENDAR_QUARTER_RE = re.compile(
+    r"\b(?:(?P<year_first>(?:19|20)\d{2})\s*[-/\u2013\u2014]?\s*Q(?P<quarter_last>[1-4])"
+    r"|Q(?P<quarter_first>[1-4])\s*[-/\u2013\u2014]?\s*(?P<year_last>(?:19|20)\d{2}))\b",
+    re.IGNORECASE,
+)
+_FY_QUARTER_RE = re.compile(r"\b(?:Q([1-4])|([1-4])Q)\s*[-/ ]?\s*FY\s*(\d{2,4})\b", re.IGNORECASE)
+_MONTH_YEAR_RE = re.compile(
+    r"\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+((?:19|20)\d{2})\b",
+    re.IGNORECASE,
+)
+_MONTH_TO_CALENDAR_Q: dict[str, int] = {
+    "jan": 1, "feb": 1, "mar": 1,
+    "apr": 2, "may": 2, "jun": 2,
+    "jul": 3, "aug": 3, "sep": 3,
+    "oct": 4, "nov": 4, "dec": 4,
+}
+
+
+def _calendar_quarter_id(match: re.Match[str]) -> str:
+    year = match.group("year_first") or match.group("year_last")
+    quarter = match.group("quarter_last") or match.group("quarter_first")
+    return f"{year}-Q{quarter}"
+
+
+def extract_out_of_coverage_periods(
+    text: str,
+    catalog: SemanticCatalog,
+    *,
+    include_month_year: bool = False,
+) -> list[str]:
+    """Extract explicit calendar/fiscal period references that lie outside `catalog.reporting_periods`.
+
+    Prevents downstream query routing from silently falling back to covered quarters or
+    all-period averages when the user asked about an unavailable period (e.g., 2025-Q1 or 2026-Q4).
+    """
+    known_periods = {p.period_id for p in catalog.reporting_periods}
+    out: list[str] = []
+
+    def _add_if_missing(cal_period: str) -> None:
+        if cal_period not in known_periods and cal_period not in out:
+            out.append(cal_period)
+
+    for match in _CALENDAR_QUARTER_RE.finditer(text):
+        _add_if_missing(_calendar_quarter_id(match))
+
+    for m in _FY_QUARTER_RE.finditer(text):
+        q_num = int(m.group(1) or m.group(2))
+        fy_raw = int(m.group(3))
+        fy_full = 2000 + fy_raw if fy_raw < 100 else fy_raw
+        # Indian April-March fiscal year: Q1 FY26 -> 2025-Q2, Q4 FY26 -> 2026-Q1
+        cal_q = ((q_num) % 4) + 1
+        cal_year = fy_full if q_num == 4 else fy_full - 1
+        _add_if_missing(f"{cal_year}-Q{cal_q}")
+
+    if include_month_year:
+        for m in _MONTH_YEAR_RE.finditer(text):
+            mon_key = m.group(1)[:3].lower()
+            cal_q = _MONTH_TO_CALENDAR_Q.get(mon_key)
+            if cal_q is not None:
+                _add_if_missing(f"{m.group(2)}-Q{cal_q}")
+
+    return out
 
 
 def resolve_periods_from_text(text: str, catalog: SemanticCatalog) -> list[str]:
     """Deterministically resolve canonical period IDs mentioned in natural language."""
-    return resolve_aliases_in_text(text, catalog.period_aliases)
+    normalized = _CALENDAR_QUARTER_RE.sub(_calendar_quarter_id, text)
+    return resolve_aliases_in_text(normalized, catalog.period_aliases)
 
 
 def resolve_scope_group_from_text(text: str, catalog: SemanticCatalog) -> str | None:
@@ -752,6 +1066,7 @@ def resolve_scope_group_from_text(text: str, catalog: SemanticCatalog) -> str | 
 
 __all__ = [
     "APPROVED_VIEW_DEFINITIONS",
+    "BANKING_FORMULAS",
     "CATALOG_VERSION",
     "SemanticCatalog",
     "SemanticColumn",
@@ -764,6 +1079,8 @@ __all__ = [
     "SemanticView",
     "TELECOM_FORMULAS",
     "build_semantic_catalog",
+    "extract_out_of_coverage_periods",
+    "infer_industry_from_catalog",
     "resolve_companies_from_text",
     "resolve_metrics_from_text",
     "resolve_periods_from_text",

@@ -1,0 +1,17 @@
+﻿Dimension,Basis,Medium Trigger,High Trigger,Analytical Rationale
+Peer Rank Shift,rank_shift,1.0 rank,2.0 rank,Any change in ordinal competition rank within an identical scope_group.
+Data Integrity & Quarantine,data_quality,1.0 event,1.0 event,"Quarantined observations, structural breaks, or newly unreported required disclosures in target period."
+Total Deposits,qoq_pct,2.0 %,5.0 %,Sequential deposit mobilization move >=2.0% (5.0% high) tracks funding capture.
+Total Deposits,yoy_pct,8.0 %,15.0 %,Annual deposit expansion >=8.0% (15.0% high) measures balance sheet funding scale.
+Net Advances,qoq_pct,2.5 %,6.0 %,Sequential Net Advances swing >=2.5% (6.0% high) tracks credit deployment cadence.
+Net Advances,yoy_pct,10.0 %,18.0 %,Annual loan-book expansion >=10.0% (18.0% high) highlights asset growth above nominal GDP.
+Net Interest Income (NII),yoy_pct,5.0 %,12.0 %,Annual NII growth >=5.0% (12.0% high) captures core spread-income trajectory.
+Net Interest Margin (NIM),qoq_pp,0.08 pp,0.18 pp,Quarterly NIM change >=8 bps (0.08 pp; 18 bps high) signals rate-cycle or deposit-repricing margin shift.
+Net Interest Margin (NIM),yoy_pp,0.12 pp,0.3 pp,Annual NIM shift >=12 bps (0.12 pp; 30 bps high) tracks sustained yield-vs-cost dynamics.
+CASA Ratio,yoy_pp,1.0 pp,2.5 pp,CASA share move >=100 bps (1.0 pp; 250 bps high) signals funding-mix migration toward term deposits.
+Credit-to-Deposit Ratio,qoq_pp,1.5 pp,3.5 pp,Sequential CD ratio move >=150 bps (1.5 pp; 350 bps high) indicates loan growth outpacing/lagging deposits.
+Gross NPA Ratio,qoq_pp,0.05 pp,0.15 pp,Sequential GNPA shift >=5 bps (0.05 pp; 15 bps high) highlights asset-quality inflection.
+Gross NPA Ratio,yoy_pp,0.15 pp,0.35 pp,Annual GNPA ratio shift >=15 bps (35 bps high) measures multi-quarter credit cleanup or stress.
+Cost-to-Income Ratio,qoq_pp,1.5 pp,4.0 pp,Operating efficiency swing >=150 bps (400 bps high) flags branch/tech spend or treasury income effects.
+Basel III CRAR,qoq_pp,0.3 pp,0.8 pp,Quarterly CRAR shift >=30 bps (80 bps high) signals capital consumption or accretion.
+Profit After Tax (PAT),yoy_pct,8.0 %,20.0 %,Annual bottom-line earnings growth >=8.0% (20.0% high).

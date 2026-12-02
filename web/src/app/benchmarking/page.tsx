@@ -53,10 +53,10 @@ import type {
   TieMethod,
 } from "@/lib/api/types";
 import {
-  COMPANY_SHORT_NAMES,
   DEFAULT_SCOPE_GROUP,
   getCompanyColor,
   getCompanyName,
+  getCompanyShortName,
   getScopeGroupLabel,
   SCOPE_GROUP_METADATA,
 } from "@/lib/constants";
@@ -77,6 +77,15 @@ interface EnrichedRankRow extends PeerRankEntryModel {
   yoy_pct?: number | null;
   yoy_pp?: number | null;
 }
+
+const LOWER_IS_BETTER_METRICS = new Set([
+  "gross_npa_ratio",
+  "net_npa_ratio",
+  "gross_npa",
+  "cost_to_income_ratio",
+  "credit_to_deposit_ratio",
+  "interest_expense",
+]);
 
 export default function CompetitiveBenchmarkingPage() {
   const { industryId, periodId, scopeGroup, setScopeGroup } =
@@ -101,7 +110,7 @@ export default function CompetitiveBenchmarkingPage() {
     [metricsQuery.data],
   );
   const companiesList = useMemo(
-    () => companiesQuery.data?.items ?? [],
+    () => (companiesQuery.data?.items ?? []).filter((c) => c.company_id !== "industry_regulator"),
     [companiesQuery.data],
   );
   const scopeGroupsList = useMemo(
@@ -109,35 +118,78 @@ export default function CompetitiveBenchmarkingPage() {
     [scopesQuery.data],
   );
 
+  // Resolve industry-safe defaults synchronously so switching verticals never sends stale metric/company IDs
+  const effectiveMetricId = useMemo(() => {
+    if (metricsList.length > 0) {
+      if (metricsList.some((m) => m.metric_id === metricId)) return metricId;
+      return metricsList[0]!.metric_id;
+    }
+    return industryId === "banking" ? "net_interest_income" : "revenue";
+  }, [metricsList, metricId, industryId]);
+
+  const effectiveCompanyA = useMemo(() => {
+    if (companiesList.length > 0) {
+      if (companiesList.some((c) => c.company_id === companyA)) return companyA;
+      return companiesList[0]!.company_id;
+    }
+    return industryId === "banking" ? "hdfc" : "airtel";
+  }, [companiesList, companyA, industryId]);
+
+  const effectiveCompanyB = useMemo(() => {
+    if (companiesList.length > 1) {
+      if (
+        companiesList.some((c) => c.company_id === companyB) &&
+        companyB !== effectiveCompanyA
+      ) {
+        return companyB;
+      }
+      const alt = companiesList.find((c) => c.company_id !== effectiveCompanyA);
+      if (alt) return alt.company_id;
+    }
+    return industryId === "banking" ? "icici" : "jio";
+  }, [companiesList, companyB, effectiveCompanyA, industryId]);
+
+  useEffect(() => {
+    setMetricId(industryId === "banking" ? "net_interest_income" : "revenue");
+    setHigherIsBetter(true);
+    setIncludeSum(false);
+    setSelectedCompanies([]);
+  }, [industryId]);
+
   const activeMetric = useMemo(
-    () => metricsList.find((m) => m.metric_id === metricId),
-    [metricsList, metricId],
+    () => metricsList.find((m) => m.metric_id === effectiveMetricId),
+    [metricsList, effectiveMetricId],
   );
   const activeScopeMeta = SCOPE_GROUP_METADATA[scopeGroup];
   const isIsolatedScope = activeScopeMeta
     ? !activeScopeMeta.peerComparable
     : false;
 
-  // Keep company list seeded once loaded if empty
+  // Keep company list seeded cleanly once loaded or when industry switches
   useEffect(() => {
-    if (companiesList.length > 0 && selectedCompanies.length === 0) {
-      setSelectedCompanies(companiesList.map((c) => c.company_id));
+    if (companiesList.length > 0) {
+      const validIds = new Set(companiesList.map((c) => c.company_id));
+      const allValid =
+        selectedCompanies.length > 0 &&
+        selectedCompanies.every((id) => validIds.has(id));
+      if (!allValid) {
+        setSelectedCompanies(companiesList.map((c) => c.company_id));
+      }
     }
-  }, [companiesList, selectedCompanies.length]);
+  }, [companiesList, selectedCompanies]);
 
   const companyFilterParam = useMemo(() => {
-    if (
-      selectedCompanies.length === 0 ||
-      selectedCompanies.length === companiesList.length
-    ) {
+    const validSet = new Set(companiesList.map((c) => c.company_id));
+    const filtered = selectedCompanies.filter((id) => validSet.has(id));
+    if (filtered.length === 0 || filtered.length === companiesList.length) {
       return undefined;
     }
-    return selectedCompanies;
-  }, [selectedCompanies, companiesList.length]);
+    return filtered;
+  }, [selectedCompanies, companiesList]);
 
   const benchmarksQuery = useBenchmarks({
     industry_id: industryId,
-    metric_id: metricId,
+    metric_id: effectiveMetricId,
     period_id: periodId,
     scope_group: scopeGroup,
     company_ids: companyFilterParam,
@@ -149,7 +201,7 @@ export default function CompetitiveBenchmarkingPage() {
 
   const matrixQuery = useBenchmarkMatrix({
     industry_id: industryId,
-    metric_id: metricId,
+    metric_id: effectiveMetricId,
     scope_group: scopeGroup,
     company_ids: companyFilterParam,
     tie_method: tieMethod,
@@ -157,16 +209,16 @@ export default function CompetitiveBenchmarkingPage() {
 
   const timeseriesQuery = useTimeseries({
     industry_id: industryId,
-    metric_id: metricId,
+    metric_id: effectiveMetricId,
     scope_group: scopeGroup,
     company_ids: companyFilterParam,
   });
 
   const compareQuery = useCompareEntities({
     industry_id: industryId,
-    company_a: companyA,
-    company_b: companyB,
-    metric_id: metricId,
+    company_a: effectiveCompanyA,
+    company_b: effectiveCompanyB,
+    metric_id: effectiveMetricId,
     period_id: periodId,
     scope_group: scopeGroup,
   });
@@ -183,6 +235,7 @@ export default function CompetitiveBenchmarkingPage() {
 
   const handleMetricChange = (nextMetricId: string) => {
     setMetricId(nextMetricId);
+    setHigherIsBetter(!LOWER_IS_BETTER_METRICS.has(nextMetricId));
     const meta = metricsList.find((m) => m.metric_id === nextMetricId);
     if (meta && !meta.is_peer_summable) {
       setIncludeSum(false);
@@ -489,7 +542,7 @@ export default function CompetitiveBenchmarkingPage() {
               <label className="text-[10px] font-semibold tracking-wider text-[#475569] uppercase">
                 Canonical Metric
               </label>
-              <Select value={metricId} onValueChange={handleMetricChange}>
+              <Select value={effectiveMetricId} onValueChange={handleMetricChange}>
                 <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
@@ -619,7 +672,7 @@ export default function CompetitiveBenchmarkingPage() {
                       className="h-2 w-2 rounded-full"
                       style={{ backgroundColor: getCompanyColor(c.company_id) }}
                     />
-                    <span>{COMPANY_SHORT_NAMES[c.company_id] ?? c.company_name}</span>
+                    <span>{getCompanyShortName(c.company_id, c.company_name)}</span>
                   </button>
                 );
               })}
@@ -700,7 +753,7 @@ export default function CompetitiveBenchmarkingPage() {
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
               <div>
                 <CardTitle>
-                  Peer Rankings · {activeMetric?.metric_name ?? metricId} (
+                  Peer Rankings · {activeMetric?.metric_name ?? effectiveMetricId} (
                   {formatPeriodShort(periodId)})
                 </CardTitle>
                 <CardDescription>
@@ -711,7 +764,7 @@ export default function CompetitiveBenchmarkingPage() {
               </div>
               <CardAction>
                 <MethodologyPopover
-                  title={`${activeMetric?.metric_name ?? metricId} Ranking`}
+                  title={`${activeMetric?.metric_name ?? effectiveMetricId} Ranking`}
                   formula={benchmarksQuery.data.formula}
                   methodology={activeMetric?.comparability_notes}
                   scopeLabel={benchmarksQuery.data.scope_group ?? scopeGroup}
@@ -720,7 +773,7 @@ export default function CompetitiveBenchmarkingPage() {
                   onInspectSources={() =>
                     openEvidence({
                       kind: "sources",
-                      title: `Benchmark Sources · ${metricId} (${periodId})`,
+                      title: `Benchmark Sources · ${effectiveMetricId} (${periodId})`,
                       formula: benchmarksQuery.data?.formula,
                       sources: benchmarksQuery.data?.sources ?? [],
                       diagnostics: benchmarksQuery.data?.diagnostics,
@@ -735,7 +788,7 @@ export default function CompetitiveBenchmarkingPage() {
                 data={enrichedRankings}
                 columns={rankingColumns}
                 className="rounded-none border-0"
-                emptyMessage={`No valid observations in scope_group '${scopeGroup}' for ${metricId} at ${periodId}.`}
+                emptyMessage={`No valid observations in scope_group '${scopeGroup}' for ${effectiveMetricId} at ${periodId}.`}
               />
             </CardContent>
           </Card>
@@ -856,7 +909,7 @@ export default function CompetitiveBenchmarkingPage() {
                           variant="secondary"
                           className="font-mono text-[10px]"
                         >
-                          {COMPANY_SHORT_NAMES[comp] ?? comp}:{" "}
+                          {getCompanyShortName(comp)}:{" "}
                           {formatMetricValue(w, weightUnit)}
                         </Badge>
                       ))}
@@ -871,7 +924,7 @@ export default function CompetitiveBenchmarkingPage() {
                 onClick={() =>
                   openEvidence({
                     kind: "sources",
-                    title: `Peer Aggregates · ${metricId} (${periodId})`,
+                    title: `Peer Aggregates · ${effectiveMetricId} (${periodId})`,
                     formula: aggregate?.formula,
                     sources: aggregate?.sources ?? benchmarksQuery.data?.sources ?? [],
                     diagnostics: aggregate?.diagnostics,
@@ -922,10 +975,10 @@ export default function CompetitiveBenchmarkingPage() {
                 onCellClick={(cell) =>
                   openEvidence({
                     kind: "slice",
-                    title: `${getCompanyName(cell.companyId)} · ${metricId} (${cell.periodId})`,
+                    title: `${getCompanyName(cell.companyId)} · ${effectiveMetricId} (${cell.periodId})`,
                     companyId: cell.companyId,
                     periodId: cell.periodId,
-                    metricId,
+                    metricId: effectiveMetricId,
                     reportingScope: cell.reportingScope,
                     scopeGroup,
                   })
@@ -992,7 +1045,7 @@ export default function CompetitiveBenchmarkingPage() {
               <StateBanner
                 variant="insufficient_data"
                 title="No time-series points"
-                message={`No valid historical series for '${metricId}' in '${scopeGroup}'.`}
+                message={`No valid historical series for '${effectiveMetricId}' in '${scopeGroup}'.`}
               />
             ) : (
               <TimeSeriesChart
@@ -1005,10 +1058,10 @@ export default function CompetitiveBenchmarkingPage() {
                   if (pt.companyId) {
                     openEvidence({
                       kind: "slice",
-                      title: `${getCompanyName(pt.companyId)} · ${metricId} (${pt.period})`,
+                      title: `${getCompanyName(pt.companyId)} · ${effectiveMetricId} (${pt.period})`,
                       companyId: pt.companyId,
                       periodId: pt.period,
-                      metricId,
+                      metricId: effectiveMetricId,
                       reportingScope: pt.reportingScope,
                       scopeGroup,
                     });
@@ -1032,27 +1085,27 @@ export default function CompetitiveBenchmarkingPage() {
             </CardDescription>
           </div>
           <CardAction className="flex flex-wrap items-center gap-2">
-            <Select value={companyA} onValueChange={setCompanyA}>
+            <Select value={effectiveCompanyA} onValueChange={setCompanyA}>
               <SelectTrigger size="sm" className="min-w-[130px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {companiesList.map((c) => (
                   <SelectItem key={c.company_id} value={c.company_id}>
-                    A: {COMPANY_SHORT_NAMES[c.company_id] ?? c.company_name}
+                    A: {getCompanyShortName(c.company_id, c.company_name)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
             <ArrowLeftRight className="size-3.5 text-[#475569]" />
-            <Select value={companyB} onValueChange={setCompanyB}>
+            <Select value={effectiveCompanyB} onValueChange={setCompanyB}>
               <SelectTrigger size="sm" className="min-w-[130px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {companiesList.map((c) => (
                   <SelectItem key={c.company_id} value={c.company_id}>
-                    B: {COMPANY_SHORT_NAMES[c.company_id] ?? c.company_name}
+                    B: {getCompanyShortName(c.company_id, c.company_name)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -1090,14 +1143,14 @@ export default function CompetitiveBenchmarkingPage() {
                 code={compareQuery.data.diagnostics?.[0]?.code}
                 message={
                   compareQuery.data.diagnostics?.[0]?.message ??
-                  `Unable to compare ${getCompanyName(companyA)} vs ${getCompanyName(companyB)} in scope '${scopeGroup}' at ${periodId}.`
+                  `Unable to compare ${getCompanyName(effectiveCompanyA)} vs ${getCompanyName(effectiveCompanyB)} in scope '${scopeGroup}' at ${periodId}.`
                 }
               />
             ) : (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
                 <div className="rounded border border-[#E2E8F0] bg-slate-50/70 p-3">
                   <div className="text-[10px] font-semibold text-[#475569] uppercase">
-                    Baseline ({COMPANY_SHORT_NAMES[companyA] ?? companyA})
+                    Baseline ({getCompanyShortName(effectiveCompanyA)})
                   </div>
                   <div className="mt-1 font-mono text-sm font-semibold text-[#0F172A] tabular-nums">
                     {formatMetricValue(
@@ -1108,7 +1161,7 @@ export default function CompetitiveBenchmarkingPage() {
                 </div>
                 <div className="rounded border border-[#E2E8F0] bg-slate-50/70 p-3">
                   <div className="text-[10px] font-semibold text-[#475569] uppercase">
-                    Comparison ({COMPANY_SHORT_NAMES[companyB] ?? companyB})
+                    Comparison ({getCompanyShortName(effectiveCompanyB)})
                   </div>
                   <div className="mt-1 font-mono text-sm font-semibold text-[#0F172A] tabular-nums">
                     {formatMetricValue(
@@ -1154,8 +1207,8 @@ export default function CompetitiveBenchmarkingPage() {
                     onClick={() =>
                       openEvidence({
                         kind: "sources",
-                        title: `Head-to-Head: ${COMPANY_SHORT_NAMES[companyA] ?? companyA} vs ${COMPANY_SHORT_NAMES[companyB] ?? companyB}`,
-                        subtitle: `${metricId} · ${periodId} · ${compareQuery.data?.reporting_scope ?? scopeGroup}`,
+                        title: `Head-to-Head: ${getCompanyShortName(effectiveCompanyA)} vs ${getCompanyShortName(effectiveCompanyB)}`,
+                        subtitle: `${effectiveMetricId} · ${periodId} · ${compareQuery.data?.reporting_scope ?? scopeGroup}`,
                         formula: compareQuery.data?.formula,
                         sources: compareQuery.data?.sources ?? [],
                         diagnostics: compareQuery.data?.diagnostics,

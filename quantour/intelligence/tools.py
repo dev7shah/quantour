@@ -44,7 +44,7 @@ from quantour.industries.telecom.analytics import (
     compute_hhi_concentration,
     decompose_revenue_growth,
 )
-from quantour.intelligence.insights import NON_CAUSAL_DISCLAIMER, generate_telecom_insights
+from quantour.intelligence.insights import NON_CAUSAL_DISCLAIMER, generate_insights, generate_telecom_insights
 from quantour.intelligence.semantic_catalog import SemanticCatalog
 
 
@@ -140,6 +140,7 @@ class DeterministicInsightsArgs(BaseModel):
     metric_id: str | None = None
     period_id: str | None = None
     category: str | None = None
+    industry_id: str | None = None
 
 
 @dataclass
@@ -212,13 +213,82 @@ def _validate_catalog_inputs(
             )
 
 
+def _banking_metric_limitations(metric_id: str, company_ids: list[str] | tuple[str, ...]) -> list[str]:
+    """Attach mandatory methodological caveats for banking ratios when comparing across banks."""
+    notes: list[str] = []
+    co_set = {str(c).lower() for c in company_ids}
+    if metric_id == "casa_ratio" and "icici" in co_set and (co_set & {"hdfc", "axis"} or len(co_set) != 1):
+        notes.append(
+            "Methodological caution: ICICI Bank discloses Quarterly Average Balance (QAB) CASA whereas HDFC Bank "
+            "and Axis Bank disclose Period-End Month-End Balance (MEB) CASA; interpret cross-bank CASA differences with caution due to denominator timing conventions."
+        )
+    elif metric_id == "gross_npa_ratio":
+        notes.append(
+            "Methodological caution: Gross NPA Ratio uses bank-reported Gross Advances as its denominator, whereas Balance Sheet advances reflect Period-End Net Advances (Schedule 9)."
+        )
+    elif metric_id == "roa":
+        notes.append(
+            "Methodological caution: HDFC Bank SEBI Reg 33 XBRL reports non-annualised quarterly ROA (~0.45%-0.49%), isolated and excluded from annualised ICICI & Axis ROA benchmarks."
+        )
+    return notes
+
+
 def _round_opt(val: float | None, digits: int = 2) -> float | None:
     return round(float(val), digits) if val is not None else None
+
+
+def _infer_tool_industry(
+    catalog: SemanticCatalog,
+    *,
+    industry_id: str | None = None,
+    metric_id: str | None = None,
+    company_ids: list[str] | None = None,
+    scope_group: str | None = None,
+) -> str:
+    if industry_id:
+        return industry_id
+    if metric_id:
+        m_meta = catalog.get_metric(metric_id)
+        if m_meta and m_meta.industry_id:
+            return m_meta.industry_id
+    if company_ids:
+        for cid in company_ids:
+            c_meta = catalog.get_company(cid)
+            if c_meta and c_meta.industry_id:
+                return c_meta.industry_id
+    if scope_group:
+        for sg in catalog.scope_groups:
+            if sg.scope_group == scope_group and sg.industry_id:
+                return sg.industry_id
+    return "telecom" if "telecom" in catalog.supported_industries else catalog.supported_industries[0]
+
+
+def _default_scope_for_metric(
+    catalog: SemanticCatalog,
+    *,
+    metric_id: str,
+    company_ids: list[str] | None = None,
+) -> str | None:
+    m_meta = catalog.get_metric(metric_id)
+    if m_meta is None:
+        return None
+    if m_meta.industry_id == "banking":
+        if "banking_standalone" in m_meta.observed_scope_groups:
+            return "banking_standalone"
+        return m_meta.observed_scope_groups[0] if m_meta.observed_scope_groups else None
+    if metric_id == "market_share":
+        return "trai_regulatory_wireless"
+    if (company_ids or []) == ["jio"] and metric_id in {"arpu", "subscribers"}:
+        return "jpl_digital_consolidated"
+    if "india_operator_reported" in m_meta.observed_scope_groups:
+        return "india_operator_reported"
+    return m_meta.observed_scope_groups[0] if m_meta.observed_scope_groups else None
 
 
 def _explain_non_valid_slice(
     *,
     db: QuantourDatabase,
+    industry_id: str | None = None,
     metric_id: str | None = None,
     period_id: str | None = None,
     company_ids: list[str] | None = None,
@@ -227,7 +297,7 @@ def _explain_non_valid_slice(
 ) -> tuple[list[DiagnosticMessage], list[str], list[SourceReference]]:
     audit_df = query_observation_audit(
         db=db,
-        industry_id="telecom",
+        industry_id=industry_id,
         metric_id=metric_id,
         period_id=period_id,
         company_id=company_ids or None,
@@ -242,7 +312,7 @@ def _explain_non_valid_slice(
     if allow_cross_scope_fallback and non_valid.empty and scope_group is not None and (company_ids or metric_id):
         alt_df = query_observation_audit(
             db=db,
-            industry_id="telecom",
+            industry_id=industry_id,
             metric_id=metric_id,
             period_id=period_id,
             company_id=company_ids or None,
@@ -307,21 +377,15 @@ def run_lookup_metric_timeseries(
 
     m_meta = catalog.get_metric(args.metric_id)
     assert m_meta is not None
+    eff_ind = m_meta.industry_id
     eff_scope = args.scope_group
     if eff_scope is None and args.reporting_scope is None:
-        if args.metric_id == "market_share":
-            eff_scope = "trai_regulatory_wireless"
-        elif args.company_ids == ["jio"] and args.metric_id in {"arpu", "subscribers"}:
-            eff_scope = "jpl_digital_consolidated"
-        elif "india_operator_reported" in m_meta.observed_scope_groups:
-            eff_scope = "india_operator_reported"
-        elif m_meta.observed_scope_groups:
-            eff_scope = m_meta.observed_scope_groups[0]
+        eff_scope = _default_scope_for_metric(catalog, metric_id=args.metric_id, company_ids=args.company_ids)
 
     growth_rows = compute_growth_series(
         metric_id=args.metric_id,
         db=db,
-        industry_id="telecom",
+        industry_id=eff_ind,
         company_id=args.company_ids or None,
         reporting_scope=args.reporting_scope,
         scope_group=eff_scope,
@@ -383,6 +447,7 @@ def run_lookup_metric_timeseries(
     # Explain any requested missing/quarantined slices
     nv_diags, nv_lims, nv_srcs = _explain_non_valid_slice(
         db=db,
+        industry_id=eff_ind,
         metric_id=args.metric_id,
         company_ids=args.company_ids,
         scope_group=eff_scope,
@@ -480,19 +545,15 @@ def run_growth_analytics(
     )
     m_meta = catalog.get_metric(args.metric_id)
     assert m_meta is not None
-    eff_scope = args.scope_group
-    if eff_scope is None:
-        if args.metric_id == "market_share":
-            eff_scope = "trai_regulatory_wireless"
-        elif args.company_ids == ["jio"] and args.metric_id in {"arpu", "subscribers"}:
-            eff_scope = "jpl_digital_consolidated"
-        elif "india_operator_reported" in m_meta.observed_scope_groups:
-            eff_scope = "india_operator_reported"
+    eff_ind = m_meta.industry_id
+    eff_scope = args.scope_group or _default_scope_for_metric(
+        catalog, metric_id=args.metric_id, company_ids=args.company_ids
+    )
 
     growth_rows = compute_growth_series(
         metric_id=args.metric_id,
         db=db,
-        industry_id="telecom",
+        industry_id=eff_ind,
         company_id=args.company_ids or None,
         reporting_scope=args.reporting_scope,
         scope_group=eff_scope,
@@ -551,7 +612,7 @@ def run_growth_analytics(
                 reporting_scope=args.reporting_scope,
                 scope_group=eff_scope,
                 db=db,
-                industry_id="telecom",
+                industry_id=eff_ind,
                 raise_on_incompatible=False,
             )
             srcs.extend(comp.sources)
@@ -579,7 +640,7 @@ def run_growth_analytics(
             start_period_id=args.start_period_id,
             end_period_id=args.end_period_id,
             db=db,
-            industry_id="telecom",
+            industry_id=eff_ind,
             raise_on_incompatible=False,
         )
         srcs.extend(cagr_res.sources)
@@ -590,6 +651,7 @@ def run_growth_analytics(
 
     nv_diags, nv_lims, nv_srcs = _explain_non_valid_slice(
         db=db,
+        industry_id=eff_ind,
         metric_id=args.metric_id,
         company_ids=args.company_ids,
         scope_group=eff_scope,
@@ -681,13 +743,10 @@ def run_peer_ranking(
     )
     m_meta = catalog.get_metric(args.metric_id)
     assert m_meta is not None
-    eff_scope = args.scope_group
-    if eff_scope is None:
-        eff_scope = (
-            "trai_regulatory_wireless"
-            if args.metric_id == "market_share"
-            else "india_operator_reported"
-        )
+    eff_ind = m_meta.industry_id
+    eff_scope = args.scope_group or _default_scope_for_metric(
+        catalog, metric_id=args.metric_id, company_ids=args.company_ids
+    )
 
     entries = compute_peer_ranking(
         metric_id=args.metric_id,
@@ -696,13 +755,14 @@ def run_peer_ranking(
         company_id=args.company_ids or None,
         tie_method=args.tie_method,
         higher_is_better=args.higher_is_better,
-        industry_id="telecom",
+        industry_id=eff_ind,
         db=db,
         raise_on_incompatible=False,
     )
 
     nv_diags, nv_lims, nv_srcs = _explain_non_valid_slice(
         db=db,
+        industry_id=eff_ind,
         metric_id=args.metric_id,
         period_id=args.period_id,
         company_ids=args.company_ids or None,
@@ -806,7 +866,7 @@ def run_peer_ranking(
         methodology="Scope-isolated ranking computed via Phase 3 `compute_peer_ranking`.",
         sources=merge_source_refs([*srcs, *nv_srcs]),
         diagnostics=diags,
-        limitations=list(dict.fromkeys(lims)),
+        limitations=list(dict.fromkeys([*lims, *_banking_metric_limitations(args.metric_id, [str(r.get("company_id", "")) for r in rows])])),
         chart=chart,
         execution_ms=round((time.perf_counter() - started) * 1000.0, 2),
     )
@@ -829,6 +889,7 @@ def run_compare_entities(
     )
     m_meta = catalog.get_metric(args.metric_id)
     assert m_meta is not None
+    eff_ind = m_meta.industry_id
     eff_scope = args.scope_group
     if eff_scope is None and args.metric_id == "market_share":
         eff_scope = "trai_regulatory_wireless"
@@ -840,7 +901,7 @@ def run_compare_entities(
             metric_id=args.metric_id,
             period_id=args.period_id,
             scope_group=eff_scope,
-            industry_id="telecom",
+            industry_id=eff_ind,
             db=db,
             raise_on_incompatible=True,
         )
@@ -946,7 +1007,7 @@ def run_compare_entities(
         formula=cmp_res.formula,
         sources=merge_source_refs(cmp_res.sources),
         diagnostics=list(cmp_res.diagnostics),
-        limitations=list(cmp_res.limitations),
+        limitations=list(dict.fromkeys([*cmp_res.limitations, *_banking_metric_limitations(args.metric_id, [args.company_a, args.company_b])])),
         chart={
             "chart_type": "bar",
             "title": f"{m_meta.metric_name}: {rows[0]['company_name']} vs {rows[1]['company_name']} ({args.period_id})",
@@ -986,8 +1047,9 @@ def run_peer_benchmark_summary(
     )
     m_meta = catalog.get_metric(args.metric_id)
     assert m_meta is not None
-    eff_scope = args.scope_group or (
-        "trai_regulatory_wireless" if args.metric_id == "market_share" else "india_operator_reported"
+    eff_ind = m_meta.industry_id
+    eff_scope = args.scope_group or _default_scope_for_metric(
+        catalog, metric_id=args.metric_id, company_ids=args.company_ids
     )
     try:
         res = get_peer_benchmark_summary(
@@ -996,7 +1058,7 @@ def run_peer_benchmark_summary(
             scope_group=eff_scope,
             company_id=args.company_ids or None,
             include_sum=args.include_sum and m_meta.is_peer_summable,
-            industry_id="telecom",
+            industry_id=eff_ind,
             db=db,
         )
     except ComparabilityError as exc:
@@ -1072,7 +1134,7 @@ def run_peer_benchmark_summary(
         formula=res.formula,
         sources=merge_source_refs([*res.sources, *nv_srcs]),
         diagnostics=[*res.diagnostics, *nv_diags],
-        limitations=list(dict.fromkeys([*res.limitations, *nv_lims])),
+        limitations=list(dict.fromkeys([*res.limitations, *nv_lims, *_banking_metric_limitations(args.metric_id, [str(r.get("company_id", "")) for r in rows])])),
         chart=(
             {
                 "chart_type": "bar",
@@ -1669,7 +1731,7 @@ def run_deterministic_insights(
     *,
     db: QuantourDatabase,
 ) -> ToolExecutionResult:
-    """Wrap Phase 3 `generate_telecom_insights` with optional filters."""
+    """Wrap deterministic insight generators (`telecom` / `banking`) with optional filters."""
     started = time.perf_counter()
     _validate_catalog_inputs(
         catalog,
@@ -1677,8 +1739,30 @@ def run_deterministic_insights(
         metric_id=args.metric_id,
         period_id=args.period_id,
     )
-    insights = generate_telecom_insights(db=db)
+    eff_ind = _infer_tool_industry(
+        catalog,
+        industry_id=args.industry_id,
+        metric_id=args.metric_id,
+        company_ids=[args.company_id] if args.company_id else None,
+    )
+    insights = generate_insights(eff_ind, db=db)
     filtered = []
+    metric_rule_map = {
+        "net_interest_income": ("BANK_NII", "NII"),
+        "net_interest_margin": ("BANK_NIM", "BANK_NII", "BANK_PEER"),
+        "gross_npa_ratio": ("BANK_ASSET_QUALITY", "BANK_PEER"),
+        "net_npa_ratio": ("BANK_ASSET_QUALITY",),
+        "provision_coverage_ratio": ("BANK_ASSET_QUALITY",),
+        "advances": ("BANK_LOAN", "BANK_SECTOR"),
+        "deposits": ("BANK_LOAN", "BANK_SECTOR"),
+        "credit_to_deposit_ratio": ("BANK_LOAN", "BANK_SECTOR"),
+        "casa_ratio": ("BANK_CASA",),
+        "crar": ("BANK_CAPITAL",),
+        "cet1_ratio": ("BANK_CAPITAL",),
+        "profit_after_tax": ("BANK_PROFITABILITY",),
+        "cost_to_income_ratio": ("BANK_PROFITABILITY",),
+        "roa": ("BANK_PROFITABILITY",),
+    }
     for ins in insights:
         supporting_metrics_ids = {
             str(item.get("metric_id", ""))
@@ -1693,7 +1777,9 @@ def run_deterministic_insights(
         if args.company_id and ins.company_id != args.company_id:
             continue
         if args.metric_id and args.metric_id not in supporting_metrics_ids:
-            continue
+            prefixes = metric_rule_map.get(args.metric_id, ())
+            if not any(ins.rule_id.startswith(p) for p in prefixes):
+                continue
         if args.period_id and (
             args.period_id not in ins.period_range and args.period_id not in supporting_periods
         ):
@@ -1722,11 +1808,16 @@ def run_deterministic_insights(
             }
         )
 
+    wrapped_fn = (
+        "quantour.industries.banking.insights.generate_banking_insights"
+        if eff_ind == "banking"
+        else "quantour.intelligence.insights.generate_telecom_insights"
+    )
     return ToolExecutionResult(
         tool_invocation=ToolInvocationRecord(
             tool_name="retrieve_deterministic_insights",
             arguments=args.model_dump(exclude_none=True),
-            wrapped_functions=["quantour.intelligence.insights.generate_telecom_insights"],
+            wrapped_functions=[wrapped_fn],
         ),
         status="ok" if rows else "insufficient_data",
         rows=rows,
@@ -1736,7 +1827,7 @@ def run_deterministic_insights(
         periods=sorted({ins.period_range for ins in filtered if ins.period_range}),
         reporting_scopes=sorted({ins.reporting_scope for ins in filtered if ins.reporting_scope}),
         scope_groups=sorted({ins.scope_group for ins in filtered if ins.scope_group}),
-        methodology="Deterministic rule-based findings via Phase 3 `generate_telecom_insights`.",
+        methodology=f"Deterministic rule-based findings via `{wrapped_fn}`.",
         formula="; ".join(dict.fromkeys(ins.formula for ins in filtered if ins.formula)) or None,
         sources=merge_source_refs(srcs),
         diagnostics=diags,

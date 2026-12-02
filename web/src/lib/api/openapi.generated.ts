@@ -344,6 +344,145 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/analytics/banking/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Banking executive overview with RBI SCB macro context, KPIs, and insights
+         * @description Return covered private-bank KPIs, RBI SCB sector context, historical trajectories, and banking insights.
+         */
+        get: operations["get_banking_overview_api_v1_analytics_banking_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/banking/nii-nim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Banking NII, Net Interest Margin, and margin-vs-volume divergence analytics */
+        get: operations["get_banking_nii_nim_api_v1_analytics_banking_nii_nim_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/banking/deposits-advances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Banking deposits, Schedule 9 net advances, and Credit-to-Deposit growth analytics */
+        get: operations["get_banking_deposits_advances_api_v1_analytics_banking_deposits_advances_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/banking/funding-casa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Banking CASA ratio and funding composition with QAB vs MEB caveats */
+        get: operations["get_banking_funding_casa_api_v1_analytics_banking_funding_casa_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/banking/asset-quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Banking Gross NPA, Net NPA, and Specific Provision Coverage analytics */
+        get: operations["get_banking_asset_quality_api_v1_analytics_banking_asset_quality_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/banking/profitability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Banking PAT, Operating Profit, Cost-to-Income, and annualised ROA benchmarking */
+        get: operations["get_banking_profitability_api_v1_analytics_banking_profitability_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/banking/capital-adequacy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Banking Basel III CRAR, CET1 ratio, and regulatory buffer headroom */
+        get: operations["get_banking_capital_adequacy_api_v1_analytics_banking_capital_adequacy_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/banking/sector-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Covered 3-bank deposits/credit share vs RBI WSS Scheduled Commercial Bank totals */
+        get: operations["get_banking_sector_context_api_v1_analytics_banking_sector_context_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/insights": {
         parameters: {
             query?: never;
@@ -693,7 +832,7 @@ export interface paths {
         };
         /**
          * List supported report templates and their comparability constraints
-         * @description Return metadata for the 4 implemented research report templates.
+         * @description Return metadata for implemented research report templates.
          */
         get: operations["get_report_templates_api_v1_reports_templates_get"];
         put?: never;
@@ -889,7 +1028,7 @@ export interface components {
             question: string;
             /**
              * Industry Id
-             * @description Canonical industry ID (currently implemented: telecom).
+             * @description Canonical industry ID (e.g., telecom or banking).
              * @default telecom
              */
             industry_id: string;
@@ -1397,6 +1536,241 @@ export interface components {
             read_only: boolean;
             /** @description Key API entrypoints. */
             links: components["schemas"]["ApiRootLinksModel"];
+        };
+        /**
+         * BankingMetricBundleModel
+         * @description Standardized metric analytics bundle inside a banking domain pillar.
+         */
+        BankingMetricBundleModel: {
+            /** Metric Id */
+            metric_id: string;
+            /** Growth Series */
+            growth_series?: components["schemas"]["GrowthObservationModel"][];
+            /** Indexed Series */
+            indexed_series?: components["schemas"]["IndexedPointModel"][];
+            /** Peer Rankings */
+            peer_rankings?: components["schemas"]["PeerRankEntryModel"][];
+            /** Peer Aggregates */
+            peer_aggregates?: components["schemas"]["PeerAggregateModel"][];
+        };
+        /**
+         * BankingOverviewHistoricalSeriesModel
+         * @description Multi-quarter banking series for overview trajectory charting.
+         */
+        BankingOverviewHistoricalSeriesModel: {
+            /** Deposits */
+            deposits?: components["schemas"]["GrowthObservationModel"][];
+            /** Advances */
+            advances?: components["schemas"]["GrowthObservationModel"][];
+            /** Net Interest Income */
+            net_interest_income?: components["schemas"]["GrowthObservationModel"][];
+            /** Net Interest Margin */
+            net_interest_margin?: components["schemas"]["GrowthObservationModel"][];
+            /** Profit After Tax */
+            profit_after_tax?: components["schemas"]["GrowthObservationModel"][];
+            /** Gross Npa Ratio */
+            gross_npa_ratio?: components["schemas"]["GrowthObservationModel"][];
+            /** Casa Ratio */
+            casa_ratio?: components["schemas"]["GrowthObservationModel"][];
+            /** Crar */
+            crar?: components["schemas"]["GrowthObservationModel"][];
+        };
+        /**
+         * BankingOverviewKpisModel
+         * @description Banking KPI rankings, aggregates, and HDFC ROA comparability guardrails for target quarter.
+         */
+        BankingOverviewKpisModel: {
+            /**
+             * Is Full Market Total
+             * @default false
+             */
+            is_full_market_total: boolean;
+            /**
+             * Covered Market Label
+             * @default Covered 3 Private Banks (HDFC Bank, ICICI Bank, Axis Bank)
+             */
+            covered_market_label: string;
+            deposits_aggregate: components["schemas"]["PeerAggregateModel"];
+            /** Deposits Rankings */
+            deposits_rankings?: components["schemas"]["PeerRankEntryModel"][];
+            advances_aggregate: components["schemas"]["PeerAggregateModel"];
+            /** Advances Rankings */
+            advances_rankings?: components["schemas"]["PeerRankEntryModel"][];
+            nii_aggregate: components["schemas"]["PeerAggregateModel"];
+            /** Nii Rankings */
+            nii_rankings?: components["schemas"]["PeerRankEntryModel"][];
+            pat_aggregate: components["schemas"]["PeerAggregateModel"];
+            /** Pat Rankings */
+            pat_rankings?: components["schemas"]["PeerRankEntryModel"][];
+            nim_weighted: components["schemas"]["PeerAggregateModel"];
+            /** Nim Rankings */
+            nim_rankings?: components["schemas"]["PeerRankEntryModel"][];
+            /** Gnpa Ratio Rankings */
+            gnpa_ratio_rankings?: components["schemas"]["PeerRankEntryModel"][];
+            /** Nnpa Ratio Rankings */
+            nnpa_ratio_rankings?: components["schemas"]["PeerRankEntryModel"][];
+            /** Casa Ratio Rankings */
+            casa_ratio_rankings?: components["schemas"]["PeerRankEntryModel"][];
+            /** Cd Ratio Rankings */
+            cd_ratio_rankings?: components["schemas"]["PeerRankEntryModel"][];
+            /** Crar Rankings */
+            crar_rankings?: components["schemas"]["PeerRankEntryModel"][];
+            /** Roa Rankings */
+            roa_rankings?: components["schemas"]["PeerRankEntryModel"][];
+            /** Hdfc Quarantined Roa Note */
+            hdfc_quarantined_roa_note?: string | null;
+        };
+        /**
+         * BankingOverviewResponse
+         * @description Executive overview of covered private-sector banks, RBI SCB context, insights, and integrity.
+         */
+        BankingOverviewResponse: {
+            /**
+             * Industry Id
+             * @default banking
+             */
+            industry_id: string;
+            /** Period Id */
+            period_id: string;
+            /** Scope Group */
+            scope_group: string;
+            /** Dataset Version */
+            dataset_version: string;
+            /**
+             * Is Full Market Total
+             * @default false
+             */
+            is_full_market_total: boolean;
+            headline_kpis: components["schemas"]["BankingOverviewKpisModel"];
+            historical_series: components["schemas"]["BankingOverviewHistoricalSeriesModel"];
+            /** Sector Context */
+            sector_context?: components["schemas"]["BankingSectorContextItemModel"][];
+            latest_sector_context?: components["schemas"]["BankingSectorContextItemModel"] | null;
+            /** Top Insights */
+            top_insights?: components["schemas"]["InsightItemModel"][];
+            /**
+             * Total Insights Count
+             * @default 0
+             */
+            total_insights_count: number;
+            coverage_summary: components["schemas"]["MarketOverviewCoverageSummaryModel"];
+            /** Sources */
+            sources?: components["schemas"]["SourceReferenceModel"][];
+            /** Diagnostics */
+            diagnostics?: components["schemas"]["DiagnosticMessageModel"][];
+            /** Limitations */
+            limitations?: string[];
+            /** Non Causal Disclaimer */
+            non_causal_disclaimer: string;
+        };
+        /**
+         * BankingPillarAnalyticsResponse
+         * @description Unified response contract for NII/NIM, Deposits/Advances, CASA, Asset Quality, Profitability & CRAR.
+         */
+        BankingPillarAnalyticsResponse: {
+            /**
+             * Industry Id
+             * @default banking
+             */
+            industry_id: string;
+            /** Pillar */
+            pillar: string;
+            /** Scope Group */
+            scope_group: string;
+            /** Period Id */
+            period_id?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "insufficient_data" | "blocked";
+            /** Metrics */
+            metrics?: {
+                [key: string]: components["schemas"]["BankingMetricBundleModel"];
+            };
+            /** Comparisons */
+            comparisons?: {
+                [key: string]: unknown;
+            }[];
+            /** Comparison Kind */
+            comparison_kind?: string | null;
+            /** Sources */
+            sources?: components["schemas"]["SourceReferenceModel"][];
+            /** Diagnostics */
+            diagnostics?: components["schemas"]["DiagnosticMessageModel"][];
+            /** Limitations */
+            limitations?: string[];
+        };
+        /**
+         * BankingSectorContextItemModel
+         * @description Covered 3-bank deposits/credit vs RBI Weekly Statistical Supplement SCB totals.
+         */
+        BankingSectorContextItemModel: {
+            /** Period Id */
+            period_id: string;
+            /**
+             * Covered Banks Count
+             * @default 0
+             */
+            covered_banks_count: number;
+            /** Covered 3Bank Deposits Cr */
+            covered_3bank_deposits_cr?: number | null;
+            /** Covered 3Bank Advances Cr */
+            covered_3bank_advances_cr?: number | null;
+            /** Covered 3Bank Cd Ratio Pct */
+            covered_3bank_cd_ratio_pct?: number | null;
+            /** Rbi Wss Source Id */
+            rbi_wss_source_id?: string | null;
+            /** Rbi Wss As On */
+            rbi_wss_as_on?: string | null;
+            /** Scb Aggregate Deposits Cr */
+            scb_aggregate_deposits_cr?: number | null;
+            /** Scb Bank Credit Cr */
+            scb_bank_credit_cr?: number | null;
+            /** Scb Cd Ratio Pct */
+            scb_cd_ratio_pct?: number | null;
+            /** Covered Share Of Scb Deposits Pct */
+            covered_share_of_scb_deposits_pct?: number | null;
+            /** Covered Share Of Scb Credit Pct */
+            covered_share_of_scb_credit_pct?: number | null;
+        };
+        /**
+         * BankingSectorContextResponse
+         * @description Macro banking sector context strictly distinguishing 3 covered peers from RBI SCB totals.
+         */
+        BankingSectorContextResponse: {
+            /**
+             * Industry Id
+             * @default banking
+             */
+            industry_id: string;
+            /** Scope Group */
+            scope_group: string;
+            /** Period Id */
+            period_id?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "insufficient_data" | "blocked";
+            /**
+             * Is Full Market Total
+             * @default false
+             */
+            is_full_market_total: boolean;
+            /**
+             * Covered Market Label
+             * @default Covered 3 Private Banks (HDFC Bank, ICICI Bank, Axis Bank — ~24-25% of Indian SCB Deposits)
+             */
+            covered_market_label: string;
+            /** Sector Context */
+            sector_context?: components["schemas"]["BankingSectorContextItemModel"][];
+            /** Sources */
+            sources?: components["schemas"]["SourceReferenceModel"][];
+            /** Diagnostics */
+            diagnostics?: components["schemas"]["DiagnosticMessageModel"][];
+            /** Limitations */
+            limitations?: string[];
         };
         /**
          * BenchmarkMatrixPeriodItem
@@ -2860,7 +3234,7 @@ export interface components {
              * Category
              * @enum {string}
              */
-            category: "growth_divergence" | "monetization" | "margin_dynamics" | "peer_leadership" | "market_structure" | "capital_intensity" | "accounting_reconciliation";
+            category: "growth_divergence" | "monetization" | "margin_dynamics" | "peer_leadership" | "market_structure" | "capital_intensity" | "accounting_reconciliation" | "funding_growth" | "margin_spread" | "asset_quality" | "capital_adequacy" | "operating_efficiency" | "sector_context";
             /** Headline */
             headline: string;
             /** Business Observation */
@@ -2896,7 +3270,7 @@ export interface components {
             /** Total */
             total: number;
             /** Categories Available */
-            categories_available?: ("growth_divergence" | "monetization" | "margin_dynamics" | "peer_leadership" | "market_structure" | "capital_intensity" | "accounting_reconciliation")[];
+            categories_available?: ("growth_divergence" | "monetization" | "margin_dynamics" | "peer_leadership" | "market_structure" | "capital_intensity" | "accounting_reconciliation" | "funding_growth" | "margin_spread" | "asset_quality" | "capital_adequacy" | "operating_efficiency" | "sector_context")[];
             /** Non Causal Disclaimer */
             non_causal_disclaimer: string;
             /** Items */
@@ -3941,7 +4315,7 @@ export interface components {
              * Report Type
              * @enum {string}
              */
-            report_type: "quarterly_industry_benchmark" | "company_intelligence_briefing" | "competitive_benchmarking_report" | "data_integrity_coverage_report";
+            report_type: "quarterly_industry_benchmark" | "quarterly_banking_benchmark" | "company_intelligence_briefing" | "competitive_benchmarking_report" | "data_integrity_coverage_report";
             /** Template Version */
             template_version: string;
             /** Dataset Version */
@@ -4002,7 +4376,7 @@ export interface components {
              * Report Type
              * @enum {string}
              */
-            report_type: "quarterly_industry_benchmark" | "company_intelligence_briefing" | "competitive_benchmarking_report" | "data_integrity_coverage_report";
+            report_type: "quarterly_industry_benchmark" | "quarterly_banking_benchmark" | "company_intelligence_briefing" | "competitive_benchmarking_report" | "data_integrity_coverage_report";
             /** Industry Id */
             industry_id: string;
             /** Reporting Period */
@@ -4127,7 +4501,7 @@ export interface components {
              * Section Key
              * @enum {string}
              */
-            section_key: "executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references";
+            section_key: "executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "deposit_loan_growth" | "funding_composition" | "nii_net_interest_margin" | "banking_profitability" | "asset_quality" | "capital_adequacy" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references";
             /**
              * Chart Type
              * @enum {string}
@@ -4173,7 +4547,7 @@ export interface components {
              * Section Key
              * @enum {string}
              */
-            section_key: "executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references";
+            section_key: "executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "deposit_loan_growth" | "funding_composition" | "nii_net_interest_margin" | "banking_profitability" | "asset_quality" | "capital_adequacy" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references";
             /**
              * Claim Type
              * @enum {string}
@@ -4218,7 +4592,7 @@ export interface components {
              * @default quarterly_industry_benchmark
              * @enum {string}
              */
-            report_type: "quarterly_industry_benchmark" | "company_intelligence_briefing" | "competitive_benchmarking_report" | "data_integrity_coverage_report";
+            report_type: "quarterly_industry_benchmark" | "quarterly_banking_benchmark" | "company_intelligence_briefing" | "competitive_benchmarking_report" | "data_integrity_coverage_report";
             /** Company Ids */
             company_ids?: string[];
             /**
@@ -4232,7 +4606,7 @@ export interface components {
              */
             comparison_period: string | null;
             /** Selected Sections */
-            selected_sections?: ("executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references")[];
+            selected_sections?: ("executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "deposit_loan_growth" | "funding_composition" | "nii_net_interest_margin" | "banking_profitability" | "asset_quality" | "capital_adequacy" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references")[];
             /** Metrics */
             metrics?: string[];
             /**
@@ -4488,7 +4862,7 @@ export interface components {
              * Section Key
              * @enum {string}
              */
-            section_key: "executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references";
+            section_key: "executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "deposit_loan_growth" | "funding_composition" | "nii_net_interest_margin" | "banking_profitability" | "asset_quality" | "capital_adequacy" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references";
             /** Title */
             title: string;
             /** Order */
@@ -4530,7 +4904,7 @@ export interface components {
              * Section Key
              * @enum {string}
              */
-            section_key: "executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references";
+            section_key: "executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "deposit_loan_growth" | "funding_composition" | "nii_net_interest_margin" | "banking_profitability" | "asset_quality" | "capital_adequacy" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references";
             /** Order */
             order: number;
             /** Title */
@@ -4610,7 +4984,7 @@ export interface components {
              * Section Key
              * @enum {string}
              */
-            section_key: "executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references";
+            section_key: "executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "deposit_loan_growth" | "funding_composition" | "nii_net_interest_margin" | "banking_profitability" | "asset_quality" | "capital_adequacy" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references";
             /** Columns */
             columns?: components["schemas"]["ReportTableColumn"][];
             /** Rows */
@@ -4631,7 +5005,7 @@ export interface components {
              * Report Type
              * @enum {string}
              */
-            report_type: "quarterly_industry_benchmark" | "company_intelligence_briefing" | "competitive_benchmarking_report" | "data_integrity_coverage_report";
+            report_type: "quarterly_industry_benchmark" | "quarterly_banking_benchmark" | "company_intelligence_briefing" | "competitive_benchmarking_report" | "data_integrity_coverage_report";
             /** Title */
             title: string;
             /** Description */
@@ -4655,10 +5029,10 @@ export interface components {
              */
             default_scope_group: string;
             /** Supported Sections */
-            supported_sections?: ("executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references")[];
+            supported_sections?: ("executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "deposit_loan_growth" | "funding_composition" | "nii_net_interest_margin" | "banking_profitability" | "asset_quality" | "capital_adequacy" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references")[];
             /** Default Sections By Depth */
             default_sections_by_depth?: {
-                [key: string]: ("executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references")[];
+                [key: string]: ("executive_summary" | "industry_overview" | "revenue_performance" | "ebitda_profitability" | "capex_intensity" | "arpu_subscribers" | "market_share_hhi" | "deposit_loan_growth" | "funding_composition" | "nii_net_interest_margin" | "banking_profitability" | "asset_quality" | "capital_adequacy" | "competitive_benchmarking" | "revenue_growth_decomposition" | "strategic_commentary" | "risks_limitations" | "calculation_methodology" | "source_references")[];
             };
             /** Default Metrics */
             default_metrics?: string[];
@@ -6002,17 +6376,317 @@ export interface operations {
             };
         };
     };
+    get_banking_overview_api_v1_analytics_banking_overview_get: {
+        parameters: {
+            query?: {
+                /** @description Supported industry ID (banking). */
+                industry_id?: string;
+                /** @description Target quarter ID (defaults to latest banking period). */
+                period_id?: string | null;
+                /** @description Primary comparable banking scope group. */
+                scope_group?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankingOverviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_banking_nii_nim_api_v1_analytics_banking_nii_nim_get: {
+        parameters: {
+            query?: {
+                /** @description Supported industry ID (banking). */
+                industry_id?: string;
+                /** @description Optional target period filter. */
+                period_id?: string | null;
+                /** @description Banking comparability scope group. */
+                scope_group?: string;
+                /** @description Optional company filter. */
+                company_ids?: string[] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankingPillarAnalyticsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_banking_deposits_advances_api_v1_analytics_banking_deposits_advances_get: {
+        parameters: {
+            query?: {
+                /** @description Supported industry ID (banking). */
+                industry_id?: string;
+                /** @description Optional target period filter. */
+                period_id?: string | null;
+                /** @description Banking comparability scope group. */
+                scope_group?: string;
+                /** @description Optional company filter. */
+                company_ids?: string[] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankingPillarAnalyticsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_banking_funding_casa_api_v1_analytics_banking_funding_casa_get: {
+        parameters: {
+            query?: {
+                /** @description Supported industry ID (banking). */
+                industry_id?: string;
+                /** @description Optional target period filter. */
+                period_id?: string | null;
+                /** @description Banking comparability scope group. */
+                scope_group?: string;
+                /** @description Optional company filter. */
+                company_ids?: string[] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankingPillarAnalyticsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_banking_asset_quality_api_v1_analytics_banking_asset_quality_get: {
+        parameters: {
+            query?: {
+                /** @description Supported industry ID (banking). */
+                industry_id?: string;
+                /** @description Optional target period filter. */
+                period_id?: string | null;
+                /** @description Banking comparability scope group. */
+                scope_group?: string;
+                /** @description Optional company filter. */
+                company_ids?: string[] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankingPillarAnalyticsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_banking_profitability_api_v1_analytics_banking_profitability_get: {
+        parameters: {
+            query?: {
+                /** @description Supported industry ID (banking). */
+                industry_id?: string;
+                /** @description Optional target period filter. */
+                period_id?: string | null;
+                /** @description Banking comparability scope group. */
+                scope_group?: string;
+                /** @description Optional company filter. */
+                company_ids?: string[] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankingPillarAnalyticsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_banking_capital_adequacy_api_v1_analytics_banking_capital_adequacy_get: {
+        parameters: {
+            query?: {
+                /** @description Supported industry ID (banking). */
+                industry_id?: string;
+                /** @description Optional target period filter. */
+                period_id?: string | null;
+                /** @description Banking comparability scope group. */
+                scope_group?: string;
+                /** @description Optional company filter. */
+                company_ids?: string[] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankingPillarAnalyticsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_banking_sector_context_api_v1_analytics_banking_sector_context_get: {
+        parameters: {
+            query?: {
+                /** @description Supported industry ID (banking). */
+                industry_id?: string;
+                /** @description Optional target period filter. */
+                period_id?: string | null;
+                /** @description Banking comparability scope group. */
+                scope_group?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankingSectorContextResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_insights_api_v1_insights_get: {
         parameters: {
             query?: {
                 /** @description Supported industry vertical ID. */
                 industry_id?: string;
-                /** @description Optional company filter (e.g., jio, airtel, vi, sector_top3). */
+                /** @description Optional company filter (e.g., jio, airtel, vi, hdfc, icici, axis). */
                 company_id?: string | null;
-                /** @description Optional metric filter (e.g., revenue, arpu, ebitda_margin, capex, subscribers, market_share). */
+                /** @description Optional metric filter (e.g., revenue, arpu, net_interest_margin, gross_npa_ratio). */
                 metric_id?: string | null;
                 /** @description Optional deterministic insight category filter. */
-                category?: ("growth_divergence" | "monetization" | "margin_dynamics" | "peer_leadership" | "market_structure" | "capital_intensity" | "accounting_reconciliation") | null;
+                category?: ("growth_divergence" | "monetization" | "margin_dynamics" | "peer_leadership" | "market_structure" | "capital_intensity" | "accounting_reconciliation" | "funding_growth" | "margin_spread" | "asset_quality" | "capital_adequacy" | "operating_efficiency" | "sector_context") | null;
                 /** @description Optional period filter (matches exact period or enclosing range). */
                 period_id?: string | null;
                 /** @description Optional scope_group filter. */
@@ -6344,7 +7018,10 @@ export interface operations {
     };
     get_rag_status_api_v1_rag_status_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Optional industry vertical filter for industry-scoped chunk and source counts. */
+                industry_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6358,6 +7035,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RagStatusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -6428,7 +7114,10 @@ export interface operations {
     };
     get_evaluation_latest_api_v1_evaluation_latest_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Supported industry vertical ID. */
+                industry_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6444,11 +7133,22 @@ export interface operations {
                     "application/json": components["schemas"]["EvaluationLatestResponse"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     get_evaluation_cases_api_v1_evaluation_cases_get: {
         parameters: {
             query?: {
+                /** @description Supported industry vertical ID. */
+                industry_id?: string;
                 system_id?: string | null;
                 split?: string | null;
                 category?: string | null;
@@ -6487,7 +7187,10 @@ export interface operations {
     };
     get_evaluation_benchmark_meta_api_v1_evaluation_benchmark_meta_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Supported industry vertical ID. */
+                industry_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6501,6 +7204,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EvaluationBenchmarkMetaResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -6539,7 +7251,10 @@ export interface operations {
     };
     get_report_templates_api_v1_reports_templates_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Optional industry vertical filter. */
+                industry_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6555,11 +7270,23 @@ export interface operations {
                     "application/json": components["schemas"]["ReportTemplatesResponse"];
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     list_report_artifacts_api_v1_reports_artifacts_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Optional industry vertical filter. */
+                industry_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6573,6 +7300,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReportArtifactListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

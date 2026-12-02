@@ -11,7 +11,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   DEFAULT_INDUSTRY_ID,
   DEFAULT_PERIOD_ID,
-  DEFAULT_SCOPE_GROUP,
+  getDefaultScopeForIndustry,
 } from "@/lib/constants";
 
 export interface GlobalFilterState {
@@ -46,19 +46,28 @@ export function FilterProvider({ children }: { children: ReactNode }) {
   const searchParams = useSearchParams();
 
   const industryId = searchParams.get(PARAM_INDUSTRY) || DEFAULT_INDUSTRY_ID;
+  const defaultScopeForIndustry = getDefaultScopeForIndustry(industryId);
   const periodId = searchParams.get(PARAM_PERIOD) || DEFAULT_PERIOD_ID;
-  const scopeGroup = searchParams.get(PARAM_SCOPE) || DEFAULT_SCOPE_GROUP;
+  const scopeGroup = searchParams.get(PARAM_SCOPE) || defaultScopeForIndustry;
 
   const setFilters = useCallback(
     (patch: Partial<GlobalFilterState>) => {
       const nextParams = new URLSearchParams(searchParams.toString());
+      let effectiveIndustry = industryId;
 
       if (patch.industryId !== undefined) {
         const val = patch.industryId.trim();
+        effectiveIndustry = val || DEFAULT_INDUSTRY_ID;
         if (!val || val === DEFAULT_INDUSTRY_ID) {
           nextParams.delete(PARAM_INDUSTRY);
         } else {
           nextParams.set(PARAM_INDUSTRY, val);
+        }
+        if (effectiveIndustry !== industryId) {
+          // Reset industry-specific scope and URL company/metric selections cleanly on vertical switch.
+          nextParams.delete(PARAM_SCOPE);
+          nextParams.delete("company");
+          nextParams.delete("metric");
         }
       }
 
@@ -73,7 +82,8 @@ export function FilterProvider({ children }: { children: ReactNode }) {
 
       if (patch.scopeGroup !== undefined) {
         const val = patch.scopeGroup.trim();
-        if (!val || val === DEFAULT_SCOPE_GROUP) {
+        const targetDefaultScope = getDefaultScopeForIndustry(effectiveIndustry);
+        if (!val || val === targetDefaultScope) {
           nextParams.delete(PARAM_SCOPE);
         } else {
           nextParams.set(PARAM_SCOPE, val);
@@ -83,7 +93,7 @@ export function FilterProvider({ children }: { children: ReactNode }) {
       const qs = nextParams.toString();
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
     },
-    [pathname, router, searchParams],
+    [industryId, pathname, router, searchParams],
   );
 
   const setIndustryId = useCallback(
@@ -122,7 +132,7 @@ export function FilterProvider({ children }: { children: ReactNode }) {
       if (periodId !== DEFAULT_PERIOD_ID) {
         nextParams.set(PARAM_PERIOD, periodId);
       }
-      if (scopeGroup !== DEFAULT_SCOPE_GROUP) {
+      if (scopeGroup !== defaultScopeForIndustry) {
         nextParams.set(PARAM_SCOPE, scopeGroup);
       }
       if (extraParams) {
@@ -135,7 +145,7 @@ export function FilterProvider({ children }: { children: ReactNode }) {
       const qs = nextParams.toString();
       return qs ? `${targetPathname}?${qs}` : targetPathname;
     },
-    [industryId, periodId, scopeGroup],
+    [defaultScopeForIndustry, industryId, periodId, scopeGroup],
   );
 
   const value = useMemo<GlobalFilterContextValue>(

@@ -20,7 +20,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "Quantour — Competitive Intelligence & Financial Analytics",
   description:
-    "Auditable, scope-isolated Indian telecommunications competitive intelligence backed by read-only DuckDB and primary filing provenance.",
+    "Auditable, scope-isolated multi-industry competitive intelligence across Indian Banking and Telecom backed by read-only DuckDB and primary filing provenance.",
 };
 
 function ShellFallback() {

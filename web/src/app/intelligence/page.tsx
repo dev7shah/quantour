@@ -36,6 +36,7 @@ import {
 import {
   useCompanies,
   useInsights,
+  useMetrics,
   usePeriods,
   useScopes,
 } from "@/lib/api/queries";
@@ -86,9 +87,15 @@ const INSIGHT_CATEGORY_META: Record<
     label: "Accounting Reconciliation",
     badgeVariant: "outline",
   },
+  funding_growth: { label: "Funding & Loan Growth", badgeVariant: "primary" },
+  margin_spread: { label: "NII & NIM Spread", badgeVariant: "warning" },
+  asset_quality: { label: "Asset Quality & NPA", badgeVariant: "destructive" },
+  capital_adequacy: { label: "Capital Adequacy", badgeVariant: "success" },
+  operating_efficiency: { label: "Operating Efficiency", badgeVariant: "outline" },
+  sector_context: { label: "RBI Macro Context", badgeVariant: "secondary" },
 };
 
-const METRIC_FILTER_OPTIONS = [
+const TELECOM_METRIC_FILTER_OPTIONS = [
   { id: "revenue", label: "Operating Revenue" },
   { id: "arpu", label: "Monthly ARPU" },
   { id: "ebitda_margin", label: "EBITDA Margin" },
@@ -109,6 +116,20 @@ const METRIC_DISPLAY_NAMES: Record<string, string> = {
   ebitda_margin_pp_change: "EBITDA Margin Δ",
   arpu_effect_inr_cr: "ARPU Effect",
   subscriber_effect_inr_cr: "Subscriber Effect",
+  deposits: "Total Deposits",
+  advances: "Net Advances (Schedule 9)",
+  net_interest_income: "Net Interest Income (NII)",
+  net_interest_margin: "Net Interest Margin (NIM)",
+  profit_after_tax: "Profit After Tax (PAT)",
+  gross_npa_ratio: "Gross NPA Ratio",
+  net_npa_ratio: "Net NPA Ratio",
+  provision_coverage_ratio: "Provision Coverage Ratio",
+  casa_ratio: "CASA Ratio",
+  credit_to_deposit_ratio: "Credit-to-Deposit Ratio",
+  cost_to_income_ratio: "Cost-to-Income Ratio",
+  roa: "Return on Assets (ROA)",
+  crar: "CRAR (Basel III)",
+  cet1_ratio: "CET1 Ratio",
 };
 
 interface NormalizedChip {
@@ -562,8 +583,17 @@ function IntelligencePageContent() {
   }, [pathname, router, searchParams]);
 
   const { data: companiesData } = useCompanies(industryId);
+  const { data: metricsData } = useMetrics(industryId);
   const { data: periodsData } = usePeriods(industryId);
   const { data: scopesData } = useScopes(industryId);
+
+  const metricFilterOptions = useMemo(() => {
+    const items = metricsData?.items ?? [];
+    if (items.length > 0) {
+      return items.map((m) => ({ id: m.metric_id, label: m.metric_name }));
+    }
+    return [...TELECOM_METRIC_FILTER_OPTIONS];
+  }, [metricsData?.items]);
 
   const {
     data: insightsData,
@@ -706,7 +736,7 @@ function IntelligencePageContent() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Metrics</SelectItem>
-                  {METRIC_FILTER_OPTIONS.map((opt) => (
+                  {metricFilterOptions.map((opt) => (
                     <SelectItem key={opt.id} value={opt.id}>
                       {opt.label}
                     </SelectItem>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -13,6 +13,7 @@ import {
   ShieldAlert,
   Unlock,
 } from "lucide-react";
+import { BankingCompanyPillars } from "@/components/banking/BankingCompanyPillars";
 import { IndAsWedgeChart } from "@/components/charts/IndAsWedgeChart";
 import {
   buildMovingAverageOverlay,
@@ -65,6 +66,8 @@ import {
   COMPANY_SHORT_NAMES,
   getCompanyColor,
   getCompanyName,
+  getCompanyShortName,
+  getDefaultScopeForIndustry,
   getScopeGroupLabel,
   SCOPE_GROUP_METADATA,
 } from "@/lib/constants";
@@ -80,25 +83,28 @@ import {
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-type CoreMetricId =
-  | "revenue"
-  | "ebitda"
-  | "ebitda_margin"
-  | "arpu"
-  | "subscribers"
-  | "capex";
-
-const CORE_METRICS: Array<{
-  id: CoreMetricId;
+type CoreMetricMeta = {
+  id: string;
   label: string;
   unit: string;
-}> = [
+};
+
+const TELECOM_CORE_METRICS: CoreMetricMeta[] = [
   { id: "revenue", label: "Operating Revenue", unit: "INR_CRORE" },
   { id: "ebitda", label: "EBITDA", unit: "INR_CRORE" },
   { id: "ebitda_margin", label: "EBITDA Margin", unit: "PERCENT" },
   { id: "arpu", label: "Mobile ARPU", unit: "INR_PER_USER_MONTH" },
   { id: "subscribers", label: "Subscribers", unit: "MILLION_SUBSCRIBERS" },
   { id: "capex", label: "CAPEX", unit: "INR_CRORE" },
+];
+
+const BANKING_CORE_METRICS: CoreMetricMeta[] = [
+  { id: "deposits", label: "Total Deposits", unit: "INR_CRORE" },
+  { id: "advances", label: "Net Advances (Sch. 9)", unit: "INR_CRORE" },
+  { id: "net_interest_income", label: "Net Interest Income", unit: "INR_CRORE" },
+  { id: "net_interest_margin", label: "Net Interest Margin", unit: "PERCENT" },
+  { id: "gross_npa_ratio", label: "Gross NPA Ratio", unit: "PERCENT" },
+  { id: "casa_ratio", label: "CASA Ratio", unit: "PERCENT" },
 ];
 
 const SCOPE_TO_GROUP_FALLBACK: Record<string, string> = {
@@ -109,6 +115,14 @@ const SCOPE_TO_GROUP_FALLBACK: Record<string, string> = {
   consolidated_group: "airtel_consolidated_group",
   cash_ebitda_pre_indas116: "pre_indas116_cash",
   trai_wireless_total: "trai_regulatory_wireless",
+  hdfc_standalone: "banking_standalone",
+  icici_standalone: "banking_standalone",
+  axis_standalone: "banking_standalone",
+  hdfc_consolidated: "banking_consolidated",
+  icici_consolidated: "banking_consolidated",
+  axis_consolidated: "banking_consolidated",
+  hdfc_non_annualised_roa: "hdfc_non_annualised_roa",
+  rbi_macro_system: "rbi_macro_system",
 };
 
 interface HistoricalTableRow {
@@ -138,7 +152,10 @@ export default function CompaniesPage() {
   const periodsQuery = usePeriods(industryId);
 
   const companies = useMemo(
-    () => companiesQuery.data?.items ?? [],
+    () =>
+      (companiesQuery.data?.items ?? []).filter(
+        (c) => c.company_id !== "industry_regulator",
+      ),
     [companiesQuery.data],
   );
   const periods = useMemo(
@@ -153,17 +170,19 @@ export default function CompaniesPage() {
   const urlCompany = searchParams.get("company");
   const urlScope = searchParams.get("reporting_scope");
 
+  const defaultCompanyForIndustry = industryId === "banking" ? "hdfc" : "airtel";
   const selectedCompany = useMemo(() => {
     if (companies.length === 0) return null;
     return (
       companies.find((c) => c.company_id === urlCompany) ??
-      companies.find((c) => c.company_id === "airtel") ??
+      companies.find((c) => c.company_id === defaultCompanyForIndustry) ??
       companies[0] ??
       null
     );
-  }, [companies, urlCompany]);
+  }, [companies, urlCompany, defaultCompanyForIndustry]);
 
-  const companyId = selectedCompany?.company_id ?? urlCompany ?? "airtel";
+  const companyId =
+    selectedCompany?.company_id ?? urlCompany ?? defaultCompanyForIndustry;
 
   const observedScopes = useMemo(() => {
     const scopes = selectedCompany?.observed_reporting_scopes ?? [];
@@ -171,8 +190,8 @@ export default function CompaniesPage() {
     if (selectedCompany?.default_reporting_scope) {
       return [selectedCompany.default_reporting_scope];
     }
-    return ["india_mobile"];
-  }, [selectedCompany]);
+    return [industryId === "banking" ? "hdfc_standalone" : "india_mobile"];
+  }, [selectedCompany, industryId]);
 
   const activeReportingScope = useMemo(() => {
     if (urlScope && observedScopes.includes(urlScope)) {
@@ -181,9 +200,9 @@ export default function CompaniesPage() {
     return (
       selectedCompany?.default_reporting_scope ??
       observedScopes[0] ??
-      "india_mobile"
+      (industryId === "banking" ? "hdfc_standalone" : "india_mobile")
     );
-  }, [urlScope, observedScopes, selectedCompany]);
+  }, [urlScope, observedScopes, selectedCompany, industryId]);
 
   const activeScopeGroup = useMemo(() => {
     const match = scopesQuery.data?.comparable_series.find(
@@ -193,9 +212,9 @@ export default function CompaniesPage() {
     if (match?.scope_group) return match.scope_group;
     return (
       SCOPE_TO_GROUP_FALLBACK[activeReportingScope] ??
-      "india_operator_reported"
+      getDefaultScopeForIndustry(industryId)
     );
-  }, [scopesQuery.data, companyId, activeReportingScope]);
+  }, [scopesQuery.data, companyId, activeReportingScope, industryId]);
 
   const updateUrlSelection = useCallback(
     (nextCompanyId: string, nextScope?: string) => {
@@ -221,109 +240,148 @@ export default function CompaniesPage() {
     updateUrlSelection(companyId, nextScope);
   };
 
-  const [activeMetric, setActiveMetric] = useState<CoreMetricId>("revenue");
+  const coreMetrics = useMemo(
+    () => (industryId === "banking" ? BANKING_CORE_METRICS : TELECOM_CORE_METRICS),
+    [industryId],
+  );
+  const [selectedMetricState, setSelectedMetricState] = useState<string>("revenue");
+  const activeMetric = useMemo(() => {
+    if (coreMetrics.some((m) => m.id === selectedMetricState)) {
+      return selectedMetricState;
+    }
+    return coreMetrics[0]!.id;
+  }, [coreMetrics, selectedMetricState]);
+  const setActiveMetric = setSelectedMetricState;
+
+  useEffect(() => {
+    setSelectedMetricState(industryId === "banking" ? "deposits" : "revenue");
+    setCagrOverride(false);
+  }, [industryId]);
+
   const [trendMode, setTrendMode] = useState<"raw" | "indexed">("raw");
   const [cagrOverride, setCagrOverride] = useState(false);
   const [decompStart, setDecompStart] = useState("2025-Q2");
   const [decompEnd, setDecompEnd] = useState("2026-Q3");
 
   // Unconditional 6-metric timeseries queries scoped strictly to active company & reporting_scope
-  const revTs = useTimeseries({
-    industry_id: industryId,
-    metric_id: "revenue",
-    company_ids: [companyId],
-    reporting_scope: activeReportingScope,
-    min_cagr_periods: activeMetric === "revenue" && cagrOverride ? 5 : 8,
-    min_cagr_years: activeMetric === "revenue" && cagrOverride ? 1.0 : 2.0,
-  });
-  const ebitdaTs = useTimeseries({
-    industry_id: industryId,
-    metric_id: "ebitda",
-    company_ids: [companyId],
-    reporting_scope: activeReportingScope,
-    min_cagr_periods: activeMetric === "ebitda" && cagrOverride ? 5 : 8,
-    min_cagr_years: activeMetric === "ebitda" && cagrOverride ? 1.0 : 2.0,
-  });
-  const marginTs = useTimeseries({
-    industry_id: industryId,
-    metric_id: "ebitda_margin",
-    company_ids: [companyId],
-    reporting_scope: activeReportingScope,
-    min_cagr_periods: activeMetric === "ebitda_margin" && cagrOverride ? 5 : 8,
-    min_cagr_years:
-      activeMetric === "ebitda_margin" && cagrOverride ? 1.0 : 2.0,
-  });
-  const arpuTs = useTimeseries({
-    industry_id: industryId,
-    metric_id: "arpu",
-    company_ids: [companyId],
-    reporting_scope: activeReportingScope,
-    min_cagr_periods: activeMetric === "arpu" && cagrOverride ? 5 : 8,
-    min_cagr_years: activeMetric === "arpu" && cagrOverride ? 1.0 : 2.0,
-  });
-  const subTs = useTimeseries({
-    industry_id: industryId,
-    metric_id: "subscribers",
-    company_ids: [companyId],
-    reporting_scope: activeReportingScope,
-    min_cagr_periods: activeMetric === "subscribers" && cagrOverride ? 5 : 8,
-    min_cagr_years: activeMetric === "subscribers" && cagrOverride ? 1.0 : 2.0,
-  });
-  const capexTs = useTimeseries({
-    industry_id: industryId,
-    metric_id: "capex",
-    company_ids: [companyId],
-    reporting_scope: activeReportingScope,
-    min_cagr_periods: activeMetric === "capex" && cagrOverride ? 5 : 8,
-    min_cagr_years: activeMetric === "capex" && cagrOverride ? 1.0 : 2.0,
-  });
+  const tsReady = Boolean(selectedCompany && observedScopes.includes(activeReportingScope));
+  const ts0 = useTimeseries(
+    {
+      industry_id: industryId,
+      metric_id: coreMetrics[0]!.id,
+      company_ids: [companyId],
+      reporting_scope: activeReportingScope,
+      min_cagr_periods: activeMetric === coreMetrics[0]!.id && cagrOverride ? 5 : 8,
+      min_cagr_years: activeMetric === coreMetrics[0]!.id && cagrOverride ? 1.0 : 2.0,
+    },
+    { enabled: tsReady },
+  );
+  const ts1 = useTimeseries(
+    {
+      industry_id: industryId,
+      metric_id: coreMetrics[1]!.id,
+      company_ids: [companyId],
+      reporting_scope: activeReportingScope,
+      min_cagr_periods: activeMetric === coreMetrics[1]!.id && cagrOverride ? 5 : 8,
+      min_cagr_years: activeMetric === coreMetrics[1]!.id && cagrOverride ? 1.0 : 2.0,
+    },
+    { enabled: tsReady },
+  );
+  const ts2 = useTimeseries(
+    {
+      industry_id: industryId,
+      metric_id: coreMetrics[2]!.id,
+      company_ids: [companyId],
+      reporting_scope: activeReportingScope,
+      min_cagr_periods: activeMetric === coreMetrics[2]!.id && cagrOverride ? 5 : 8,
+      min_cagr_years: activeMetric === coreMetrics[2]!.id && cagrOverride ? 1.0 : 2.0,
+    },
+    { enabled: tsReady },
+  );
+  const ts3 = useTimeseries(
+    {
+      industry_id: industryId,
+      metric_id: coreMetrics[3]!.id,
+      company_ids: [companyId],
+      reporting_scope: activeReportingScope,
+      min_cagr_periods: activeMetric === coreMetrics[3]!.id && cagrOverride ? 5 : 8,
+      min_cagr_years: activeMetric === coreMetrics[3]!.id && cagrOverride ? 1.0 : 2.0,
+    },
+    { enabled: tsReady },
+  );
+  const ts4 = useTimeseries(
+    {
+      industry_id: industryId,
+      metric_id: coreMetrics[4]!.id,
+      company_ids: [companyId],
+      reporting_scope: activeReportingScope,
+      min_cagr_periods: activeMetric === coreMetrics[4]!.id && cagrOverride ? 5 : 8,
+      min_cagr_years: activeMetric === coreMetrics[4]!.id && cagrOverride ? 1.0 : 2.0,
+    },
+    { enabled: tsReady },
+  );
+  const ts5 = useTimeseries(
+    {
+      industry_id: industryId,
+      metric_id: coreMetrics[5]!.id,
+      company_ids: [companyId],
+      reporting_scope: activeReportingScope,
+      min_cagr_periods: activeMetric === coreMetrics[5]!.id && cagrOverride ? 5 : 8,
+      min_cagr_years: activeMetric === coreMetrics[5]!.id && cagrOverride ? 1.0 : 2.0,
+    },
+    { enabled: tsReady },
+  );
 
-  const tsByMetric = useMemo<Record<CoreMetricId, TimeseriesResponse | undefined>>(
+  const tsByMetric = useMemo<Record<string, TimeseriesResponse | undefined>>(
     () => ({
-      revenue: revTs.data,
-      ebitda: ebitdaTs.data,
-      ebitda_margin: marginTs.data,
-      arpu: arpuTs.data,
-      subscribers: subTs.data,
-      capex: capexTs.data,
+      [coreMetrics[0]!.id]: ts0.data,
+      [coreMetrics[1]!.id]: ts1.data,
+      [coreMetrics[2]!.id]: ts2.data,
+      [coreMetrics[3]!.id]: ts3.data,
+      [coreMetrics[4]!.id]: ts4.data,
+      [coreMetrics[5]!.id]: ts5.data,
     }),
-    [
-      revTs.data,
-      ebitdaTs.data,
-      marginTs.data,
-      arpuTs.data,
-      subTs.data,
-      capexTs.data,
-    ],
+    [coreMetrics, ts0.data, ts1.data, ts2.data, ts3.data, ts4.data, ts5.data],
   );
 
   const activeTsResponse = tsByMetric[activeMetric];
   const activeTsLoading =
-    (activeMetric === "revenue" && revTs.isLoading) ||
-    (activeMetric === "ebitda" && ebitdaTs.isLoading) ||
-    (activeMetric === "ebitda_margin" && marginTs.isLoading) ||
-    (activeMetric === "arpu" && arpuTs.isLoading) ||
-    (activeMetric === "subscribers" && subTs.isLoading) ||
-    (activeMetric === "capex" && capexTs.isLoading);
+    (activeMetric === coreMetrics[0]!.id && ts0.isLoading) ||
+    (activeMetric === coreMetrics[1]!.id && ts1.isLoading) ||
+    (activeMetric === coreMetrics[2]!.id && ts2.isLoading) ||
+    (activeMetric === coreMetrics[3]!.id && ts3.isLoading) ||
+    (activeMetric === coreMetrics[4]!.id && ts4.isLoading) ||
+    (activeMetric === coreMetrics[5]!.id && ts5.isLoading);
 
-  const capexIntensityQuery = useCapexIntensity({
-    industry_id: industryId,
-    scope_group: activeScopeGroup,
-    company_id: companyId,
-  });
+  const isTelecom = industryId === "telecom";
 
-  const decompositionQuery = useDecomposition({
-    industry_id: industryId,
-    company_id: companyId,
-    reporting_scope: activeReportingScope,
-    start_period_id: decompStart,
-    end_period_id: decompEnd,
-  });
+  const capexIntensityQuery = useCapexIntensity(
+    {
+      industry_id: industryId,
+      scope_group: activeScopeGroup,
+      company_id: companyId,
+    },
+    { enabled: isTelecom && tsReady },
+  );
 
-  const indAsQuery = useIndAs116Reconciliation({
-    industry_id: industryId,
-    company_id: companyId,
-  });
+  const decompositionQuery = useDecomposition(
+    {
+      industry_id: industryId,
+      company_id: companyId,
+      reporting_scope: activeReportingScope,
+      start_period_id: decompStart,
+      end_period_id: decompEnd,
+    },
+    { enabled: isTelecom && tsReady },
+  );
+
+  const indAsQuery = useIndAs116Reconciliation(
+    {
+      industry_id: industryId,
+      company_id: companyId,
+    },
+    { enabled: isTelecom && tsReady },
+  );
 
   const insightsQuery = useInsights({
     industry_id: industryId,
@@ -341,7 +399,7 @@ export default function CompaniesPage() {
     : false;
 
   const activeMetricMeta =
-    CORE_METRICS.find((m) => m.id === activeMetric) ?? CORE_METRICS[0];
+    coreMetrics.find((m) => m.id === activeMetric) ?? coreMetrics[0];
 
   // Active trajectory chart series + moving average
   const activeTrendSeries = useMemo(() => {
@@ -681,9 +739,9 @@ export default function CompaniesPage() {
             </Badge>
           </div>
           <p className="mt-1 text-xs text-[#475569]">
-            Scope-isolated company KPIs, CAPEX intensity gap tracking, gated
-            CAGR, ARPU–Subscriber revenue decomposition, and Ind AS 116 cash
-            reconciliation.
+            {isTelecom
+              ? "Scope-isolated company KPIs, CAPEX intensity gap tracking, gated CAGR, ARPU–Subscriber revenue decomposition, and Ind AS 116 cash reconciliation."
+              : "Scope-isolated bank KPIs, NII/NIM margin spread dynamics, Schedule 9 Net Advances vs Deposits CD%, and Basel III CRAR/CET1 regulatory headroom."}
           </p>
         </div>
 
@@ -709,7 +767,7 @@ export default function CompaniesPage() {
                     style={{ backgroundColor: getCompanyColor(c.company_id) }}
                   />
                   <span>
-                    {COMPANY_SHORT_NAMES[c.company_id] ?? c.company_name}
+                    {getCompanyShortName(c.company_id, c.company_name)}
                   </span>
                 </button>
               );
@@ -809,7 +867,7 @@ export default function CompaniesPage() {
                 {activeScopeMeta?.description} Metrics in{" "}
                 <code className="font-mono">{activeReportingScope}</code> are
                 kept strictly separated from peer-comparable{" "}
-                <code className="font-mono">india_operator_reported</code>{" "}
+                <code className="font-mono">{getDefaultScopeForIndustry(industryId)}</code>{" "}
                 series.
               </span>
             </div>
@@ -822,7 +880,7 @@ export default function CompaniesPage() {
         aria-label="6-Metric Company Performance Strip"
         className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
       >
-        {CORE_METRICS.map((m) => {
+        {coreMetrics.map((m) => {
           const ts = tsByMetric[m.id];
           const obs = ts?.growth_series?.find((g) => g.period === periodId);
           const isSelected = activeMetric === m.id;
@@ -932,7 +990,7 @@ export default function CompaniesPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="flex flex-wrap items-center gap-1.5">
-              {CORE_METRICS.map((m) => (
+              {coreMetrics.map((m) => (
                 <button
                   key={m.id}
                   type="button"
@@ -1090,9 +1148,9 @@ export default function CompaniesPage() {
         </Card>
       </div>
 
-      {/* Historical QoQ & YoY Table + CAPEX Intensity */}
+      {/* Historical QoQ & YoY Table + CAPEX Intensity (Telecom) or Banking Pillars */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <Card className="xl:col-span-7">
+        <Card className={isTelecom ? "xl:col-span-7" : "xl:col-span-12"}>
           <CardHeader>
             <CardTitle>
               Historical QoQ &amp; YoY Schedule ·{" "}
@@ -1114,77 +1172,85 @@ export default function CompaniesPage() {
           </CardContent>
         </Card>
 
-        {/* CAPEX & CAPEX Intensity */}
-        <Card className="xl:col-span-5">
-          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-            <div>
-              <CardTitle>CAPEX &amp; CAPEX Intensity (%)</CardTitle>
-              <CardDescription>
-                Unreported quarters preserved explicitly as NULL (never 0)
-              </CardDescription>
-            </div>
-            <CardAction>
-              {capexIntensityQuery.data ? (
-                <Badge variant="outline" className="font-mono text-[10px]">
-                  {capexIntensityQuery.data.ok_count}/
-                  {(capexIntensityQuery.data.ok_count ?? 0) +
-                    (capexIntensityQuery.data.insufficient_data_count ?? 0)}{" "}
-                  Valid
-                </Badge>
-              ) : null}
-            </CardAction>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {capexIntensityQuery.isLoading ? (
-              <LoadingBlock rows={3} />
-            ) : capexIntensityQuery.error ? (
-              <StateBanner
-                variant="warning"
-                title="CAPEX Intensity Unavailable"
-                message={capexIntensityQuery.error.message}
-              />
-            ) : !capexIntensityQuery.data ||
-              capexIntensityQuery.data.ok_count === 0 ? (
-              <StateBanner
-                variant="insufficient_data"
-                title={`${getCompanyName(companyId)} CAPEX Not Reported in ${activeScopeGroup}`}
-                code={
-                  capexIntensityQuery.data?.diagnostics?.[0]?.code ??
-                  "MISSING_CAPEX_DISCLOSURE"
-                }
-                message={
-                  capexIntensityQuery.data?.diagnostics?.[0]?.message ??
-                  `CAPEX intensity cannot be computed because ${getCompanyName(companyId)} does not disclose quarterly CAPEX in ${activeScopeGroup} (0/${capexIntensityQuery.data?.items?.length ?? 6} valid).`
-                }
-              />
-            ) : (
-              <>
-                <TimeSeriesChart
-                  calendar={periods}
-                  series={capexIntensityChartSeries}
-                  unit="PERCENT"
-                  height={215}
-                />
-                {capexIntensityQuery.data.insufficient_data_count > 0 ? (
-                  <div className="flex items-start gap-2 rounded border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-950">
-                    <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-700" />
-                    <span>
-                      Missing CAPEX intensity preserved as gap in:{" "}
-                      <span className="font-mono font-semibold">
-                        {(capexIntensityQuery.data.items ?? [])
-                          .filter((i) => i.status !== "ok")
-                          .map((i) => i.period)
-                          .join(", ")}
-                      </span>
-                      .
-                    </span>
-                  </div>
+        {isTelecom ? (
+          <Card className="xl:col-span-5">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle>CAPEX &amp; CAPEX Intensity (%)</CardTitle>
+                <CardDescription>
+                  Unreported quarters preserved explicitly as NULL (never 0)
+                </CardDescription>
+              </div>
+              <CardAction>
+                {capexIntensityQuery.data ? (
+                  <Badge variant="outline" className="font-mono text-[10px]">
+                    {capexIntensityQuery.data.ok_count}/
+                    {(capexIntensityQuery.data.ok_count ?? 0) +
+                      (capexIntensityQuery.data.insufficient_data_count ?? 0)}{" "}
+                    Valid
+                  </Badge>
                 ) : null}
-              </>
-            )}
-          </CardContent>
-        </Card>
+              </CardAction>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {capexIntensityQuery.isLoading ? (
+                <LoadingBlock rows={3} />
+              ) : capexIntensityQuery.error ? (
+                <StateBanner
+                  variant="warning"
+                  title="CAPEX Intensity Unavailable"
+                  message={capexIntensityQuery.error.message}
+                />
+              ) : !capexIntensityQuery.data ||
+                capexIntensityQuery.data.ok_count === 0 ? (
+                <StateBanner
+                  variant="insufficient_data"
+                  title={`${getCompanyName(companyId)} CAPEX Not Reported in ${activeScopeGroup}`}
+                  code={
+                    capexIntensityQuery.data?.diagnostics?.[0]?.code ??
+                    "MISSING_CAPEX_DISCLOSURE"
+                  }
+                  message={
+                    capexIntensityQuery.data?.diagnostics?.[0]?.message ??
+                    `CAPEX intensity cannot be computed because ${getCompanyName(companyId)} does not disclose quarterly CAPEX in ${activeScopeGroup} (0/${capexIntensityQuery.data?.items?.length ?? 6} valid).`
+                  }
+                />
+              ) : (
+                <>
+                  <TimeSeriesChart
+                    calendar={periods}
+                    series={capexIntensityChartSeries}
+                    unit="PERCENT"
+                    height={215}
+                  />
+                  {capexIntensityQuery.data.insufficient_data_count > 0 ? (
+                    <div className="flex items-start gap-2 rounded border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-950">
+                      <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-700" />
+                      <span>
+                        Missing CAPEX intensity preserved as gap in:{" "}
+                        <span className="font-mono font-semibold">
+                          {(capexIntensityQuery.data.items ?? [])
+                            .filter((i) => i.status !== "ok")
+                            .map((i) => i.period)
+                            .join(", ")}
+                        </span>
+                        .
+                      </span>
+                    </div>
+                  ) : null}
+                </>
+              )}
+            </CardContent>
+          </Card>
+        ) : null}
       </div>
+
+      {!isTelecom ? (
+        <BankingCompanyPillars companyId={companyId} scopeGroup={activeScopeGroup} />
+      ) : null}
+
+      {isTelecom ? (
+        <>
 
       {/* Revenue Growth Decomposition */}
       <Card>
@@ -1313,6 +1379,8 @@ export default function CompaniesPage() {
           ) : null}
         </CardContent>
       </Card>
+        </>
+      ) : null}
 
       {/* Related Deterministic Insights & Supporting Source Documents */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">

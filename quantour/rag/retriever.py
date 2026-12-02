@@ -9,6 +9,7 @@ import re
 import time
 from typing import TYPE_CHECKING, Any
 
+from quantour.industries.registry import list_supported_industries
 from quantour.rag.embeddings import EmbeddingProvider
 from quantour.rag.index_store import LoadedRAGIndex, tokenize_financial_text
 from quantour.rag.schemas import (
@@ -41,7 +42,7 @@ _QUALITY_PRIORITY: dict[str, int] = {
     "inaccessible": 0,
 }
 
-# Qualitative financial/telecom domain aliases mapping natural language to canonical search cues.
+# Qualitative financial domain aliases mapping natural language to canonical search cues.
 _QUALITATIVE_QUERY_EXPANSIONS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bfwa\b|\bfixed\s+wireless\b", re.IGNORECASE), "AirFiber UBR fixed wireless access"),
     (re.compile(r"\bjio\s*airfiber\b|\bair\s*fiber\b", re.IGNORECASE), "AirFiber UBR FWA home broadband"),
@@ -52,10 +53,15 @@ _QUALITATIVE_QUERY_EXPANSIONS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bfund\s*rais(?:ing|e)\b|\bequity\s+infusion\b|\bdebt\b", re.IGNORECASE), "equity infusion bank funding capex balance sheet"),
     (re.compile(r"\bhomes?\s+broadband\b|\bftth\b", re.IGNORECASE), "Homes FTTH fixed broadband AirFiber"),
     (re.compile(r"\bvi\s+protect\b|\banti[- ]?spam\b", re.IGNORECASE), "Vi Protect AI spam detection"),
+    (re.compile(r"\bnim\b|\bnet\s+interest\s+margin\b", re.IGNORECASE), "Net Interest Margin NIM yield on advances cost of funds"),
+    (re.compile(r"\bnii\b|\bnet\s+interest\s+income\b", re.IGNORECASE), "Net Interest Income NII interest earned expended"),
+    (re.compile(r"\bgnpa\b|\bgross\s+npa\b|\basset\s+quality\b", re.IGNORECASE), "Gross NPA NNPA slippages asset quality provisions"),
+    (re.compile(r"\bcasa\b", re.IGNORECASE), "CASA current savings account deposits granular retail"),
+    (re.compile(r"\bcrar\b|\bcet1\b|\bbasel\s*(?:iii|3)\b", re.IGNORECASE), "Basel III Capital Adequacy CRAR CET1 Tier 1 buffer"),
 )
 
 _REGULATOR_CUE_RE = re.compile(
-    r"\b(?:trai|qpir|regulator(?:y)?|license\s+fee|press\s+release\s+no\.?\s*140|pr\s*140|m2m\s+connections?)\b",
+    r"\b(?:trai|qpir|regulator(?:y)?|license\s+fee|press\s+release\s+no\.?\s*140|pr\s*140|m2m\s+connections?|rbi|financial\s+stability\s+report|bsr)\b",
     re.IGNORECASE,
 )
 
@@ -68,6 +74,19 @@ _UNSUPPORTED_ENTITY_PATTERNS: tuple[tuple[str, str], ...] = (
     (r"\bverizon\b", "Verizon"),
     (r"\bhdfc\b", "HDFC"),
     (r"\bicici\b", "ICICI"),
+    (r"\binfosys\b", "Infosys"),
+    (r"\btcs\b", "TCS"),
+)
+
+_BANKING_UNSUPPORTED_ENTITY_PATTERNS: tuple[tuple[str, str], ...] = (
+    (r"\bsbi\b|\bstate\s+bank\b", "SBI"),
+    (r"\bkotak\b", "Kotak Mahindra Bank"),
+    (r"\bindusind\b", "IndusInd Bank"),
+    (r"\byes\s+bank\b", "Yes Bank"),
+    (r"\bpnb\b|\bpunjab\s+national\b", "Punjab National Bank"),
+    (r"\bairtel\b|\bbharti\b", "Bharti Airtel"),
+    (r"\bjio\b|\brjil\b|\bjpl\b", "Reliance Jio"),
+    (r"\bvodafone\s+idea\b|\bvil\b", "Vodafone Idea"),
     (r"\binfosys\b", "Infosys"),
     (r"\btcs\b", "TCS"),
 )
@@ -151,6 +170,20 @@ TELECOM_COMPANY_ALIASES: dict[str, str] = {
     "telecom regulatory authority of india": "industry_regulator",
 }
 
+BANKING_COMPANY_ALIASES: dict[str, str] = {
+    "hdfc": "hdfc",
+    "hdfc bank": "hdfc",
+    "hdfcbank": "hdfc",
+    "icici": "icici",
+    "icici bank": "icici",
+    "icicibank": "icici",
+    "axis": "axis",
+    "axis bank": "axis",
+    "axisbank": "axis",
+    "rbi": "industry_regulator",
+    "reserve bank of india": "industry_regulator",
+}
+
 _CALENDAR_QUARTER = re.compile(r"\b((?:19|20)\d{2})[- /]?q([1-4])\b", re.I)
 _QUARTER_THEN_YEAR = re.compile(r"\bq([1-4])[- /]+((?:19|20)\d{2})\b(?![- /]?q[1-4])", re.I)
 _FISCAL_QUARTER = re.compile(r"\bq([1-4])\s*fy\s*(\d{4}|\d{2})\b", re.I)
@@ -209,7 +242,7 @@ def normalize_and_expand_query(
         companies = resolve_companies_from_text(clean_q, catalog)
         periods = resolve_periods_from_text(clean_q, catalog)
     else:
-        companies = resolve_aliases_in_text(clean_q, TELECOM_COMPANY_ALIASES)
+        companies = resolve_aliases_in_text(clean_q, {**TELECOM_COMPANY_ALIASES, **BANKING_COMPANY_ALIASES})
         periods = resolve_aliases_in_text(clean_q, _DEFAULT_PERIOD_ALIASES)
 
     if _REGULATOR_CUE_RE.search(clean_q) and "industry_regulator" not in companies:
@@ -223,7 +256,10 @@ def normalize_and_expand_query(
         "airtel": "Bharti Airtel",
         "jio": "Reliance Jio Platforms RJIL",
         "vi": "Vodafone Idea VIL",
-        "industry_regulator": "TRAI",
+        "hdfc": "HDFC Bank",
+        "icici": "ICICI Bank",
+        "axis": "Axis Bank",
+        "industry_regulator": "TRAI RBI",
     }
     for cid in companies:
         label = company_display.get(cid, "")
@@ -259,22 +295,47 @@ def _detect_unsupported_or_unpublished_target(
     loaded_index: LoadedRAGIndex,
 ) -> str | None:
     """Detect unsupported entities or explicitly inaccessible/unpublished filings before searching."""
-    for pat, display_name in _UNSUPPORTED_ENTITY_PATTERNS:
+    ind_norm = resolved_filters.industry_id.strip().lower()
+    if ind_norm == "banking":
+        patterns = _BANKING_UNSUPPORTED_ENTITY_PATTERNS
+        covered_patterns = (
+            r"\bhdfc\b",
+            r"\bicici\b",
+            r"\baxis\b",
+            r"\brbi\b",
+            r"\breserve\s+bank\b",
+        )
+        coverage_desc = "HDFC Bank, ICICI Bank, Axis Bank, and RBI"
+    else:
+        patterns = _UNSUPPORTED_ENTITY_PATTERNS
+        covered_patterns = (
+            r"\bairtel\b",
+            r"\bjio\b",
+            r"\brjil\b",
+            r"\bjpl\b",
+            r"\bvi\b",
+            r"\bvodafone\s+idea\b",
+            r"\btrai\b",
+        )
+        coverage_desc = "Bharti Airtel, Reliance Jio/RIL Digital Services, Vodafone Idea, and TRAI"
+
+    for pat, display_name in patterns:
         if re.search(pat, query, re.IGNORECASE):
-            # Allow only if user mentions a covered entity alongside contrasting them OR reject sole focus on unsupported entity
-            covered_present = any(
-                re.search(p, query, re.IGNORECASE)
-                for p in (r"\bairtel\b", r"\bjio\b", r"\brjil\b", r"\bjpl\b", r"\bvi\b", r"\bvodafone\s+idea\b", r"\btrai\b")
-            )
+            covered_present = any(re.search(p, query, re.IGNORECASE) for p in covered_patterns)
             if not covered_present:
                 return (
-                    f"Entity '{display_name}' is outside Quantour's indexed disclosure corpus "
-                    f"(currently covers Bharti Airtel, Reliance Jio/RIL Digital Services, Vodafone Idea, and TRAI)."
+                    f"Entity '{display_name}' is outside Quantour's indexed {ind_norm} disclosure corpus "
+                    f"(currently covers {coverage_desc})."
                 )
 
-    unavailable = set(resolved_filters.period_ids) - {ch.reporting_period for ch in loaded_index.chunks}
+    industry_periods = {
+        ch.reporting_period
+        for ch in loaded_index.chunks
+        if ch.industry_id.lower() == ind_norm
+    }
+    unavailable = set(resolved_filters.period_ids) - industry_periods
     if unavailable:
-        return f"No indexed disclosures for requested quarter(s): {', '.join(sorted(unavailable))}."
+        return f"No indexed {ind_norm} disclosures for requested quarter(s): {', '.join(sorted(unavailable))}."
 
     inaccessible = set(loaded_index.manifest.inaccessible_sources)
     for sid in resolved_filters.source_ids:
@@ -314,11 +375,13 @@ def derive_retrieval_filters(
         resolve_periods_from_text,
     )
 
+    ind_norm = base.industry_id.strip().lower()
     if catalog is not None:
-        inferred_companies = resolve_companies_from_text(clean_q, catalog)
+        inferred_companies = resolve_companies_from_text(clean_q, catalog, industry_id=ind_norm)
         inferred_periods = resolve_periods_from_text(clean_q, catalog)
     else:
-        inferred_companies = resolve_aliases_in_text(clean_q, TELECOM_COMPANY_ALIASES)
+        alias_map = BANKING_COMPANY_ALIASES if ind_norm == "banking" else TELECOM_COMPANY_ALIASES
+        inferred_companies = resolve_aliases_in_text(clean_q, alias_map)
         inferred_periods = resolve_aliases_in_text(clean_q, _DEFAULT_PERIOD_ALIASES)
 
     if _REGULATOR_CUE_RE.search(clean_q) and "industry_regulator" not in inferred_companies:
@@ -365,9 +428,10 @@ def derive_retrieval_filters(
         base.exclude_disclaimers = False
 
     # Validate explicit industry boundary
-    if base.industry_id.strip().lower() != "telecom":
+    supported = {s.lower() for s in list_supported_industries()}
+    if base.industry_id.strip().lower() not in supported:
         return base, (
-            f"Industry '{base.industry_id}' is not indexed in the document corpus; only 'telecom' disclosures exist."
+            f"Industry '{base.industry_id}' is not indexed in the document corpus; supported industries: {sorted(supported)}."
         )
 
     return base, None
@@ -598,7 +662,7 @@ class HybridRetriever:
             return []
         query = _QUARTER_THEN_YEAR.sub(" ", query)
         subject = _FISCAL_QUARTER.sub(" ", _CALENDAR_QUARTER.sub(" ", query))
-        aliases = self.catalog.company_aliases if self.catalog else TELECOM_COMPANY_ALIASES
+        aliases = self.catalog.company_aliases if self.catalog else {**TELECOM_COMPANY_ALIASES, **BANKING_COMPANY_ALIASES}
         for alias in sorted(aliases, key=len, reverse=True):
             subject = re.sub(rf"\b{re.escape(alias)}\b", " ", subject, flags=re.I)
         terms = set(tokenize_financial_text(subject)) - _QUERY_BOILERPLATE

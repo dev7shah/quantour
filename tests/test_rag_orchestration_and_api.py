@@ -216,7 +216,8 @@ def test_rag_fastapi_endpoints_contracts_errors_and_rate_limits() -> None:
         assert cov_json["total_manifest_sources"] == 28
         assert cov_json["inaccessible_sources"] >= 1
 
-        assert client.get("/api/v1/rag/coverage?industry_id=banking").status_code == 404
+        assert client.get("/api/v1/rag/coverage?industry_id=banking").status_code == 200
+        assert client.get("/api/v1/rag/coverage?industry_id=it_services").status_code == 404
 
         search_res = client.post(
             "/api/v1/rag/search",

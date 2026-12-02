@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import APIRouter, Depends, Query
 
 from quantour.api.config import ApiSettings, get_settings
+from quantour.api.dependencies import validate_supported_industry
 from quantour.api.schemas import (
     EvaluationBenchmarkMetaResponse,
     EvaluationCasesResponse,
@@ -17,6 +20,17 @@ from quantour.evaluation.benchmark_builder import load_golden_benchmark
 from quantour.evaluation.schemas import load_phase7_results
 
 router = APIRouter(prefix="/evaluation", tags=["Evaluation Lab"])
+
+
+def _resolve_eval_paths(settings: ApiSettings, industry_id: str) -> tuple[str, Path, Path]:
+    norm = validate_supported_industry(industry_id)
+    if norm == "banking":
+        return (
+            norm,
+            settings.evaluation_benchmark_path.parent / "banking_benchmark_v1.json",
+            settings.evaluation_results_path.parent / "banking_benchmark_results.json",
+        )
+    return norm, settings.evaluation_benchmark_path, settings.evaluation_results_path
 
 
 def _bucket_latencies(latencies_ms: list[float]) -> list[EvaluationLatencyBucketModel]:
@@ -38,17 +52,19 @@ def _bucket_latencies(latencies_ms: list[float]) -> list[EvaluationLatencyBucket
     summary="Read-only latest Phase 7 evaluation & ablation scorecard bundle",
 )
 def get_evaluation_latest(
+    industry_id: str = Query(default="telecom", description="Supported industry vertical ID."),
     settings: ApiSettings = Depends(get_settings),
 ) -> EvaluationLatestResponse:
     """Return latest persisted Phase 7 evaluation artifact or explicit `not_evaluated` state."""
-    bundle = load_phase7_results(settings.evaluation_results_path)
+    norm_industry, _, results_path = _resolve_eval_paths(settings, industry_id)
+    bundle = load_phase7_results(results_path)
     if bundle is None:
         return EvaluationLatestResponse(
             evaluated=False,
             status="not_evaluated",
             message=(
-                "No persisted Phase 7 evaluation results found. "
-                "Run `.venv/bin/quantour evaluate --split all` locally to generate sanitized artifacts."
+                f"No persisted {norm_industry} evaluation results found. "
+                f"Run `.venv/bin/quantour evaluate --industry {norm_industry} --split all` locally to generate sanitized artifacts."
             ),
         )
 
@@ -87,6 +103,7 @@ def get_evaluation_latest(
     summary="Filterable per-case evaluation outcomes & ground-truth inspection",
 )
 def get_evaluation_cases(
+    industry_id: str = Query(default="telecom", description="Supported industry vertical ID."),
     system_id: str | None = Query(default=None),
     split: str | None = Query(default=None),
     category: str | None = Query(default=None),
@@ -99,7 +116,8 @@ def get_evaluation_cases(
     settings: ApiSettings = Depends(get_settings),
 ) -> EvaluationCasesResponse:
     """Filter evaluated outcomes by system, split, category, pass/fail, and failure taxonomy."""
-    bundle = load_phase7_results(settings.evaluation_results_path)
+    _, _, results_path = _resolve_eval_paths(settings, industry_id)
+    bundle = load_phase7_results(results_path)
     if bundle is None:
         return EvaluationCasesResponse(evaluated=False, total=0, limit=limit, offset=offset, items=[])
 
@@ -142,10 +160,11 @@ def get_evaluation_cases(
     summary="Golden benchmark dataset metadata, split breakdown, and leakage status",
 )
 def get_evaluation_benchmark_meta(
+    industry_id: str = Query(default="telecom", description="Supported industry vertical ID."),
     settings: ApiSettings = Depends(get_settings),
 ) -> EvaluationBenchmarkMetaResponse:
     """Return golden dataset composition & dev/heldout leakage check status."""
-    path = settings.evaluation_benchmark_path
+    _, path, _ = _resolve_eval_paths(settings, industry_id)
     if not path.exists():
         return EvaluationBenchmarkMetaResponse(available=False)
     ds = load_golden_benchmark(path)

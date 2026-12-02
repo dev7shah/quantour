@@ -88,18 +88,28 @@ COMPANY_COLORS: dict[str, str] = {
     "airtel": "#DC2626",
     "vi": "#D97706",
     "sector_top3": "#0F766E",
+    "hdfc": "#1D4ED8",
+    "icici": "#DC2626",
+    "axis": "#D97706",
 }
 
 COMPANY_LABELS: dict[str, str] = {
     "jio": "Reliance Jio",
     "airtel": "Bharti Airtel",
     "vi": "Vodafone Idea",
+    "hdfc": "HDFC Bank",
+    "icici": "ICICI Bank",
+    "axis": "Axis Bank",
+    "rbi": "RBI",
 }
 
 INDIA_PRIMARY_SCOPES: dict[str, str] = {
     "jio": "rjil_standalone",
     "airtel": "india_mobile",
     "vi": "consolidated_india",
+    "hdfc": "hdfc_standalone",
+    "icici": "icici_standalone",
+    "axis": "axis_standalone",
 }
 
 SCOPE_GROUP_LABELS: dict[str, str] = {
@@ -108,6 +118,9 @@ SCOPE_GROUP_LABELS: dict[str, str] = {
     "airtel_consolidated_group": "Airtel Global Consolidated Group",
     "pre_indas116_cash": "Pre-Ind AS 116 Cash EBITDA",
     "trai_regulatory_wireless": "TRAI Regulatory Wireless",
+    "banking_standalone": "Banking Standalone (SEBI Reg 33 / RBI IRAC)",
+    "banking_consolidated": "Banking Consolidated (incl. Subsidiaries)",
+    "hdfc_non_annualised_roa": "Quarantined Non-Annualised XBRL ROA",
 }
 
 
@@ -237,12 +250,14 @@ def _load_observations_and_meta(
 
     audit_df = query_observation_audit(db=db, industry_id=industry_id, period_id=eligible_periods)
     sources_df = execute_readonly_sql(
-        "SELECT * FROM sources ORDER BY source_id",
+        "SELECT * FROM sources WHERE industry_id = ? ORDER BY source_id",
+        params=[industry_id],
         db=db,
     )
     issues_df = execute_readonly_sql(
         "SELECT issue_seq, severity, category, rule_id, entity_ref, message "
-        "FROM validation_issues ORDER BY issue_seq",
+        "FROM validation_issues WHERE industry_id = ? ORDER BY issue_seq",
+        params=[industry_id],
         db=db,
     )
 
@@ -297,16 +312,23 @@ def _retrieve_commentary_passages(
     if retriever is None:
         return [], [], []
 
-    topics = [
-        ("strategy", "network 5G rollout subscriber upgrades ARPU monetization operational highlights"),
-        ("financial", "EBITDA profitability liquidity capex funding balance sheet equity"),
-    ]
-    if "market_share" in config.metrics or config.report_type in {
-        "quarterly_industry_benchmark",
-        "competitive_benchmarking_report",
-        "data_integrity_coverage_report",
-    }:
-        topics.append(("regulatory", "TRAI 5G FWA UBR M2M wireless subscriber disclosure press release"))
+    if config.industry_id == "banking":
+        topics = [
+            ("strategy", "deposits loan growth CASA funding net interest margin NII operational highlights"),
+            ("financial", "asset quality GNPA slippages provision coverage profitability capital adequacy CRAR CET1"),
+            ("regulatory", "RBI Financial Stability Report Basel III bank credit deposit growth asset quality"),
+        ]
+    else:
+        topics = [
+            ("strategy", "network 5G rollout subscriber upgrades ARPU monetization operational highlights"),
+            ("financial", "EBITDA profitability liquidity capex funding balance sheet equity"),
+        ]
+        if "market_share" in config.metrics or config.report_type in {
+            "quarterly_industry_benchmark",
+            "competitive_benchmarking_report",
+            "data_integrity_coverage_report",
+        }:
+            topics.append(("regulatory", "TRAI 5G FWA UBR M2M wireless subscriber disclosure press release"))
 
     seen_chunks: dict[str, RetrievedEvidenceChunk] = {}
     all_diags: list[ReportDiagnostic] = []
@@ -316,8 +338,8 @@ def _retrieve_commentary_passages(
     recent_periods = eligible_periods[-3:] if len(eligible_periods) > 3 else list(eligible_periods)
     requested_mode = "bm25_only" if mode == "bm25_only" else "hybrid"
 
-    # Retrieve per company + topic (bounded to max_rag_passages_per_topic) so multi-company reports cover peers fairly
-    per_company_k = max(2, min(4, config.max_rag_passages_per_topic))
+    # Retrieve per company + topic (bounded) so filtering noisy chart-axis fragments preserves fair peer coverage
+    per_company_k = max(4, min(6, config.max_rag_passages_per_topic + 2))
     for topic_name, q_text in topics:
         if topic_name == "regulatory":
             res = retriever.retrieve(
@@ -325,6 +347,7 @@ def _retrieve_commentary_passages(
                 top_k=per_company_k,
                 mode=requested_mode,  # type: ignore[arg-type]
                 filters=RetrievalFilters(
+                    industry_id=config.industry_id,
                     company_ids=["industry_regulator"],
                     period_ids=recent_periods,
                     exclude_disclaimers=True,
@@ -343,6 +366,7 @@ def _retrieve_commentary_passages(
                 top_k=per_company_k,
                 mode=requested_mode,  # type: ignore[arg-type]
                 filters=RetrievalFilters(
+                    industry_id=config.industry_id,
                     company_ids=[comp_id],
                     period_ids=recent_periods,
                     exclude_disclaimers=True,
@@ -354,7 +378,9 @@ def _retrieve_commentary_passages(
                 if ch.chunk_id not in seen_chunks:
                     seen_chunks[ch.chunk_id] = ch
 
-    raw_chunks = list(seen_chunks.values())
+    raw_chunks = [ch for ch in seen_chunks.values() if _is_report_worthy_commentary(ch)]
+    if not raw_chunks:
+        raw_chunks = list(seen_chunks.values())
     raw_chunks.sort(
         key=lambda ch: (
             -(ch.rerank_score if ch.rerank_score is not None else ch.rrf_score),
@@ -382,6 +408,34 @@ def _retrieve_commentary_passages(
         for cit in build_claim_citations(sanitized)
     ]
     return sanitized, citations, all_diags
+
+
+_TRUNCATION_NEGATION_WORDS = frozenset(
+    {"without", "excluding", "except", "not", "no", "neither", "nor", "never"}
+)
+
+
+def _is_report_worthy_commentary(ch: RetrievedEvidenceChunk) -> bool:
+    """Filter out markdown table snippets, slide chart-axis numeric dumps, and mid-sentence negation truncations."""
+    raw_stripped = ch.text.strip()
+    if "| --- |" in raw_stripped or "|---|" in raw_stripped or raw_stripped.startswith("Table:"):
+        return False
+    excerpt = _safe_commentary_excerpt(ch, max_chars=380).strip()
+    if len(excerpt) < 60:
+        return False
+    # Reject chart-axis numeric label dumps (e.g., 8+ percentages from slide bar charts with no full sentence)
+    if excerpt.count("%") >= 8:
+        return False
+    # Reject truncations that slice a single sentence before trailing exclusion/negation qualifiers
+    if not excerpt.endswith((".", "!", "?")):
+        raw_norm = " ".join(ch.text.split())
+        idx = raw_norm.find(excerpt)
+        if idx >= 0:
+            tail = raw_norm[idx + len(excerpt) :].split(".", 1)[0].lower()
+            tail_words = {tok.strip(",;:()[]\"'") for tok in tail.split()}
+            if tail_words & _TRUNCATION_NEGATION_WORDS:
+                return False
+    return True
 
 
 def _safe_commentary_excerpt(ch: RetrievedEvidenceChunk, max_chars: int = 380) -> str:
@@ -438,7 +492,11 @@ def _commentary_claims_from_passages(
     for idx, ch in enumerate(selected, start=1):
         excerpt = _safe_commentary_excerpt(ch, max_chars=380)
         fl_tag = " [Forward-Looking]" if ch.contains_forward_looking else ""
-        issuer_lbl = "TRAI" if ch.company_id.lower() in {"trai", "industry_regulator"} else ch.company_id.upper()
+        issuer_lbl = (
+            ("RBI" if ("rbi" in ch.source_id.lower() or "reserve bank" in ch.publisher.lower() or ch.reporting_scope == "rbi_macro_system") else "TRAI")
+            if ch.company_id.lower() in {"trai", "rbi", "industry_regulator"}
+            else ch.company_id.upper()
+        )
         stmt = (
             f"According to {issuer_lbl} disclosures ({ch.reporting_period}, {ch.page_range_label}){fl_tag} "
             f"[{ch.citation_id}]: \"{excerpt}\""
@@ -644,6 +702,142 @@ def _generate_with_ro_db(
     for mc in material_changes:
         collected_sources.extend(mc.sources)
     collected_sources.extend(to_report_source_refs(evidence_to_source_references(retrieved_passages)))
+
+    if config.industry_id == "banking":
+        from quantour.industries.banking.report_builder import build_banking_report_sections
+
+        sections, calculated_metrics, exec_takeaways, exec_summary_text, methodology_appendix = (
+            build_banking_report_sections(
+                ro_db=ro_db,
+                config=config,
+                eligible_periods=eligible_periods,
+                obs_records=obs_records,
+                fiscal_codes=fiscal_codes,
+                audit_df=audit_df,
+                sources_df=sources_df,
+                issues_df=issues_df,
+                rag_processed_dir=rag_processed_dir,
+                retrieved_passages=retrieved_passages,
+                rag_mode=rag_mode,
+                rag_diags=global_diags,
+                material_changes=material_changes,
+                strategic_builder=_build_strategic_commentary_section,
+                source_builder=_build_source_references_section,
+                methodology_section_title_map=SECTION_CATALOG,
+            )
+        )
+        for sec in sections:
+            collected_sources.extend(sec.sources)
+        unique_sources = to_report_source_refs(collected_sources)
+        all_limitations = list(
+            dict.fromkeys(
+                [
+                    *[lim for sec in sections for lim in sec.limitations],
+                    NON_CAUSAL_DISCLAIMER,
+                    STATISTICAL_VS_MATERIALITY_NOTE,
+                ]
+            )
+        )
+        all_diags = to_report_diagnostics([*global_diags, *[d for sec in sections for d in sec.diagnostics]])
+        report_id = build_stable_report_id(
+            config=config,
+            dataset_version=dataset_version,
+            index_version=index_version,
+        )
+        title_co = (
+            COMPANY_LABELS.get(config.company_ids[0], config.company_ids[0].upper())
+            if len(config.company_ids) == 1
+            else ", ".join(COMPANY_LABELS.get(c, c.upper()) for c in config.company_ids)
+        )
+        report_title = f"Indian Banking {template.title}"
+        fiscal = fiscal_codes.get(config.reporting_period, config.reporting_period)
+        comp_txt = (
+            f" vs. {config.comparison_period} ({fiscal_codes.get(config.comparison_period, config.comparison_period)})"
+            if config.comparison_period
+            else ""
+        )
+        subtitle = (
+            f"{config.reporting_period} ({fiscal}){comp_txt} | "
+            f"{SCOPE_GROUP_LABELS.get(config.reporting_scope, config.reporting_scope)} | "
+            f"{title_co}"
+        )
+        draft_artifact = ReportArtifact(
+            report_id=report_id,
+            report_title=report_title,
+            subtitle=subtitle,
+            report_type=config.report_type,
+            template_version=TEMPLATE_VERSION,
+            dataset_version=dataset_version,
+            index_version=index_version,
+            generated_at=datetime.now(timezone.utc).isoformat(),
+            content_sha256="pending",
+            config=config,
+            executive_summary_text=exec_summary_text,
+            executive_takeaways=exec_takeaways,
+            material_changes=material_changes,
+            sections=sections,
+            financial_observations=obs_records,
+            calculated_metrics=calculated_metrics,
+            methodology_appendix=methodology_appendix,
+            source_references=unique_sources,
+            rag_citations=rag_citations,
+            diagnostics=all_diags,
+            limitations=all_limitations,
+            generation_metadata=ReportGenerationTelemetry(
+                synthesis_mode_requested=config.synthesis_mode,
+                synthesis_mode_effective="deterministic",
+                rag_enabled=retriever is not None,
+                rag_retrieval_mode=rag_mode,
+                rag_passages_used=len(rag_citations),
+            ),
+            validation=ReportValidationSummary(
+                validation_passed=True,
+                review_state="draft",
+            ),
+        )
+        active_provider = llm_provider
+        if active_provider is None and config.synthesis_mode == "ai_assisted":
+            active_provider = build_llm_provider(
+                provider=llm_provider_name,
+                model=llm_model,
+                gemini_api_key=gemini_api_key,
+                groq_api_key=groq_api_key,
+                gemini_base_url=gemini_base_url,
+                groq_base_url=groq_base_url,
+                timeout_seconds=llm_timeout_seconds,
+                max_retries=llm_max_retries,
+                temperature=llm_temperature,
+                max_output_tokens=llm_max_output_tokens,
+            )
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        synthesized, synth_diag = synthesize_report_narratives(
+            draft_artifact,
+            retrieved_passages=retrieved_passages,
+            llm_provider=active_provider,
+            budget_tracker=budget_tracker,
+            rag_retrieval_mode=rag_mode,
+            generation_latency_ms=elapsed_ms,
+        )
+        if synth_diag is not None:
+            synthesized = synthesized.model_copy(
+                update={"diagnostics": to_report_diagnostics([*synthesized.diagnostics, synth_diag])}
+            )
+        verified = verify_report_artifact(
+            synthesized,
+            retrieved_passages=retrieved_passages,
+            preserve_human_review=False,
+        )
+        final_latency_ms = round((time.perf_counter() - started) * 1000.0, 2)
+        verified = verified.model_copy(
+            update={
+                "generation_metadata": verified.generation_metadata.model_copy(
+                    update={"generation_latency_ms": final_latency_ms}
+                )
+            }
+        )
+        return verified.model_copy(
+            update={"content_sha256": compute_report_content_sha256(verified)}
+        )
 
     # Shared analytical bundles computed strictly via Phase 3 modules (zero formula duplication)
     rev_bundle = analyze_revenue_growth(
@@ -1433,11 +1627,15 @@ def _build_industry_overview_section(
         industry_id=config.industry_id,
         scope_group=config.reporting_scope,
     )
-    obs_df = execute_readonly_sql("SELECT * FROM observations", db=ro_db)
+    obs_df = execute_readonly_sql(
+        "SELECT * FROM observations WHERE industry_id = ?",
+        params=[config.industry_id],
+        db=ro_db,
+    )
     prof = run_full_profile(
         obs_df,
         sources_df,
-        companies=["jio", "airtel", "vi"],
+        companies=list(config.company_ids),
         periods=list(period_labels.keys()),
         metrics=config.metrics,
     )
@@ -2993,7 +3191,11 @@ def _build_strategic_commentary_section(
         methodology_note="Hybrid retrieval fuses BM25Okapi lexical ranks and normalized FAISS BGE embeddings via Reciprocal Rank Fusion (RRF k=60) after strict metadata pre-filtering.",
         limitations=[
             "Forward-looking management statements reflect company disclosures rather than Quantour forecasts.",
-            "TRAI 2026-Q3 QPIR remains unpublished (1/28 manifest sources inaccessible).",
+            *(
+                ["RBI macro context combines FSS / Trend & Progress reports with WSS Table 4 spreadsheets."]
+                if config.industry_id == "banking"
+                else ["TRAI 2026-Q3 QPIR remains unpublished (1/28 manifest sources inaccessible)."]
+            ),
         ],
         diagnostics=diags,
         sources=sources,

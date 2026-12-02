@@ -184,9 +184,11 @@ def test_budget_tracker_rpm_and_daily_limits() -> None:
 
 def test_semantic_catalog_grounding_security_and_resolvers() -> None:
     cat = build_semantic_catalog(db_path=REPO_DB)
-    assert cat.supported_industries == ["telecom"]
-    assert len(cat.companies) == 3
-    assert len(cat.metrics) == 7
+    assert cat.supported_industries == ["telecom", "banking"]
+    assert [c.company_id for c in cat.companies if c.industry_id == "telecom"] == ["airtel", "jio", "vi"]
+    assert len([m for m in cat.metrics if m.industry_id == "telecom"]) == 7
+    assert [c.company_id for c in cat.companies if c.industry_id == "banking"] == ["axis", "hdfc", "icici"]
+    assert len([m for m in cat.metrics if m.industry_id == "banking"]) == 20
     assert len(cat.reporting_periods) == 6
     view_names = cat.allowed_view_names()
     assert view_names == {
@@ -212,4 +214,6 @@ def test_semantic_catalog_grounding_security_and_resolvers() -> None:
     assert resolve_companies_from_text("Compare Bharti Airtel and RJIL vs VIL", cat) == ["airtel", "jio", "vi"]
     assert resolve_metrics_from_text("What is customer ARPU excluding M2M and EBITDA margin?", cat) == ["arpu", "ebitda_margin"]
     assert resolve_periods_from_text("From Q1 FY26 to Q2 FY27", cat) == ["2025-Q2", "2026-Q3"]
+    assert resolve_periods_from_text("Compare Q2/2026 with 2025-Q3", cat) == ["2026-Q2", "2025-Q3"]
+    assert resolve_periods_from_text("Compare Q2 2026 with Q4 2026", cat) == ["2026-Q2"]
     assert resolve_scope_group_from_text("Vodafone Idea Pre-Ind AS 116 cash EBITDA", cat) == "pre_indas116_cash"

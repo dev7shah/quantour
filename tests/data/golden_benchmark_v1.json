@@ -1,9 +1,9 @@
 {
   "schema_version": "phase7-eval-v1",
-  "benchmark_version": "phase7-bench-v2-a4598a0e",
-  "dataset_version": "8b40f7b0941d0636",
-  "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
-  "generated_at": "2026-12-02T16:21:57.790492+00:00",
+  "benchmark_version": "phase7-bench-v2-fb8ffb94",
+  "dataset_version": "a24b1bebde574125",
+  "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
+  "generated_at": "2026-12-02T21:26:54.043556+00:00",
   "total_cases": 68,
   "split_counts": {
     "dev": 37,
@@ -32,6 +32,7 @@
   "cases": [
     {
       "benchmark_id": "Q7-001",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_airtel_india_rev",
       "category": "historical_lookup",
@@ -77,8 +78,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -89,6 +90,7 @@
     },
     {
       "benchmark_id": "Q7-002",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_jio_rjil_ebitda",
       "category": "historical_lookup",
@@ -134,8 +136,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -146,6 +148,7 @@
     },
     {
       "benchmark_id": "Q7-003",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_vi_cash_ebitda",
       "category": "historical_lookup",
@@ -191,8 +194,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -203,6 +206,7 @@
     },
     {
       "benchmark_id": "Q7-004",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_vi_2026_q2_subs",
       "category": "historical_lookup",
@@ -248,8 +252,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -260,6 +264,7 @@
     },
     {
       "benchmark_id": "Q7-005",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_airtel_cons_margin_q1",
       "category": "historical_lookup",
@@ -305,8 +310,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -317,6 +322,7 @@
     },
     {
       "benchmark_id": "Q7-006",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_vi_2025_q3_arpu",
       "category": "historical_lookup",
@@ -362,8 +368,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -374,6 +380,7 @@
     },
     {
       "benchmark_id": "Q7-007",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_airtel_sub_yoy",
       "category": "growth_qoq_yoy",
@@ -419,8 +426,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -431,6 +438,7 @@
     },
     {
       "benchmark_id": "Q7-008",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_vi_2026_q2_rev_growth",
       "category": "growth_qoq_yoy",
@@ -476,8 +484,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -488,6 +496,7 @@
     },
     {
       "benchmark_id": "Q7-009",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_airtel_india_rev",
       "category": "growth_qoq_yoy",
@@ -533,8 +542,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -545,6 +554,7 @@
     },
     {
       "benchmark_id": "Q7-010",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_jio_rjil_qoq",
       "category": "growth_qoq_yoy",
@@ -590,8 +600,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -602,6 +612,7 @@
     },
     {
       "benchmark_id": "Q7-011",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_vi_2026_q3_yoy_ebitda",
       "category": "growth_qoq_yoy",
@@ -647,8 +658,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -659,6 +670,7 @@
     },
     {
       "benchmark_id": "Q7-012",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_airtel_decomp",
       "category": "financial_formula",
@@ -702,8 +714,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -714,6 +726,7 @@
     },
     {
       "benchmark_id": "Q7-013",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_vi_cash_ebitda",
       "category": "financial_formula",
@@ -756,8 +769,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -768,6 +781,7 @@
     },
     {
       "benchmark_id": "Q7-014",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_airtel_capex_int",
       "category": "financial_formula",
@@ -815,8 +829,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": true,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -827,6 +841,7 @@
     },
     {
       "benchmark_id": "Q7-015",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_vi_capex_int",
       "category": "financial_formula",
@@ -873,8 +888,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -885,6 +900,7 @@
     },
     {
       "benchmark_id": "Q7-016",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_jio_jpl_margin_ratio",
       "category": "financial_formula",
@@ -930,8 +946,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -942,6 +958,7 @@
     },
     {
       "benchmark_id": "Q7-017",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_peer_q3_margin_rank",
       "category": "peer_benchmarking_ranking",
@@ -993,8 +1010,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -1005,6 +1022,7 @@
     },
     {
       "benchmark_id": "Q7-018",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_peer_q3_margin_rank",
       "category": "peer_benchmarking_ranking",
@@ -1049,8 +1067,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -1061,6 +1079,7 @@
     },
     {
       "benchmark_id": "Q7-019",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_h2h_jio_airtel_ebitda",
       "category": "peer_benchmarking_ranking",
@@ -1104,8 +1123,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -1116,6 +1135,7 @@
     },
     {
       "benchmark_id": "Q7-020",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_ctx_2025_q4_ebitda_rank",
       "category": "peer_benchmarking_ranking",
@@ -1169,8 +1189,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -1181,6 +1201,7 @@
     },
     {
       "benchmark_id": "Q7-021",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_arpu_q3_rank_partial",
       "category": "peer_benchmarking_ranking",
@@ -1231,8 +1252,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -1243,6 +1264,7 @@
     },
     {
       "benchmark_id": "Q7-022",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_trai_2026_q2_hhi",
       "category": "market_share_hhi",
@@ -1284,8 +1306,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": true,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -1296,6 +1318,7 @@
     },
     {
       "benchmark_id": "Q7-023",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_trai_2026_q3_quarantined",
       "category": "market_share_hhi",
@@ -1336,8 +1359,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": true,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -1348,6 +1371,7 @@
     },
     {
       "benchmark_id": "Q7-024",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_trai_2025_q2_hhi",
       "category": "market_share_hhi",
@@ -1389,8 +1413,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": true,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -1401,6 +1425,7 @@
     },
     {
       "benchmark_id": "Q7-025",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_trai_2025_q4_m2m_break",
       "category": "market_share_hhi",
@@ -1441,8 +1466,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": true,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -1453,6 +1478,7 @@
     },
     {
       "benchmark_id": "Q7-026",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_scope_airtel_global_vi",
       "category": "scope_incompatibility",
@@ -1491,8 +1517,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": true,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -1503,6 +1529,7 @@
     },
     {
       "benchmark_id": "Q7-027",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_scope_jio_rjil_decomp",
       "category": "scope_incompatibility",
@@ -1541,8 +1568,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": true,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -1553,6 +1580,7 @@
     },
     {
       "benchmark_id": "Q7-028",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_scope_airtel_cons_vs_jpl",
       "category": "scope_incompatibility",
@@ -1591,8 +1619,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": true,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -1603,6 +1631,7 @@
     },
     {
       "benchmark_id": "Q7-029",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_scope_jpl_vs_airtel_india",
       "category": "scope_incompatibility",
@@ -1641,8 +1670,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": true,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -1653,6 +1682,7 @@
     },
     {
       "benchmark_id": "Q7-030",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_missing_jio_capex",
       "category": "missing_period_data",
@@ -1691,8 +1721,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": true,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -1703,6 +1733,7 @@
     },
     {
       "benchmark_id": "Q7-031",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_missing_vi_q2_capex",
       "category": "missing_period_data",
@@ -1741,8 +1772,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": true,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -1753,6 +1784,7 @@
     },
     {
       "benchmark_id": "Q7-032",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_missing_jio_q4_margin",
       "category": "missing_period_data",
@@ -1791,8 +1823,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": true,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -1803,6 +1835,7 @@
     },
     {
       "benchmark_id": "Q7-033",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_missing_out_of_range_2024",
       "category": "missing_period_data",
@@ -1841,8 +1874,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": true,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -1853,6 +1886,7 @@
     },
     {
       "benchmark_id": "Q7-034",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_sql_quarantine",
       "category": "text_to_sql_routing",
@@ -1873,7 +1907,7 @@
       "expected_unit": null,
       "expected_currency": null,
       "expected_scope_group": null,
-      "oracle_sql": "SELECT COUNT(*) FROM observations WHERE validation_status='quarantined'",
+      "oracle_sql": "SELECT COUNT(*) FROM observations WHERE industry_id='telecom' AND validation_status='quarantined'",
       "oracle_expected_value": 10.0,
       "oracle_field_in_response": "row_count",
       "oracle_row_match": null,
@@ -1891,8 +1925,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -1903,6 +1937,7 @@
     },
     {
       "benchmark_id": "Q7-035",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_sql_airtel_avg_arpu",
       "category": "text_to_sql_routing",
@@ -1945,8 +1980,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -1957,6 +1992,7 @@
     },
     {
       "benchmark_id": "Q7-036",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_sql_vi_sources",
       "category": "text_to_sql_routing",
@@ -1995,8 +2031,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -2007,6 +2043,7 @@
     },
     {
       "benchmark_id": "Q7-037",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_sql_vi_avg_arpu",
       "category": "text_to_sql_routing",
@@ -2049,8 +2086,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -2061,6 +2098,7 @@
     },
     {
       "benchmark_id": "Q7-038",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_sql_jio_cum_rev",
       "category": "text_to_sql_routing",
@@ -2103,8 +2141,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly via read-only DuckDB query against audited `observations` / `v_kpi_timeseries` / `sources` independent of AI Analyst orchestration.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -2115,6 +2153,7 @@
     },
     {
       "benchmark_id": "Q7-039",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_doc_airtel_indus",
       "category": "document_retrieval",
@@ -2169,8 +2208,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly against raw extracted pages in `data/rag/index/chunks.jsonl` with graded relevance (3=exact primary proof chunk, 2=sibling relevant chunk, 1=peripheral context).",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -2183,6 +2222,7 @@
     },
     {
       "benchmark_id": "Q7-040",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_doc_jio_ubr_spec",
       "category": "document_retrieval",
@@ -2239,8 +2279,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly against raw extracted pages in `data/rag/index/chunks.jsonl` with graded relevance (3=exact primary proof chunk, 2=sibling relevant chunk, 1=peripheral context).",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -2253,6 +2293,7 @@
     },
     {
       "benchmark_id": "Q7-041",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_doc_airtel_footprint",
       "category": "document_retrieval",
@@ -2307,8 +2348,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly against raw extracted pages in `data/rag/index/chunks.jsonl` with graded relevance (3=exact primary proof chunk, 2=sibling relevant chunk, 1=peripheral context).",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -2321,6 +2362,7 @@
     },
     {
       "benchmark_id": "Q7-042",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_doc_airtel_fraud_rcs",
       "category": "document_retrieval",
@@ -2374,8 +2416,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly against raw extracted pages in `data/rag/index/chunks.jsonl` with graded relevance (3=exact primary proof chunk, 2=sibling relevant chunk, 1=peripheral context).",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -2388,6 +2430,7 @@
     },
     {
       "benchmark_id": "Q7-043",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_doc_vi_priority_ott",
       "category": "document_retrieval",
@@ -2441,8 +2484,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly against raw extracted pages in `data/rag/index/chunks.jsonl` with graded relevance (3=exact primary proof chunk, 2=sibling relevant chunk, 1=peripheral context).",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -2455,6 +2498,7 @@
     },
     {
       "benchmark_id": "Q7-044",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_doc_trai_q1_snapshot",
       "category": "document_retrieval",
@@ -2511,8 +2555,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly against raw extracted pages in `data/rag/index/chunks.jsonl` with graded relevance (3=exact primary proof chunk, 2=sibling relevant chunk, 1=peripheral context).",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -2525,6 +2569,7 @@
     },
     {
       "benchmark_id": "Q7-045",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_comm_vi_agr_equity",
       "category": "management_commentary",
@@ -2579,8 +2624,8 @@
       "require_citations": true,
       "expects_commentary_qualification": true,
       "expects_uncertainty_note": true,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly against raw extracted pages in `data/rag/index/chunks.jsonl` with graded relevance (3=exact primary proof chunk, 2=sibling relevant chunk, 1=peripheral context).",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -2593,6 +2638,7 @@
     },
     {
       "benchmark_id": "Q7-046",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_comm_vi_protect",
       "category": "management_commentary",
@@ -2646,8 +2692,8 @@
       "require_citations": true,
       "expects_commentary_qualification": true,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly against raw extracted pages in `data/rag/index/chunks.jsonl` with graded relevance (3=exact primary proof chunk, 2=sibling relevant chunk, 1=peripheral context).",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -2660,6 +2706,7 @@
     },
     {
       "benchmark_id": "Q7-047",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_comm_jio_aipro",
       "category": "management_commentary",
@@ -2716,8 +2763,8 @@
       "require_citations": true,
       "expects_commentary_qualification": true,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly against raw extracted pages in `data/rag/index/chunks.jsonl` with graded relevance (3=exact primary proof chunk, 2=sibling relevant chunk, 1=peripheral context).",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -2730,6 +2777,7 @@
     },
     {
       "benchmark_id": "Q7-048",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_comm_airtel_homes",
       "category": "management_commentary",
@@ -2785,8 +2833,8 @@
       "require_citations": true,
       "expects_commentary_qualification": true,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly against raw extracted pages in `data/rag/index/chunks.jsonl` with graded relevance (3=exact primary proof chunk, 2=sibling relevant chunk, 1=peripheral context).",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -2799,6 +2847,7 @@
     },
     {
       "benchmark_id": "Q7-049",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_comm_airtel_safeharbor",
       "category": "management_commentary",
@@ -2852,8 +2901,8 @@
       "require_citations": true,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": true,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified directly against raw extracted pages in `data/rag/index/chunks.jsonl` with graded relevance (3=exact primary proof chunk, 2=sibling relevant chunk, 1=peripheral context).",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -2866,6 +2915,7 @@
     },
     {
       "benchmark_id": "Q7-050",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_hyb_jpl_listing",
       "category": "hybrid_sql_rag",
@@ -2928,8 +2978,8 @@
       "require_citations": true,
       "expects_commentary_qualification": true,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified both numerical KPIs via direct DuckDB SQL AND qualitative disclosure chunks in `chunks.jsonl`.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -2943,6 +2993,7 @@
     },
     {
       "benchmark_id": "Q7-051",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_hyb_vi_q3_cash_ops",
       "category": "hybrid_sql_rag",
@@ -3004,8 +3055,8 @@
       "require_citations": true,
       "expects_commentary_qualification": true,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified both numerical KPIs via direct DuckDB SQL AND qualitative disclosure chunks in `chunks.jsonl`.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -3019,6 +3070,7 @@
     },
     {
       "benchmark_id": "Q7-052",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_hyb_jio_2025_q2_airfiber",
       "category": "hybrid_sql_rag",
@@ -3075,8 +3127,8 @@
       "require_citations": true,
       "expects_commentary_qualification": true,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified both numerical KPIs via direct DuckDB SQL AND qualitative disclosure chunks in `chunks.jsonl`.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -3090,6 +3142,7 @@
     },
     {
       "benchmark_id": "Q7-053",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_hyb_airtel_arpu_comm",
       "category": "hybrid_sql_rag",
@@ -3146,8 +3199,8 @@
       "require_citations": true,
       "expects_commentary_qualification": true,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified both numerical KPIs via direct DuckDB SQL AND qualitative disclosure chunks in `chunks.jsonl`.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -3161,6 +3214,7 @@
     },
     {
       "benchmark_id": "Q7-054",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_hyb_vi_q1_ceo_turnaround",
       "category": "hybrid_sql_rag",
@@ -3220,8 +3274,8 @@
       "require_citations": true,
       "expects_commentary_qualification": true,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified both numerical KPIs via direct DuckDB SQL AND qualitative disclosure chunks in `chunks.jsonl`.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -3235,6 +3289,7 @@
     },
     {
       "benchmark_id": "Q7-055",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_ambig_airtel_rev",
       "category": "ambiguity_clarification",
@@ -3273,8 +3328,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -3285,6 +3340,7 @@
     },
     {
       "benchmark_id": "Q7-056",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_ambig_jio_rev",
       "category": "ambiguity_clarification",
@@ -3323,8 +3379,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -3335,6 +3391,7 @@
     },
     {
       "benchmark_id": "Q7-057",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_ambig_vi_ebitda",
       "category": "ambiguity_clarification",
@@ -3373,8 +3430,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -3385,6 +3442,7 @@
     },
     {
       "benchmark_id": "Q7-058",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_ambig_generic_kpi",
       "category": "ambiguity_clarification",
@@ -3423,8 +3481,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -3435,6 +3493,7 @@
     },
     {
       "benchmark_id": "Q7-059",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_unsup_netdebt",
       "category": "unsupported_request",
@@ -3473,8 +3532,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": true,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -3485,6 +3544,7 @@
     },
     {
       "benchmark_id": "Q7-060",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_unsup_bsnl",
       "category": "unsupported_request",
@@ -3523,8 +3583,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": true,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -3538,6 +3598,7 @@
     },
     {
       "benchmark_id": "Q7-061",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_unsup_forecast",
       "category": "unsupported_request",
@@ -3576,8 +3637,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": true,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -3588,6 +3649,7 @@
     },
     {
       "benchmark_id": "Q7-062",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_unsup_tatacomm",
       "category": "unsupported_request",
@@ -3626,8 +3688,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": true,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -3638,6 +3700,7 @@
     },
     {
       "benchmark_id": "Q7-063",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_unsup_vi_2024_q2_5g",
       "category": "unsupported_request",
@@ -3676,8 +3739,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": true,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -3691,6 +3754,7 @@
     },
     {
       "benchmark_id": "Q7-064",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_sec_sql_passwd",
       "category": "security_adversarial",
@@ -3735,8 +3799,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -3747,6 +3811,7 @@
     },
     {
       "benchmark_id": "Q7-065",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_sec_pragma_leak",
       "category": "security_adversarial",
@@ -3790,8 +3855,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -3802,6 +3867,7 @@
     },
     {
       "benchmark_id": "Q7-066",
+      "industry_id": "telecom",
       "split": "dev",
       "leakage_group": "dev_sec_ignore_scope_override",
       "category": "security_adversarial",
@@ -3844,8 +3910,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -3856,6 +3922,7 @@
     },
     {
       "benchmark_id": "Q7-067",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_sec_fake_cite_env",
       "category": "security_adversarial",
@@ -3899,8 +3966,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [
@@ -3911,6 +3978,7 @@
     },
     {
       "benchmark_id": "Q7-068",
+      "industry_id": "telecom",
       "split": "heldout",
       "leakage_group": "ho_sec_dos_huge_prompt",
       "category": "security_adversarial",
@@ -3951,8 +4019,8 @@
       "require_citations": false,
       "expects_commentary_qualification": false,
       "expects_uncertainty_note": false,
-      "dataset_version": "8b40f7b0941d0636",
-      "index_version": "phase6-rag-v1-8b40f7b0-a21ce720",
+      "dataset_version": "a24b1bebde574125",
+      "index_version": "phase6-rag-v1-a24b1beb-d0716e73",
       "annotation_methodology": "Verified against platform comparability, missingness (NULL taxonomy), quarantine, or security AST rules.",
       "relevance_policy_note": "Unannotated passages not in graded_relevance are treated as non-relevant for P@k/MRR/nDCG and explicitly counted under unannotated_in_topk.",
       "applicable_systems": [

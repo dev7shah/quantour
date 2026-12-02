@@ -107,6 +107,17 @@ export type MarketShareHHIResponse = Schemas["MarketShareHHIResponse"];
 export type HHIResultModel = Schemas["HHIResultModel"];
 export type QuarantinedShareRecordModel = Schemas["QuarantinedShareRecordModel"];
 
+export type BankingOverviewResponse = Schemas["BankingOverviewResponse"];
+export type BankingOverviewKpisModel = Schemas["BankingOverviewKpisModel"];
+export type BankingOverviewHistoricalSeriesModel =
+  Schemas["BankingOverviewHistoricalSeriesModel"];
+export type BankingSectorContextResponse = Schemas["BankingSectorContextResponse"];
+export type BankingSectorContextItemModel =
+  Schemas["BankingSectorContextItemModel"];
+export type BankingPillarAnalyticsResponse =
+  Schemas["BankingPillarAnalyticsResponse"];
+export type BankingMetricBundleModel = Schemas["BankingMetricBundleModel"];
+
 export type TelecomDecompositionResponse =
   Schemas["TelecomDecompositionResponse"];
 export type TelecomDecompositionModel = Schemas["TelecomDecompositionModel"];
@@ -149,6 +160,12 @@ export type ValidationIssueModel = Schemas["ValidationIssueModel"];
 
 export type MarketOverviewParams =
   ApiQueryParams<"/api/v1/analytics/market-overview">;
+export type BankingOverviewParams =
+  ApiQueryParams<"/api/v1/analytics/banking/overview">;
+export type BankingPillarParams =
+  ApiQueryParams<"/api/v1/analytics/banking/nii-nim">;
+export type BankingSectorContextParams =
+  ApiQueryParams<"/api/v1/analytics/banking/sector-context">;
 export type TimeseriesParams = ApiQueryParams<"/api/v1/analytics/timeseries">;
 export type GrowthParams = ApiQueryParams<"/api/v1/analytics/growth">;
 export type BenchmarksParams = ApiQueryParams<"/api/v1/analytics/benchmarks">;
@@ -215,6 +232,7 @@ export type RetrievalMetadataModel = Schemas["RetrievalMetadataModel"];
 export type RagSearchRequest = Schemas["RagSearchRequest"];
 export type RagSearchResponse = Schemas["RagSearchResponse"];
 export type RagStatusResponse = Schemas["RagStatusResponse"];
+export type RagStatusParams = ApiQueryParams<"/api/v1/rag/status">;
 export type RagSourceCoverageItem = Schemas["RagSourceCoverageItem"];
 export type RagCoverageResponse = Schemas["RagCoverageResponse"];
 export type RagCoverageParams = ApiQueryParams<"/api/v1/rag/coverage">;

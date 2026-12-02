@@ -589,11 +589,13 @@ def validate_sql_result_semantics(
         for n in tree.find_all(exp.Sum, exp.Avg, exp.Median, exp.Stddev)
         if any(c.name.lower() == "canonical_value" for c in n.find_all(exp.Column))
     ]
+    filtered_industries = _extract_string_eq_or_in(tree, "industry_id")
     if uses_metric_view and numeric_agg_over_val:
-        # Check distinct scope_groups/units/metrics in the underlying slice
-        clauses: list[str] = ["industry_id = 'telecom'"]
+        # Check distinct scope_groups/units/metrics/industries in the underlying slice
+        clauses: list[str] = []
         params: list[Any] = []
         for col, vals in (
+            ("industry_id", sorted(filtered_industries)),
             ("metric_id", sorted(filtered_metrics)),
             ("scope_group", sorted(filtered_scopes)),
             ("company_id", sorted(filtered_companies)),
@@ -603,10 +605,10 @@ def validate_sql_result_semantics(
                 ph = ", ".join("?" for _ in vals)
                 clauses.append(f"{col} IN ({ph})")
                 params.extend(vals)
-        where_sql = " AND ".join(clauses)
+        where_sql = " AND ".join(clauses) if clauses else "1=1"
         slice_df = execute_readonly_sql(
             f"""
-            SELECT DISTINCT metric_id, scope_group, canonical_unit, default_currency, aggregation_method
+            SELECT DISTINCT industry_id, metric_id, scope_group, canonical_unit, default_currency, aggregation_method
             FROM v_analytics_observations
             WHERE {where_sql}
             """,
@@ -614,6 +616,11 @@ def validate_sql_result_semantics(
             db=db,
         )
         if not slice_df.empty:
+            if "industry_id" not in group_cols and len(slice_df["industry_id"].dropna().unique()) > 1:
+                raise SQLSemanticError(
+                    "Aggregate query mixes observations across multiple industries without grouping or filtering by `industry_id`.",
+                    code="INCOMPATIBLE_INDUSTRY_AGGREGATION",
+                )
             if "metric_id" not in group_cols and len(slice_df["metric_id"].dropna().unique()) > 1:
                 raise SQLSemanticError(
                     "Aggregate query spans multiple metrics without grouping by `metric_id`.",

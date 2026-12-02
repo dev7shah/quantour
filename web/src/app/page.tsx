@@ -16,6 +16,7 @@ import {
   TimeSeriesChart,
 } from "@/components/charts/TimeSeriesChart";
 import { MarketShareChart } from "@/components/charts/MarketShareChart";
+import { BankingOverviewView } from "@/components/banking/BankingOverviewView";
 import { DiagnosticsPanel } from "@/components/common/DiagnosticsPanel";
 import { KpiCard } from "@/components/common/KpiCard";
 import { MethodologyPopover } from "@/components/common/MethodologyPopover";
@@ -92,11 +93,14 @@ export default function MarketOverviewPage() {
   const [trendIndexed, setTrendIndexed] = useState(false);
   const [snapshotMetric, setSnapshotMetric] = useState<string>("revenue");
 
-  const overviewQuery = useMarketOverview({
-    industry_id: industryId,
-    period_id: periodId,
-    scope_group: scopeGroup,
-  });
+  const overviewQuery = useMarketOverview(
+    {
+      industry_id: industryId,
+      period_id: periodId,
+      scope_group: scopeGroup,
+    },
+    { enabled: industryId !== "banking" },
+  );
   const companiesQuery = useCompanies(industryId);
   const periodsQuery = usePeriods(industryId);
 
@@ -109,7 +113,7 @@ export default function MarketOverviewPage() {
       include_sum: false,
       strict: false,
     },
-    { enabled: Boolean(industryId && periodId) },
+    { enabled: industryId !== "banking" && Boolean(industryId && periodId) },
   );
 
   const indexedTimeseriesQuery = useTimeseries(
@@ -118,7 +122,7 @@ export default function MarketOverviewPage() {
       metric_id: trendMetric,
       scope_group: scopeGroup,
     },
-    { enabled: trendIndexed },
+    { enabled: industryId !== "banking" && trendIndexed },
   );
 
   const overview = overviewQuery.data;
@@ -260,6 +264,17 @@ export default function MarketOverviewPage() {
     ],
     [openEvidence],
   );
+
+  if (industryId === "banking") {
+    return (
+      <BankingOverviewView
+        industryId={industryId}
+        periodId={periodId}
+        scopeGroup={scopeGroup}
+        buildHref={buildHref}
+      />
+    );
+  }
 
   if (overviewQuery.isLoading) {
     return (
