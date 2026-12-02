@@ -10,6 +10,14 @@ const PHASE5_SCREENSHOT_DIR = path.resolve(
   __dirname,
   "../../../docs/screenshots/phase5",
 );
+const PHASE6_SCREENSHOT_DIR = path.resolve(
+  __dirname,
+  "../../../docs/screenshots/phase6",
+);
+const PHASE7_SCREENSHOT_DIR = path.resolve(
+  __dirname,
+  "../../../docs/screenshots/phase7",
+);
 
 interface ErrorTracker {
   pageErrors: string[];
@@ -556,3 +564,171 @@ test("8. AI Analyst supports semantic catalog, verified tools, constrained SQL, 
 
   assertNoUnexpectedErrors(tracker);
 });
+
+test("9. Phase 6 AI Analyst executes qualitative RAG, Hybrid SQL+RAG, Passage Search, Coverage, and abstention flows", async ({
+  page,
+}) => {
+  fs.mkdirSync(PHASE6_SCREENSHOT_DIR, { recursive: true });
+  const tracker = attachErrorTracker(page);
+
+  await page.goto("/analyst");
+
+  // 1. Verify RAG readiness badge shows live hybrid index + 3080 chunks
+  const ragBadge = page.getByTestId("rag-status-badge");
+  await expect(ragBadge).toBeVisible();
+  await expect(ragBadge).toContainText(/RAG.*3080 chunks/i);
+
+  // 2. Qualitative RAG workflow with [DOC-1] citations and RagEvidencePanel
+  const input = page.getByTestId("analyst-question-input");
+  await input.fill(
+    "What did Vodafone Idea state regarding AGR resolution and equity infusion in 2026-Q1?",
+  );
+  await page.getByTestId("analyst-submit-btn").click();
+  await expect(page.getByTestId("analyst-answer-card").first()).toBeVisible();
+  await expect(page.getByText("qualitative_document").first()).toBeVisible();
+  await expect(page.getByTestId("rag-evidence-panel").first()).toBeVisible();
+  await expect(page.getByTestId("rag-chunk-DOC-1").first()).toBeVisible();
+
+  await page.screenshot({
+    path: path.join(PHASE6_SCREENSHOT_DIR, "01_analyst_qualitative_rag.png"),
+    fullPage: true,
+  });
+
+  // 3. Hybrid SQL + RAG workflow combining verified DuckDB rows & qualitative excerpts
+  await input.fill(
+    "Compare Jio Platforms revenue growth in 2026-Q3 with RIL leadership commentary on Jio's listing.",
+  );
+  await page.getByTestId("analyst-submit-btn").click();
+  await expect(page.getByText("hybrid_sql_rag").first()).toBeVisible();
+  await expect(
+    page.getByText(/Verified Financials|Observed Financials/i).first(),
+  ).toBeVisible();
+  await expect(page.getByTestId("rag-evidence-panel").first()).toBeVisible();
+
+  await page.screenshot({
+    path: path.join(PHASE6_SCREENSHOT_DIR, "02_analyst_hybrid_sql_rag.png"),
+    fullPage: true,
+  });
+
+  // 4. Document Passage Search & Coverage tab + strict insufficient-evidence handling
+  await page.getByTestId("tab-document-search").click();
+  await expect(page.getByTestId("rag-search-tab")).toBeVisible();
+  await expect(
+    page
+      .getByText(/27\/28 sources indexed.*3080 chunks.*1 inaccessible/i)
+      .first(),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/28 Official Manifest Entries/i).first(),
+  ).toBeVisible();
+
+  const ragInput = page.getByTestId("rag-search-input");
+  await ragInput.fill("A2P termination charge 0.05 spam deterrent");
+  await page.getByTestId("rag-search-submit").click();
+  await expect(page.getByTestId("rag-evidence-panel").first()).toBeVisible();
+  await expect(page.getByTestId("rag-chunk-DOC-1").first()).toBeVisible();
+
+  await page.screenshot({
+    path: path.join(PHASE6_SCREENSHOT_DIR, "03_rag_passage_search.png"),
+    fullPage: true,
+  });
+
+  // 5. Strict unsupported entity search abstains explicitly without broadening scope
+  await ragInput.fill("BSNL 4G tower capex guidance");
+  await page.getByTestId("rag-search-submit").click();
+  await expect(
+    page.getByText("Insufficient Matching Document Evidence").first(),
+  ).toBeVisible();
+
+  await page.screenshot({
+    path: path.join(PHASE6_SCREENSHOT_DIR, "04_rag_insufficient_abstention.png"),
+    fullPage: true,
+  });
+
+  assertNoUnexpectedErrors(tracker);
+});
+
+test("10. Evaluation Lab renders 6-system ablations, confusion matrix, category breakdown, case inspector & judge", async ({
+  page,
+}) => {
+  fs.mkdirSync(PHASE7_SCREENSHOT_DIR, { recursive: true });
+  const tracker = attachErrorTracker(page);
+
+  await page.goto("/evaluation-lab");
+  await expect(
+    page.getByRole("heading", { name: "AI Evaluation Lab & Reliability Benchmarks" }),
+  ).toBeVisible();
+  await expect(page.getByText("Read-Only Persisted Artifacts").first()).toBeVisible();
+  await expect(page.getByText("Dev / Held-Out Leakage Disjoint").first()).toBeVisible();
+  await expect(page.getByText(/Provider Mode Disclosure:/i).first()).toBeVisible();
+
+  // All 6 systems visible in Comparison Matrix
+  for (const sysId of [
+    "llm_no_tools",
+    "sql_and_tools_only",
+    "rag_bm25_only",
+    "rag_vector_only",
+    "rag_hybrid",
+    "full_sql_rag",
+  ]) {
+    await expect(page.locator("table").first().getByText(sysId, { exact: true })).toBeVisible();
+  }
+
+  // 4 ECharts canvases (Ablation, Retrieval, Category Accuracy, Latency Histogram)
+  await assertCanvasesRendered(page.locator("canvas"), 4);
+
+  // Confusion matrix & separate Clarification Accuracy visible
+  await expect(
+    page.getByText("Answerability Confusion Matrix — full_sql_rag").first(),
+  ).toBeVisible();
+  await expect(page.getByText("Clarification Accuracy (separate):").first()).toBeVisible();
+
+  await page.screenshot({
+    path: path.join(PHASE7_SCREENSHOT_DIR, "01_evaluation_lab_overview.png"),
+    fullPage: true,
+  });
+
+  // Switch to Benchmark Cases tab, filter to failed cases on full_sql_rag, open inspector drawer
+  await page.getByRole("tab", { name: /Benchmark Cases/i }).click();
+  await page.getByRole("combobox", { name: "Filter by system" }).click();
+  await page.getByRole("option", { name: "full_sql_rag", exact: true }).click();
+  await page.getByRole("combobox", { name: "Filter by pass status" }).click();
+  await page.getByRole("option", { name: "Failed only", exact: true }).click();
+
+  const firstFailedRow = page
+    .getByTestId("eval-cases-table-wrap")
+    .locator("tbody tr")
+    .first();
+  await expect(firstFailedRow).toBeVisible();
+  await firstFailedRow.click();
+
+  const drawer = page.getByRole("dialog");
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByText("Ground Truth Expectation")).toBeVisible();
+  await expect(drawer.getByText("Actual System Response")).toBeVisible();
+  await expect(drawer.getByText(/Failure Analysis Card/i)).toBeVisible();
+
+  await page.screenshot({
+    path: path.join(PHASE7_SCREENSHOT_DIR, "02_evaluation_lab_case_inspector.png"),
+  });
+
+  await drawer.getByRole("button", { name: "Close panel", exact: true }).click();
+  await expect(drawer).toBeHidden();
+
+  // Switch to Failure Cards & Judge tab
+  await page.getByRole("tab", { name: /Failure Cards/i }).click();
+  await expect(
+    page.getByText("Structured Failure Taxonomy & Root-Cause Analysis"),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Supplementary LLM-as-a-Judge Audit Sample"),
+  ).toBeVisible();
+
+  await page.screenshot({
+    path: path.join(PHASE7_SCREENSHOT_DIR, "03_evaluation_lab_failures_and_judge.png"),
+    fullPage: true,
+  });
+
+  assertNoUnexpectedErrors(tracker);
+});
+

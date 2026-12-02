@@ -61,9 +61,13 @@ export function AnalystAuditPanel({
           <Badge variant="outline" className="font-mono text-[10px]">
             {toolInvocation.execution_path === "constrained_sql"
               ? "Constrained SQL (AST Validated)"
-              : toolInvocation.execution_path === "analytical_tool"
-                ? `Tool: ${toolInvocation.tool_name ?? "phase3"}`
-                : "Guardrail"}
+              : toolInvocation.execution_path === "hybrid_sql_rag"
+                ? `Hybrid SQL + RAG (${toolInvocation.tool_name ?? "phase3+rag"})`
+                : toolInvocation.execution_path === "rag_retrieval"
+                  ? "Hybrid Document RAG (BM25 + FAISS)"
+                  : toolInvocation.execution_path === "analytical_tool"
+                    ? `Tool: ${toolInvocation.tool_name ?? "phase3"}`
+                    : "Guardrail"}
           </Badge>
         </span>
         <span className="text-[11px] text-[#64748B]">

@@ -3,6 +3,7 @@ import {
   BarChart3,
   Building2,
   FileSearch,
+  FlaskConical,
   LayoutDashboard,
   Lightbulb,
   ShieldCheck,
@@ -247,5 +248,12 @@ export const NAV_ITEMS: NavItem[] = [
     shortLabel: "Analyst",
     description: "Hybrid Text-to-SQL & verified research tools",
     icon: Terminal,
+  },
+  {
+    href: "/evaluation-lab",
+    label: "Evaluation Lab",
+    shortLabel: "Eval Lab",
+    description: "Phase 7 AI benchmarks, ablations & failure analysis",
+    icon: FlaskConical,
   },
 ];

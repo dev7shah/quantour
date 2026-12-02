@@ -26,6 +26,7 @@ import type {
 import { formatMetricValue, formatNumber, formatPeriodShort } from "@/lib/format";
 import { AnalystAuditPanel } from "./AnalystAuditPanel";
 import { AnalystChartCard } from "./AnalystChartCard";
+import { RagEvidencePanel } from "./RagEvidencePanel";
 
 export interface AnalystAnswerCardProps {
   response: AnalystAskResponse;
@@ -279,7 +280,7 @@ export function AnalystAnswerCard({
             message={response.interpretation}
           />
         ) : (
-          <p className="text-sm leading-relaxed text-[#0F172A]">
+          <p className="whitespace-pre-line text-sm leading-relaxed text-[#0F172A]">
             {response.interpretation}
           </p>
         )}
@@ -326,6 +327,13 @@ export function AnalystAnswerCard({
             />
           </div>
         ) : null}
+
+        {/* Retrieved Document Excerpts, RRF Score Trace & Claim Attribution */}
+        <RagEvidencePanel
+          evidence={response.retrieved_evidence ?? []}
+          metadata={response.retrieval_metadata}
+          answerSections={response.answer_sections}
+        />
 
         {/* Expandable Audit Trail (SQL / Tool / Formula / Methodology) */}
         <AnalystAuditPanel

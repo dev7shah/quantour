@@ -24,9 +24,14 @@ dependencies = [
     "uvicorn[standard]>=0.32.0",
     "httpx>=0.27.0",
     "sqlglot>=25.0.0",
+    "rank-bm25>=0.2.2",
 ]
 
 [project.optional-dependencies]
+rag = [
+    "faiss-cpu>=1.10.0",
+    "sentence-transformers>=4.0.0",
+]
 dev = [
     "pytest>=8.0.0",
     "httpx>=0.27.0",

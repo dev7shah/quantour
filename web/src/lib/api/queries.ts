@@ -12,6 +12,9 @@ import {
   fetchCompareEntities,
   fetchDatasetMeta,
   fetchDecomposition,
+  fetchEvaluationBenchmarkMeta,
+  fetchEvaluationCases,
+  fetchEvaluationLatest,
   fetchGrowth,
   fetchHealth,
   fetchIndAs116Reconciliation,
@@ -24,11 +27,14 @@ import {
   fetchObservationEvidence,
   fetchPeriods,
   fetchQualityOverview,
+  fetchRagCoverage,
+  fetchRagStatus,
   fetchScopes,
   fetchSourceDetail,
   fetchSources,
   fetchTimeseries,
   postAnalystAsk,
+  postRagSearch,
   QuantourApiError,
 } from "./client";
 import type {
@@ -49,6 +55,10 @@ import type {
   DataQualityOverviewResponse,
   DatasetMetadataResponse,
   DecompositionParams,
+  EvaluationBenchmarkMetaResponse,
+  EvaluationCasesParams,
+  EvaluationCasesResponse,
+  EvaluationLatestResponse,
   GrowthAnalyticsResponse,
   GrowthParams,
   HealthResponse,
@@ -68,6 +78,11 @@ import type {
   ObservationEvidenceParams,
   PeriodListResponse,
   QualityOverviewParams,
+  RagCoverageParams,
+  RagCoverageResponse,
+  RagSearchRequest,
+  RagSearchResponse,
+  RagStatusResponse,
   ScopeCatalogResponse,
   SourceDetailResponse,
   SourceProvenanceListResponse,
@@ -152,6 +167,14 @@ export const quantourQueryKeys = {
   analystCatalog: () => ["quantour", "/api/v1/analyst/catalog", {}] as const,
   analystSuggestions: (params?: AnalystSuggestionsParams) =>
     ["quantour", "/api/v1/analyst/suggestions", params ?? {}] as const,
+  ragStatus: () => ["quantour", "/api/v1/rag/status", {}] as const,
+  ragCoverage: (params?: RagCoverageParams) =>
+    ["quantour", "/api/v1/rag/coverage", params ?? {}] as const,
+  evaluationLatest: () => ["quantour", "/api/v1/evaluation/latest", {}] as const,
+  evaluationCases: (params?: EvaluationCasesParams) =>
+    ["quantour", "/api/v1/evaluation/cases", params ?? {}] as const,
+  evaluationBenchmarkMeta: () =>
+    ["quantour", "/api/v1/evaluation/benchmark-meta", {}] as const,
 };
 
 // ---------------------------------------------------------------------------
@@ -530,6 +553,88 @@ export function useAskAnalyst(
 ) {
   return useMutation<AnalystAskResponse, QuantourApiError, AnalystAskRequest>({
     mutationFn: (payload) => postAnalystAsk(payload),
+    ...options,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Phase 6: Document Intelligence & Hybrid RAG Hooks
+// ---------------------------------------------------------------------------
+
+export function useRagStatus(
+  options?: QuantourQueryOptions<RagStatusResponse>,
+) {
+  return useQuery({
+    queryKey: quantourQueryKeys.ragStatus(),
+    queryFn: ({ signal }) => fetchRagStatus(signal),
+    staleTime: STALE_HEALTH_MS,
+    retry: shouldRetryQuantourQuery,
+    ...options,
+  });
+}
+
+export function useRagCoverage(
+  params?: RagCoverageParams,
+  options?: QuantourQueryOptions<RagCoverageResponse>,
+) {
+  return useQuery({
+    queryKey: quantourQueryKeys.ragCoverage(params),
+    queryFn: ({ signal }) => fetchRagCoverage(params, signal),
+    staleTime: STALE_CATALOG_MS,
+    retry: shouldRetryQuantourQuery,
+    ...options,
+  });
+}
+
+export function useRagSearch(
+  options?: Omit<
+    UseMutationOptions<RagSearchResponse, QuantourApiError, RagSearchRequest>,
+    "mutationFn"
+  >,
+) {
+  return useMutation<RagSearchResponse, QuantourApiError, RagSearchRequest>({
+    mutationFn: (payload) => postRagSearch(payload),
+    ...options,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Phase 7: Evaluation Lab Hooks (Read-Only Persisted Artifacts)
+// ---------------------------------------------------------------------------
+
+export function useEvaluationLatest(
+  options?: QuantourQueryOptions<EvaluationLatestResponse>,
+) {
+  return useQuery({
+    queryKey: quantourQueryKeys.evaluationLatest(),
+    queryFn: ({ signal }) => fetchEvaluationLatest(signal),
+    staleTime: STALE_CATALOG_MS,
+    retry: shouldRetryQuantourQuery,
+    ...options,
+  });
+}
+
+export function useEvaluationCases(
+  params?: EvaluationCasesParams,
+  options?: QuantourQueryOptions<EvaluationCasesResponse>,
+) {
+  return useQuery({
+    queryKey: quantourQueryKeys.evaluationCases(params),
+    queryFn: ({ signal }) => fetchEvaluationCases(params, signal),
+    staleTime: STALE_ANALYTICS_MS,
+    retry: shouldRetryQuantourQuery,
+    ...options,
+  });
+}
+
+export function useEvaluationBenchmarkMeta(
+  options?: QuantourQueryOptions<EvaluationBenchmarkMetaResponse>,
+) {
+  return useQuery({
+    queryKey: quantourQueryKeys.evaluationBenchmarkMeta(),
+    queryFn: ({ signal }) => fetchEvaluationBenchmarkMeta(signal),
+    staleTime: STALE_CATALOG_MS,
+    retry: shouldRetryQuantourQuery,
     ...options,
   });
 }

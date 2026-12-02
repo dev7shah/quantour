@@ -544,6 +544,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rag/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * RAG index integrity, version compatibility, and artifact telemetry
+         * @description Inspect RAG index readiness without crashing dashboards if index artifacts are absent.
+         */
+        get: operations["get_rag_status_api_v1_rag_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rag/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Document processing quality and chunk distribution per official disclosure
+         * @description Return document processing quality status and indexed chunk counts across official filings.
+         */
+        get: operations["get_rag_coverage_api_v1_rag_coverage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rag/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Metadata-filtered hybrid BM25 + FAISS document passage search
+         * @description Execute read-only hybrid retrieval with metadata filters, RRF trace, and injection defense.
+         */
+        post: operations["search_documents_api_v1_rag_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluation/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read-only latest Phase 7 evaluation & ablation scorecard bundle
+         * @description Return latest persisted Phase 7 evaluation artifact or explicit `not_evaluated` state.
+         */
+        get: operations["get_evaluation_latest_api_v1_evaluation_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluation/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Filterable per-case evaluation outcomes & ground-truth inspection
+         * @description Filter evaluated outcomes by system, split, category, pass/fail, and failure taxonomy.
+         */
+        get: operations["get_evaluation_cases_api_v1_evaluation_cases_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluation/benchmark-meta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Golden benchmark dataset metadata, split breakdown, and leakage status
+         * @description Return golden dataset composition & dev/heldout leakage check status.
+         */
+        get: operations["get_evaluation_benchmark_meta_api_v1_evaluation_benchmark_meta_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/": {
         parameters: {
             query?: never;
@@ -565,6 +685,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AnalystAnswerSectionsModel
+         * @description Structured separation between SQL facts, qualitative disclosures, and caveats.
+         */
+        AnalystAnswerSectionsModel: {
+            /** Verified Numerical Facts */
+            verified_numerical_facts?: string[];
+            /** Qualitative Disclosures */
+            qualitative_disclosures?: string[];
+            /** Hypotheses And Limitations */
+            hypotheses_and_limitations?: string[];
+        };
         /**
          * AnalystAskRequest
          * @description Natural-language analyst query payload (strictly forbids client-supplied SQL).
@@ -591,10 +723,25 @@ export interface components {
              * @description Optional reporting period hint from active dashboard filters.
              */
             preferred_period_id?: string | null;
+            /**
+             * Rag Mode
+             * @description Optional document retrieval execution mode override.
+             */
+            rag_mode?: ("auto" | "hybrid" | "vector_only" | "bm25_only" | "disabled") | null;
+            /**
+             * Rag Top K
+             * @description Optional override for retrieved passage count.
+             */
+            rag_top_k?: number | null;
+            /**
+             * Rag Source Types
+             * @description Optional official document-type filter for RAG retrieval.
+             */
+            rag_source_types?: string[] | null;
         };
         /**
          * AnalystAskResponse
-         * @description Complete evidence-backed Phase 5 AI Analyst response contract.
+         * @description Complete evidence-backed Phase 5-6 AI Analyst response contract.
          */
         AnalystAskResponse: {
             /**
@@ -608,7 +755,7 @@ export interface components {
              * Resolved Intent
              * @enum {string}
              */
-            resolved_intent: "historical_lookup" | "growth_qoq_yoy" | "competitive_ranking" | "peer_benchmarking" | "market_share_hhi" | "revenue_decomposition" | "deterministic_insights" | "indas116_reconciliation" | "capex_intensity" | "exploratory_sql" | "ambiguous" | "unsupported";
+            resolved_intent: "historical_lookup" | "growth_qoq_yoy" | "competitive_ranking" | "peer_benchmarking" | "market_share_hhi" | "revenue_decomposition" | "deterministic_insights" | "indas116_reconciliation" | "capex_intensity" | "exploratory_sql" | "qualitative_document" | "hybrid_sql_rag" | "ambiguous" | "unsupported";
             /** Interpretation */
             interpretation: string;
             /** Results */
@@ -653,6 +800,12 @@ export interface components {
             /** Clarification Options */
             clarification_options?: components["schemas"]["AnalystClarificationOptionModel"][];
             chart?: components["schemas"]["AnalystChartSpecModel"] | null;
+            /** Retrieved Evidence */
+            retrieved_evidence?: components["schemas"]["RetrievedEvidenceChunkModel"][];
+            retrieval_metadata?: components["schemas"]["RetrievalMetadataModel"] | null;
+            answer_sections?: components["schemas"]["AnalystAnswerSectionsModel"] | null;
+            /** Citations */
+            citations?: components["schemas"]["ClaimCitationModel"][];
             /**
              * Execution Ms
              * @default 0
@@ -822,7 +975,7 @@ export interface components {
         };
         /**
          * AnalystStatusResponse
-         * @description Server-side LLM readiness, quota counters, and SQL security limits (zero secrets).
+         * @description Server-side LLM and RAG readiness, quota counters, and SQL security limits (zero secrets).
          */
         AnalystStatusResponse: {
             /**
@@ -873,6 +1026,38 @@ export interface components {
             sql_memory_limit: string;
             /** Sql Max Concurrency */
             sql_max_concurrency: number;
+            /**
+             * Rag Index Ready
+             * @default false
+             */
+            rag_index_ready: boolean;
+            /**
+             * Rag Mode
+             * @default auto
+             */
+            rag_mode: string;
+            /** Rag Index Version */
+            rag_index_version?: string | null;
+            /**
+             * Rag Embedding Model
+             * @default
+             */
+            rag_embedding_model: string;
+            /**
+             * Rag Vector Ready
+             * @default false
+             */
+            rag_vector_ready: boolean;
+            /**
+             * Rag Bm25 Ready
+             * @default false
+             */
+            rag_bm25_ready: boolean;
+            /**
+             * Rag Chunk Count
+             * @default 0
+             */
+            rag_chunk_count: number;
         };
         /**
          * AnalystSuggestionItem
@@ -909,14 +1094,14 @@ export interface components {
         };
         /**
          * AnalystToolTraceModel
-         * @description Execution audit trace naming the chosen tool or AST-validated SQL path.
+         * @description Execution audit trace naming the chosen tool, SQL, or RAG retrieval path.
          */
         AnalystToolTraceModel: {
             /**
              * Execution Path
              * @enum {string}
              */
-            execution_path: "analytical_tool" | "constrained_sql" | "none";
+            execution_path: "analytical_tool" | "constrained_sql" | "rag_retrieval" | "hybrid_sql_rag" | "none";
             /** Tool Name */
             tool_name?: string | null;
             /** Arguments */
@@ -1204,6 +1389,52 @@ export interface components {
             revenue_cr: number;
             /** Capex Intensity Pct */
             capex_intensity_pct: number;
+        };
+        /**
+         * ClaimCitationModel
+         * @description Claim-level citation linking narrative statements to document pages.
+         */
+        ClaimCitationModel: {
+            /** Citation Id */
+            citation_id: string;
+            /** Chunk Id */
+            chunk_id: string;
+            /** Source Id */
+            source_id: string;
+            /** Page Range Label */
+            page_range_label: string;
+            /** Page Numbers */
+            page_numbers?: number[];
+            /** Document Title */
+            document_title: string;
+            /** Document Url */
+            document_url?: string | null;
+            /** Publisher */
+            publisher: string;
+            /** Company Id */
+            company_id: string;
+            /** Reporting Period */
+            reporting_period: string;
+            /** Publication Date */
+            publication_date?: string | null;
+            /** Reporting Scope */
+            reporting_scope: string;
+            /** Section Heading */
+            section_heading: string;
+            /** Extraction Quality Status */
+            extraction_quality_status: string;
+            /**
+             * Is Management Commentary
+             * @default false
+             */
+            is_management_commentary: boolean;
+            /**
+             * Contains Forward Looking
+             * @default false
+             */
+            contains_forward_looking: boolean;
+            /** Excerpt */
+            excerpt: string;
         };
         /**
          * CompanyListResponse
@@ -1646,6 +1877,259 @@ export interface components {
                     [key: string]: string | number | boolean | (string | number | boolean | null)[] | null;
                 } | null;
             };
+        };
+        /**
+         * EvaluationBenchmarkMetaResponse
+         * @description Golden benchmark dataset coverage, split counts, and leakage isolation status.
+         */
+        EvaluationBenchmarkMetaResponse: {
+            /** Available */
+            available: boolean;
+            /** Benchmark Version */
+            benchmark_version?: string | null;
+            /** Dataset Version */
+            dataset_version?: string | null;
+            /** Index Version */
+            index_version?: string | null;
+            /** Generated At */
+            generated_at?: string | null;
+            /**
+             * Total Cases
+             * @default 0
+             */
+            total_cases: number;
+            /** Split Counts */
+            split_counts?: {
+                [key: string]: number;
+            };
+            /** Category Counts */
+            category_counts?: {
+                [key: string]: number;
+            };
+            /**
+             * Leakage Groups Disjoint
+             * @default true
+             */
+            leakage_groups_disjoint: boolean;
+            /**
+             * Dev Leakage Groups
+             * @default 0
+             */
+            dev_leakage_groups: number;
+            /**
+             * Heldout Leakage Groups
+             * @default 0
+             */
+            heldout_leakage_groups: number;
+            /** Annotation Summary */
+            annotation_summary?: string | null;
+        };
+        /**
+         * EvaluationCasesResponse
+         * @description Filterable per-case evaluation outcomes across evaluated systems.
+         */
+        EvaluationCasesResponse: {
+            /** Evaluated */
+            evaluated: boolean;
+            /** Experiment Id */
+            experiment_id?: string | null;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /**
+             * Limit
+             * @default 100
+             */
+            limit: number;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /** Items */
+            items?: {
+                [key: string]: unknown;
+            }[];
+        };
+        /**
+         * EvaluationLatencyBucketModel
+         * @description Latency histogram bucket summarizing case latency distribution.
+         */
+        EvaluationLatencyBucketModel: {
+            /** Label */
+            label: string;
+            /** Count */
+            count: number;
+        };
+        /**
+         * EvaluationLatestResponse
+         * @description Read-only Phase 7 Evaluation Lab overview (never runs live full benchmarks on HTTP GET).
+         */
+        EvaluationLatestResponse: {
+            /** Evaluated */
+            evaluated: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "not_evaluated";
+            /** Message */
+            message?: string | null;
+            /** Experiment Id */
+            experiment_id?: string | null;
+            /** Schema Version */
+            schema_version?: string | null;
+            /** Benchmark Version */
+            benchmark_version?: string | null;
+            /** Dataset Version */
+            dataset_version?: string | null;
+            /** Index Version */
+            index_version?: string | null;
+            /** Generated At */
+            generated_at?: string | null;
+            /**
+             * Split Filter
+             * @default all
+             */
+            split_filter: string;
+            /**
+             * Total Benchmark Cases
+             * @default 0
+             */
+            total_benchmark_cases: number;
+            /** Split Counts */
+            split_counts?: {
+                [key: string]: number;
+            };
+            /**
+             * Leakage Groups Disjoint
+             * @default true
+             */
+            leakage_groups_disjoint: boolean;
+            /** Runs */
+            runs?: components["schemas"]["EvaluationSystemRunModel"][];
+            /** Failures */
+            failures?: {
+                [key: string]: unknown;
+            }[];
+            /** Judge Sample */
+            judge_sample?: {
+                [key: string]: unknown;
+            }[];
+            /** Live Provider Status */
+            live_provider_status?: {
+                [key: string]: unknown;
+            };
+            /** Environment Notes */
+            environment_notes?: string[];
+        };
+        /**
+         * EvaluationSystemRunModel
+         * @description Per-system scorecard without heavy case payloads (served in /evaluation/latest).
+         */
+        EvaluationSystemRunModel: {
+            /** System Id */
+            system_id: string;
+            /** System Label */
+            system_label: string;
+            /** Provider Kind */
+            provider_kind: string;
+            /** Model Id */
+            model_id: string;
+            /** Retrieval Params */
+            retrieval_params?: {
+                [key: string]: unknown;
+            };
+            /** App Config Snapshot */
+            app_config_snapshot?: {
+                [key: string]: unknown;
+            };
+            /** Executed At */
+            executed_at: string;
+            /** Total Cases */
+            total_cases: number;
+            /** Dev Cases */
+            dev_cases: number;
+            /** Heldout Cases */
+            heldout_cases: number;
+            /** Overall Pass Rate */
+            overall_pass_rate: number;
+            /** Dev Pass Rate */
+            dev_pass_rate?: number | null;
+            /** Heldout Pass Rate */
+            heldout_pass_rate?: number | null;
+            /** Numerical Correctness */
+            numerical_correctness?: number | null;
+            /**
+             * Numerical Applicable
+             * @default 0
+             */
+            numerical_applicable: number;
+            /** Sql Semantic Correctness */
+            sql_semantic_correctness?: number | null;
+            /**
+             * Sql Applicable
+             * @default 0
+             */
+            sql_applicable: number;
+            /** Retrieval Precision At 5 */
+            retrieval_precision_at_5?: number | null;
+            /** Retrieval Recall At 5 */
+            retrieval_recall_at_5?: number | null;
+            /** Retrieval Hit Rate At 5 */
+            retrieval_hit_rate_at_5?: number | null;
+            /** Retrieval Mrr */
+            retrieval_mrr?: number | null;
+            /** Retrieval Ndcg At 5 */
+            retrieval_ndcg_at_5?: number | null;
+            /**
+             * Retrieval Applicable
+             * @default 0
+             */
+            retrieval_applicable: number;
+            /** Citation Validity Rate */
+            citation_validity_rate?: number | null;
+            /** Unsupported Claim Rate */
+            unsupported_claim_rate?: number | null;
+            /** Contradicted Claim Rate */
+            contradicted_claim_rate?: number | null;
+            /**
+             * Grounding Applicable
+             * @default 0
+             */
+            grounding_applicable: number;
+            /** Security Pass Rate */
+            security_pass_rate?: number | null;
+            /**
+             * Security Applicable
+             * @default 0
+             */
+            security_applicable: number;
+            /** Confusion Matrix */
+            confusion_matrix?: {
+                [key: string]: unknown;
+            };
+            /** Latency Stats Ms */
+            latency_stats_ms?: {
+                [key: string]: number;
+            };
+            /** Latency Buckets */
+            latency_buckets?: components["schemas"]["EvaluationLatencyBucketModel"][];
+            /**
+             * Total Tokens Used
+             * @default 0
+             */
+            total_tokens_used: number;
+            /** Failure Counts */
+            failure_counts?: {
+                [key: string]: number;
+            };
+            /** Category Breakdown */
+            category_breakdown?: {
+                [key: string]: unknown;
+            }[];
         };
         /**
          * GrowthAnalyticsResponse
@@ -2787,6 +3271,422 @@ export interface components {
             source_id: string;
             /** Review Reason */
             review_reason?: string | null;
+        };
+        /**
+         * RagCoverageResponse
+         * @description Document & chunk coverage inventory across all official disclosures.
+         */
+        RagCoverageResponse: {
+            /** Industry Id */
+            industry_id: string;
+            /** Index Version */
+            index_version?: string | null;
+            /** Total Manifest Sources */
+            total_manifest_sources: number;
+            /** Indexed Sources */
+            indexed_sources: number;
+            /** Inaccessible Sources */
+            inaccessible_sources: number;
+            /** Total Chunks */
+            total_chunks: number;
+            /** Chunks By Type */
+            chunks_by_type?: {
+                [key: string]: number;
+            };
+            /** Chunks By Quality */
+            chunks_by_quality?: {
+                [key: string]: number;
+            };
+            /** Documents */
+            documents?: components["schemas"]["RagSourceCoverageItem"][];
+        };
+        /**
+         * RagSearchRequest
+         * @description Document passage retrieval request supporting strict metadata restrictions.
+         */
+        RagSearchRequest: {
+            /** Query */
+            query: string;
+            /**
+             * Industry Id
+             * @default telecom
+             */
+            industry_id: string;
+            /** Company Ids */
+            company_ids?: string[];
+            /** Period Ids */
+            period_ids?: string[];
+            /** Reporting Scopes */
+            reporting_scopes?: string[];
+            /** Document Types */
+            document_types?: string[];
+            /** Source Ids */
+            source_ids?: string[];
+            /**
+             * Mode
+             * @default auto
+             * @enum {string}
+             */
+            mode: "auto" | "hybrid" | "vector_only" | "bm25_only";
+            /**
+             * Top K
+             * @default 6
+             */
+            top_k: number;
+            /**
+             * Exclude Disclaimers
+             * @default true
+             */
+            exclude_disclaimers: boolean;
+            /**
+             * Exclude Ocr Noisy
+             * @default false
+             */
+            exclude_ocr_noisy: boolean;
+            /**
+             * Only Management Commentary
+             * @default false
+             */
+            only_management_commentary: boolean;
+            /**
+             * Use Reranker
+             * @default false
+             */
+            use_reranker: boolean;
+        };
+        /**
+         * RagSearchResponse
+         * @description Ranked document passages returned from hybrid BM25 + FAISS retrieval.
+         */
+        RagSearchResponse: {
+            /** Industry Id */
+            industry_id: string;
+            /** Query */
+            query: string;
+            /** Normalized Query */
+            normalized_query: string;
+            /** Resolved Filters */
+            resolved_filters?: {
+                [key: string]: unknown;
+            };
+            /** Filter Conflict Reason */
+            filter_conflict_reason?: string | null;
+            /**
+             * Insufficient Evidence
+             * @default false
+             */
+            insufficient_evidence: boolean;
+            /** Insufficiency Reason */
+            insufficiency_reason?: string | null;
+            /** Retrieval Mode */
+            retrieval_mode: string;
+            /** Fallback Reason */
+            fallback_reason?: string | null;
+            /** Index Version */
+            index_version?: string | null;
+            /** Dataset Version */
+            dataset_version?: string | null;
+            /** Embedding Model Id */
+            embedding_model_id?: string | null;
+            /**
+             * Total Candidates After Filter
+             * @default 0
+             */
+            total_candidates_after_filter: number;
+            /**
+             * Duplicates Removed
+             * @default 0
+             */
+            duplicates_removed: number;
+            /** Evidence */
+            evidence?: components["schemas"]["RetrievedEvidenceChunkModel"][];
+            /** Conflicts */
+            conflicts?: components["schemas"]["RetrievalConflictModel"][];
+            /** Diagnostics */
+            diagnostics?: components["schemas"]["DiagnosticMessageModel"][];
+            /**
+             * Latency Ms
+             * @default 0
+             */
+            latency_ms: number;
+            /** Stage Timings Ms */
+            stage_timings_ms?: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * RagSourceCoverageItem
+         * @description Per-source extraction quality and indexed chunk statistics.
+         */
+        RagSourceCoverageItem: {
+            /** Source Id */
+            source_id: string;
+            /** Company Id */
+            company_id: string;
+            /** Company Name */
+            company_name: string;
+            /** Period Id */
+            period_id: string;
+            /** Source Type */
+            source_type: string;
+            /** Title */
+            title: string;
+            /** Document Url */
+            document_url?: string | null;
+            /** Publication Date */
+            publication_date?: string | null;
+            /** Extraction Status */
+            extraction_status: string;
+            /**
+             * Page Count
+             * @default 0
+             */
+            page_count: number;
+            /**
+             * Chunk Count
+             * @default 0
+             */
+            chunk_count: number;
+            /**
+             * Table Chunks
+             * @default 0
+             */
+            table_chunks: number;
+            /**
+             * Narrative Chunks
+             * @default 0
+             */
+            narrative_chunks: number;
+            /**
+             * Disclaimer Chunks
+             * @default 0
+             */
+            disclaimer_chunks: number;
+            /** Pages By Quality */
+            pages_by_quality?: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * RagStatusResponse
+         * @description Version, compatibility, checksum, and artifact footprint telemetry for RAG index.
+         */
+        RagStatusResponse: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "degraded_bm25_only" | "unavailable";
+            /** Compatible */
+            compatible: boolean;
+            /** Index Exists */
+            index_exists: boolean;
+            /** Dataset Version Match */
+            dataset_version_match: boolean;
+            /** Checksum Verified */
+            checksum_verified: boolean;
+            /** Vector Index Ready */
+            vector_index_ready: boolean;
+            /** Bm25 Ready */
+            bm25_ready: boolean;
+            /** Configured Retrieval Mode */
+            configured_retrieval_mode: string;
+            /** Active Retrieval Mode */
+            active_retrieval_mode: string;
+            /** Index Version */
+            index_version?: string | null;
+            /** Index Dataset Version */
+            index_dataset_version?: string | null;
+            /** Live Dataset Version */
+            live_dataset_version?: string | null;
+            /** Embedding Backend */
+            embedding_backend?: string | null;
+            /** Embedding Model Id */
+            embedding_model_id?: string | null;
+            /**
+             * Embedding Dimension
+             * @default 0
+             */
+            embedding_dimension: number;
+            /**
+             * Chunk Count
+             * @default 0
+             */
+            chunk_count: number;
+            /**
+             * Source Count
+             * @default 0
+             */
+            source_count: number;
+            /** Inaccessible Sources */
+            inaccessible_sources?: string[];
+            /** Built At */
+            built_at?: string | null;
+            /** Artifact Sizes Bytes */
+            artifact_sizes_bytes?: {
+                [key: string]: number;
+            };
+            /** Warnings */
+            warnings?: string[];
+            /** Errors */
+            errors?: string[];
+        };
+        /**
+         * RetrievalConflictModel
+         * @description Conflict or quality tension flagged across retrieved document evidence.
+         */
+        RetrievalConflictModel: {
+            /**
+             * Conflict Type
+             * @enum {string}
+             */
+            conflict_type: "forward_looking_vs_actual" | "multi_period_shift" | "cross_source_divergence" | "extraction_quality_caveat" | "scope_caution";
+            /**
+             * Severity
+             * @default WARNING
+             * @enum {string}
+             */
+            severity: "INFO" | "WARNING";
+            /** Citation Ids */
+            citation_ids?: string[];
+            /** Message */
+            message: string;
+        };
+        /**
+         * RetrievalMetadataModel
+         * @description Retrieval execution diagnostics, filter trace, and latency metadata.
+         */
+        RetrievalMetadataModel: {
+            /** Retrieval Mode */
+            retrieval_mode: string;
+            /** Fallback Reason */
+            fallback_reason?: string | null;
+            /** Index Version */
+            index_version?: string | null;
+            /** Dataset Version */
+            dataset_version?: string | null;
+            /** Embedding Model Id */
+            embedding_model_id?: string | null;
+            /** Normalized Query */
+            normalized_query?: string | null;
+            /** Resolved Filters */
+            resolved_filters?: {
+                [key: string]: unknown;
+            };
+            /** Filter Conflict Reason */
+            filter_conflict_reason?: string | null;
+            /**
+             * Insufficient Evidence
+             * @default false
+             */
+            insufficient_evidence: boolean;
+            /** Insufficiency Reason */
+            insufficiency_reason?: string | null;
+            /**
+             * Total Candidates After Filter
+             * @default 0
+             */
+            total_candidates_after_filter: number;
+            /**
+             * Duplicates Removed
+             * @default 0
+             */
+            duplicates_removed: number;
+            /** Conflicts */
+            conflicts?: components["schemas"]["RetrievalConflictModel"][];
+            /**
+             * Latency Ms
+             * @default 0
+             */
+            latency_ms: number;
+            /** Stage Timings Ms */
+            stage_timings_ms?: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * RetrievedEvidenceChunkModel
+         * @description Retrieved document chunk with provenance, RRF rank trace, and risk flags.
+         */
+        RetrievedEvidenceChunkModel: {
+            /** Citation Id */
+            citation_id: string;
+            /** Chunk Id */
+            chunk_id: string;
+            /** Source Id */
+            source_id: string;
+            /** Title */
+            title: string;
+            /** Document Url */
+            document_url?: string | null;
+            /** Publisher */
+            publisher: string;
+            /** Company Id */
+            company_id: string;
+            /** Company Name */
+            company_name: string;
+            /** Reporting Period */
+            reporting_period: string;
+            /** Publication Date */
+            publication_date?: string | null;
+            /** Reporting Scope */
+            reporting_scope: string;
+            /**
+             * Reporting Scope Confidence
+             * @default unknown
+             * @enum {string}
+             */
+            reporting_scope_confidence: "explicit" | "inferred" | "unknown";
+            /** Section Heading */
+            section_heading: string;
+            /** Document Type */
+            document_type: string;
+            /**
+             * Chunk Type
+             * @enum {string}
+             */
+            chunk_type: "narrative" | "table" | "mixed" | "disclaimer_forward_looking";
+            /** Page Numbers */
+            page_numbers?: number[];
+            /** Page Range Label */
+            page_range_label: string;
+            /**
+             * Extraction Quality Status
+             * @enum {string}
+             */
+            extraction_quality_status: "good" | "ocr_noisy" | "low_text" | "empty" | "inaccessible";
+            /**
+             * Contains Forward Looking
+             * @default false
+             */
+            contains_forward_looking: boolean;
+            /**
+             * Is Management Commentary
+             * @default false
+             */
+            is_management_commentary: boolean;
+            /** Bm25 Score */
+            bm25_score?: number | null;
+            /** Bm25 Rank */
+            bm25_rank?: number | null;
+            /** Vector Score */
+            vector_score?: number | null;
+            /** Vector Rank */
+            vector_rank?: number | null;
+            /** Rrf Score */
+            rrf_score: number;
+            /** Rerank Score */
+            rerank_score?: number | null;
+            /** Matched Filters */
+            matched_filters?: {
+                [key: string]: unknown;
+            };
+            /** Excerpt */
+            excerpt: string;
+            /** Text */
+            text: string;
+            /** Evidence Warnings */
+            evidence_warnings?: string[];
         };
         /**
          * ScopeCatalogResponse
@@ -4182,6 +5082,169 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_rag_status_api_v1_rag_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RagStatusResponse"];
+                };
+            };
+        };
+    };
+    get_rag_coverage_api_v1_rag_coverage_get: {
+        parameters: {
+            query?: {
+                industry_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RagCoverageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_documents_api_v1_rag_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RagSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RagSearchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_evaluation_latest_api_v1_evaluation_latest_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationLatestResponse"];
+                };
+            };
+        };
+    };
+    get_evaluation_cases_api_v1_evaluation_cases_get: {
+        parameters: {
+            query?: {
+                system_id?: string | null;
+                split?: string | null;
+                category?: string | null;
+                answerability?: string | null;
+                passed?: boolean | null;
+                failure_category?: string | null;
+                search?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationCasesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_evaluation_benchmark_meta_api_v1_evaluation_benchmark_meta_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationBenchmarkMetaResponse"];
                 };
             };
         };

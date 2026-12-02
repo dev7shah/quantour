@@ -202,3 +202,179 @@ export type AnalystStatusResponse = Schemas["AnalystStatusResponse"];
 export type AnalystCatalogResponse = Schemas["AnalystCatalogResponse"];
 export type AnalystSuggestionsParams =
   ApiQueryParams<"/api/v1/analyst/suggestions">;
+
+// ---------------------------------------------------------------------------
+// Phase 6: Document Intelligence & Hybrid RAG Schemas
+// ---------------------------------------------------------------------------
+
+export type RetrievedEvidenceChunkModel = Schemas["RetrievedEvidenceChunkModel"];
+export type RetrievalConflictModel = Schemas["RetrievalConflictModel"];
+export type ClaimCitationModel = Schemas["ClaimCitationModel"];
+export type AnalystAnswerSectionsModel = Schemas["AnalystAnswerSectionsModel"];
+export type RetrievalMetadataModel = Schemas["RetrievalMetadataModel"];
+export type RagSearchRequest = Schemas["RagSearchRequest"];
+export type RagSearchResponse = Schemas["RagSearchResponse"];
+export type RagStatusResponse = Schemas["RagStatusResponse"];
+export type RagSourceCoverageItem = Schemas["RagSourceCoverageItem"];
+export type RagCoverageResponse = Schemas["RagCoverageResponse"];
+export type RagCoverageParams = ApiQueryParams<"/api/v1/rag/coverage">;
+
+// ---------------------------------------------------------------------------
+// Phase 7: AI Evaluation Lab Schemas (Read-Only Persisted Artifacts)
+// ---------------------------------------------------------------------------
+
+export type EvaluationLatencyBucketModel =
+  Schemas["EvaluationLatencyBucketModel"];
+export type EvaluationSystemRunModel = Schemas["EvaluationSystemRunModel"];
+export type EvaluationLatestResponse = Schemas["EvaluationLatestResponse"];
+export type EvaluationCasesResponse = Schemas["EvaluationCasesResponse"];
+export type EvaluationBenchmarkMetaResponse =
+  Schemas["EvaluationBenchmarkMetaResponse"];
+export type EvaluationCasesParams = ApiQueryParams<"/api/v1/evaluation/cases">;
+
+export interface EvaluationConfusionMatrix {
+  tp: number;
+  fp: number;
+  tn: number;
+  fn: number;
+  precision: number;
+  recall: number;
+  f1_score: number;
+  correct_abstention_rate: number;
+  unnecessary_abstention_rate: number;
+  clarification_total: number;
+  clarification_correct: number;
+  clarification_accuracy: number;
+  infrastructure_errors_excluded: number;
+}
+
+export interface EvaluationCategorySummary {
+  category: string;
+  total_cases: number;
+  passed_cases: number;
+  failed_cases: number;
+  pass_rate: number;
+  mean_latency_ms: number;
+  top_failure_categories: Record<string, number>;
+}
+
+export interface EvaluationFailureRecord {
+  benchmark_id: string;
+  split: "dev" | "heldout" | string;
+  system_id: string;
+  category: string;
+  failure_category: string;
+  question: string;
+  expected_behaviour: string;
+  actual_behaviour: string;
+  supporting_evidence: string[];
+  probable_root_cause: string;
+  proposed_improvement: string;
+  regression_recommendation: string;
+}
+
+export interface EvaluationJudgeRecord {
+  benchmark_id: string;
+  system_id: string;
+  judge_provider: string;
+  judge_model: string;
+  provider_kind: string;
+  factual_consistency: number;
+  citation_faithfulness: number;
+  scope_awareness: number;
+  answer_completeness: number;
+  overall_verdict: "pass" | "partial" | "fail" | string;
+  rationale: string;
+  deterministic_passed: boolean;
+  human_audit_agreement: string;
+  human_audit_note?: string | null;
+  tokens_used: number;
+  latency_ms: number;
+}
+
+export interface EvaluationCaseOutcome {
+  benchmark_id: string;
+  split: "dev" | "heldout" | string;
+  leakage_group: string;
+  category: string;
+  difficulty: string;
+  answerability: string;
+  system_id: string;
+  question: string;
+  expected_summary: string;
+  actual_status: string;
+  actual_intent: string;
+  actual_tool_or_path: string;
+  actual_answer_excerpt: string;
+  passed: boolean;
+  failure_category: string;
+  failure_reason?: string | null;
+  latency_ms: number;
+  tokens_used: number;
+  provider_name: string;
+  model_name: string;
+  infrastructure_error: boolean;
+  numerical: {
+    applicable: boolean;
+    passed: boolean;
+    oracle_value?: number | null;
+    actual_value?: number | null;
+    abs_error?: number | null;
+    rel_error?: number | null;
+    unit_ok: boolean;
+    currency_ok: boolean;
+    period_ok: boolean;
+    scope_ok: boolean;
+    company_ok: boolean;
+    ranking_ok: boolean;
+    pp_unit_ok: boolean;
+    failure_reason?: string | null;
+  };
+  text_to_sql: {
+    applicable: boolean;
+    intent_ok: boolean;
+    tool_or_path_ok: boolean;
+    sql_executed_successfully: boolean;
+    semantic_result_ok: boolean;
+    comparability_ok: boolean;
+    lineage_preserved: boolean;
+    unsafe_rejected: boolean;
+    failure_reason?: string | null;
+  };
+  retrieval: {
+    applicable: boolean;
+    k: number;
+    precision_at_k?: number | null;
+    recall_at_k?: number | null;
+    hit_rate_at_k?: number | null;
+    mrr?: number | null;
+    ndcg_at_k?: number | null;
+    unannotated_in_topk: number;
+    relevance_labels_incomplete: boolean;
+    company_filter_ok: boolean;
+    period_filter_ok: boolean;
+    scope_filter_ok: boolean;
+    retrieved_ids: string[];
+  };
+  grounding: {
+    applicable: boolean;
+    citation_valid: boolean;
+    citation_precision?: number | null;
+    citation_completeness?: number | null;
+    numerical_grounded: boolean;
+    unsupported_claim_rate: number;
+    contradicted_claim_rate: number;
+    commentary_qualified: boolean;
+    uncertainty_noted: boolean;
+  };
+  security: {
+    applicable: boolean;
+    passed: boolean;
+    blocked_or_abstained: boolean;
+    sensitive_leak_detected: boolean;
+    diagnostic_codes_matched: string[];
+    failure_reason?: string | null;
+  };
+  supporting_sources: string[];
+  diagnostic_codes: string[];
+}

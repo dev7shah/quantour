@@ -19,6 +19,10 @@ import type {
   DatasetMetadataResponse,
   DecompositionParams,
   DiagnosticMessageModel,
+  EvaluationBenchmarkMetaResponse,
+  EvaluationCasesParams,
+  EvaluationCasesResponse,
+  EvaluationLatestResponse,
   GrowthAnalyticsResponse,
   GrowthParams,
   HealthResponse,
@@ -38,6 +42,11 @@ import type {
   ObservationEvidenceParams,
   PeriodListResponse,
   QualityOverviewParams,
+  RagCoverageParams,
+  RagCoverageResponse,
+  RagSearchRequest,
+  RagSearchResponse,
+  RagStatusResponse,
   ScopeCatalogResponse,
   SourceDetailResponse,
   SourceProvenanceListResponse,
@@ -508,4 +517,71 @@ export function postAnalystAsk(
       body: JSON.stringify(payload),
     },
   });
+}
+
+// ---------------------------------------------------------------------------
+// Phase 6: Document Intelligence & Hybrid RAG Endpoints
+// ---------------------------------------------------------------------------
+
+export function fetchRagStatus(
+  signal?: AbortSignal,
+): Promise<RagStatusResponse> {
+  return apiFetch<RagStatusResponse>("/api/v1/rag/status", { signal });
+}
+
+export function fetchRagCoverage(
+  params?: RagCoverageParams,
+  signal?: AbortSignal,
+): Promise<RagCoverageResponse> {
+  return apiFetch<RagCoverageResponse>("/api/v1/rag/coverage", {
+    params: params as Record<string, QueryParamValue> | undefined,
+    signal,
+  });
+}
+
+export function postRagSearch(
+  payload: RagSearchRequest,
+  signal?: AbortSignal,
+): Promise<RagSearchResponse> {
+  return apiFetch<RagSearchResponse>("/api/v1/rag/search", {
+    signal,
+    init: {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Phase 7: Evaluation Lab (Read-Only Artifacts)
+// ---------------------------------------------------------------------------
+
+export function fetchEvaluationLatest(
+  signal?: AbortSignal,
+): Promise<EvaluationLatestResponse> {
+  return apiFetch<EvaluationLatestResponse>("/api/v1/evaluation/latest", {
+    signal,
+  });
+}
+
+export function fetchEvaluationCases(
+  params?: EvaluationCasesParams,
+  signal?: AbortSignal,
+): Promise<EvaluationCasesResponse> {
+  return apiFetch<EvaluationCasesResponse>("/api/v1/evaluation/cases", {
+    params: params as Record<string, QueryParamValue> | undefined,
+    signal,
+  });
+}
+
+export function fetchEvaluationBenchmarkMeta(
+  signal?: AbortSignal,
+): Promise<EvaluationBenchmarkMetaResponse> {
+  return apiFetch<EvaluationBenchmarkMetaResponse>(
+    "/api/v1/evaluation/benchmark-meta",
+    { signal },
+  );
 }

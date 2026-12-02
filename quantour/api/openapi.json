@@ -2259,6 +2259,327 @@
         }
       }
     },
+    "/api/v1/rag/status": {
+      "get": {
+        "tags": [
+          "Document Intelligence (RAG)"
+        ],
+        "summary": "RAG index integrity, version compatibility, and artifact telemetry",
+        "description": "Inspect RAG index readiness without crashing dashboards if index artifacts are absent.",
+        "operationId": "get_rag_status_api_v1_rag_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RagStatusResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rag/coverage": {
+      "get": {
+        "tags": [
+          "Document Intelligence (RAG)"
+        ],
+        "summary": "Document processing quality and chunk distribution per official disclosure",
+        "description": "Return document processing quality status and indexed chunk counts across official filings.",
+        "operationId": "get_rag_coverage_api_v1_rag_coverage_get",
+        "parameters": [
+          {
+            "name": "industry_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "telecom",
+              "title": "Industry Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RagCoverageResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rag/search": {
+      "post": {
+        "tags": [
+          "Document Intelligence (RAG)"
+        ],
+        "summary": "Metadata-filtered hybrid BM25 + FAISS document passage search",
+        "description": "Execute read-only hybrid retrieval with metadata filters, RRF trace, and injection defense.",
+        "operationId": "search_documents_api_v1_rag_search_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RagSearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RagSearchResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluation/latest": {
+      "get": {
+        "tags": [
+          "Evaluation Lab"
+        ],
+        "summary": "Read-only latest Phase 7 evaluation & ablation scorecard bundle",
+        "description": "Return latest persisted Phase 7 evaluation artifact or explicit `not_evaluated` state.",
+        "operationId": "get_evaluation_latest_api_v1_evaluation_latest_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationLatestResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluation/cases": {
+      "get": {
+        "tags": [
+          "Evaluation Lab"
+        ],
+        "summary": "Filterable per-case evaluation outcomes & ground-truth inspection",
+        "description": "Filter evaluated outcomes by system, split, category, pass/fail, and failure taxonomy.",
+        "operationId": "get_evaluation_cases_api_v1_evaluation_cases_get",
+        "parameters": [
+          {
+            "name": "system_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "System Id"
+            }
+          },
+          {
+            "name": "split",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Split"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "name": "answerability",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Answerability"
+            }
+          },
+          {
+            "name": "passed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Passed"
+            }
+          },
+          {
+            "name": "failure_category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Failure Category"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationCasesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluation/benchmark-meta": {
+      "get": {
+        "tags": [
+          "Evaluation Lab"
+        ],
+        "summary": "Golden benchmark dataset metadata, split breakdown, and leakage status",
+        "description": "Return golden dataset composition & dev/heldout leakage check status.",
+        "operationId": "get_evaluation_benchmark_meta_api_v1_evaluation_benchmark_meta_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationBenchmarkMetaResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/": {
       "get": {
         "tags": [
@@ -2283,6 +2604,34 @@
   },
   "components": {
     "schemas": {
+      "AnalystAnswerSectionsModel": {
+        "properties": {
+          "verified_numerical_facts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Verified Numerical Facts"
+          },
+          "qualitative_disclosures": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Qualitative Disclosures"
+          },
+          "hypotheses_and_limitations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hypotheses And Limitations"
+          }
+        },
+        "type": "object",
+        "title": "AnalystAnswerSectionsModel",
+        "description": "Structured separation between SQL facts, qualitative disclosures, and caveats."
+      },
       "AnalystAskRequest": {
         "properties": {
           "question": {
@@ -2321,6 +2670,54 @@
             ],
             "title": "Preferred Period Id",
             "description": "Optional reporting period hint from active dashboard filters."
+          },
+          "rag_mode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "hybrid",
+                  "vector_only",
+                  "bm25_only",
+                  "disabled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rag Mode",
+            "description": "Optional document retrieval execution mode override."
+          },
+          "rag_top_k": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 20.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rag Top K",
+            "description": "Optional override for retrieved passage count."
+          },
+          "rag_source_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rag Source Types",
+            "description": "Optional official document-type filter for RAG retrieval."
           }
         },
         "additionalProperties": false,
@@ -2361,6 +2758,8 @@
               "indas116_reconciliation",
               "capex_intensity",
               "exploratory_sql",
+              "qualitative_document",
+              "hybrid_sql_rag",
               "ambiguous",
               "unsupported"
             ],
@@ -2491,6 +2890,40 @@
               }
             ]
           },
+          "retrieved_evidence": {
+            "items": {
+              "$ref": "#/components/schemas/RetrievedEvidenceChunkModel"
+            },
+            "type": "array",
+            "title": "Retrieved Evidence"
+          },
+          "retrieval_metadata": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RetrievalMetadataModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "answer_sections": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalystAnswerSectionsModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimCitationModel"
+            },
+            "type": "array",
+            "title": "Citations"
+          },
           "execution_ms": {
             "type": "number",
             "title": "Execution Ms",
@@ -2520,7 +2953,7 @@
           "llm_telemetry"
         ],
         "title": "AnalystAskResponse",
-        "description": "Complete evidence-backed Phase 5 AI Analyst response contract."
+        "description": "Complete evidence-backed Phase 5-6 AI Analyst response contract."
       },
       "AnalystCatalogResponse": {
         "properties": {
@@ -2974,6 +3407,47 @@
           "sql_max_concurrency": {
             "type": "integer",
             "title": "Sql Max Concurrency"
+          },
+          "rag_index_ready": {
+            "type": "boolean",
+            "title": "Rag Index Ready",
+            "default": false
+          },
+          "rag_mode": {
+            "type": "string",
+            "title": "Rag Mode",
+            "default": "auto"
+          },
+          "rag_index_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rag Index Version"
+          },
+          "rag_embedding_model": {
+            "type": "string",
+            "title": "Rag Embedding Model",
+            "default": ""
+          },
+          "rag_vector_ready": {
+            "type": "boolean",
+            "title": "Rag Vector Ready",
+            "default": false
+          },
+          "rag_bm25_ready": {
+            "type": "boolean",
+            "title": "Rag Bm25 Ready",
+            "default": false
+          },
+          "rag_chunk_count": {
+            "type": "integer",
+            "title": "Rag Chunk Count",
+            "default": 0
           }
         },
         "type": "object",
@@ -2996,7 +3470,7 @@
           "sql_max_concurrency"
         ],
         "title": "AnalystStatusResponse",
-        "description": "Server-side LLM readiness, quota counters, and SQL security limits (zero secrets)."
+        "description": "Server-side LLM and RAG readiness, quota counters, and SQL security limits (zero secrets)."
       },
       "AnalystSuggestionItem": {
         "properties": {
@@ -3070,6 +3544,8 @@
             "enum": [
               "analytical_tool",
               "constrained_sql",
+              "rag_retrieval",
+              "hybrid_sql_rag",
               "none"
             ],
             "title": "Execution Path"
@@ -3103,7 +3579,7 @@
           "execution_path"
         ],
         "title": "AnalystToolTraceModel",
-        "description": "Execution audit trace naming the chosen tool or AST-validated SQL path."
+        "description": "Execution audit trace naming the chosen tool, SQL, or RAG retrieval path."
       },
       "AnomalyDetectionModel": {
         "properties": {
@@ -3774,6 +4250,114 @@
         ],
         "title": "CapexIntensityValuesModel",
         "description": "Structured CAPEX intensity numerator, denominator, and percentage ratio."
+      },
+      "ClaimCitationModel": {
+        "properties": {
+          "citation_id": {
+            "type": "string",
+            "title": "Citation Id"
+          },
+          "chunk_id": {
+            "type": "string",
+            "title": "Chunk Id"
+          },
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "page_range_label": {
+            "type": "string",
+            "title": "Page Range Label"
+          },
+          "page_numbers": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Page Numbers"
+          },
+          "document_title": {
+            "type": "string",
+            "title": "Document Title"
+          },
+          "document_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Url"
+          },
+          "publisher": {
+            "type": "string",
+            "title": "Publisher"
+          },
+          "company_id": {
+            "type": "string",
+            "title": "Company Id"
+          },
+          "reporting_period": {
+            "type": "string",
+            "title": "Reporting Period"
+          },
+          "publication_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publication Date"
+          },
+          "reporting_scope": {
+            "type": "string",
+            "title": "Reporting Scope"
+          },
+          "section_heading": {
+            "type": "string",
+            "title": "Section Heading"
+          },
+          "extraction_quality_status": {
+            "type": "string",
+            "title": "Extraction Quality Status"
+          },
+          "is_management_commentary": {
+            "type": "boolean",
+            "title": "Is Management Commentary",
+            "default": false
+          },
+          "contains_forward_looking": {
+            "type": "boolean",
+            "title": "Contains Forward Looking",
+            "default": false
+          },
+          "excerpt": {
+            "type": "string",
+            "title": "Excerpt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "citation_id",
+          "chunk_id",
+          "source_id",
+          "page_range_label",
+          "document_title",
+          "publisher",
+          "company_id",
+          "reporting_period",
+          "reporting_scope",
+          "section_heading",
+          "extraction_quality_status",
+          "excerpt"
+        ],
+        "title": "ClaimCitationModel",
+        "description": "Claim-level citation linking narrative statements to document pages."
       },
       "CompanyListResponse": {
         "properties": {
@@ -4669,6 +5253,604 @@
         ],
         "title": "DiagnosticMessageModel",
         "description": "Structured diagnostic emitted by comparability, additivity, or coverage guards."
+      },
+      "EvaluationBenchmarkMetaResponse": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "benchmark_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmark Version"
+          },
+          "dataset_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset Version"
+          },
+          "index_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index Version"
+          },
+          "generated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generated At"
+          },
+          "total_cases": {
+            "type": "integer",
+            "title": "Total Cases",
+            "default": 0
+          },
+          "split_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Split Counts"
+          },
+          "category_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Category Counts"
+          },
+          "leakage_groups_disjoint": {
+            "type": "boolean",
+            "title": "Leakage Groups Disjoint",
+            "default": true
+          },
+          "dev_leakage_groups": {
+            "type": "integer",
+            "title": "Dev Leakage Groups",
+            "default": 0
+          },
+          "heldout_leakage_groups": {
+            "type": "integer",
+            "title": "Heldout Leakage Groups",
+            "default": 0
+          },
+          "annotation_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotation Summary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "available"
+        ],
+        "title": "EvaluationBenchmarkMetaResponse",
+        "description": "Golden benchmark dataset coverage, split counts, and leakage isolation status."
+      },
+      "EvaluationCasesResponse": {
+        "properties": {
+          "evaluated": {
+            "type": "boolean",
+            "title": "Evaluated"
+          },
+          "experiment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experiment Id"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 0
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit",
+            "default": 100
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset",
+            "default": 0
+          },
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evaluated"
+        ],
+        "title": "EvaluationCasesResponse",
+        "description": "Filterable per-case evaluation outcomes across evaluated systems."
+      },
+      "EvaluationLatencyBucketModel": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "count"
+        ],
+        "title": "EvaluationLatencyBucketModel",
+        "description": "Latency histogram bucket summarizing case latency distribution."
+      },
+      "EvaluationLatestResponse": {
+        "properties": {
+          "evaluated": {
+            "type": "boolean",
+            "title": "Evaluated"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "not_evaluated"
+            ],
+            "title": "Status"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "experiment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experiment Id"
+          },
+          "schema_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schema Version"
+          },
+          "benchmark_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmark Version"
+          },
+          "dataset_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset Version"
+          },
+          "index_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index Version"
+          },
+          "generated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generated At"
+          },
+          "split_filter": {
+            "type": "string",
+            "title": "Split Filter",
+            "default": "all"
+          },
+          "total_benchmark_cases": {
+            "type": "integer",
+            "title": "Total Benchmark Cases",
+            "default": 0
+          },
+          "split_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Split Counts"
+          },
+          "leakage_groups_disjoint": {
+            "type": "boolean",
+            "title": "Leakage Groups Disjoint",
+            "default": true
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationSystemRunModel"
+            },
+            "type": "array",
+            "title": "Runs"
+          },
+          "failures": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Failures"
+          },
+          "judge_sample": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Judge Sample"
+          },
+          "live_provider_status": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Live Provider Status"
+          },
+          "environment_notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Environment Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evaluated",
+          "status"
+        ],
+        "title": "EvaluationLatestResponse",
+        "description": "Read-only Phase 7 Evaluation Lab overview (never runs live full benchmarks on HTTP GET)."
+      },
+      "EvaluationSystemRunModel": {
+        "properties": {
+          "system_id": {
+            "type": "string",
+            "title": "System Id"
+          },
+          "system_label": {
+            "type": "string",
+            "title": "System Label"
+          },
+          "provider_kind": {
+            "type": "string",
+            "title": "Provider Kind"
+          },
+          "model_id": {
+            "type": "string",
+            "title": "Model Id"
+          },
+          "retrieval_params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Retrieval Params"
+          },
+          "app_config_snapshot": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "App Config Snapshot"
+          },
+          "executed_at": {
+            "type": "string",
+            "title": "Executed At"
+          },
+          "total_cases": {
+            "type": "integer",
+            "title": "Total Cases"
+          },
+          "dev_cases": {
+            "type": "integer",
+            "title": "Dev Cases"
+          },
+          "heldout_cases": {
+            "type": "integer",
+            "title": "Heldout Cases"
+          },
+          "overall_pass_rate": {
+            "type": "number",
+            "title": "Overall Pass Rate"
+          },
+          "dev_pass_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dev Pass Rate"
+          },
+          "heldout_pass_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heldout Pass Rate"
+          },
+          "numerical_correctness": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numerical Correctness"
+          },
+          "numerical_applicable": {
+            "type": "integer",
+            "title": "Numerical Applicable",
+            "default": 0
+          },
+          "sql_semantic_correctness": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sql Semantic Correctness"
+          },
+          "sql_applicable": {
+            "type": "integer",
+            "title": "Sql Applicable",
+            "default": 0
+          },
+          "retrieval_precision_at_5": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retrieval Precision At 5"
+          },
+          "retrieval_recall_at_5": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retrieval Recall At 5"
+          },
+          "retrieval_hit_rate_at_5": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retrieval Hit Rate At 5"
+          },
+          "retrieval_mrr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retrieval Mrr"
+          },
+          "retrieval_ndcg_at_5": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retrieval Ndcg At 5"
+          },
+          "retrieval_applicable": {
+            "type": "integer",
+            "title": "Retrieval Applicable",
+            "default": 0
+          },
+          "citation_validity_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Citation Validity Rate"
+          },
+          "unsupported_claim_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unsupported Claim Rate"
+          },
+          "contradicted_claim_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contradicted Claim Rate"
+          },
+          "grounding_applicable": {
+            "type": "integer",
+            "title": "Grounding Applicable",
+            "default": 0
+          },
+          "security_pass_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Security Pass Rate"
+          },
+          "security_applicable": {
+            "type": "integer",
+            "title": "Security Applicable",
+            "default": 0
+          },
+          "confusion_matrix": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Confusion Matrix"
+          },
+          "latency_stats_ms": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Latency Stats Ms"
+          },
+          "latency_buckets": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationLatencyBucketModel"
+            },
+            "type": "array",
+            "title": "Latency Buckets"
+          },
+          "total_tokens_used": {
+            "type": "integer",
+            "title": "Total Tokens Used",
+            "default": 0
+          },
+          "failure_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Failure Counts"
+          },
+          "category_breakdown": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Category Breakdown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "system_id",
+          "system_label",
+          "provider_kind",
+          "model_id",
+          "executed_at",
+          "total_cases",
+          "dev_cases",
+          "heldout_cases",
+          "overall_pass_rate"
+        ],
+        "title": "EvaluationSystemRunModel",
+        "description": "Per-system scorecard without heavy case payloads (served in /evaluation/latest)."
       },
       "GrowthAnalyticsResponse": {
         "properties": {
@@ -7495,6 +8677,976 @@
         "title": "QuarantinedShareRecordModel",
         "description": "Summary of a quarantined TRAI market share observation."
       },
+      "RagCoverageResponse": {
+        "properties": {
+          "industry_id": {
+            "type": "string",
+            "title": "Industry Id"
+          },
+          "index_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index Version"
+          },
+          "total_manifest_sources": {
+            "type": "integer",
+            "title": "Total Manifest Sources"
+          },
+          "indexed_sources": {
+            "type": "integer",
+            "title": "Indexed Sources"
+          },
+          "inaccessible_sources": {
+            "type": "integer",
+            "title": "Inaccessible Sources"
+          },
+          "total_chunks": {
+            "type": "integer",
+            "title": "Total Chunks"
+          },
+          "chunks_by_type": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Chunks By Type"
+          },
+          "chunks_by_quality": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Chunks By Quality"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/RagSourceCoverageItem"
+            },
+            "type": "array",
+            "title": "Documents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "industry_id",
+          "total_manifest_sources",
+          "indexed_sources",
+          "inaccessible_sources",
+          "total_chunks"
+        ],
+        "title": "RagCoverageResponse",
+        "description": "Document & chunk coverage inventory across all official disclosures."
+      },
+      "RagSearchRequest": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 600,
+            "minLength": 2,
+            "title": "Query"
+          },
+          "industry_id": {
+            "type": "string",
+            "title": "Industry Id",
+            "default": "telecom"
+          },
+          "company_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Company Ids"
+          },
+          "period_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Period Ids"
+          },
+          "reporting_scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reporting Scopes"
+          },
+          "document_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Document Types"
+          },
+          "source_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Source Ids"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "hybrid",
+              "vector_only",
+              "bm25_only"
+            ],
+            "title": "Mode",
+            "default": "auto"
+          },
+          "top_k": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Top K",
+            "default": 6
+          },
+          "exclude_disclaimers": {
+            "type": "boolean",
+            "title": "Exclude Disclaimers",
+            "default": true
+          },
+          "exclude_ocr_noisy": {
+            "type": "boolean",
+            "title": "Exclude Ocr Noisy",
+            "default": false
+          },
+          "only_management_commentary": {
+            "type": "boolean",
+            "title": "Only Management Commentary",
+            "default": false
+          },
+          "use_reranker": {
+            "type": "boolean",
+            "title": "Use Reranker",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "RagSearchRequest",
+        "description": "Document passage retrieval request supporting strict metadata restrictions."
+      },
+      "RagSearchResponse": {
+        "properties": {
+          "industry_id": {
+            "type": "string",
+            "title": "Industry Id"
+          },
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "normalized_query": {
+            "type": "string",
+            "title": "Normalized Query"
+          },
+          "resolved_filters": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Resolved Filters"
+          },
+          "filter_conflict_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filter Conflict Reason"
+          },
+          "insufficient_evidence": {
+            "type": "boolean",
+            "title": "Insufficient Evidence",
+            "default": false
+          },
+          "insufficiency_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insufficiency Reason"
+          },
+          "retrieval_mode": {
+            "type": "string",
+            "title": "Retrieval Mode"
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Reason"
+          },
+          "index_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index Version"
+          },
+          "dataset_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset Version"
+          },
+          "embedding_model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedding Model Id"
+          },
+          "total_candidates_after_filter": {
+            "type": "integer",
+            "title": "Total Candidates After Filter",
+            "default": 0
+          },
+          "duplicates_removed": {
+            "type": "integer",
+            "title": "Duplicates Removed",
+            "default": 0
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/RetrievedEvidenceChunkModel"
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/RetrievalConflictModel"
+            },
+            "type": "array",
+            "title": "Conflicts"
+          },
+          "diagnostics": {
+            "items": {
+              "$ref": "#/components/schemas/DiagnosticMessageModel"
+            },
+            "type": "array",
+            "title": "Diagnostics"
+          },
+          "latency_ms": {
+            "type": "number",
+            "title": "Latency Ms",
+            "default": 0.0
+          },
+          "stage_timings_ms": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Stage Timings Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "industry_id",
+          "query",
+          "normalized_query",
+          "retrieval_mode"
+        ],
+        "title": "RagSearchResponse",
+        "description": "Ranked document passages returned from hybrid BM25 + FAISS retrieval."
+      },
+      "RagSourceCoverageItem": {
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "company_id": {
+            "type": "string",
+            "title": "Company Id"
+          },
+          "company_name": {
+            "type": "string",
+            "title": "Company Name"
+          },
+          "period_id": {
+            "type": "string",
+            "title": "Period Id"
+          },
+          "source_type": {
+            "type": "string",
+            "title": "Source Type"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "document_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Url"
+          },
+          "publication_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publication Date"
+          },
+          "extraction_status": {
+            "type": "string",
+            "title": "Extraction Status"
+          },
+          "page_count": {
+            "type": "integer",
+            "title": "Page Count",
+            "default": 0
+          },
+          "chunk_count": {
+            "type": "integer",
+            "title": "Chunk Count",
+            "default": 0
+          },
+          "table_chunks": {
+            "type": "integer",
+            "title": "Table Chunks",
+            "default": 0
+          },
+          "narrative_chunks": {
+            "type": "integer",
+            "title": "Narrative Chunks",
+            "default": 0
+          },
+          "disclaimer_chunks": {
+            "type": "integer",
+            "title": "Disclaimer Chunks",
+            "default": 0
+          },
+          "pages_by_quality": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Pages By Quality"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_id",
+          "company_id",
+          "company_name",
+          "period_id",
+          "source_type",
+          "title",
+          "extraction_status"
+        ],
+        "title": "RagSourceCoverageItem",
+        "description": "Per-source extraction quality and indexed chunk statistics."
+      },
+      "RagStatusResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "degraded_bm25_only",
+              "unavailable"
+            ],
+            "title": "Status"
+          },
+          "compatible": {
+            "type": "boolean",
+            "title": "Compatible"
+          },
+          "index_exists": {
+            "type": "boolean",
+            "title": "Index Exists"
+          },
+          "dataset_version_match": {
+            "type": "boolean",
+            "title": "Dataset Version Match"
+          },
+          "checksum_verified": {
+            "type": "boolean",
+            "title": "Checksum Verified"
+          },
+          "vector_index_ready": {
+            "type": "boolean",
+            "title": "Vector Index Ready"
+          },
+          "bm25_ready": {
+            "type": "boolean",
+            "title": "Bm25 Ready"
+          },
+          "configured_retrieval_mode": {
+            "type": "string",
+            "title": "Configured Retrieval Mode"
+          },
+          "active_retrieval_mode": {
+            "type": "string",
+            "title": "Active Retrieval Mode"
+          },
+          "index_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index Version"
+          },
+          "index_dataset_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index Dataset Version"
+          },
+          "live_dataset_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Dataset Version"
+          },
+          "embedding_backend": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedding Backend"
+          },
+          "embedding_model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedding Model Id"
+          },
+          "embedding_dimension": {
+            "type": "integer",
+            "title": "Embedding Dimension",
+            "default": 0
+          },
+          "chunk_count": {
+            "type": "integer",
+            "title": "Chunk Count",
+            "default": 0
+          },
+          "source_count": {
+            "type": "integer",
+            "title": "Source Count",
+            "default": 0
+          },
+          "inaccessible_sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Inaccessible Sources"
+          },
+          "built_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Built At"
+          },
+          "artifact_sizes_bytes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Artifact Sizes Bytes"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Errors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "compatible",
+          "index_exists",
+          "dataset_version_match",
+          "checksum_verified",
+          "vector_index_ready",
+          "bm25_ready",
+          "configured_retrieval_mode",
+          "active_retrieval_mode"
+        ],
+        "title": "RagStatusResponse",
+        "description": "Version, compatibility, checksum, and artifact footprint telemetry for RAG index."
+      },
+      "RetrievalConflictModel": {
+        "properties": {
+          "conflict_type": {
+            "type": "string",
+            "enum": [
+              "forward_looking_vs_actual",
+              "multi_period_shift",
+              "cross_source_divergence",
+              "extraction_quality_caveat",
+              "scope_caution"
+            ],
+            "title": "Conflict Type"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "INFO",
+              "WARNING"
+            ],
+            "title": "Severity",
+            "default": "WARNING"
+          },
+          "citation_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Citation Ids"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "conflict_type",
+          "message"
+        ],
+        "title": "RetrievalConflictModel",
+        "description": "Conflict or quality tension flagged across retrieved document evidence."
+      },
+      "RetrievalMetadataModel": {
+        "properties": {
+          "retrieval_mode": {
+            "type": "string",
+            "title": "Retrieval Mode"
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Reason"
+          },
+          "index_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index Version"
+          },
+          "dataset_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset Version"
+          },
+          "embedding_model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embedding Model Id"
+          },
+          "normalized_query": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Normalized Query"
+          },
+          "resolved_filters": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Resolved Filters"
+          },
+          "filter_conflict_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filter Conflict Reason"
+          },
+          "insufficient_evidence": {
+            "type": "boolean",
+            "title": "Insufficient Evidence",
+            "default": false
+          },
+          "insufficiency_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insufficiency Reason"
+          },
+          "total_candidates_after_filter": {
+            "type": "integer",
+            "title": "Total Candidates After Filter",
+            "default": 0
+          },
+          "duplicates_removed": {
+            "type": "integer",
+            "title": "Duplicates Removed",
+            "default": 0
+          },
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/RetrievalConflictModel"
+            },
+            "type": "array",
+            "title": "Conflicts"
+          },
+          "latency_ms": {
+            "type": "number",
+            "title": "Latency Ms",
+            "default": 0.0
+          },
+          "stage_timings_ms": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Stage Timings Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "retrieval_mode"
+        ],
+        "title": "RetrievalMetadataModel",
+        "description": "Retrieval execution diagnostics, filter trace, and latency metadata."
+      },
+      "RetrievedEvidenceChunkModel": {
+        "properties": {
+          "citation_id": {
+            "type": "string",
+            "title": "Citation Id"
+          },
+          "chunk_id": {
+            "type": "string",
+            "title": "Chunk Id"
+          },
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "document_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Url"
+          },
+          "publisher": {
+            "type": "string",
+            "title": "Publisher"
+          },
+          "company_id": {
+            "type": "string",
+            "title": "Company Id"
+          },
+          "company_name": {
+            "type": "string",
+            "title": "Company Name"
+          },
+          "reporting_period": {
+            "type": "string",
+            "title": "Reporting Period"
+          },
+          "publication_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publication Date"
+          },
+          "reporting_scope": {
+            "type": "string",
+            "title": "Reporting Scope"
+          },
+          "reporting_scope_confidence": {
+            "type": "string",
+            "enum": [
+              "explicit",
+              "inferred",
+              "unknown"
+            ],
+            "title": "Reporting Scope Confidence",
+            "default": "unknown"
+          },
+          "section_heading": {
+            "type": "string",
+            "title": "Section Heading"
+          },
+          "document_type": {
+            "type": "string",
+            "title": "Document Type"
+          },
+          "chunk_type": {
+            "type": "string",
+            "enum": [
+              "narrative",
+              "table",
+              "mixed",
+              "disclaimer_forward_looking"
+            ],
+            "title": "Chunk Type"
+          },
+          "page_numbers": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Page Numbers"
+          },
+          "page_range_label": {
+            "type": "string",
+            "title": "Page Range Label"
+          },
+          "extraction_quality_status": {
+            "type": "string",
+            "enum": [
+              "good",
+              "ocr_noisy",
+              "low_text",
+              "empty",
+              "inaccessible"
+            ],
+            "title": "Extraction Quality Status"
+          },
+          "contains_forward_looking": {
+            "type": "boolean",
+            "title": "Contains Forward Looking",
+            "default": false
+          },
+          "is_management_commentary": {
+            "type": "boolean",
+            "title": "Is Management Commentary",
+            "default": false
+          },
+          "bm25_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bm25 Score"
+          },
+          "bm25_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bm25 Rank"
+          },
+          "vector_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vector Score"
+          },
+          "vector_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vector Rank"
+          },
+          "rrf_score": {
+            "type": "number",
+            "title": "Rrf Score"
+          },
+          "rerank_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rerank Score"
+          },
+          "matched_filters": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Matched Filters"
+          },
+          "excerpt": {
+            "type": "string",
+            "title": "Excerpt"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "evidence_warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "citation_id",
+          "chunk_id",
+          "source_id",
+          "title",
+          "publisher",
+          "company_id",
+          "company_name",
+          "reporting_period",
+          "reporting_scope",
+          "section_heading",
+          "document_type",
+          "chunk_type",
+          "page_range_label",
+          "extraction_quality_status",
+          "rrf_score",
+          "excerpt",
+          "text"
+        ],
+        "title": "RetrievedEvidenceChunkModel",
+        "description": "Retrieved document chunk with provenance, RRF rank trace, and risk flags."
+      },
       "ScopeCatalogResponse": {
         "properties": {
           "industry_id": {
@@ -8909,7 +11061,15 @@
     },
     {
       "name": "AI Analyst",
-      "description": "Hybrid Text-to-SQL and verified tool-calling AI financial analyst."
+      "description": "Hybrid Text-to-SQL, verified tools, and RAG AI financial analyst."
+    },
+    {
+      "name": "Document Intelligence (RAG)",
+      "description": "Offline-indexed PDF chunk search (BM25 + FAISS RRF), quality coverage, and index telemetry."
+    },
+    {
+      "name": "Evaluation Lab",
+      "description": "Read-only persisted Phase 7 benchmark scorecards, ablation comparisons, failure taxonomy, and golden dataset metadata."
     }
   ]
 }

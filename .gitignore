@@ -21,6 +21,9 @@ data/staging/**/*.json
 data/staging/**/*.jsonl
 data/processed/*.duckdb
 data/processed/*.duckdb.wal
+data/rag/processed/
+data/rag/cache/
+data/rag/index/
 
 # Frontend (Next.js / Playwright)
 web/node_modules/

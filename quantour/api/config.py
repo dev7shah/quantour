@@ -153,6 +153,70 @@ class ApiSettings(BaseSettings):
         description="Maximum concurrent isolated Text-to-SQL executions.",
     )
 
+    # Phase 6: Document Intelligence & Hybrid RAG settings (offline index -> read-only runtime)
+    rag_index_dir: Path = Field(
+        default=Path("data/rag/index"),
+        description="Directory containing versioned FAISS/BM25 retrieval index artifacts.",
+    )
+    rag_processed_dir: Path = Field(
+        default=Path("data/rag/processed"),
+        description="Directory storing extracted page-level document JSONs.",
+    )
+    rag_cache_dir: Path = Field(
+        default=Path("data/rag/cache"),
+        description="Persistent content-hash embedding cache directory.",
+    )
+    rag_retrieval_mode: str = Field(
+        default="auto",
+        description="Retrieval mode: auto (hybrid with bm25_only fallback), hybrid, vector_only, bm25_only, disabled.",
+    )
+    rag_embedding_backend: str = Field(
+        default="sentence_transformers",
+        description="Embedding backend: sentence_transformers, hashing, or disabled.",
+    )
+    rag_embedding_model: str = Field(
+        default="BAAI/bge-small-en-v1.5",
+        description="Default Sentence Transformers embedding model identifier.",
+    )
+    rag_embedding_device: str = Field(
+        default="auto",
+        description="Embedding inference device: auto, cpu, or cuda.",
+    )
+    rag_top_k: int = Field(
+        default=6,
+        ge=1,
+        le=30,
+        description="Default number of final fused passages returned per retrieval call.",
+    )
+    rag_bm25_candidates: int = Field(
+        default=25,
+        ge=1,
+        le=200,
+        description="Maximum lexical candidate pool retrieved from BM25 before RRF fusion.",
+    )
+    rag_vector_candidates: int = Field(
+        default=25,
+        ge=1,
+        le=200,
+        description="Maximum dense candidate pool retrieved from FAISS before RRF fusion.",
+    )
+    rag_rrf_k: int = Field(
+        default=60,
+        ge=1,
+        le=200,
+        description="Reciprocal Rank Fusion smoothing constant k.",
+    )
+
+    # Phase 7: Evaluation Lab read-only artifact paths
+    evaluation_benchmark_path: Path = Field(
+        default=Path("tests/data/golden_benchmark_v1.json"),
+        description="Versioned golden benchmark JSON path.",
+    )
+    evaluation_results_path: Path = Field(
+        default=Path("data/evaluation/phase7_benchmark_results.json"),
+        description="Persisted read-only Phase 7 evaluation artifact served to the Evaluation Lab UI.",
+    )
+
     @field_validator("llm_provider", mode="before")
     @classmethod
     def _normalize_llm_provider(cls, value: Any) -> str:
@@ -171,12 +235,58 @@ class ApiSettings(BaseSettings):
         cleaned = str(value).strip()
         return cleaned if cleaned else None
 
-    @field_validator("db_path", mode="before")
+    @field_validator(
+        "db_path",
+        "rag_index_dir",
+        "rag_processed_dir",
+        "rag_cache_dir",
+        "evaluation_benchmark_path",
+        "evaluation_results_path",
+        mode="before",
+    )
     @classmethod
-    def _validate_db_path(cls, value: Any) -> Path:
+    def _validate_db_path(cls, value: Any, info: Any) -> Path:
+        defaults = {
+            "db_path": _DEFAULT_RELATIVE_DB_PATH,
+            "rag_index_dir": Path("data/rag/index"),
+            "rag_processed_dir": Path("data/rag/processed"),
+            "rag_cache_dir": Path("data/rag/cache"),
+            "evaluation_benchmark_path": Path("tests/data/golden_benchmark_v1.json"),
+            "evaluation_results_path": Path("data/evaluation/phase7_benchmark_results.json"),
+        }
         if value is None or (isinstance(value, str) and not value.strip()):
-            return _resolve_repo_relative_path(_DEFAULT_RELATIVE_DB_PATH)
+            return _resolve_repo_relative_path(defaults[info.field_name])
         return _resolve_repo_relative_path(value)
+
+    @field_validator("rag_retrieval_mode", mode="before")
+    @classmethod
+    def _normalize_rag_mode(cls, value: Any) -> str:
+        raw = str(value or "auto").strip().lower()
+        if raw not in {"auto", "hybrid", "vector_only", "bm25_only", "disabled"}:
+            raise ValueError(
+                f"Unsupported rag_retrieval_mode '{value}'. Allowed: auto, hybrid, vector_only, bm25_only, disabled."
+            )
+        return raw
+
+    @field_validator("rag_embedding_backend", mode="before")
+    @classmethod
+    def _normalize_rag_backend(cls, value: Any) -> str:
+        raw = str(value or "sentence_transformers").strip().lower()
+        if raw not in {"sentence_transformers", "hashing", "disabled"}:
+            raise ValueError(
+                f"Unsupported rag_embedding_backend '{value}'. Allowed: sentence_transformers, hashing, disabled."
+            )
+        return raw
+
+    @field_validator("rag_embedding_device", mode="before")
+    @classmethod
+    def _normalize_rag_device(cls, value: Any) -> str:
+        raw = str(value or "auto").strip().lower()
+        if raw not in {"auto", "cpu", "cuda"}:
+            raise ValueError(
+                f"Unsupported rag_embedding_device '{value}'. Allowed: auto, cpu, or cuda."
+            )
+        return raw
 
     @field_validator("api_prefix", mode="before")
     @classmethod

@@ -24,10 +24,32 @@ from quantour.core.database import QuantourDatabase
 from quantour.intelligence.analyst import AnalystOrchestrator
 from quantour.intelligence.llm import AnalystBudgetTracker, build_llm_provider
 from quantour.intelligence.semantic_catalog import build_semantic_catalog
+from quantour.rag.index_store import check_compatibility
 
 router = APIRouter(prefix="/analyst", tags=["AI Analyst"])
 
 _SUGGESTED_QUESTIONS: tuple[AnalystSuggestionItem, ...] = (
+    AnalystSuggestionItem(
+        id="vi_turnaround_rag",
+        category="Document Intelligence (RAG)",
+        question="What did Vodafone Idea management say about turnaround momentum and equity infusion?",
+        expected_path="qualitative_document (Hybrid BM25+FAISS RRF)",
+        note="Retrieves cited management commentary passages from Vodafone Idea Q4 FY26 PR and quarterly filings with page provenance.",
+    ),
+    AnalystSuggestionItem(
+        id="hybrid_airtel_sql_rag",
+        category="Hybrid SQL + RAG",
+        question="What was Bharti Airtel India Mobile ARPU in 2026-Q3 alongside management commentary on 5G and smartphone drivers?",
+        expected_path="hybrid_sql_rag (Phase 3 Analytics + Hybrid RAG)",
+        note="Combines verified DuckDB ARPU figures with Airtel IR Pack Section 5 MD&A disclosures, separating numbers from commentary.",
+    ),
+    AnalystSuggestionItem(
+        id="trai_fwa_m2m_rag",
+        category="Regulatory Disclosures (RAG)",
+        question="What did TRAI disclose about 5G FWA, UBR, and M2M cellular connections in September 2026?",
+        expected_path="qualitative_document (trai_sub_pr_2026_q3)",
+        note="Retrieves official TRAI Press Release No. 140/2026 passages while flagging pending QPIR 2026-Q3 separately.",
+    ),
     AnalystSuggestionItem(
         id="india_revenue_rank",
         category="Competitive Benchmarking",
@@ -128,11 +150,31 @@ def get_analyst_status(
     db: QuantourDatabase = Depends(get_ro_db),
 ) -> AnalystStatusResponse:
     """Return safe server-side AI Analyst telemetry without exposing credentials."""
+    from quantour.api.routers.rag import get_cached_retriever  # avoid top-level circular import
+
     dataset_version = compute_dataset_version(db, settings.db_path)
     catalog = build_semantic_catalog(db=db, db_path=settings.db_path)
     provider = _get_llm_provider(request, settings)
     tracker = _get_budget_tracker(request, settings)
     snap = tracker.snapshot()
+    expected_emb = (
+        "disabled"
+        if settings.rag_retrieval_mode == "bm25_only" or settings.rag_embedding_backend == "disabled"
+        else settings.rag_embedding_model
+    )
+    compat = check_compatibility(
+        settings.rag_index_dir,
+        db_path=settings.db_path,
+        expected_embedding_model_id=expected_emb,
+    )
+    retriever, _ = get_cached_retriever(request, settings, db)
+    vec_ready = bool(
+        retriever is not None
+        and retriever.index.vector_ready
+        and retriever.embedding_provider is not None
+        and retriever.embedding_provider.is_available()
+        and settings.rag_retrieval_mode != "bm25_only"
+    )
     return AnalystStatusResponse(
         read_only=db.read_only,
         dataset_version=dataset_version,
@@ -152,6 +194,17 @@ def get_analyst_status(
         sql_max_rows=settings.analyst_sql_max_rows,
         sql_memory_limit=settings.analyst_sql_memory_limit,
         sql_max_concurrency=settings.analyst_sql_max_concurrency,
+        rag_index_ready=bool(retriever is not None and retriever.index.bm25_ready),
+        rag_mode=(
+            "hybrid"
+            if (vec_ready and settings.rag_retrieval_mode in {"auto", "hybrid"})
+            else ("vector_only" if (vec_ready and settings.rag_retrieval_mode == "vector_only") else ("bm25_only" if retriever is not None else "unavailable"))
+        ),
+        rag_index_version=compat.index_version,
+        rag_embedding_model=compat.embedding_model_id or settings.rag_embedding_model,
+        rag_vector_ready=vec_ready,
+        rag_bm25_ready=bool(retriever is not None and retriever.index.bm25_ready),
+        rag_chunk_count=len(retriever.index.chunks) if retriever is not None else 0,
     )
 
 
@@ -213,7 +266,10 @@ def ask_analyst(
             details={"rate_limit_rpm": settings.analyst_rate_limit_rpm},
         )
 
+    from quantour.api.routers.rag import get_cached_retriever  # avoid top-level circular import
+
     provider = _get_llm_provider(request, settings)
+    cached_retriever, _ = get_cached_retriever(request, settings, db)
     orchestrator = AnalystOrchestrator(
         llm_provider=provider,
         budget_tracker=tracker,
@@ -221,11 +277,24 @@ def ask_analyst(
         sql_max_rows=settings.analyst_sql_max_rows,
         sql_memory_limit=settings.analyst_sql_memory_limit,
         sql_max_concurrency=settings.analyst_sql_max_concurrency,
+        rag_retriever=cached_retriever,
+        rag_index_dir=settings.rag_index_dir,
+        rag_retrieval_mode=settings.rag_retrieval_mode,
+        rag_embedding_backend=settings.rag_embedding_backend,
+        rag_embedding_model=settings.rag_embedding_model,
+        rag_embedding_device=settings.rag_embedding_device,
+        rag_top_k=settings.rag_top_k,
+        rag_bm25_candidates=settings.rag_bm25_candidates,
+        rag_vector_candidates=settings.rag_vector_candidates,
+        rag_rrf_k=settings.rag_rrf_k,
     )
     resp = orchestrator.answer(
         payload.question,
         db=db,
         preferred_scope_group=payload.preferred_scope_group,
         preferred_period_id=payload.preferred_period_id,
+        rag_mode=payload.rag_mode,
+        rag_top_k=payload.rag_top_k,
+        rag_source_types=payload.rag_source_types,
     )
     return AnalystAskResponse.model_validate(sanitize_json_value(resp.model_dump()))

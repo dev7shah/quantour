@@ -9,6 +9,7 @@ import {
   ChevronUp,
   Cpu,
   Database,
+  FileSearch,
   Send,
   ShieldCheck,
   Terminal,
@@ -19,15 +20,25 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AnalystAnswerCard } from "@/components/analyst/AnalystAnswerCard";
+import { RagSearchTab } from "@/components/analyst/RagSearchTab";
 import { postAnalystAsk, QuantourApiError } from "@/lib/api/client";
 import {
   useAnalystCatalog,
   useAnalystStatus,
   useAnalystSuggestions,
   useDatasetMeta,
+  useRagStatus,
 } from "@/lib/api/queries";
-import type { AnalystAskResponse } from "@/lib/api/types";
+import type { AnalystAskRequest, AnalystAskResponse } from "@/lib/api/types";
 import { formatDate } from "@/lib/format";
 import { useGlobalFilters } from "@/lib/filters";
 
@@ -47,6 +58,7 @@ function AnalystWorkspaceInner() {
   const { industryId, periodId, scopeGroup } = useGlobalFilters();
 
   const { data: statusData } = useAnalystStatus();
+  const { data: ragStatusData } = useRagStatus();
   const { data: suggestionsData, isLoading: suggestionsLoading } =
     useAnalystSuggestions({ industry_id: industryId });
   const { data: catalogData } = useAnalystCatalog();
@@ -54,6 +66,8 @@ function AnalystWorkspaceInner() {
 
   const [questionInput, setQuestionInput] = useState("");
   const [applyContextHint, setApplyContextHint] = useState(false);
+  const [ragMode, setRagMode] =
+    useState<NonNullable<AnalystAskRequest["rag_mode"]>>("auto");
   const [showCatalogPanel, setShowCatalogPanel] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [turns, setTurns] = useState<ConversationTurn[]>([]);
@@ -81,6 +95,7 @@ function AnalystWorkspaceInner() {
             industry_id: industryId,
             preferred_scope_group: applyContextHint ? scopeGroup : null,
             preferred_period_id: applyContextHint ? periodId : null,
+            rag_mode: ragMode,
           },
           controller.signal,
         );
@@ -118,7 +133,7 @@ function AnalystWorkspaceInner() {
         setIsSubmitting(false);
       }
     },
-    [applyContextHint, industryId, isSubmitting, periodId, scopeGroup],
+    [applyContextHint, industryId, isSubmitting, periodId, ragMode, scopeGroup],
   );
 
   // Support deep link ?q=... once on mount
@@ -149,15 +164,15 @@ function AnalystWorkspaceInner() {
           <div className="flex items-center gap-2">
             <Terminal className="size-4 text-[#1D4ED8]" />
             <h1 className="text-lg font-semibold tracking-tight text-[#0F172A]">
-              AI Research Analyst & Constrained Text-to-SQL
+              AI Research Analyst, Constrained SQL & Document Intelligence
             </h1>
             <Badge variant="outline" className="font-mono text-[10px]">
-              Phase 5
+              Phases 5–6
             </Badge>
           </div>
           <p className="text-xs text-[#475569]">
-            Ask natural-language financial questions routed deterministically to audited Phase 3
-            tools or AST-validated DuckDB views with PDF evidence lineage.
+            Ask quantitative or qualitative questions routed across audited Phase 3 tools, AST-validated
+            DuckDB SQL views, and Hybrid BM25 + FAISS document retrieval with page citations.
           </p>
         </div>
 
@@ -169,6 +184,29 @@ function AnalystWorkspaceInner() {
                 Dataset v:{datasetMeta.dataset_version} · {datasetMeta.counts.observations_valid}/
                 {datasetMeta.counts.observations_total} valid · Modified{" "}
                 {formatDate(datasetMeta.db_modified_at)}
+              </span>
+            </Badge>
+          ) : null}
+
+          {ragStatusData ? (
+            <Badge
+              variant={
+                ragStatusData.status === "ready"
+                  ? "success"
+                  : ragStatusData.status === "degraded_bm25_only"
+                    ? "warning"
+                    : "destructive"
+              }
+              className="gap-1.5 font-mono text-[11px]"
+              data-testid="rag-status-badge"
+            >
+              <FileSearch className="size-3" />
+              <span>
+                {ragStatusData.status === "ready"
+                  ? `RAG ${ragStatusData.active_retrieval_mode} · ${ragStatusData.chunk_count} chunks · ${ragStatusData.embedding_model_id ?? ""}`
+                  : ragStatusData.status === "degraded_bm25_only"
+                    ? `RAG BM25 Fallback · ${ragStatusData.chunk_count} chunks`
+                    : "RAG Index Unavailable"}
               </span>
             </Badge>
           ) : null}
@@ -205,10 +243,23 @@ function AnalystWorkspaceInner() {
         <StateBanner
           variant="empty"
           title="Deterministic Research Mode Active (No External LLM Key Configured)"
-          message="All verified Phase 3 analytical tools, scope-comparability guards, clarification flows, and AST-validated DuckDB SQL queries remain 100% operational with zero API charges."
+          message="All verified Phase 3 analytical tools, scope-comparability guards, clarification flows, AST-validated DuckDB SQL queries, and Hybrid BM25+FAISS document citations remain 100% operational with zero API charges."
         />
       ) : null}
 
+      <Tabs defaultValue="analyst">
+        <TabsList>
+          <TabsTrigger value="analyst" data-testid="tab-analyst-research">
+            <Terminal className="size-3.5" />
+            Research Analyst (SQL + Hybrid RAG)
+          </TabsTrigger>
+          <TabsTrigger value="documents" data-testid="tab-document-search">
+            <FileSearch className="size-3.5" />
+            Document Passage Search & Coverage
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="analyst" className="space-y-4">
       {/* Schema Grounding Drawer Toggle & Query Input Box */}
       <Card className="border-[#E2E8F0] bg-white shadow-none">
         <CardHeader className="pb-2 pt-3.5">
@@ -217,6 +268,26 @@ function AnalystWorkspaceInner() {
               Ask a Financial Research Question
             </CardTitle>
             <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] text-[#475569]">RAG:</span>
+                <Select
+                  value={ragMode}
+                  onValueChange={(val) =>
+                    setRagMode(val as NonNullable<AnalystAskRequest["rag_mode"]>)
+                  }
+                >
+                  <SelectTrigger size="sm" aria-label="Analyst RAG mode">
+                    <SelectValue placeholder="Auto" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">Auto (Hybrid)</SelectItem>
+                    <SelectItem value="bm25_only">BM25 Only</SelectItem>
+                    <SelectItem value="vector_only">Vector Only</SelectItem>
+                    <SelectItem value="disabled">Disabled</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
               <label className="flex cursor-pointer items-center gap-1.5 text-xs text-[#475569]">
                 <input
                   type="checkbox"
@@ -413,7 +484,7 @@ function AnalystWorkspaceInner() {
                 </Card>
               ) : (
                 <LoadingBlock
-                  title={`Analyzing "${turn.question}" against read-only DuckDB…`}
+                  title={`Analyzing "${turn.question}" against read-only DuckDB & indexed filings…`}
                   rows={4}
                 />
               )}
@@ -421,6 +492,12 @@ function AnalystWorkspaceInner() {
           ))
         )}
       </div>
+        </TabsContent>
+
+        <TabsContent value="documents">
+          <RagSearchTab industryId={industryId} />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

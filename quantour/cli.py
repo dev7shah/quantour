@@ -209,6 +209,42 @@ def main(argv: list[str] | None = None) -> int:
     in_cmd.add_argument("--db-path", default=str(DEFAULT_DB_PATH), help="Path to read-only DuckDB database")
     in_cmd.add_argument("--format", choices=["table", "json"], default="table", help="Output format")
 
+    rag_build = subparsers.add_parser("build-rag-index", help="Run offline PDF processing, chunking, embeddings, and FAISS/BM25 index build")
+    rag_build.add_argument("--industry", default="telecom", help="Industry adapter ID")
+    rag_build.add_argument("--data-dir", default="data", help="Root data directory")
+    rag_build.add_argument("--model-id", default="BAAI/bge-small-en-v1.5", help="Sentence Transformers model identifier")
+    rag_build.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda"], help="Embedding device")
+    rag_build.add_argument("--batch-size", type=int, default=32, help="Batch size for embedding generation")
+    rag_build.add_argument("--bm25-only", action="store_true", help="Build lexical BM25 index without dense vector embeddings")
+    rag_build.add_argument("--force", action="store_true", help="Reprocess PDFs even when checksum cache matches")
+    rag_build.add_argument("--verbose", action="store_true", help="Enable INFO logging")
+
+    rag_st = subparsers.add_parser("rag-status", help="Inspect persisted RAG index manifest, checksums, and dataset compatibility")
+    rag_st.add_argument("--data-dir", default="data", help="Root data directory")
+    rag_st.add_argument("--db-path", default=str(DEFAULT_DB_PATH), help="Path to read-only DuckDB database")
+    rag_st.add_argument("--format", choices=["table", "json"], default="table", help="Output format")
+
+    rag_ev = subparsers.add_parser("rag-eval", help="Run preliminary retrieval evaluation comparing BM25, Vector, and Hybrid RRF")
+    rag_ev.add_argument("--data-dir", default="data", help="Root data directory")
+    rag_ev.add_argument("--top-k", type=int, default=5, help="Cutoff K for Recall@K / Precision@K / MRR")
+    rag_ev.add_argument("--format", choices=["table", "json"], default="table", help="Output format")
+
+    b_bench = subparsers.add_parser("build-benchmark", help="Build and validate the Phase 7 golden benchmark dataset against DuckDB & RAG chunks")
+    b_bench.add_argument("--output", default="tests/data/golden_benchmark_v1.json", help="Output JSON path")
+    b_bench.add_argument("--db-path", default=str(DEFAULT_DB_PATH), help="Path to read-only DuckDB database")
+    b_bench.add_argument("--format", choices=["table", "json"], default="table", help="Output format")
+
+    eval_cmd = subparsers.add_parser("evaluate", help="Run Phase 7 AI comparative evaluation suite and persist sanitized results")
+    eval_cmd.add_argument("--benchmark", default="tests/data/golden_benchmark_v1.json", help="Golden benchmark JSON path")
+    eval_cmd.add_argument("--output", default="data/evaluation/phase7_benchmark_results.json", help="Persisted results artifact path")
+    eval_cmd.add_argument("--db-path", default=str(DEFAULT_DB_PATH), help="Path to read-only DuckDB database")
+    eval_cmd.add_argument("--split", choices=["all", "dev", "heldout"], default="all", help="Benchmark split filter")
+    eval_cmd.add_argument("--systems", nargs="*", default=None, help="Optional subset of system IDs to evaluate")
+    eval_cmd.add_argument("--device", default="cpu", choices=["auto", "cpu", "cuda"], help="Embedding device for RAG systems")
+    eval_cmd.add_argument("--no-judge", action="store_true", help="Skip optional supplementary LLM-as-a-Judge pass")
+    eval_cmd.add_argument("--include-live-llm", action="store_true", help="Allow live external Gemini/Groq calls when credentials are set")
+    eval_cmd.add_argument("--format", choices=["table", "json"], default="table", help="Output format")
+
     args = parser.parse_args(argv)
     logging.basicConfig(
         level=logging.INFO if getattr(args, "verbose", False) else logging.WARNING,
@@ -310,6 +346,140 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"   Period: {ins.period_range} | Scope: {ins.reporting_scope} ({ins.scope_group})")
                 print(f"   Sources ({len(src_list)}): {', '.join(src_list[:6])}")
                 print(f"   Caveat: {ins.non_causal_note}\n")
+        return 0
+    if args.command == "build-rag-index":
+        from quantour.rag.chunker import ChunkerConfig, chunk_documents
+        from quantour.rag.document_processor import process_corpus
+        from quantour.rag.embeddings import EmbeddingConfig, build_embedding_provider, embed_chunks_incremental
+        from quantour.rag.index_store import build_and_save_index
+
+        root = Path(args.data_dir)
+        docs, report = process_corpus(
+            industry_id=args.industry,
+            raw_dir=root / "raw",
+            staging_dir=root / "staging",
+            processed_dir=root / "rag" / "processed",
+            force=args.force,
+        )
+        cfg = ChunkerConfig()
+        chunks = chunk_documents(docs, config=cfg)
+        vectors = None
+        provider = None
+        emb_stats: dict[str, object] = {"mode": "bm25_only"}
+        if not args.bm25_only:
+            provider = build_embedding_provider(
+                EmbeddingConfig(
+                    backend="sentence_transformers",
+                    model_id=args.model_id,
+                    device=args.device,
+                    batch_size=args.batch_size,
+                )
+            )
+            slug = args.model_id.lower().replace("/", "_").replace("-", "_").replace(".", "_")
+            vectors, emb_stats = embed_chunks_incremental(
+                chunks, provider, root / "rag" / "cache" / slug
+            )
+        loaded = build_and_save_index(
+            root / "rag" / "index",
+            chunks,
+            vectors=vectors,
+            provider=provider,
+            chunking_config=cfg,
+            inaccessible_sources=report.inaccessible_source_ids,
+            db_path=root / "processed" / "quantour.duckdb",
+        )
+        print(
+            f"RAG index built at {root / 'rag' / 'index'}: "
+            f"version={loaded.manifest.index_version}, chunks={loaded.manifest.chunk_count}, "
+            f"sources={loaded.manifest.source_count}, inaccessible={loaded.manifest.inaccessible_sources}, "
+            f"vector_ready={loaded.vector_ready}, emb_stats={emb_stats}"
+        )
+        return 0
+    if args.command == "rag-status":
+        from quantour.rag.index_store import check_compatibility
+
+        root = Path(args.data_dir)
+        compat = check_compatibility(root / "rag" / "index", db_path=Path(args.db_path))
+        if args.format == "json":
+            print(compat.model_dump_json(indent=2))
+        else:
+            print(
+                f"RAG Index Status: compatible={compat.compatible} exists={compat.index_exists} "
+                f"checksum={compat.checksum_verified} vector={compat.vector_index_ready} bm25={compat.bm25_ready}"
+            )
+            print(
+                f"  index_version={compat.index_version} dataset_match={compat.dataset_version_match} "
+                f"(index={compat.index_dataset_version}, live={compat.live_dataset_version}) model={compat.embedding_model_id}"
+            )
+            if compat.warnings:
+                print(f"  warnings={compat.warnings}")
+            if compat.errors:
+                print(f"  errors={compat.errors}")
+        return 0 if compat.compatible else 1
+    if args.command == "rag-eval":
+        from quantour.rag.evaluation import run_retrieval_evaluation
+
+        root = Path(args.data_dir)
+        report = run_retrieval_evaluation(
+            index_dir=root / "rag" / "index",
+            db_path=root / "processed" / "quantour.duckdb",
+            top_k=args.top_k,
+        )
+        if args.format == "json":
+            print(json.dumps(report.to_dict(), indent=2))
+        else:
+            print(f"Quantour Phase 6 Retrieval Evaluation ({report.total_queries} queries, top_k={report.top_k})")
+            for mode_name, summary in report.mode_metrics.items():
+                print(
+                    f"  {mode_name:12s} | Recall@{report.top_k}={summary['recall_at_k']:.3f} | "
+                    f"Precision@{report.top_k}={summary['precision_at_k']:.3f} | MRR={summary['mrr']:.3f} | "
+                    f"Abstention={summary['abstention_accuracy']:.3f} | MeanMs={summary['mean_latency_ms']:.2f}"
+                )
+        return 0
+    if args.command == "build-benchmark":
+        from quantour.evaluation.benchmark_builder import build_and_verify_golden_benchmark
+
+        ds = build_and_verify_golden_benchmark(
+            output_path=Path(args.output),
+            db_path=Path(args.db_path),
+        )
+        if args.format == "json":
+            print(ds.model_dump_json(indent=2))
+        else:
+            print(
+                f"Built & verified Golden Benchmark v{ds.benchmark_version}: "
+                f"total={ds.total_cases} splits={ds.split_counts} leakage_disjoint={ds.leakage_groups_disjoint} -> {args.output}"
+            )
+        return 0
+    if args.command == "evaluate":
+        from quantour.evaluation.runner import run_phase7_evaluation
+
+        bundle = run_phase7_evaluation(
+            benchmark_path=Path(args.benchmark),
+            output_path=Path(args.output),
+            db_path=Path(args.db_path),
+            systems=args.systems,
+            split=args.split,
+            include_judge=not args.no_judge,
+            include_live_llm=args.include_live_llm,
+            embedding_device=args.device,
+        )
+        if args.format == "json":
+            print(bundle.model_dump_json(indent=2))
+        else:
+            print(
+                f"Quantour Phase 7 Experiment {bundle.experiment_id} ({bundle.total_benchmark_cases} cases, split={bundle.split_filter})"
+            )
+            for run in bundle.runs:
+                print(
+                    f"  {run.system_id:20s} | Pass={run.overall_pass_rate:.3f} "
+                    f"(dev={run.dev_pass_rate if run.dev_pass_rate is not None else '-'}, "
+                    f"ho={run.heldout_pass_rate if run.heldout_pass_rate is not None else '-'}) | "
+                    f"Num={run.numerical_correctness if run.numerical_correctness is not None else '-'} | "
+                    f"F1={run.confusion_matrix.f1_score:.3f} | MeanMs={run.latency_stats_ms.get('mean_ms', 0):.2f} | "
+                    f"[{run.provider_kind}]"
+                )
+            print(f"Failure records: {len(bundle.failures)} | Judge sample: {len(bundle.judge_sample)} | Written: {args.output}")
         return 0
     return 0
 

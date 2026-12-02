@@ -2,6 +2,6 @@
 
 from __future__ import annotations
 
-from quantour.api.routers import analyst, analytics, catalog, evidence, intelligence, quality, system
+from quantour.api.routers import analyst, analytics, catalog, evaluation, evidence, intelligence, quality, rag, system
 
-__all__ = ["analyst", "analytics", "catalog", "evidence", "intelligence", "quality", "system"]
+__all__ = ["analyst", "analytics", "catalog", "evaluation", "evidence", "intelligence", "quality", "rag", "system"]

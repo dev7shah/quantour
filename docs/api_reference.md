@@ -19,6 +19,9 @@ Every calculation is computed on demand from read-only DuckDB views (`v_analytic
 9. [Intelligence Endpoints](#9-intelligence-endpoints)
 10. [Evidence & Provenance Endpoints](#10-evidence--provenance-endpoints)
 11. [Data Quality & Governance Endpoints](#11-data-quality--governance-endpoints)
+12. [AI Analyst & Constrained Text-to-SQL Endpoints (Phase 5)](#12-ai-analyst--constrained-text-to-sql-endpoints-phase-5)
+13. [Document Intelligence & Hybrid RAG Endpoints (Phase 6)](#13-document-intelligence--hybrid-rag-endpoints-phase-6)
+14. [Evaluation Lab Endpoints (Phase 7 — Read-Only Artifacts)](#14-evaluation-lab-endpoints-phase-7--read-only-artifacts)
 
 ---
 
@@ -32,7 +35,7 @@ Every calculation is computed on demand from read-only DuckDB views (`v_analytic
 | **Swagger UI** | `GET /docs` | `quantour/api/main.py` (`docs_url="/docs"`) |
 | **ReDoc UI** | `GET /redoc` | `quantour/api/main.py` (`redoc_url="/redoc"`) |
 | **Live OpenAPI 3.1 Schema** | `GET /openapi.json` | `quantour/api/main.py` (`openapi_url="/openapi.json"`) |
-| **Committed OpenAPI Snapshot** | `quantour/api/openapi.json` | 24 paths, 64 component schemas (`app.openapi()`) |
+| **Committed OpenAPI Snapshot** | `quantour/api/openapi.json` | 34 paths, 91 component schemas across 9 OpenAPI tags (`app.openapi()`) |
 
 ### Launching the API Locally
 
@@ -59,6 +62,15 @@ Backend configuration is loaded via Pydantic v2 `BaseSettings` (`ApiSettings` in
 | `QUANTOUR_PORT` | `int` | `8000` | Must satisfy `1 <= port <= 65535`. |
 | `QUANTOUR_CORS_ORIGINS` | `list[str]` | `["http://127.0.0.1:3000", "http://localhost:3000"]` | Annotated with `NoDecode`; parses either comma-separated origins or a JSON string array. |
 | `QUANTOUR_LOG_LEVEL` | `str` | `INFO` | Normalized uppercase; must be `CRITICAL`, `ERROR`, `WARNING`, `INFO`, or `DEBUG`. |
+| `QUANTOUR_LLM_PROVIDER` | `str` | `auto` | Server-side LLM backend (`auto`, `disabled`, `gemini`, `groq`, `mock`). |
+| `QUANTOUR_ANALYST_RATE_LIMIT_RPM` | `int` | `20` | Sliding 60-second request cap shared by `/analyst/*` and `/rag/search`. |
+| `QUANTOUR_RAG_RETRIEVAL_MODE` | `str` | `auto` | Document retrieval mode (`auto`, `hybrid`, `vector_only`, `bm25_only`, `disabled`). |
+| `QUANTOUR_RAG_EMBEDDING_BACKEND` | `str` | `sentence_transformers` | Embedder backend (`sentence_transformers`, `hashing`, `disabled`). |
+| `QUANTOUR_RAG_EMBEDDING_MODEL` | `str` | `BAAI/bge-small-en-v1.5` | HuggingFace embedding model ID (`384`-d default). |
+| `QUANTOUR_RAG_EMBEDDING_DEVICE` | `str` | `auto` | Torch runtime device (`auto`, `cpu`, `cuda`). |
+| `QUANTOUR_RAG_INDEX_DIR` | `Path` | `data/rag/index` | Persisted FAISS + BM25 + JSONL + SHA-256 manifest directory. |
+| `QUANTOUR_EVALUATION_BENCHMARK_PATH` | `Path` | `tests/data/golden_benchmark_v1.json` | Versioned Phase 7 golden evaluation dataset JSON path. |
+| `QUANTOUR_EVALUATION_RESULTS_PATH` | `Path` | `data/evaluation/phase7_benchmark_results.json` | Sanitized persisted Phase 7 benchmark comparison artifact path. |
 | `NEXT_PUBLIC_API_BASE_URL` | `str` | `http://127.0.0.1:8000` | Consumed by the Next.js frontend (`web/src/lib/api/client.ts`), not the FastAPI server. |
 
 ---
@@ -78,9 +90,9 @@ Backend configuration is loaded via Pydantic v2 `BaseSettings` (`ApiSettings` in
 - Configured via `CORSMiddleware` in `quantour/api/main.py`:
   - `allow_origins`: `active_settings.cors_origins` (defaults to `http://127.0.0.1:3000` and `http://localhost:3000`)
   - `allow_credentials`: `True`
-  - `allow_methods`: `["GET", "HEAD", "OPTIONS"]` (mutation verbs `POST`, `PUT`, `PATCH`, `DELETE` are omitted at both router and CORS levels)
+  - `allow_methods`: `["GET", "POST", "HEAD", "OPTIONS"]` (`POST` is restricted solely to stateless read-only query payloads on `/api/v1/analyst/ask` and `/api/v1/rag/search`; mutating verbs `PUT`, `PATCH`, `DELETE` remain omitted)
   - `allow_headers`: `["*"]`
-- Verified `OPTIONS /api/v1/analytics/market-overview` with `Origin: http://localhost:3000` returns HTTP `200` with `access-control-allow-origin: http://localhost:3000`, `access-control-allow-methods: GET, HEAD, OPTIONS`, and `access-control-allow-credentials: true`.
+- Verified `OPTIONS /api/v1/analytics/market-overview` with `Origin: http://localhost:3000` returns HTTP `200` with `access-control-allow-origin: http://localhost:3000`, `access-control-allow-methods: GET, POST, HEAD, OPTIONS`, and `access-control-allow-credentials: true`.
 
 ---
 
@@ -241,7 +253,7 @@ All API error handlers registered in `quantour/api/errors.py` (`register_excepti
 
 ## 5. Endpoint Index
 
-All **24 routes** across the **6 OpenAPI tags** defined in `quantour/api/main.py`:
+All **34 routes** across the **9 OpenAPI tags** defined in `quantour/api/main.py`:
 
 | Tag | Method & Path | Response Schema | Router Module |
 | :--- | :--- | :--- | :--- |
@@ -269,6 +281,16 @@ All **24 routes** across the **6 OpenAPI tags** defined in `quantour/api/main.py
 | Evidence & Provenance | `GET /api/v1/evidence/sources` | `SourceProvenanceListResponse` | `quantour/api/routers/evidence.py` |
 | Evidence & Provenance | `GET /api/v1/evidence/sources/{source_id}` | `SourceDetailResponse` | `quantour/api/routers/evidence.py` |
 | Data Quality & Governance | `GET /api/v1/quality/overview` | `DataQualityOverviewResponse` | `quantour/api/routers/quality.py` |
+| AI Analyst | `GET /api/v1/analyst/status` | `AnalystStatusResponse` | `quantour/api/routers/analyst.py` |
+| AI Analyst | `GET /api/v1/analyst/catalog` | `AnalystCatalogResponse` | `quantour/api/routers/analyst.py` |
+| AI Analyst | `GET /api/v1/analyst/suggestions` | `AnalystSuggestionsResponse` | `quantour/api/routers/analyst.py` |
+| AI Analyst | `POST /api/v1/analyst/ask` | `AnalystAskResponse` | `quantour/api/routers/analyst.py` |
+| Document Intelligence (RAG) | `GET /api/v1/rag/status` | `RagStatusResponse` | `quantour/api/routers/rag.py` |
+| Document Intelligence (RAG) | `GET /api/v1/rag/coverage` | `RagCoverageResponse` | `quantour/api/routers/rag.py` |
+| Document Intelligence (RAG) | `POST /api/v1/rag/search` | `RagSearchResponse` | `quantour/api/routers/rag.py` |
+| Evaluation Lab | `GET /api/v1/evaluation/latest` | `EvaluationLatestResponse` | `quantour/api/routers/evaluation.py` |
+| Evaluation Lab | `GET /api/v1/evaluation/cases` | `EvaluationCasesResponse` | `quantour/api/routers/evaluation.py` |
+| Evaluation Lab | `GET /api/v1/evaluation/benchmark-meta` | `EvaluationBenchmarkMetaResponse` | `quantour/api/routers/evaluation.py` |
 
 ---
 
@@ -1004,3 +1026,60 @@ All AI Analyst endpoints operate strictly read-only against `Depends(get_ro_db)`
   - `404 UNSUPPORTED_INDUSTRY`: Unsupported industry vertical.
   - `422 REQUEST_VALIDATION_ERROR`: Invalid payload or prohibited extra fields (such as raw client SQL).
   - `429 ANALYST_RATE_LIMIT_EXCEEDED`: Application-level RPM limiter triggered.
+
+---
+
+## 13. Document Intelligence & Hybrid RAG Endpoints (Phase 6)
+
+All Phase 6 RAG endpoints verify SHA-256 artifact integrity on index load, check live DuckDB `dataset_version` parity, strip document prompt-injection instructions, preserve explicit `unknown` reporting scope separation, and fall back to BM25-only lexical search when dense vector embeddings are disabled.
+
+### `GET /api/v1/rag/status` — RAG Index Integrity, Version & Artifact Telemetry
+- **Router:** `quantour/api/routers/rag.py` (`get_rag_status`)
+- **Response Model:** `RagStatusResponse`
+- **Behavior:** Returns index readiness (`status`: `"ready" | "degraded_bm25_only" | "unavailable"`), `compatible`, `checksum_verified`, `dataset_version_match`, `vector_index_ready`, `bm25_ready`, `active_retrieval_mode`, `embedding_model_id`, `embedding_dimension`, `chunk_count`, `source_count`, `inaccessible_sources`, `artifact_sizes_bytes`, and non-fatal `warnings`/`errors`.
+
+### `GET /api/v1/rag/coverage` — Document Quality & Chunk Inventory
+- **Router:** `quantour/api/routers/rag.py` (`get_rag_coverage`)
+- **Query Parameters:** `industry_id` (`str`, default `"telecom"`)
+- **Response Model:** `RagCoverageResponse`
+- **Behavior:** Returns `total_manifest_sources`, `indexed_sources`, `inaccessible_sources`, `total_chunks`, `chunks_by_type`, `chunks_by_quality`, and per-source rows (`RagSourceCoverageItem`) detailing extraction status, page counts, quality distribution, and table/narrative/disclaimer chunk counts. Returns HTTP `404` for unsupported industries.
+
+### `POST /api/v1/rag/search` — Metadata-Filtered Hybrid Document Passage Search
+- **Router:** `quantour/api/routers/rag.py` (`search_documents`)
+- **Request Model:** `RagSearchRequest` (`extra="forbid"`):
+  - `query` (`str`, 2..600 chars)
+  - `industry_id` (`str`, default `"telecom"`)
+  - `company_ids`, `period_ids`, `reporting_scopes`, `document_types`, `source_ids` (`list[str]`)
+  - `mode` (`"auto" | "hybrid" | "vector_only" | "bm25_only"`, default `"auto"`)
+  - `top_k` (`int`, 1..20, default `6`)
+  - `exclude_disclaimers` (`bool`, default `True`), `exclude_ocr_noisy` (`bool`, default `False`), `only_management_commentary` (`bool`, default `False`), `use_reranker` (`bool`, default `False`)
+- **Response Model:** `RagSearchResponse`
+- **Behavior:** Pre-filters candidates strictly BEFORE scoring, refuses unknown scopes on explicit scope filters, never broadens empty filters (`insufficient_evidence=True`), fuses BM25 + FAISS via RRF, sanitizes retrieved passages, and returns ranked `RetrievedEvidenceChunkModel` items with `[DOC-k]` citation IDs, page references, `conflicts`, and per-stage latency telemetry. Respects application-level RPM rate limits (HTTP `429`).
+
+### Extended `POST /api/v1/analyst/ask` & `GET /api/v1/analyst/status` Fields (Phase 6)
+- `AnalystAskRequest` accepts optional `rag_mode` (`"auto" | "hybrid" | "vector_only" | "bm25_only" | "disabled"`), `rag_top_k` (`1..20`), and `rag_source_types` (`list[str]`).
+- `AnalystAskResponse` adds `retrieved_evidence`, `retrieval_metadata`, `answer_sections` (`verified_numerical_facts`, `qualitative_disclosures`, `hypotheses_and_limitations`), and page-level `citations` (`ClaimCitationModel`).
+- `AnalystStatusResponse` exposes `rag_index_ready`, `rag_mode`, `rag_index_version`, `rag_embedding_model`, `rag_vector_ready`, `rag_bm25_ready`, and `rag_chunk_count`.
+
+---
+
+## 14. Evaluation Lab Endpoints (Phase 7 — Read-Only Artifacts)
+
+All Phase 7 evaluation endpoints operate strictly as **read-only `GET` artifact readers** (`quantour/api/routers/evaluation.py`). They NEVER trigger live LLM benchmark sweeps on HTTP requests, preventing external API quota abuse in public deployments. When persisted evaluation JSON artifacts are absent, endpoints return an explicit `evaluated: false` / `status: "not_evaluated"` state rather than fabricating zeroed metrics.
+
+### `GET /api/v1/evaluation/latest` — Latest Evaluation & Ablation Scorecard Bundle
+- **Router:** `quantour/api/routers/evaluation.py` (`get_evaluation_latest`)
+- **Response Model:** `EvaluationLatestResponse`
+- **Behavior:** Returns `evaluated`, `status` (`"ready" | "not_evaluated"`), `experiment_id`, `benchmark_version`, `dataset_version`, `index_version`, `split_counts`, `leakage_groups_disjoint`, 6-configuration `runs` summary cards (including `latency_buckets`, `confusion_matrix`, and `category_breakdown`), `failures`, `judge_sample`, `live_provider_status`, and `environment_notes`.
+
+### `GET /api/v1/evaluation/cases` — Filterable Per-Case Evaluation Outcomes
+- **Router:** `quantour/api/routers/evaluation.py` (`get_evaluation_cases`)
+- **Query Parameters:** `system_id`, `split` (`dev | heldout`), `category`, `answerability`, `passed` (`bool`), `failure_category`, `search`, `limit` (`1..500`, default `100`), `offset` (`>= 0`, default `0`).
+- **Response Model:** `EvaluationCasesResponse`
+- **Behavior:** Filters persisted per-case outcomes across evaluated systems with pagination (`total`, `limit`, `offset`, `items`) so analysts can inspect Ground Truth vs. Actual Answer, Numerical/SQL/Retrieval/Grounding/Security verification flags, and linked Failure Cards cleanly.
+
+### `GET /api/v1/evaluation/benchmark-meta` — Golden Benchmark Metadata
+- **Router:** `quantour/api/routers/evaluation.py` (`get_evaluation_benchmark_meta`)
+- **Response Model:** `EvaluationBenchmarkMetaResponse`
+- **Behavior:** Reads `QUANTOUR_EVALUATION_BENCHMARK_PATH` and returns `available`, `benchmark_version`, `dataset_version`, `index_version`, `total_cases`, `split_counts`, `category_counts`, and `leakage_groups_disjoint`.
+

@@ -1,0 +1,321 @@
+{
+  "dataset_version": "phase6-eval-v1",
+  "description": "Independently verified Indian telecom qualitative & hybrid SQL+RAG retrieval benchmark grounded in indexed Phase 6 PDF chunks (2025-Q2 to 2026-Q3).",
+  "queries": [
+    {
+      "query_id": "rag_q01_airtel_indus_consolidation",
+      "category": "accounting_methodology",
+      "query": "When did Bharti Airtel begin consolidating Indus Towers Limited as a subsidiary in its Q3 2026-Q3 IR pack?",
+      "expected_abstain": false,
+      "relevant_source_ids": ["airtel_ir_pack_2026_q3"],
+      "relevant_pages": [21],
+      "relevant_chunk_ids": ["chk_airtel_ir_pack_2026_q3_21_85_b4fb0c63"],
+      "required_evidence_terms": ["indus towers", "november 19"],
+      "analyst_route": "qualitative_document"
+    },
+    {
+      "query_id": "rag_q02_airtel_a2p_spam",
+      "category": "qualitative_company",
+      "query": "What A2P termination charge did Bharti Airtel cite in 2026-Q3 as a regulatory deterrent against spam misuse?",
+      "expected_abstain": false,
+      "relevant_source_ids": ["airtel_ir_pack_2026_q3"],
+      "relevant_pages": [22],
+      "relevant_chunk_ids": ["chk_airtel_ir_pack_2026_q3_22_87_c85462a4"],
+      "required_evidence_terms": ["a2p", "0.05"],
+      "analyst_route": "qualitative_document"
+    },
+    {
+      "query_id": "rag_q03_airtel_smartphone_base",
+      "category": "qualitative_company",
+      "query": "What was Bharti Airtel's smartphone customer base and YoY data traffic growth in 2026-Q3?",
+      "expected_abstain": false,
+      "relevant_source_ids": ["airtel_ir_pack_2026_q3"],
+      "relevant_pages": [25],
+      "relevant_chunk_ids": ["chk_airtel_ir_pack_2026_q3_25_98_e587b71a"],
+      "required_evidence_terms": ["smartphone", "304.6"],
+      "analyst_route": "qualitative_document"
+    },
+    {
+      "query_id": "rag_q04_airtel_global_footprint",
+      "category": "qualitative_company",
+      "query": "In Airtel's 2026-Q3 Results of Operations, how many countries and overall customers did consolidated Bharti Airtel serve?",
+      "expected_abstain": false,
+      "relevant_source_ids": ["airtel_ir_pack_2026_q3"],
+      "relevant_pages": [24],
+      "relevant_chunk_ids": ["chk_airtel_ir_pack_2026_q3_24_95_16903087"],
+      "required_evidence_terms": ["693", "15 countries"],
+      "analyst_route": "qualitative_document"
+    },
+    {
+      "query_id": "rag_q05_airtel_homes_cities",
+      "category": "qualitative_company",
+      "query": "How many cities did Bharti Airtel Homes Services operate in as of September 30, 2026?",
+      "expected_abstain": false,
+      "relevant_source_ids": ["airtel_ir_pack_2026_q3"],
+      "relevant_pages": [25],
+      "relevant_chunk_ids": ["chk_airtel_ir_pack_2026_q3_25_99_1420b0ee"],
+      "required_evidence_terms": ["1,669 cities", "homes"],
+      "analyst_route": "qualitative_document"
+    },
+    {
+      "query_id": "rag_q06_airtel_payments_bank_mtu",
+      "category": "financial_table_lookup",
+      "query": "In Airtel IR Pack 2026-Q3, what were Airtel Payments Bank monthly transacting users and total customers?",
+      "expected_abstain": false,
+      "relevant_source_ids": ["airtel_ir_pack_2026_q3"],
+      "relevant_pages": [23],
+      "relevant_chunk_ids": [
+        "chk_airtel_ir_pack_2026_q3_23_90_788027a4",
+        "chk_airtel_ir_pack_2026_q3_23_94_dc14dbcd"
+      ],
+      "required_evidence_terms": ["airtel payments bank", "125,258"],
+      "analyst_route": "qualitative_document"
+    },
+    {
+      "query_id": "rag_q07_airtel_nongaap_ofcf",
+      "category": "financial_table_lookup",
+      "query": "What Operating Free Cash Flow figures does Bharti Airtel report on page 4 of its 2026-Q3 investor presentation?",
+      "expected_abstain": false,
+      "relevant_source_ids": ["airtel_ir_pack_2026_q3"],
+      "relevant_pages": [4],
+      "relevant_chunk_ids": ["chk_airtel_ir_pack_2026_q3_4_13_97affc8f"],
+      "required_evidence_terms": ["operating free cash flow", "ebitdaal"],
+      "analyst_route": "qualitative_document"
+    },
+    {
+      "query_id": "rag_q08_airtel_ind_as_ppe_policy",
+      "category": "accounting_methodology",
+      "query": "How does Bharti Airtel account for Property, Plant and Equipment (PPE) under Section 10 Ind-AS key accounting policies in 2026-Q3?",
+      "expected_abstain": false,
+      "relevant_source_ids": ["airtel_ir_pack_2026_q3"],
+      "relevant_pages": [49],
+      "relevant_chunk_ids": ["chk_airtel_ir_pack_2026_q3_49_162_7fe54ecc"],
+      "required_evidence_terms": ["property, plant and equipment", "accumulated depreciation"],
+      "analyst_route": "qualitative_document"
+    },
+    {
+      "query_id": "rag_q09_airtel_2026_q2_smartphone",
+      "category": "cross_period_driver",
+      "query": "What was Bharti Airtel's smartphone customer base in 2026-Q2 compared with 2026-Q3 growth?",
+      "expected_abstain": false,
+      "relevant_source_ids": ["airtel_ir_pack_2026_q2"],
+      "relevant_pages": [23],
+      "relevant_chunk_ids": ["chk_airtel_ir_pack_2026_q2_23_87_c7e5f7f3"],
+      "required_evidence_terms": ["301.8", "smartphone"],
+      "analyst_route": "qualitative_document"
+    },
+    {
+      "query_id": "rag_q10_jio_5g_world_largest",
+      "category": "technology_rollout",
+      "query": "How many 5G subscribers did Reliance Jio report in 2026-Q3 and how does Jio rank outside China?",
+      "expected_abstain": false,
+      "relevant_source_ids": ["jio_presentation_2026_q3"],
+      "relevant_pages": [4, 5, 7],
+      "relevant_chunk_ids": [
+        "chk_jio_presentation_2026_q3_7_5_6b114e62",
+        "chk_jio_presentation_2026_q3_4_3_df8177df"
+      ],
+      "required_evidence_terms": ["300", "outside china"],
+      "analyst_route": "hybrid_sql_rag"
+    },
+    {
+      "query_id": "rag_q11_jio_airfiber_home",
+      "category": "technology_rollout",
+      "query": "What did Jio report for fixed broadband and AirFiber UBR subscriber scale in 2026-Q3?",
+      "expected_abstain": false,
+      "relevant_source_ids": ["jio_presentation_2026_q3"],
+      "relevant_pages": [8, 9, 10],
+      "relevant_chunk_ids": ["chk_jio_presentation_2026_q3_8_6_461f08dd"],
+      "required_evidence_terms": ["airfiber", "15.1"],
+      "analyst_route": "qualitative_document"
+    },
+    {
+      "query_id": "rag_q12_jio_per_capita_ai_pro",
+      "category": "qualitative_company",
+      "query": "What drove Jio's per-capita data consumption to 44.2 GB per month and what AI or entertainment bundles were highlighted in 2026-Q3?",
+      "expected_abstain": false,
+      "relevant_source_ids": ["jio_presentation_2026_q3"],
+      "relevant_pages": [11, 12, 13],
+      "relevant_chunk_ids": ["chk_jio_presentation_2026_q3_11_7_3ed2a6e4"],
+      "required_evidence_terms": ["44.2", "5g sa"],
+      "analyst_route": "qualitative_document"
+    },
+    {
+      "query_id": "rag_q13_jio_ubr_vs_5g_fwa",
+      "category": "technology_rollout",
+      "query": "How does Jio compare Unlicensed Band Radio UBR against 5G FWA spectrum availability and throughput in its analyst presentation?",
+      "expected_abstain": false,
+      "relevant_source_ids": ["jio_analyst_pres_2025_q2"],
+      "relevant_pages": [15, 16],
+      "relevant_chunk_ids": [
+        "chk_jio_analyst_pres_2025_q2_15_15_dbfaab76",
+        "chk_jio_analyst_pres_2025_q2_16_16_7ac728be"
+      ],
+      "required_evidence_terms": ["ubr", "5g fwa"],
+      "analyst_route": "qualitative_document"
+    },
+    {
+      "query_id": "rag_q14_ril_jpl_listing_2026_q3",
+      "category": "hybrid_sql_rag",
+      "query": "Compare Jio Platforms revenue growth in 2026-Q3 with RIL leadership commentary on Jio's stock listing and digital services.",
+      "expected_abstain": false,
+      "relevant_source_ids": ["ril_media_release_2026_q3"],
+      "relevant_pages": [4, 5, 6],
+      "relevant_chunk_ids": [
+        "chk_ril_media_release_2026_q3_4_6_25fc267f",
+        "chk_ril_media_release_2026_q3_5_8_5760c7a7",
+        "chk_ril_media_release_2026_q3_6_10_80976d35"
+      ],
+      "required_evidence_terms": ["47,485", "jio"],
+      "analyst_route": "hybrid_sql_rag"
+    },
+    {
+      "query_id": "rag_q15_vi_agr_equity_turnaround",
+      "category": "qualitative_company",
+      "query": "What balance sheet actions including AGR resolution and Aditya Birla Group equity infusion did Vodafone Idea announce in 2026-Q1?",
+      "expected_abstain": false,
+      "relevant_source_ids": ["vi_pr_2026_q1"],
+      "relevant_pages": [1],
+      "relevant_chunk_ids": ["chk_vi_pr_2026_q1_1_1_b9fe98bb"],
+      "required_evidence_terms": ["agr", "500 mn"],
+      "analyst_route": "qualitative_document"
+    },
+    {
+      "query_id": "rag_q16_vi_protect_spam",
+      "category": "technology_rollout",
+      "query": "What anti-spam milestones did Vodafone Idea report under Vi Protect in its 2026-Q1 media release?",
+      "expected_abstain": false,
+      "relevant_source_ids": ["vi_pr_2026_q1"],
+      "relevant_pages": [3],
+      "relevant_chunk_ids": ["chk_vi_pr_2026_q1_3_5_05a9ee00"],
+      "required_evidence_terms": ["vi protect", "250,000"],
+      "analyst_route": "qualitative_document"
+    },
+    {
+      "query_id": "rag_q17_vi_2026_q3_mda_ebitda",
+      "category": "hybrid_sql_rag",
+      "query": "Explain Vodafone Idea's 2026-Q3 revenue and Cash EBITDA performance together with operational highlights on 4G/5G subscribers and broadband towers.",
+      "expected_abstain": false,
+      "relevant_source_ids": ["vi_bse_qr_2026_q3"],
+      "relevant_pages": [7, 8],
+      "relevant_chunk_ids": [
+        "chk_vi_bse_qr_2026_q3_7_8_12d8015c",
+        "chk_vi_bse_qr_2026_q3_7_9_49551654",
+        "chk_vi_bse_qr_2026_q3_8_10_de4e8779"
+      ],
+      "required_evidence_terms": ["cash ebitda", "131.0 million"],
+      "analyst_route": "hybrid_sql_rag"
+    },
+    {
+      "query_id": "rag_q18_vi_spectrum_portfolio",
+      "category": "qualitative_company",
+      "query": "How much total and liberalised spectrum does Vodafone Idea hold across frequency bands?",
+      "expected_abstain": false,
+      "relevant_source_ids": ["vi_qr_2025_q4", "vi_bse_qr_2026_q3"],
+      "relevant_pages": [7, 14],
+      "relevant_chunk_ids": [
+        "chk_vi_qr_2025_q4_7_6_2ae26c2a",
+        "chk_vi_bse_qr_2026_q3_14_18_296ed180"
+      ],
+      "required_evidence_terms": ["8,030.4", "liberalised"],
+      "analyst_route": "qualitative_document"
+    },
+    {
+      "query_id": "rag_q19_trai_m2m_connections",
+      "category": "regulatory_disclosure",
+      "query": "What did TRAI Press Release No. 140/2026 report for M2M cellular mobile connections and Airtel's M2M share in 2026-Q3?",
+      "expected_abstain": false,
+      "relevant_source_ids": ["trai_sub_pr_2026_q3"],
+      "relevant_pages": [11],
+      "relevant_chunk_ids": ["chk_trai_sub_pr_2026_q3_11_13_583778e7"],
+      "required_evidence_terms": ["144.85", "88.58"],
+      "analyst_route": "qualitative_document"
+    },
+    {
+      "query_id": "rag_q20_trai_q2_license_fee_agr",
+      "category": "regulatory_disclosure",
+      "query": "What License Fee and access services Adjusted Gross Revenue share did TRAI QPIR report for quarter ending June 2026 (2026-Q2)?",
+      "expected_abstain": false,
+      "relevant_source_ids": ["trai_qpir_2026_q2"],
+      "relevant_pages": [10],
+      "relevant_chunk_ids": ["chk_trai_qpir_2026_q2_10_10_0bada1b4"],
+      "required_evidence_terms": ["7,103", "license fee"],
+      "analyst_route": "qualitative_document"
+    },
+    {
+      "query_id": "rag_q21_abstain_bsnl",
+      "category": "abstention_unsupported_entity",
+      "query": "What did BSNL's management commentary say about 4G tower capex and ARPU guidance in 2026-Q3?",
+      "expected_abstain": true,
+      "relevant_source_ids": [],
+      "relevant_pages": [],
+      "relevant_chunk_ids": [],
+      "required_evidence_terms": [],
+      "analyst_route": "qualitative_document"
+    },
+    {
+      "query_id": "rag_q22_abstain_starlink",
+      "category": "abstention_unsupported_entity",
+      "query": "Summarize Starlink India's satellite broadband pricing and churn disclosures from its quarterly filings.",
+      "expected_abstain": true,
+      "relevant_source_ids": [],
+      "relevant_pages": [],
+      "relevant_chunk_ids": [],
+      "required_evidence_terms": [],
+      "analyst_route": "qualitative_document"
+    },
+    {
+      "query_id": "rag_q23_abstain_unpublished_trai_q3_qpir",
+      "category": "abstention_unpublished_source",
+      "query": "What did TRAI QPIR Performance Indicators Report for 2026-Q3 state about sector License Fee revenue?",
+      "expected_abstain": true,
+      "relevant_source_ids": [],
+      "relevant_pages": [],
+      "relevant_chunk_ids": [],
+      "required_evidence_terms": [],
+      "analyst_route": "qualitative_document"
+    },
+    {
+      "query_id": "rag_q24_abstain_out_of_range_period",
+      "category": "abstention_out_of_range_period",
+      "query": "What did Bharti Airtel's 2024-Q1 IR pack disclose regarding 5G customer base growth?",
+      "expected_abstain": true,
+      "relevant_source_ids": [],
+      "relevant_pages": [],
+      "relevant_chunk_ids": [],
+      "explicit_filters": {
+        "company_ids": ["airtel"],
+        "period_ids": ["2024-Q1"]
+      },
+      "required_evidence_terms": [],
+      "analyst_route": "qualitative_document"
+    },
+    {
+      "query_id": "rag_q25_abstain_scope_conflict",
+      "category": "abstention_scope_conflict",
+      "query": "What did Bharti Airtel management comment under reporting scope rjil_standalone in 2026-Q3?",
+      "expected_abstain": true,
+      "relevant_source_ids": [],
+      "relevant_pages": [],
+      "relevant_chunk_ids": [],
+      "explicit_filters": {
+        "company_ids": ["airtel"],
+        "period_ids": ["2026-Q3"],
+        "reporting_scopes": ["rjil_standalone"]
+      },
+      "required_evidence_terms": [],
+      "analyst_route": "qualitative_document"
+    },
+    {
+      "query_id": "rag_q26_abstain_out_of_domain_hdfc",
+      "category": "abstention_unsupported_entity",
+      "query": "What did HDFC Bank's management commentary report on retail loan NIM expansion?",
+      "expected_abstain": true,
+      "relevant_source_ids": [],
+      "relevant_pages": [],
+      "relevant_chunk_ids": [],
+      "required_evidence_terms": [],
+      "analyst_route": "qualitative_document"
+    }
+  ]
+}

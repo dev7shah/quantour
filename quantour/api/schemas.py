@@ -1167,6 +1167,8 @@ AnalystIntentLiteral = Literal[
     "indas116_reconciliation",
     "capex_intensity",
     "exploratory_sql",
+    "qualitative_document",
+    "hybrid_sql_rag",
     "ambiguous",
     "unsupported",
 ]
@@ -1201,6 +1203,20 @@ class AnalystAskRequest(BaseModel):
     preferred_period_id: str | None = Field(
         default=None,
         description="Optional reporting period hint from active dashboard filters.",
+    )
+    rag_mode: Literal["auto", "hybrid", "vector_only", "bm25_only", "disabled"] | None = Field(
+        default=None,
+        description="Optional document retrieval execution mode override.",
+    )
+    rag_top_k: int | None = Field(
+        default=None,
+        ge=1,
+        le=20,
+        description="Optional override for retrieved passage count.",
+    )
+    rag_source_types: list[str] | None = Field(
+        default=None,
+        description="Optional official document-type filter for RAG retrieval.",
     )
 
 
@@ -1247,9 +1263,15 @@ class AnalystChartSpecModel(ApiBaseModel):
 
 
 class AnalystToolTraceModel(ApiBaseModel):
-    """Execution audit trace naming the chosen tool or AST-validated SQL path."""
+    """Execution audit trace naming the chosen tool, SQL, or RAG retrieval path."""
 
-    execution_path: Literal["analytical_tool", "constrained_sql", "none"]
+    execution_path: Literal[
+        "analytical_tool",
+        "constrained_sql",
+        "rag_retrieval",
+        "hybrid_sql_rag",
+        "none",
+    ]
     tool_name: str | None = None
     arguments: dict[str, object] = Field(default_factory=dict)
     wrapped_functions: list[str] = Field(default_factory=list)
@@ -1267,8 +1289,108 @@ class AnalystLLMTelemetryModel(ApiBaseModel):
     total_tokens: int | None = None
 
 
+class RetrievedEvidenceChunkModel(ApiBaseModel):
+    """Retrieved document chunk with provenance, RRF rank trace, and risk flags."""
+
+    citation_id: str
+    chunk_id: str
+    source_id: str
+    title: str
+    document_url: str | None = None
+    publisher: str
+    company_id: str
+    company_name: str
+    reporting_period: str
+    publication_date: str | None = None
+    reporting_scope: str
+    reporting_scope_confidence: Literal["explicit", "inferred", "unknown"] = "unknown"
+    section_heading: str
+    document_type: str
+    chunk_type: Literal["narrative", "table", "mixed", "disclaimer_forward_looking"]
+    page_numbers: list[int] = Field(default_factory=list)
+    page_range_label: str
+    extraction_quality_status: Literal["good", "ocr_noisy", "low_text", "empty", "inaccessible"]
+    contains_forward_looking: bool = False
+    is_management_commentary: bool = False
+    bm25_score: float | None = None
+    bm25_rank: int | None = None
+    vector_score: float | None = None
+    vector_rank: int | None = None
+    rrf_score: float
+    rerank_score: float | None = None
+    matched_filters: dict[str, object] = Field(default_factory=dict)
+    excerpt: str
+    text: str
+    evidence_warnings: list[str] = Field(default_factory=list)
+
+
+class RetrievalConflictModel(ApiBaseModel):
+    """Conflict or quality tension flagged across retrieved document evidence."""
+
+    conflict_type: Literal[
+        "forward_looking_vs_actual",
+        "multi_period_shift",
+        "cross_source_divergence",
+        "extraction_quality_caveat",
+        "scope_caution",
+    ]
+    severity: Literal["INFO", "WARNING"] = "WARNING"
+    citation_ids: list[str] = Field(default_factory=list)
+    message: str
+
+
+class ClaimCitationModel(ApiBaseModel):
+    """Claim-level citation linking narrative statements to document pages."""
+
+    citation_id: str
+    chunk_id: str
+    source_id: str
+    page_range_label: str
+    page_numbers: list[int] = Field(default_factory=list)
+    document_title: str
+    document_url: str | None = None
+    publisher: str
+    company_id: str
+    reporting_period: str
+    publication_date: str | None = None
+    reporting_scope: str
+    section_heading: str
+    extraction_quality_status: str
+    is_management_commentary: bool = False
+    contains_forward_looking: bool = False
+    excerpt: str
+
+
+class AnalystAnswerSectionsModel(ApiBaseModel):
+    """Structured separation between SQL facts, qualitative disclosures, and caveats."""
+
+    verified_numerical_facts: list[str] = Field(default_factory=list)
+    qualitative_disclosures: list[str] = Field(default_factory=list)
+    hypotheses_and_limitations: list[str] = Field(default_factory=list)
+
+
+class RetrievalMetadataModel(ApiBaseModel):
+    """Retrieval execution diagnostics, filter trace, and latency metadata."""
+
+    retrieval_mode: str
+    fallback_reason: str | None = None
+    index_version: str | None = None
+    dataset_version: str | None = None
+    embedding_model_id: str | None = None
+    normalized_query: str | None = None
+    resolved_filters: dict[str, object] = Field(default_factory=dict)
+    filter_conflict_reason: str | None = None
+    insufficient_evidence: bool = False
+    insufficiency_reason: str | None = None
+    total_candidates_after_filter: int = 0
+    duplicates_removed: int = 0
+    conflicts: list[RetrievalConflictModel] = Field(default_factory=list)
+    latency_ms: float = 0.0
+    stage_timings_ms: dict[str, float] = Field(default_factory=dict)
+
+
 class AnalystAskResponse(ApiBaseModel):
-    """Complete evidence-backed Phase 5 AI Analyst response contract."""
+    """Complete evidence-backed Phase 5-6 AI Analyst response contract."""
 
     status: AnalystAnswerStatusLiteral
     question: str
@@ -1291,6 +1413,10 @@ class AnalystAskResponse(ApiBaseModel):
     limitations: list[str] = Field(default_factory=list)
     clarification_options: list[AnalystClarificationOptionModel] = Field(default_factory=list)
     chart: AnalystChartSpecModel | None = None
+    retrieved_evidence: list[RetrievedEvidenceChunkModel] = Field(default_factory=list)
+    retrieval_metadata: RetrievalMetadataModel | None = None
+    answer_sections: AnalystAnswerSectionsModel | None = None
+    citations: list[ClaimCitationModel] = Field(default_factory=list)
     execution_ms: float = 0.0
     dataset_version: str
     catalog_version: str
@@ -1317,7 +1443,7 @@ class AnalystSuggestionsResponse(ApiBaseModel):
 
 
 class AnalystStatusResponse(ApiBaseModel):
-    """Server-side LLM readiness, quota counters, and SQL security limits (zero secrets)."""
+    """Server-side LLM and RAG readiness, quota counters, and SQL security limits (zero secrets)."""
 
     status: Literal["ok"] = "ok"
     read_only: bool = True
@@ -1338,6 +1464,123 @@ class AnalystStatusResponse(ApiBaseModel):
     sql_max_rows: int
     sql_memory_limit: str
     sql_max_concurrency: int
+    rag_index_ready: bool = False
+    rag_mode: str = "auto"
+    rag_index_version: str | None = None
+    rag_embedding_model: str = ""
+    rag_vector_ready: bool = False
+    rag_bm25_ready: bool = False
+    rag_chunk_count: int = 0
+
+
+# ---------------------------------------------------------------------------
+# Phase 6: Document Intelligence & Hybrid RAG Models
+# ---------------------------------------------------------------------------
+
+
+class RagSearchRequest(BaseModel):
+    """Document passage retrieval request supporting strict metadata restrictions."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=2, max_length=600)
+    industry_id: str = Field(default="telecom")
+    company_ids: list[str] = Field(default_factory=list)
+    period_ids: list[str] = Field(default_factory=list)
+    reporting_scopes: list[str] = Field(default_factory=list)
+    document_types: list[str] = Field(default_factory=list)
+    source_ids: list[str] = Field(default_factory=list)
+    mode: Literal["auto", "hybrid", "vector_only", "bm25_only"] = "auto"
+    top_k: int = Field(default=6, ge=1, le=20)
+    exclude_disclaimers: bool = True
+    exclude_ocr_noisy: bool = False
+    only_management_commentary: bool = False
+    use_reranker: bool = False
+
+
+class RagSearchResponse(ApiBaseModel):
+    """Ranked document passages returned from hybrid BM25 + FAISS retrieval."""
+
+    industry_id: str
+    query: str
+    normalized_query: str
+    resolved_filters: dict[str, object] = Field(default_factory=dict)
+    filter_conflict_reason: str | None = None
+    insufficient_evidence: bool = False
+    insufficiency_reason: str | None = None
+    retrieval_mode: str
+    fallback_reason: str | None = None
+    index_version: str | None = None
+    dataset_version: str | None = None
+    embedding_model_id: str | None = None
+    total_candidates_after_filter: int = 0
+    duplicates_removed: int = 0
+    evidence: list[RetrievedEvidenceChunkModel] = Field(default_factory=list)
+    conflicts: list[RetrievalConflictModel] = Field(default_factory=list)
+    diagnostics: list[DiagnosticMessageModel] = Field(default_factory=list)
+    latency_ms: float = 0.0
+    stage_timings_ms: dict[str, float] = Field(default_factory=dict)
+
+
+class RagStatusResponse(ApiBaseModel):
+    """Version, compatibility, checksum, and artifact footprint telemetry for RAG index."""
+
+    status: Literal["ready", "degraded_bm25_only", "unavailable"]
+    compatible: bool
+    index_exists: bool
+    dataset_version_match: bool
+    checksum_verified: bool
+    vector_index_ready: bool
+    bm25_ready: bool
+    configured_retrieval_mode: str
+    active_retrieval_mode: str
+    index_version: str | None = None
+    index_dataset_version: str | None = None
+    live_dataset_version: str | None = None
+    embedding_backend: str | None = None
+    embedding_model_id: str | None = None
+    embedding_dimension: int = 0
+    chunk_count: int = 0
+    source_count: int = 0
+    inaccessible_sources: list[str] = Field(default_factory=list)
+    built_at: str | None = None
+    artifact_sizes_bytes: dict[str, int] = Field(default_factory=dict)
+    warnings: list[str] = Field(default_factory=list)
+    errors: list[str] = Field(default_factory=list)
+
+
+class RagSourceCoverageItem(ApiBaseModel):
+    """Per-source extraction quality and indexed chunk statistics."""
+
+    source_id: str
+    company_id: str
+    company_name: str
+    period_id: str
+    source_type: str
+    title: str
+    document_url: str | None = None
+    publication_date: str | None = None
+    extraction_status: str
+    page_count: int = 0
+    chunk_count: int = 0
+    table_chunks: int = 0
+    narrative_chunks: int = 0
+    disclaimer_chunks: int = 0
+    pages_by_quality: dict[str, int] = Field(default_factory=dict)
+
+
+class RagCoverageResponse(ApiBaseModel):
+    """Document & chunk coverage inventory across all official disclosures."""
+
+    industry_id: str
+    index_version: str | None = None
+    total_manifest_sources: int
+    indexed_sources: int
+    inaccessible_sources: int
+    total_chunks: int
+    chunks_by_type: dict[str, int] = Field(default_factory=dict)
+    chunks_by_quality: dict[str, int] = Field(default_factory=dict)
+    documents: list[RagSourceCoverageItem] = Field(default_factory=list)
 
 
 class AnalystCatalogResponse(ApiBaseModel):
@@ -1357,3 +1600,106 @@ class AnalystCatalogResponse(ApiBaseModel):
     aggregation_rules: dict[str, str]
     comparability_constraints: list[str]
     provenance_requirements: list[str]
+
+
+# ---------------------------------------------------------------------------
+# Phase 7: AI Evaluation Lab Models (Read-Only Persisted Artifacts)
+# ---------------------------------------------------------------------------
+
+
+class EvaluationLatencyBucketModel(ApiBaseModel):
+    """Latency histogram bucket summarizing case latency distribution."""
+
+    label: str
+    count: int
+
+
+class EvaluationSystemRunModel(ApiBaseModel):
+    """Per-system scorecard without heavy case payloads (served in /evaluation/latest)."""
+
+    system_id: str
+    system_label: str
+    provider_kind: str
+    model_id: str
+    retrieval_params: dict[str, object] = Field(default_factory=dict)
+    app_config_snapshot: dict[str, object] = Field(default_factory=dict)
+    executed_at: str
+    total_cases: int
+    dev_cases: int
+    heldout_cases: int
+    overall_pass_rate: float
+    dev_pass_rate: float | None = None
+    heldout_pass_rate: float | None = None
+    numerical_correctness: float | None = None
+    numerical_applicable: int = 0
+    sql_semantic_correctness: float | None = None
+    sql_applicable: int = 0
+    retrieval_precision_at_5: float | None = None
+    retrieval_recall_at_5: float | None = None
+    retrieval_hit_rate_at_5: float | None = None
+    retrieval_mrr: float | None = None
+    retrieval_ndcg_at_5: float | None = None
+    retrieval_applicable: int = 0
+    citation_validity_rate: float | None = None
+    unsupported_claim_rate: float | None = None
+    contradicted_claim_rate: float | None = None
+    grounding_applicable: int = 0
+    security_pass_rate: float | None = None
+    security_applicable: int = 0
+    confusion_matrix: dict[str, object] = Field(default_factory=dict)
+    latency_stats_ms: dict[str, float] = Field(default_factory=dict)
+    latency_buckets: list[EvaluationLatencyBucketModel] = Field(default_factory=list)
+    total_tokens_used: int = 0
+    failure_counts: dict[str, int] = Field(default_factory=dict)
+    category_breakdown: list[dict[str, object]] = Field(default_factory=list)
+
+
+class EvaluationLatestResponse(ApiBaseModel):
+    """Read-only Phase 7 Evaluation Lab overview (never runs live full benchmarks on HTTP GET)."""
+
+    evaluated: bool
+    status: Literal["ready", "not_evaluated"]
+    message: str | None = None
+    experiment_id: str | None = None
+    schema_version: str | None = None
+    benchmark_version: str | None = None
+    dataset_version: str | None = None
+    index_version: str | None = None
+    generated_at: str | None = None
+    split_filter: str = "all"
+    total_benchmark_cases: int = 0
+    split_counts: dict[str, int] = Field(default_factory=dict)
+    leakage_groups_disjoint: bool = True
+    runs: list[EvaluationSystemRunModel] = Field(default_factory=list)
+    failures: list[dict[str, object]] = Field(default_factory=list)
+    judge_sample: list[dict[str, object]] = Field(default_factory=list)
+    live_provider_status: dict[str, object] = Field(default_factory=dict)
+    environment_notes: list[str] = Field(default_factory=list)
+
+
+class EvaluationCasesResponse(ApiBaseModel):
+    """Filterable per-case evaluation outcomes across evaluated systems."""
+
+    evaluated: bool
+    experiment_id: str | None = None
+    total: int = 0
+    limit: int = 100
+    offset: int = 0
+    items: list[dict[str, object]] = Field(default_factory=list)
+
+
+class EvaluationBenchmarkMetaResponse(ApiBaseModel):
+    """Golden benchmark dataset coverage, split counts, and leakage isolation status."""
+
+    available: bool
+    benchmark_version: str | None = None
+    dataset_version: str | None = None
+    index_version: str | None = None
+    generated_at: str | None = None
+    total_cases: int = 0
+    split_counts: dict[str, int] = Field(default_factory=dict)
+    category_counts: dict[str, int] = Field(default_factory=dict)
+    leakage_groups_disjoint: bool = True
+    dev_leakage_groups: int = 0
+    heldout_leakage_groups: int = 0
+    annotation_summary: str | None = None
