@@ -1,0 +1,1006 @@
+# Quantour Intelligence API Reference (`v0.1.0`)
+
+The **Quantour Intelligence API** is a strictly **read-only FastAPI REST service** exposing validated telecommunications financial/regulatory data, scope-isolated Phase 3 analytical models, deterministic non-LLM insights, primary-source PDF provenance, and data quality governance metrics backed by `data/processed/quantour.duckdb`.
+
+Every calculation is computed on demand from read-only DuckDB views (`v_analytics_observations`, `v_kpi_timeseries`, `v_peer_benchmarks`, `v_comparable_peer_groups`, `v_source_provenance`, `v_data_coverage_gaps`, `v_observation_audit`) and serialized through strict Pydantic v2 response models (`quantour/api/schemas.py`).
+
+---
+
+## Table of Contents
+
+1. [Base URL, Versioning & Interactive Docs](#1-base-url-versioning--interactive-docs)
+2. [Environment Variables (`QUANTOUR_*`)](#2-environment-variables-quantour_)
+3. [Read-Only DuckDB, Sanitization & CORS Guarantees](#3-read-only-duckdb-sanitization--cors-guarantees)
+4. [Standardized `ErrorEnvelope` Contract](#4-standardized-errorenvelope-contract)
+5. [Endpoint Index](#5-endpoint-index)
+6. [System & Metadata Endpoints](#6-system--metadata-endpoints)
+7. [Catalog Endpoints](#7-catalog-endpoints)
+8. [Analytics Endpoints](#8-analytics-endpoints)
+9. [Intelligence Endpoints](#9-intelligence-endpoints)
+10. [Evidence & Provenance Endpoints](#10-evidence--provenance-endpoints)
+11. [Data Quality & Governance Endpoints](#11-data-quality--governance-endpoints)
+
+---
+
+## 1. Base URL, Versioning & Interactive Docs
+
+| Property | Default Value / Path | Source |
+| :--- | :--- | :--- |
+| **Default Base URL** | `http://127.0.0.1:8000` | `quantour/api/config.py` (`ApiSettings.host`, `port`) |
+| **Versioned API Prefix** | `/api/v1` | `quantour/api/config.py` (`ApiSettings.api_prefix`) |
+| **Root Metadata Route** | `GET /` *(unprefixed)* | `quantour/api/main.py` (`api_root`) |
+| **Swagger UI** | `GET /docs` | `quantour/api/main.py` (`docs_url="/docs"`) |
+| **ReDoc UI** | `GET /redoc` | `quantour/api/main.py` (`redoc_url="/redoc"`) |
+| **Live OpenAPI 3.1 Schema** | `GET /openapi.json` | `quantour/api/main.py` (`openapi_url="/openapi.json"`) |
+| **Committed OpenAPI Snapshot** | `quantour/api/openapi.json` | 24 paths, 64 component schemas (`app.openapi()`) |
+
+### Launching the API Locally
+
+```bash
+# From the repository root with the virtual environment activated:
+.venv/bin/uvicorn quantour.api.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+> **Note:** `quantour/api/main.py` uses an application factory `create_app(settings: ApiSettings | None = None)` and instantiates a module-level `app = create_app()` for ASGI servers such as Uvicorn.
+
+---
+
+## 2. Environment Variables (`QUANTOUR_*`)
+
+Backend configuration is loaded via Pydantic v2 `BaseSettings` (`ApiSettings` in `quantour/api/config.py`) with `env_prefix="QUANTOUR_"`, `case_sensitive=False`, and `extra="ignore"`. See `.env.example` and `web/.env.example` for reference templates.
+
+| Environment Variable | Type | Default | Validation / Normalization Rules |
+| :--- | :--- | :--- | :--- |
+| `QUANTOUR_DB_PATH` | `Path` | `data/processed/quantour.duckdb` | Relative paths are resolved against the repo root (when `pyproject.toml` is present) or CWD. |
+| `QUANTOUR_API_PREFIX` | `str` | `/api/v1` | Normalized to start with `/` and strip trailing `/`; `"/"` becomes `""`. |
+| `QUANTOUR_API_TITLE` | `str` | `Quantour Intelligence API` | Appears in OpenAPI metadata and `/api/v1/health`. |
+| `QUANTOUR_API_VERSION` | `str` | `0.1.0` | Semantic version reported in OpenAPI, `/`, and `/api/v1/health`. |
+| `QUANTOUR_HOST` | `str` | `127.0.0.1` | Bind host for Uvicorn. |
+| `QUANTOUR_PORT` | `int` | `8000` | Must satisfy `1 <= port <= 65535`. |
+| `QUANTOUR_CORS_ORIGINS` | `list[str]` | `["http://127.0.0.1:3000", "http://localhost:3000"]` | Annotated with `NoDecode`; parses either comma-separated origins or a JSON string array. |
+| `QUANTOUR_LOG_LEVEL` | `str` | `INFO` | Normalized uppercase; must be `CRITICAL`, `ERROR`, `WARNING`, `INFO`, or `DEBUG`. |
+| `NEXT_PUBLIC_API_BASE_URL` | `str` | `http://127.0.0.1:8000` | Consumed by the Next.js frontend (`web/src/lib/api/client.ts`), not the FastAPI server. |
+
+---
+
+## 3. Read-Only DuckDB, Sanitization & CORS Guarantees
+
+### Read-Only Database Enforcement
+- Every request handler acquires its database connection via `Depends(get_ro_db)` in `quantour/api/dependencies.py`.
+- `get_ro_db` opens `open_analytics_db(settings.db_path)` (`quantour/core/sql_queries.py`), which constructs `QuantourDatabase(db_path, read_only=True)` (`quantour/core/database.py`) using `duckdb.connect(..., read_only=True)`, yields the handle, and closes it inside `finally`.
+- **Dual-Layer SQL Guard:** Any SQL executed via `execute_readonly_sql()` or `QuantourDatabase.execute()` in `read_only=True` mode is validated by `validate_readonly_sql()` (lexical comment/string scanner + `duckdb.extract_statements`), allowing only `SELECT` / `WITH` queries. Write methods (`_require_writable`) raise `PermissionError` -> HTTP `403 READONLY_PERMISSION_DENIED`.
+
+### Strict JSON Serialization (`NaN` / `inf` Prevention)
+- Financial SQL views deliberately preserve missing or non-adjacent cells as SQL `NULL`, which Pandas converts into `NaN` or `pd.NA`. Standard JSON does not permit `NaN` or `Infinity`.
+- All scalars, Pandas `Timestamp`s, NumPy primitives, dataclasses, and error `details` pass through `sanitize_json_value()` and `clean_*` helpers in `quantour/api/utils.py`, converting `NaN`, `inf`, `pd.NA`, and `pd.NaT` cleanly into JSON `null`.
+
+### CORS Policy
+- Configured via `CORSMiddleware` in `quantour/api/main.py`:
+  - `allow_origins`: `active_settings.cors_origins` (defaults to `http://127.0.0.1:3000` and `http://localhost:3000`)
+  - `allow_credentials`: `True`
+  - `allow_methods`: `["GET", "HEAD", "OPTIONS"]` (mutation verbs `POST`, `PUT`, `PATCH`, `DELETE` are omitted at both router and CORS levels)
+  - `allow_headers`: `["*"]`
+- Verified `OPTIONS /api/v1/analytics/market-overview` with `Origin: http://localhost:3000` returns HTTP `200` with `access-control-allow-origin: http://localhost:3000`, `access-control-allow-methods: GET, HEAD, OPTIONS`, and `access-control-allow-credentials: true`.
+
+---
+
+## 4. Standardized `ErrorEnvelope` Contract
+
+All API error handlers registered in `quantour/api/errors.py` (`register_exception_handlers`) serialize failures into a uniform `ErrorEnvelope` JSON payload:
+
+```json
+{
+  "error": {
+    "code": "STRING_MACHINE_CODE",
+    "message": "Human-readable explanation of the failure.",
+    "status_code": 422,
+    "path": "/api/v1/...",
+    "diagnostics": [
+      {
+        "code": "DIAGNOSTIC_CODE",
+        "severity": "ERROR",
+        "message": "Structured guard explanation.",
+        "details": {}
+      }
+    ],
+    "details": {}
+  }
+}
+```
+
+### Handled HTTP Status Codes & Exception Mapping
+
+| HTTP Status | Exception Type | Error `code` Values | When Triggered |
+| :--- | :--- | :--- | :--- |
+| **`400 Bad Request`** | `InvalidParameterError` | `INVALID_PARAMETER`, `INVALID_PERIOD_RANGE` | Domain validation failure on parameters (e.g., `end_period_id <= start_period_id` in `/api/v1/analytics/growth`). |
+| **`403 Forbidden`** | `PermissionError` | `READONLY_PERMISSION_DENIED` | Any attempt to execute a write operation or mutating SQL against a `read_only=True` DuckDB handle. |
+| **`404 Not Found`** | `UnsupportedIndustryError`, `ResourceNotFoundError` | `UNSUPPORTED_INDUSTRY`, `UNKNOWN_METRIC`, `UNKNOWN_PERIOD`, `UNKNOWN_COMPANY`, `UNKNOWN_SCOPE_GROUP`, `UNKNOWN_REPORTING_SCOPE`, `OBSERVATION_NOT_FOUND`, `SOURCE_NOT_FOUND`, `RESOURCE_NOT_FOUND` | Unknown/unimplemented industry adapter, unknown catalog identifier, or missing observation/source ID. |
+| **`422 Unprocessable Content`** | `ComparabilityError` | `COMPARABILITY_ERROR` | Phase 3 guard blocks arithmetic across incompatible `scope_group`, `canonical_unit`, `currency`, or non-additive aggregation (e.g., `peer_sum` on `arpu` or `ebitda_margin`). Carries structured `diagnostics[]`. |
+| **`422 Unprocessable Content`** | `RequestValidationError` | `REQUEST_VALIDATION_ERROR` | FastAPI/Pydantic parameter validation failure (e.g., missing required query param or `ma_window=0`). Overrides FastAPI's default `detail` array with `ErrorEnvelope`. |
+| **`503 Service Unavailable`** | `FileNotFoundError` | `DATABASE_UNAVAILABLE` | DuckDB file configured by `QUANTOUR_DB_PATH` does not exist on disk. |
+
+### Verified ErrorEnvelope Examples
+
+#### `400 Bad Request` (`INVALID_PERIOD_RANGE`)
+`GET /api/v1/analytics/growth?metric_id=revenue&start_period_id=2026-Q3&end_period_id=2025-Q2`
+
+```json
+{
+  "error": {
+    "code": "INVALID_PERIOD_RANGE",
+    "message": "Invalid growth period range '2026-Q3..2025-Q2': end_period_id must be strictly after start_period_id.",
+    "status_code": 400,
+    "path": "/api/v1/analytics/growth",
+    "diagnostics": [],
+    "details": {
+      "start_period_id": "2026-Q3",
+      "end_period_id": "2025-Q2"
+    }
+  }
+}
+```
+
+#### `404 Not Found` (`UNSUPPORTED_INDUSTRY` & `UNKNOWN_METRIC`)
+`GET /api/v1/industries/banking/companies`
+
+```json
+{
+  "error": {
+    "code": "UNSUPPORTED_INDUSTRY",
+    "message": "Unsupported industry 'banking'. Implemented industries: ['telecom'].",
+    "status_code": 404,
+    "path": "/api/v1/industries/banking/companies",
+    "diagnostics": [],
+    "details": {
+      "industry_id": "banking",
+      "supported_industries": ["telecom"]
+    }
+  }
+}
+```
+
+#### `422 Unprocessable Content` (`COMPARABILITY_ERROR` — Non-Additive Peer Sum)
+`GET /api/v1/analytics/benchmarks?metric_id=arpu&period_id=2026-Q3&scope_group=india_operator_reported&include_sum=true&strict=true`
+
+```json
+{
+  "error": {
+    "code": "COMPARABILITY_ERROR",
+    "message": "Per-unit, rate, or unspecified-unit point-in-time metric ('INR_PER_USER_MONTH') cannot be summed across peers.",
+    "status_code": 422,
+    "path": "/api/v1/analytics/benchmarks",
+    "diagnostics": [
+      {
+        "code": "NON_ADDITIVE_AGGREGATION",
+        "severity": "ERROR",
+        "message": "Per-unit, rate, or unspecified-unit point-in-time metric ('INR_PER_USER_MONTH') cannot be summed across peers.",
+        "details": {
+          "aggregation_method": "point_in_time",
+          "canonical_unit": "INR_PER_USER_MONTH"
+        }
+      }
+    ],
+    "details": {
+      "diagnostic_count": 1
+    }
+  }
+}
+```
+
+#### `422 Unprocessable Content` (`REQUEST_VALIDATION_ERROR` — Parameter Bounds)
+`GET /api/v1/analytics/timeseries?metric_id=revenue&ma_window=0`
+
+```json
+{
+  "error": {
+    "code": "REQUEST_VALIDATION_ERROR",
+    "message": "One or more request parameters failed validation.",
+    "status_code": 422,
+    "path": "/api/v1/analytics/timeseries",
+    "diagnostics": [
+      {
+        "code": "REQUEST_VALIDATION_ERROR",
+        "severity": "ERROR",
+        "message": "query.ma_window: Input should be greater than or equal to 1",
+        "details": {
+          "location": "query.ma_window",
+          "type": "greater_than_equal"
+        }
+      }
+    ],
+    "details": {
+      "errors": [
+        {
+          "location": "query.ma_window",
+          "message": "Input should be greater than or equal to 1",
+          "type": "greater_than_equal"
+        }
+      ]
+    }
+  }
+}
+```
+
+#### `503 Service Unavailable` (`DATABASE_UNAVAILABLE`)
+`GET /api/v1/health` *(when `QUANTOUR_DB_PATH` points to a missing file)*
+
+```json
+{
+  "error": {
+    "code": "DATABASE_UNAVAILABLE",
+    "message": "DuckDB database does not exist for read-only access: /tmp/nonexistent_quantour_test.duckdb",
+    "status_code": 503,
+    "path": "/api/v1/health",
+    "diagnostics": [],
+    "details": {}
+  }
+}
+```
+
+---
+
+## 5. Endpoint Index
+
+All **24 routes** across the **6 OpenAPI tags** defined in `quantour/api/main.py`:
+
+| Tag | Method & Path | Response Schema | Router Module |
+| :--- | :--- | :--- | :--- |
+| System & Metadata | `GET /` | `ApiRootResponse` | `quantour/api/main.py` |
+| System & Metadata | `GET /api/v1/health` | `HealthResponse` | `quantour/api/routers/system.py` |
+| System & Metadata | `GET /api/v1/meta/dataset` | `DatasetMetadataResponse` | `quantour/api/routers/system.py` |
+| Catalog | `GET /api/v1/industries` | `IndustryListResponse` | `quantour/api/routers/catalog.py` |
+| Catalog | `GET /api/v1/industries/{industry_id}/companies` | `CompanyListResponse` | `quantour/api/routers/catalog.py` |
+| Catalog | `GET /api/v1/industries/{industry_id}/periods` | `PeriodListResponse` | `quantour/api/routers/catalog.py` |
+| Catalog | `GET /api/v1/industries/{industry_id}/metrics` | `MetricListResponse` | `quantour/api/routers/catalog.py` |
+| Catalog | `GET /api/v1/industries/{industry_id}/scopes` | `ScopeCatalogResponse` | `quantour/api/routers/catalog.py` |
+| Analytics | `GET /api/v1/analytics/market-overview` | `MarketOverviewResponse` | `quantour/api/routers/analytics.py` |
+| Analytics | `GET /api/v1/analytics/timeseries` | `TimeseriesResponse` | `quantour/api/routers/analytics.py` |
+| Analytics | `GET /api/v1/analytics/growth` | `GrowthAnalyticsResponse` | `quantour/api/routers/analytics.py` |
+| Analytics | `GET /api/v1/analytics/benchmarks` | `CompetitiveBenchmarkResponse` | `quantour/api/routers/analytics.py` |
+| Analytics | `GET /api/v1/analytics/benchmarks/matrix` | `BenchmarkMatrixResponse` | `quantour/api/routers/analytics.py` |
+| Analytics | `GET /api/v1/analytics/compare/entities` | `HistoricalComparisonModel` | `quantour/api/routers/analytics.py` |
+| Analytics | `GET /api/v1/analytics/telecom/market-share` | `MarketShareHHIResponse` | `quantour/api/routers/analytics.py` |
+| Analytics | `GET /api/v1/analytics/telecom/decomposition` | `TelecomDecompositionResponse` | `quantour/api/routers/analytics.py` |
+| Analytics | `GET /api/v1/analytics/telecom/indas116-reconciliation` | `IndAs116ReconciliationResponse` | `quantour/api/routers/analytics.py` |
+| Analytics | `GET /api/v1/analytics/telecom/capex-intensity` | `CapexIntensityResponse` | `quantour/api/routers/analytics.py` |
+| Intelligence | `GET /api/v1/insights` | `InsightsListResponse` | `quantour/api/routers/intelligence.py` |
+| Evidence & Provenance | `GET /api/v1/evidence/observations` | `ObservationEvidenceListResponse` | `quantour/api/routers/evidence.py` |
+| Evidence & Provenance | `GET /api/v1/evidence/observations/{observation_id}` | `ObservationEvidenceModel` | `quantour/api/routers/evidence.py` |
+| Evidence & Provenance | `GET /api/v1/evidence/sources` | `SourceProvenanceListResponse` | `quantour/api/routers/evidence.py` |
+| Evidence & Provenance | `GET /api/v1/evidence/sources/{source_id}` | `SourceDetailResponse` | `quantour/api/routers/evidence.py` |
+| Data Quality & Governance | `GET /api/v1/quality/overview` | `DataQualityOverviewResponse` | `quantour/api/routers/quality.py` |
+
+---
+
+## 6. System & Metadata Endpoints
+
+### `GET /` — API Root Metadata and Links
+- **Router:** `quantour/api/main.py` (`api_root`)
+- **Parameters:** None
+- **Response Model:** `ApiRootResponse` (`ApiRootLinksModel`)
+- **Behavior:** Returns service identity (`read_only: true`) and discovery URLs built dynamically using `QUANTOUR_API_PREFIX`.
+
+```json
+{
+  "service": "Quantour Intelligence API",
+  "version": "0.1.0",
+  "read_only": true,
+  "links": {
+    "docs": "/docs",
+    "redoc": "/redoc",
+    "openapi": "/openapi.json",
+    "health": "/api/v1/health",
+    "dataset_meta": "/api/v1/meta/dataset",
+    "industries": "/api/v1/industries"
+  }
+}
+```
+
+### `GET /api/v1/health` — Readiness & Read-Only DuckDB Health Check
+- **Router:** `quantour/api/routers/system.py` (`get_health`)
+- **Parameters:** None
+- **Response Model:** `HealthResponse`
+- **Behavior:** Executes `SELECT 1 AS ok` against `Depends(get_ro_db)` and computes the deterministic 16-character SHA-256 `dataset_version` fingerprint (`compute_dataset_version()` over file size, mtime, observation count, latest ingestion timestamp, validation issue count, and latest validation run). Raises `503 DATABASE_UNAVAILABLE` if the DuckDB file is missing.
+
+```json
+{
+  "status": "ok",
+  "api_title": "Quantour Intelligence API",
+  "api_version": "0.1.0",
+  "database_ready": true,
+  "read_only": true,
+  "db_path": "/home/dev7shah/Desktop/projects/quantour/data/processed/quantour.duckdb",
+  "dataset_version": "1e72c056c097d8c0",
+  "supported_industries": ["telecom"]
+}
+```
+
+### `GET /api/v1/meta/dataset` — Dataset Fingerprint & Audit Counts
+- **Router:** `quantour/api/routers/system.py` (`get_dataset_metadata`)
+- **Parameters:** None
+- **Response Model:** `DatasetMetadataResponse` (`DatasetCountsModel`, `PeriodSpanModel`)
+- **Behavior:** Returns DuckDB file size, UTC modification timestamp, record counts across `industries`, `companies`, `reporting_periods`, `metrics`, `sources`, `observations` (`total`/`valid`/`quarantined`/`missing`), `validation_issues`, chronological `period_span`, and `NON_CAUSAL_DISCLAIMER`.
+
+```json
+{
+  "dataset_version": "1e72c056c097d8c0",
+  "db_path": "/home/dev7shah/Desktop/projects/quantour/data/processed/quantour.duckdb",
+  "db_size_bytes": 8925184,
+  "db_modified_at": "2026-12-01T05:02:51.539442+00:00",
+  "read_only": true,
+  "supported_industries": ["telecom"],
+  "counts": {
+    "industries": 1,
+    "companies": 3,
+    "periods": 6,
+    "metrics": 7,
+    "sources": 28,
+    "observations_total": 212,
+    "observations_valid": 186,
+    "observations_quarantined": 10,
+    "observations_missing": 16,
+    "validation_issues": 32
+  },
+  "latest_ingested_at": "2026-12-01T05:02:50.733978",
+  "latest_validation_run": "2026-12-01T05:02:51.467329",
+  "period_span": {
+    "min_period_id": "2025-Q2",
+    "max_period_id": "2026-Q3",
+    "period_count": 6
+  },
+  "non_causal_disclaimer": "Descriptive, evidence-backed finding only; numerical co-movement or period deltas across financial disclosures do not establish causal proof."
+}
+```
+
+---
+
+## 7. Catalog Endpoints
+
+All catalog routes in `quantour/api/routers/catalog.py` validate `{industry_id}` via `validate_supported_industry()`, returning `404 UNSUPPORTED_INDUSTRY` for unimplemented verticals.
+
+### `GET /api/v1/industries` — List Implemented Industry Verticals
+- **Router:** `quantour/api/routers/catalog.py` (`list_industries`)
+- **Parameters:** None
+- **Response Model:** `IndustryListResponse` (`items: list[IndustryItem]`, `total: int`)
+- **Guarantee:** Filters `industries` strictly to `list_supported_industries()` registered in `quantour/industries/registry.py` (never exposes unimplemented placeholders).
+
+```json
+{
+  "items": [
+    {
+      "industry_id": "telecom",
+      "industry_name": "Indian Telecommunications",
+      "description": "Indian wireless and wireline telecommunications operators and sector regulatory disclosures (Reliance Jio, Bharti Airtel, Vodafone Idea, TRAI).",
+      "default_currency": "INR",
+      "company_count": 3,
+      "metric_count": 7,
+      "valid_observation_count": 186
+    }
+  ],
+  "total": 1
+}
+```
+
+### `GET /api/v1/industries/{industry_id}/companies` — List Companies & Observed Scopes
+- **Router:** `quantour/api/routers/catalog.py` (`list_industry_companies`)
+- **Path Parameters:**
+  - `industry_id` (`str`, required): Canonical industry ID (e.g., `telecom`).
+- **Response Model:** `CompanyListResponse` (`items: list[CompanyProfile]`, `total: int`)
+- **Behavior:** Returns company identifiers, legal entity names, NSE/BSE tickers, April fiscal start month (`4`), `default_reporting_scope`, and every distinct `observed_reporting_scopes` and `observed_scope_groups` stored in `observations`.
+
+```json
+{
+  "industry_id": "telecom",
+  "items": [
+    {
+      "company_id": "airtel",
+      "industry_id": "telecom",
+      "company_name": "Bharti Airtel",
+      "legal_entity_name": "Bharti Airtel Limited",
+      "ticker": "BHARTIARTL.NS",
+      "exchange": "NSE/BSE",
+      "parent_company": "Bharti Enterprises",
+      "reporting_fiscal_start_month": 4,
+      "default_reporting_scope": "india_mobile",
+      "observed_reporting_scopes": ["consolidated_group", "india_mobile", "trai_wireless_total"],
+      "observed_scope_groups": ["airtel_consolidated_group", "india_operator_reported", "trai_regulatory_wireless"]
+    }
+  ],
+  "total": 3
+}
+```
+
+### `GET /api/v1/industries/{industry_id}/periods` — List Chronological Reporting Periods
+- **Router:** `quantour/api/routers/catalog.py` (`list_industry_periods`)
+- **Path Parameters:**
+  - `industry_id` (`str`, required): Canonical industry ID (e.g., `telecom`).
+- **Response Model:** `PeriodListResponse` (`items: list[PeriodProfile]`, `total: int`)
+- **Behavior:** Orders quarters chronologically by `period_start_date ASC`, assigns 1-indexed `period_seq`, maps calendar quarters (`2025-Q2`..`2026-Q3`) to Indian fiscal quarters (`Q1_FY26`..`Q2_FY27`), and counts total vs. valid observations per quarter.
+
+```json
+{
+  "industry_id": "telecom",
+  "items": [
+    {
+      "period_id": "2025-Q2",
+      "period_seq": 1,
+      "fiscal_period_code": "Q1_FY26",
+      "fiscal_year": "FY26",
+      "period_label": "Apr-Jun 2025 (Q1 FY26)",
+      "period_start_date": "2025-04-01",
+      "period_end_date": "2025-06-30",
+      "duration_days": 91,
+      "observation_count": 35,
+      "valid_count": 33
+    },
+    {
+      "period_id": "2026-Q3",
+      "period_seq": 6,
+      "fiscal_period_code": "Q2_FY27",
+      "fiscal_year": "FY27",
+      "period_label": "Jul-Sep 2026 (Q2 FY27)",
+      "period_start_date": "2026-07-01",
+      "period_end_date": "2026-09-30",
+      "duration_days": 92,
+      "observation_count": 35,
+      "valid_count": 27
+    }
+  ],
+  "total": 6
+}
+```
+
+### `GET /api/v1/industries/{industry_id}/metrics` — List Canonical KPIs & Additivity Rules
+- **Router:** `quantour/api/routers/catalog.py` (`list_industry_metrics`)
+- **Path Parameters:**
+  - `industry_id` (`str`, required): Canonical industry ID.
+- **Response Model:** `MetricListResponse` (`items: list[MetricProfile]`, `total: int`)
+- **Comparability Rules:** Calls `enforce_aggregation_rule(..., "peer_sum", raise_on_violation=False)` so consumers discover programmatically which KPIs permit summation over time (`is_additive_over_time`: `flow_sum` only, i.e., `revenue`, `ebitda`, `capex`) or across peers (`is_peer_summable`: `revenue`, `ebitda`, `capex`, `subscribers`, `market_share`, vs. `False` for `arpu` and `ebitda_margin`).
+
+```json
+{
+  "industry_id": "telecom",
+  "items": [
+    {
+      "metric_id": "arpu",
+      "industry_id": "telecom",
+      "metric_name": "Average Revenue Per User (ARPU)",
+      "category": "operational",
+      "canonical_unit": "INR_PER_USER_MONTH",
+      "aggregation_method": "point_in_time",
+      "is_additive_over_time": false,
+      "is_peer_summable": false,
+      "comparability_notes": "Airtel India Mobile vs. Vi Consolidated India are comparable under india_operator_reported. Jio ARPU is published at Jio Platforms (JPL) consolidated scope and isolated in jpl_digital_consolidated.",
+      "expected_min": 50.0,
+      "expected_max": 500.0,
+      "observed_scope_groups": ["india_operator_reported", "jpl_digital_consolidated"],
+      "valid_observation_count": 18
+    }
+  ],
+  "total": 7
+}
+```
+
+### `GET /api/v1/industries/{industry_id}/scopes` — Scope Groups & Comparable Peer Matrix
+- **Router:** `quantour/api/routers/catalog.py` (`list_industry_scopes`)
+- **Path Parameters:**
+  - `industry_id` (`str`, required): Canonical industry ID.
+- **Response Model:** `ScopeCatalogResponse` (`scope_groups: list[ScopeGroupMetadata]`, `comparable_series: list[ComparableSeriesItem]`, `total_series: int`, `peer_comparable_series: int`, `limitations: list[str]`)
+- **Behavior:** Combines declarative `scope_groups` from `quantour/industries/telecom/config.yaml` with `v_comparable_peer_groups` via `get_comparable_scopes()`. Exposes the 5 configured scope groups (`india_operator_reported`, `jpl_digital_consolidated`, `airtel_consolidated_group`, `pre_indas116_cash`, `trai_regulatory_wireless`) and identifies which of the `25` valid series belong to multi-peer comparable groups (`18` peer-comparable series).
+
+---
+
+## 8. Analytics Endpoints
+
+All routes in `quantour/api/routers/analytics.py` are mounted under `/api/v1/analytics`.
+
+### `GET /api/v1/analytics/market-overview` — Executive Sector Overview
+- **Router:** `quantour/api/routers/analytics.py` (`get_market_overview`)
+- **Query Parameters:**
+  - `industry_id` (`str`, default `"telecom"`): Supported industry vertical (telecom-only endpoint).
+  - `period_id` (`str | None`, default `None`): Target quarter ID; defaults to the latest quarter in `reporting_periods` (`2026-Q3`).
+  - `scope_group` (`str`, default `"india_operator_reported"`): Primary comparable scope group.
+- **Response Model:** `MarketOverviewResponse` (`MarketOverviewKpisModel`, `MarketOverviewHistoricalSeriesModel`, `MarketShareHHIResponse`, `MarketOverviewCoverageSummaryModel`)
+- **Comparability & Domain Rules:**
+  - Sets `is_full_market_total = false` everywhere and attaches `covered_market_label` confirming covered top-3 sums exclude BSNL/MTNL and enterprise operators.
+  - Computes revenue-weighted `ebitda_margin` (`56.78%` in `2026-Q3` vs. `53.67%` unweighted mean) and subscriber-weighted `arpu` (`₹246.17` across Airtel `377.224M` + Vi `194.4M`).
+  - Returns Jio JPL ARPU (`₹218.8`) strictly in `jpl_reference_arpu` outside `india_operator_reported` peer math.
+  - Attaches full `trai_market_share` (blocking HHI in `2025-Q4` & `2026-Q3` and reporting the last valid HHI at or before the selected quarter), up to five deterministic insights for the same scope whose comparison ends in the selected quarter, and `coverage_summary` (`228` cells).
+
+```json
+{
+  "industry_id": "telecom",
+  "period_id": "2026-Q3",
+  "scope_group": "india_operator_reported",
+  "dataset_version": "1e72c056c097d8c0",
+  "is_full_market_total": false,
+  "headline_kpis": {
+    "is_full_market_total": false,
+    "covered_market_label": "Covered operators (airtel, jio, vi) inside scope_group='india_operator_reported' — partial covered peer sum, never a 100% total industry market figure.",
+    "revenue_aggregate": { "aggregate_sum": 78134.1, "companies": ["airtel", "jio", "vi"] },
+    "ebitda_aggregate": { "aggregate_sum": 44359.5, "companies": ["airtel", "jio", "vi"] },
+    "ebitda_margin_weighted": { "weighted_mean": 56.784495, "unweighted_mean": 53.666667, "weight_metric_id": "revenue" },
+    "arpu_benchmark": { "aggregate": { "weighted_mean": 246.173891, "companies": ["airtel", "vi"], "weight_metric_id": "subscribers" } },
+    "jpl_reference_arpu": { "company_id": "jio", "reporting_scope": "digital_services_jpl", "scope_group": "jpl_digital_consolidated", "value": 218.8 }
+  },
+  "total_insights_count": 8,
+  "coverage_summary": {
+    "total_cells": 228,
+    "counts_by_status": { "valid": 186, "unrecorded_gap": 18, "missing_unknown_not_disclosed": 10, "quarantined": 8, "missing_not_applicable": 6 },
+    "source_provenance_count": 28
+  }
+}
+```
+*(Abbreviated excerpt of live `GET /api/v1/analytics/market-overview?period_id=2026-Q3` output.)*
+
+---
+
+### `GET /api/v1/analytics/timeseries` — Growth, Moving Average, Base-100 Index, CAGR & Anomalies
+- **Router:** `quantour/api/routers/analytics.py` (`get_timeseries_analytics`)
+- **Query Parameters:**
+  - `industry_id` (`str`, default `"telecom"`)
+  - `metric_id` (`str`, **required**): Canonical metric ID (e.g., `revenue`, `arpu`, `ebitda_margin`, `capex`, `subscribers`, `market_share`).
+  - `scope_group` (`str | None`, default `None`)
+  - `company_ids` (`list[str] | None`, default `None`): Repeatable (`?company_ids=airtel&company_ids=jio`) or comma-separated (`?company_ids=airtel,jio`), parsed via `parse_multi_value_param()`.
+  - `reporting_scope` (`str | None`, default `None`)
+  - `base_period_id` (`str | None`, default `None`): Anchor quarter for Base-100 index (defaults to earliest valid quarter per series).
+  - `ma_window` (`int`, default `4`, `1 <= ma_window <= 20`): Trailing contiguous calendar moving-average window.
+  - `min_cagr_periods` (`int`, default `8`, `2 <= min_cagr_periods <= 40`): Minimum valid observations to unlock CAGR.
+  - `min_cagr_years` (`float`, default `2.0`, `0.0 < min_cagr_years <= 20.0`): Minimum elapsed years to unlock CAGR.
+- **Response Model:** `TimeseriesResponse`
+- **Comparability & Domain Rules:**
+  - Calls `compute_growth_series`, `compute_moving_average`, `compute_indexed_trend`, `detect_metric_anomalies` with `raise_on_incompatible=True`. Mixing multiple `scope_group`s (e.g., `company_ids=airtel` without `scope_group` or `reporting_scope`) raises **`422 COMPARABILITY_ERROR`**.
+  - Calendar-scaffolding prevents missing-quarter QoQ/MA distortion: e.g., Vi `capex` omits `2026-Q2`, so `2026-Q3` sets `qoq_pct: null` with `NON_ADJACENT_PERIOD`, while preserving `yoy_pct: 125.49` against `2025-Q3`.
+  - Default `min_cagr_periods=8` / `min_cagr_years=2.0` gates the 6-quarter (`1.25`-year) dataset (`status="insufficient_data"` + `INSUFFICIENT_CAGR_HISTORY`). Setting `min_cagr_periods=5&min_cagr_years=1.0` unlocks CAGR with an explicit short-horizon limitation.
+  - When `metric_id="subscribers"` in `trai_regulatory_wireless` or `metric_id="market_share"`, attaches TRAI M2M structural break caveats via `analyze_subscriber_growth()` / `analyze_market_share()`.
+
+```json
+{
+  "industry_id": "telecom",
+  "metric_id": "capex",
+  "scope_group": "india_operator_reported",
+  "status": "ok",
+  "unit": "INR_CRORE",
+  "currency": "INR",
+  "ma_window": 4,
+  "min_cagr_periods": 5,
+  "min_cagr_years": 1.0,
+  "growth_series": [
+    {
+      "company_id": "vi",
+      "metric_id": "capex",
+      "period": "2026-Q3",
+      "period_seq": 8107,
+      "value": 3946.0,
+      "qoq_pct": null,
+      "prev_4q_period": "2025-Q3",
+      "prev_4q_value": 1750.0,
+      "yoy_abs_change": 2196.0,
+      "yoy_pct": 125.485714,
+      "diagnostics": [
+        {
+          "code": "NON_ADJACENT_PERIOD",
+          "severity": "WARNING",
+          "message": "Expected prior period (lag=1, seq=8106) is missing before 2026-Q3 in vi QoQ; change is suppressed rather than bridged across missing quarters.",
+          "details": { "current_period": "2026-Q3", "expected_lag": 1, "target_seq": 8106 }
+        }
+      ]
+    }
+  ],
+  "cagr_results": [
+    {
+      "company_id": "vi",
+      "start_period": "2025-Q2",
+      "end_period": "2026-Q3",
+      "start_value": 2440.0,
+      "end_value": 3946.0,
+      "periods_observed": 5,
+      "quarters_elapsed": 5,
+      "years_elapsed": 1.25,
+      "cagr_pct": 46.897297,
+      "status": "ok",
+      "limitations": ["Short horizon (1.25 years): annualized rate extrapolates seasonal/short-term fluctuations."]
+    }
+  ]
+}
+```
+*(Representative live excerpt from `GET /api/v1/analytics/timeseries?metric_id=capex&company_ids=vi&reporting_scope=consolidated_india&min_cagr_periods=5&min_cagr_years=1.0`.)*
+
+---
+
+### `GET /api/v1/analytics/growth` — QoQ/YoY Growth, Endpoint Comparison & Gated CAGR
+- **Router:** `quantour/api/routers/analytics.py` (`get_growth_analytics`)
+- **Query Parameters:**
+  - `industry_id` (`str`, default `"telecom"`)
+  - `metric_id` (`str`, **required**)
+  - `scope_group` (`str | None`, default `None`)
+  - `company_id` (`str | None`, default `None`)
+  - `reporting_scope` (`str | None`, default `None`)
+  - `start_period_id` (`str | None`, default `None`)
+  - `end_period_id` (`str | None`, default `None`)
+  - `min_cagr_periods` (`int`, default `8`, `2..40`)
+  - `min_cagr_years` (`float`, default `2.0`, `>0.0..20.0`)
+- **Response Model:** `GrowthAnalyticsResponse`
+- **Validation & Rules:** If both `start_period_id` and `end_period_id` are supplied and `start_seq >= end_seq`, raises `400 INVALID_PERIOD_RANGE`. Computes `period_comparisons` via `compute_period_change()` and coverage-gated `cagr_results`.
+
+```json
+{
+  "industry_id": "telecom",
+  "metric_id": "revenue",
+  "scope_group": "india_operator_reported",
+  "company_id": "airtel",
+  "reporting_scope": "india_mobile",
+  "start_period_id": "2025-Q2",
+  "end_period_id": "2026-Q3",
+  "status": "ok",
+  "unit": "INR_CRORE",
+  "currency": "INR",
+  "period_comparisons": [
+    {
+      "comparison_kind": "period_vs_period",
+      "metric_id": "revenue",
+      "subject_a": "2025-Q2",
+      "subject_b": "2026-Q3",
+      "value_a": 27396.6,
+      "value_b": 30943.1,
+      "abs_change": 3546.5,
+      "pct_change": 12.945037,
+      "pp_change": null,
+      "bps_change": null,
+      "period": "2025-Q2->2026-Q3",
+      "reporting_scope": "india_mobile",
+      "scope_group": "india_operator_reported",
+      "status": "ok"
+    }
+  ],
+  "cagr_results": [
+    {
+      "company_id": "airtel",
+      "cagr_pct": 10.228455,
+      "periods_observed": 6,
+      "quarters_elapsed": 5,
+      "years_elapsed": 1.25,
+      "status": "ok"
+    }
+  ]
+}
+```
+*(Excerpt from `GET /api/v1/analytics/growth?metric_id=revenue&company_id=airtel&reporting_scope=india_mobile&start_period_id=2025-Q2&end_period_id=2026-Q3&min_cagr_periods=5&min_cagr_years=1.0`.)*
+
+---
+
+### `GET /api/v1/analytics/benchmarks` — Cross-Sectional Peer Rankings & Aggregates
+- **Router:** `quantour/api/routers/analytics.py` (`get_competitive_benchmarks`)
+- **Query Parameters:**
+  - `industry_id` (`str`, default `"telecom"`)
+  - `metric_id` (`str`, **required**)
+  - `period_id` (`str`, **required**)
+  - `scope_group` (`str | None`, default `None`)
+  - `company_ids` (`list[str] | None`, default `None`)
+  - `reporting_scope` (`str | None`, default `None`)
+  - `tie_method` (`"min" | "dense" | "average"`, default `"min"`)
+  - `higher_is_better` (`bool`, default `True`)
+  - `weight_metric_id` (`str | None`, default `None`): Optional peer weight metric (e.g., `revenue` for `ebitda_margin`, `subscribers` for `arpu`).
+  - `include_sum` (`bool`, default `False`): Requests `aggregate_sum`; blocked for non-summable metrics (`arpu`, `ebitda_margin`).
+  - `strict` (`bool`, default `True`): When `True`, comparability or additivity violations raise HTTP `422 COMPARABILITY_ERROR`. When `False`, returns `status: "blocked"` inside HTTP `200`.
+- **Response Model:** `CompetitiveBenchmarkResponse`
+- **Comparability Rules:**
+  - Uses `benchmark_arpu()` automatically when `metric_id="arpu"` with default options (subscriber-weighted mean across Airtel + Vi, emitting `INCOMPATIBLE_SCOPE` `INFO` diagnostic explaining why Jio's JPL ARPU is isolated).
+  - Enriches `diagnostics` via `collect_unavailable_peer_diagnostics()` whenever peers are quarantined or not disclosed in the requested period.
+
+```json
+{
+  "industry_id": "telecom",
+  "metric_id": "ebitda_margin",
+  "period_id": "2026-Q3",
+  "scope_group": "india_operator_reported",
+  "status": "ok",
+  "unit": "PERCENT",
+  "currency": "INR",
+  "tie_method": "min",
+  "higher_is_better": true,
+  "rankings": [
+    { "company_id": "airtel", "rank": 1, "value": 61.0, "delta_vs_peer_mean": 7.333333 },
+    { "company_id": "jio", "rank": 2, "value": 58.1, "delta_vs_peer_mean": 4.433333 },
+    { "company_id": "vi", "rank": 3, "value": 41.9, "delta_vs_peer_mean": -11.766667 }
+  ],
+  "aggregate": {
+    "metric_id": "ebitda_margin",
+    "company_count": 3,
+    "companies": ["airtel", "jio", "vi"],
+    "unweighted_mean": 53.666667,
+    "weighted_mean": 56.784495,
+    "median": 58.1,
+    "min_value": 41.9,
+    "max_value": 61.0,
+    "aggregate_sum": null,
+    "weight_metric_id": "revenue",
+    "weights_used": { "airtel": 30943.1, "jio": 35307.0, "vi": 11884.0 }
+  }
+}
+```
+*(Excerpt from `GET /api/v1/analytics/benchmarks?metric_id=ebitda_margin&period_id=2026-Q3&scope_group=india_operator_reported&weight_metric_id=revenue`.)*
+
+---
+
+### `GET /api/v1/analytics/benchmarks/matrix` — Multi-Period Competitive Matrix
+- **Router:** `quantour/api/routers/analytics.py` (`get_benchmark_matrix`)
+- **Query Parameters:**
+  - `industry_id` (`str`, default `"telecom"`)
+  - `metric_id` (`str`, **required**)
+  - `scope_group` (`str`, **required**)
+  - `company_ids` (`list[str] | None`, default `None`)
+  - `tie_method` (`"min" | "dense" | "average"`, default `"min"`)
+- **Response Model:** `BenchmarkMatrixResponse`
+- **Behavior:** Iterates across all chronological quarters with `strict=False`, automatically weighting `arpu` by `subscribers`, `ebitda_margin` by `revenue`, enabling `include_sum=True` only for `flow_sum` metrics, and pairing rankings with `coverage_cells` from `v_data_coverage_gaps` so heatmaps display `Q`, `N/A`, and `N/D` tags honestly.
+
+---
+
+### `GET /api/v1/analytics/compare/entities` — Pairwise Head-to-Head Comparison
+- **Router:** `quantour/api/routers/analytics.py` (`compare_two_entities`)
+- **Query Parameters:**
+  - `industry_id` (`str`, default `"telecom"`)
+  - `company_a` (`str`, **required**): Baseline company ID.
+  - `company_b` (`str`, **required**): Comparison company ID.
+  - `metric_id` (`str`, **required**)
+  - `period_id` (`str`, **required**)
+  - `scope_group` (`str | None`, default `None`)
+  - `reporting_scope` (`str | None`, default `None`)
+- **Response Model:** `HistoricalComparisonModel`
+- **Behavior:** Compares `V_B - V_A` strictly inside identical `scope_group`, `canonical_unit`, and `currency`. Explicitly separates `abs_change`, `pct_change`, `pp_change`, and `bps_change` (`pp_change`/`bps_change` remain `null` for level metrics like `revenue`).
+
+```json
+{
+  "comparison_kind": "entity_vs_entity",
+  "metric_id": "revenue",
+  "subject_a": "airtel",
+  "subject_b": "jio",
+  "value_a": 30943.1,
+  "value_b": 35307.0,
+  "abs_change": 4363.9,
+  "pct_change": 14.102983,
+  "pp_change": null,
+  "bps_change": null,
+  "unit": "INR_CRORE",
+  "currency": "INR",
+  "period": "2026-Q3",
+  "reporting_scope": "india_mobile, rjil_standalone",
+  "scope_group": "india_operator_reported",
+  "formula": "abs_diff = V_B - V_A; rel_diff_pct = (V_B - V_A) / V_A * 100",
+  "status": "ok"
+}
+```
+*(From `GET /api/v1/analytics/compare/entities?company_a=airtel&company_b=jio&metric_id=revenue&period_id=2026-Q3&scope_group=india_operator_reported`.)*
+
+---
+
+### `GET /api/v1/analytics/telecom/market-share` — TRAI Market Share & Bounded HHI
+- **Router:** `quantour/api/routers/analytics.py` (`get_telecom_market_share`)
+- **Query Parameters:**
+  - `industry_id` (`str`, default `"telecom"`)
+  - `period_id` (`str | None`, default `None`)
+  - `min_covered_share` (`float`, default `80.0`, `0.0..100.0`): Coverage threshold below which HHI is blocked.
+- **Response Model:** `MarketShareHHIResponse`
+- **Comparability & Coverage Gate Rules:**
+  - Uses TRAI full-market wireless denominator (never re-normalizing top-3 shares to 100%; ~7.2% uncovered share represents BSNL/MTNL/others).
+  - Computes `[hhi_lower_bound, hhi_upper_bound]` (`HHI_lower = sum(s_i^2)`, `HHI_upper = sum(s_i^2) + uncovered^2`).
+  - Blocks HHI (`status="insufficient_data"`) in **`2025-Q4`** (Airtel M2M consolidation quarantined -> covered share drops to `55.56% < 80%`) and **`2026-Q3`** (provisional Press Release 140 shares quarantined pending QPIR -> covered share `0.0%`). Clean `2026-Q2` yields `[3242.17, 3293.58]`.
+
+```json
+{
+  "industry_id": "telecom",
+  "metric_id": "market_share",
+  "scope_group": "trai_regulatory_wireless",
+  "min_covered_share": 80.0,
+  "latest_valid_hhi": {
+    "period": "2026-Q2",
+    "hhi_lower_bound": 3242.17,
+    "hhi_upper_bound": 3293.58,
+    "covered_share_sum": 92.83,
+    "concentration_band": "highly_concentrated",
+    "is_partial_market": true,
+    "status": "ok"
+  },
+  "quarantined_records": [
+    {
+      "company_id": "airtel",
+      "period_id": "2025-Q4",
+      "canonical_value": 37.06,
+      "source_id": "trai_qpir_2025_q4",
+      "review_reason": "Structural break in Dec 2025: TRAI marked *Bharti Airtel (+71.72M) after M2M cellular connections consolidation."
+    }
+  ]
+}
+```
+
+---
+
+### `GET /api/v1/analytics/telecom/decomposition` — Revenue Growth Decomposition
+- **Router:** `quantour/api/routers/analytics.py` (`get_telecom_revenue_decomposition`)
+- **Query Parameters:**
+  - `industry_id` (`str`, default `"telecom"`)
+  - `company_id` (`str | None`, default `None`)
+  - `reporting_scope` (`str | None`, default `None`)
+  - `scope_group` (`str | None`, default `None`)
+  - `start_period_id` (`str`, default `"2025-Q2"`)
+  - `end_period_id` (`str`, default `"2026-Q3"`)
+- **Response Model:** `TelecomDecompositionResponse` (`items: list[TelecomDecompositionModel]`)
+- **Same-Scope Gate:**
+  - Formula: $\text{Model\_Rev} = \text{Subs(M)} \times \text{ARPU(INR)} \times 0.3$ (exact 3-month quarterly revenue in INR Cr). Decomposes $\Delta \text{Model\_Rev}$ into `subscriber_effect`, `arpu_effect`, and `interaction_effect`, reporting `unexplained_residual` vs. reported revenue change.
+  - Strictly enforces identical `(company_id, reporting_scope)`: succeeds (`status="ok"`) for `airtel/india_mobile`, `jio/digital_services_jpl`, and `vi/consolidated_india`; returns `insufficient_data` for `jio/rjil_standalone` (missing standalone ARPU) and `blocked` for `airtel/consolidated_group` (multi-currency global ARPU structurally N/A).
+
+---
+
+### `GET /api/v1/analytics/telecom/indas116-reconciliation` — Ind AS 116 vs. Cash EBITDA Wedge
+- **Router:** `quantour/api/routers/analytics.py` (`get_indas116_reconciliation`)
+- **Query Parameters:**
+  - `industry_id` (`str`, default `"telecom"`)
+  - `company_id` (`str`, default `"vi"`)
+- **Response Model:** `IndAs116ReconciliationResponse`
+- **Behavior:** Reconciles Post-Ind AS 116 (`consolidated_india`) against Pre-Ind AS 116 Cash EBITDA (`cash_ebitda_pre_indas116`) inside `scope_group="reconciliation_only"`. Returns `20.9–22.0 pp` margin wedges and implied lease adjustments (`~₹2,431–2,553 Cr`) for `vi`; returns `insufficient_data` for `airtel` and `jio` because peers do not publish standalone Pre-Ind AS 116 Cash EBITDA series.
+
+---
+
+### `GET /api/v1/analytics/telecom/capex-intensity` — Null-Preserving CAPEX Intensity (%)
+- **Router:** `quantour/api/routers/analytics.py` (`get_capex_intensity`)
+- **Query Parameters:**
+  - `industry_id` (`str`, default `"telecom"`)
+  - `scope_group` (`str`, default `"india_operator_reported"`)
+  - `company_id` (`str | None`, default `None`)
+  - `period_id` (`str | None`, default `None`)
+- **Response Model:** `CapexIntensityResponse`
+- **Behavior:** Computes `CAPEX / Operating Revenue * 100`. Preserves missing CAPEX quarters (e.g., Vi `2026-Q2` omitted in BSE Reg 33 filing) explicitly with `status="insufficient_data"` and `value=null` rather than zero-filling (`ok_count: 5`, `insufficient_data_count: 1` for Vi).
+
+---
+
+## 9. Intelligence Endpoints
+
+### `GET /api/v1/insights` — Deterministic Evidence-Backed Insights
+- **Router:** `quantour/api/routers/intelligence.py` (`list_insights`)
+- **Query Parameters:**
+  - `industry_id` (`str`, default `"telecom"`)
+  - `company_id` (`str | None`, default `None`): e.g., `jio`, `airtel`, `vi`, `sector_top3`.
+  - `metric_id` (`str | None`, default `None`): Matches supporting metrics, rule IDs, or formulas (`revenue`, `arpu`, `ebitda_margin`, `capex`, `subscribers`, `market_share`).
+  - `category` (`InsightCategoryLiteral | None`, default `None`): One of `growth_divergence`, `monetization`, `margin_dynamics`, `peer_leadership`, `market_structure`, `capital_intensity`, `accounting_reconciliation`.
+  - `period_id` (`str | None`, default `None`): Matches exact quarter or enclosing `start..end` range via `period_in_range()`.
+  - `scope_group` (`str | None`, default `None`)
+- **Response Model:** `InsightsListResponse`
+- **Guarantee:** Executes `generate_telecom_insights(db=db)` (`quantour/intelligence/insights.py`) — **zero LLM usage**. All 10 current findings include exact `formula`, `calculation_methodology`, `supporting_metrics`, primary `sources`, `limitations`, and `non_causal_note`.
+
+```json
+{
+  "industry_id": "telecom",
+  "total": 1,
+  "categories_available": [
+    "growth_divergence", "monetization", "margin_dynamics", "peer_leadership",
+    "market_structure", "capital_intensity", "accounting_reconciliation"
+  ],
+  "non_causal_disclaimer": "Descriptive, evidence-backed finding only; numerical co-movement or period deltas across financial disclosures do not establish causal proof.",
+  "items": [
+    {
+      "insight_id": "ins_indas116_wedge_vi_2026-Q3",
+      "rule_id": "RULE_INDAS116_ACCOUNTING_WEDGE",
+      "category": "accounting_reconciliation",
+      "company_id": "vi",
+      "reporting_scope": "consolidated_india vs cash_ebitda_pre_indas116",
+      "scope_group": "reconciliation_only",
+      "period_range": "2025-Q2..2026-Q3"
+    }
+  ]
+}
+```
+*(Abbreviated live response for `GET /api/v1/insights?company_id=vi&category=accounting_reconciliation`.)*
+
+---
+
+## 10. Evidence & Provenance Endpoints
+
+### `GET /api/v1/evidence/observations` — Search Audited Observations
+- **Router:** `quantour/api/routers/evidence.py` (`list_observation_evidence`)
+- **Query Parameters:**
+  - `industry_id` (`str`, default `"telecom"`)
+  - `company_id`, `period_id`, `metric_id`, `reporting_scope`, `scope_group` (`str | None`)
+  - `validation_status` (`"valid" | "quarantined" | "missing" | "pending" | None`)
+  - `source_id`, `extraction_method` (`str | None`)
+  - `search` (`str | None`): Case-insensitive substring match across IDs, titles, publisher, snippets, raw values, and review reasons.
+  - `limit` (`int`, default `250`, `1..1000`)
+  - `offset` (`int`, default `0`, `>= 0`)
+- **Response Model:** `ObservationEvidenceListResponse`
+- **Behavior:** Queries `v_observation_audit` enriched with `v_source_provenance` via `observation_evidence_from_frames()`, preserving raw values, transformation scaling factors, PDF page numbers, SHA-256 checksums, and explicit `null_reason_type`.
+
+### `GET /api/v1/evidence/observations/{observation_id}` — Single Observation Audit Detail
+- **Router:** `quantour/api/routers/evidence.py` (`get_observation_evidence`)
+- **Path Parameters:**
+  - `observation_id` (`str`, **required**)
+- **Response Model:** `ObservationEvidenceModel`
+- **Errors:** Raises `404 OBSERVATION_NOT_FOUND` if no record matches `observation_id`.
+
+### `GET /api/v1/evidence/sources` — List Primary Source Manifest
+- **Router:** `quantour/api/routers/evidence.py` (`list_sources`)
+- **Query Parameters:** `industry_id` (default `"telecom"`), `company_id`, `period_id`, `source_type`, `download_status`, `source_id`.
+- **Response Model:** `SourceProvenanceListResponse`
+- **Behavior:** Queries `v_source_provenance` returning all `28` regulatory/IR documents with `http_status`, `sha256_checksum`, `file_size_bytes`, `page_count`, `download_status` (`27` `cached`, `1` `not_published`), and observation breakdown (`total_observations`, `valid_count`, `quarantined_count`, `missing_count`).
+
+### `GET /api/v1/evidence/sources/{source_id}` — Source Detail & Linked Observations
+- **Router:** `quantour/api/routers/evidence.py` (`get_source_detail`)
+- **Path Parameters:**
+  - `source_id` (`str`, **required**)
+- **Response Model:** `SourceDetailResponse` (`source: SourceProvenanceModel`, `observation_count: int`, `observations: list[ObservationEvidenceModel]`)
+- **Errors:** Raises `404 SOURCE_NOT_FOUND` if `source_id` does not exist.
+
+---
+
+## 11. Data Quality & Governance Endpoints
+
+### `GET /api/v1/quality/overview` — Profiling, Coverage Matrix, Quarantine & Limitations
+- **Router:** `quantour/api/routers/quality.py` (`get_quality_overview`)
+- **Query Parameters:**
+  - `industry_id` (`str`, default `"telecom"`)
+  - `only_gaps` (`bool`, default `False`): Filters `coverage_matrix` strictly to non-valid gap cells (`quarantined`, `missing_not_applicable`, `missing_unknown_not_disclosed`, `unrecorded_gap`).
+- **Response Model:** `DataQualityOverviewResponse`
+- **Behavior & Audit Reconciliation:**
+  - Runs Phase 2 `run_full_profile()` and Phase 3 `get_coverage_diagnostics()` + `query_data_coverage_gaps()` read-only.
+  - Explains row-level vs. cell-level counts: `212` observation rows (`186` valid, `10` quarantined, `16` missing) map to `228` coverage cells (`186` valid, `8` quarantined-only, `6` N/A, `10` unknown/not disclosed, `18` unrecorded gaps). Two superseded Vodafone Idea `2025-Q4` restatement rows remain quarantined in `observations` while their cells hold newer `valid` rows.
+  - Emits structured `unresolved_limitations` (`LimitationItem[]`) covering M2M structural breaks, pending TRAI QPIR, superseded restatements, multi-currency N/A ARPU, unreported quarterly disclosures, Ind AS 116 lease wedge, and the 6-quarter sample horizon.
+
+```json
+{
+  "industry_id": "telecom",
+  "only_gaps": true,
+  "counts": {
+    "total_observations": 212,
+    "valid_count": 186,
+    "quarantined_count": 10,
+    "missing_count": 16,
+    "needs_review_count": 8,
+    "coverage_cells_total": 228,
+    "coverage_valid_count": 186,
+    "coverage_quarantined_count": 8,
+    "coverage_missing_na_count": 6,
+    "coverage_missing_unknown_count": 10,
+    "coverage_unrecorded_gap_count": 18,
+    "validation_errors": 0,
+    "validation_warnings": 10,
+    "validation_info": 22,
+    "source_provenance_count": 28
+  }
+}
+```
+*(Excerpt from `GET /api/v1/quality/overview?only_gaps=true`.)*
+
+---
+
+## 12. AI Analyst & Constrained Text-to-SQL Endpoints (Phase 5)
+
+All AI Analyst endpoints operate strictly read-only against `Depends(get_ro_db)` and never accept raw SQL strings from the public client. External LLM credentials remain server-side only (`QUANTOUR_GEMINI_API_KEY`, `QUANTOUR_GROQ_API_KEY`); when unconfigured or rate-limited, Quantour transparently uses its deterministic non-LLM fallback path.
+
+### `GET /api/v1/analyst/status` — AI Analyst Runtime Configuration & Quota Counters
+- **Router:** `quantour/api/routers/analyst.py` (`get_analyst_status`)
+- **Response Model:** `AnalystStatusResponse`
+- **Behavior:** Reports `configured_provider`, `active_provider`, `active_model`, `llm_enabled`, `deterministic_fallback_available`, `rate_limit_rpm`, `rpm_used_last_60s`, `rpm_remaining`, `daily_llm_budget`, `daily_llm_calls_remaining`, SQL timeout/row/memory/concurrency bounds, `dataset_version`, and `catalog_version`. Never exposes secret keys.
+
+### `GET /api/v1/analyst/catalog` — Versioned Semantic Catalog
+- **Router:** `quantour/api/routers/analyst.py` (`get_analyst_catalog`)
+- **Response Model:** `AnalystCatalogResponse`
+- **Behavior:** Exposes approved DuckDB views (`7` `v_*` views excluding raw system tables and server `local_path`), canonical companies, metrics, periods, scope groups, financial formulas, aggregation rules, and comparability constraints.
+
+### `GET /api/v1/analyst/suggestions` — Curated Analytical Prompt Library
+- **Router:** `quantour/api/routers/analyst.py` (`get_analyst_suggestions`)
+- **Query Parameters:** `industry_id` (`str`, default `"telecom"`)
+- **Response Model:** `AnalystSuggestionsResponse`
+- **Behavior:** Returns suggested questions demonstrating peer benchmarking, revenue decomposition, Ind AS 116 reconciliation, TRAI market share / HHI, constrained SQL quarantine/avg queries, CAPEX intensity, and scope-guardrail abstention.
+
+### `POST /api/v1/analyst/ask` — Hybrid Text-to-SQL & Tool-Calling Analyst
+- **Router:** `quantour/api/routers/analyst.py` (`ask_analyst`)
+- **Request Model:** `AnalystAskRequest` (`extra="forbid"` — rejects any rogue `sql` field with HTTP `422 REQUEST_VALIDATION_ERROR`):
+  - `question` (`str`, 1..1200 chars, required)
+  - `industry_id` (`str`, default `"telecom"`)
+  - `preferred_scope_group` (`str | None`, optional)
+  - `preferred_period_id` (`str | None`, optional)
+- **Response Model:** `AnalystAskResponse`
+- **Status Codes & Errors:**
+  - `200 OK`: Structured response (`status`: `"answered" | "partial" | "needs_clarification" | "abstained"`) with verified tabular rows, optional ECharts spec, `executed_sql` or `tool_invocation`, `sources`, `diagnostics`, `limitations`, `clarification_options`, `dataset_version`, and `llm_telemetry`.
+  - `403 READONLY_PERMISSION_DENIED`: Rejects non-read-only DB handles.
+  - `404 UNSUPPORTED_INDUSTRY`: Unsupported industry vertical.
+  - `422 REQUEST_VALIDATION_ERROR`: Invalid payload or prohibited extra fields (such as raw client SQL).
+  - `429 ANALYST_RATE_LIMIT_EXCEEDED`: Application-level RPM limiter triggered.

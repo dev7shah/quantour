@@ -1,0 +1,97 @@
+# Quantour Phases 1–3 — Source Coverage Report & Unresolved Data Gaps
+
+**Industry:** Indian Telecommunications (`telecom`)  
+**Scope Window:** 6 Quarterly Reporting Periods (`2025-Q2` / `Q1_FY26` through `2026-Q3` / `Q2_FY27`, ended June 30, 2025 to September 30, 2026)  
+**Assessment Date:** December 1, 2026  
+**Database Snapshot:** `data/processed/quantour.duckdb` (`28` sources, `212` observations: `186` valid, `10` quarantined, `16` missing; `0` validation errors)
+
+---
+
+## 1. Executive Summary
+
+- **Manifest & Acquisition:** `27 / 28` official documents were downloaded (`HTTP 200`, valid `%PDF-` headers, SHA-256 verified, `1,725` total pages staged into `data/staging/telecom/`). `1 / 28` source (`trai_qpir_2026_q3`, TRAI's Jul–Sep 2026 Performance Indicators Report) is genuinely **`not_published`** as of December 1, 2026.
+- **Observation Integrity:** `186` clean observations pass all validation rules (`v_valid_observations`), `10` observations are quarantined (`v_quarantined_observations`: `8` `needs_review` + `2` superseded Vi Q3 FY26 restatement figures), and `16` non-disclosed or N/A cells are preserved explicitly as SQL `NULL` (`10` `unknown_not_disclosed` + `6` structurally `not_applicable` global consolidated ARPU cells).
+- **Validation Status:** `0` errors, `10` warnings (`8` `VAL_NEEDS_MANUAL_REVIEW` + `2` `VAL_CONFLICTING_SOURCES`), `22` informational audit notices (`16` `VAL_MISSING_DISCLOSURE`, `6` `VAL_MULTI_SCOPE_METRIC_GUARD`). See [data_quality_report.md](data_quality_report.md) for full Phase 2 profiling results.
+
+---
+
+## 2. Official Source Manifest Coverage
+
+| Source ID | Entity | Period | Type | Pub. Date | Status | Pages | Bytes | SHA-256 (12 chars) |
+| :--- | :--- | :--- | :--- | :--- | :--- | ---: | ---: | :--- |
+| `airtel_ir_pack_2025_q2` | Airtel | `2025-Q2` | Investor Presentation | 2025-08-05 | `cached` | 59 | 1,517,741 | `dc2795230deb` |
+| `airtel_ir_pack_2025_q3` | Airtel | `2025-Q3` | Investor Presentation | 2025-11-03 | `cached` | 59 | 2,599,769 | `de8fca5264f5` |
+| `airtel_ir_pack_2025_q4` | Airtel | `2025-Q4` | Investor Presentation | 2026-02-05 | `cached` | 60 | 5,949,617 | `19d7f12e22d6` |
+| `airtel_ir_pack_2026_q1` | Airtel | `2026-Q1` | Investor Presentation | 2026-05-13 | `cached` | 61 | 2,029,169 | `2fd7deb77b26` |
+| `airtel_ir_pack_2026_q2` | Airtel | `2026-Q2` | Investor Presentation | 2026-07-31 | `cached` | 57 | 3,076,644 | `e7617c54d7c0` |
+| `airtel_ir_pack_2026_q3` | Airtel | `2026-Q3` | Investor Presentation | 2026-10-28 | `cached` | 59 | 2,956,650 | `1ed5b8c548c8` |
+| `ril_media_release_2025_q2` | Jio | `2025-Q2` | Media Release | 2025-07-18 | `cached` | 34 | 719,459 | `ce3f74a4a401` |
+| `jio_analyst_pres_2025_q2` | Jio | `2025-Q2` | Investor Presentation | 2025-07-18 | `cached` | 80 | 7,307,013 | `5b19e1b8bb9d` |
+| `ril_media_release_2025_q3` | Jio | `2025-Q3` | Media Release | 2025-10-17 | `cached` | 40 | 995,466 | `1e6b5bc1d3f3` |
+| `ril_media_release_2025_q4` | Jio | `2025-Q4` | Media Release | 2026-01-16 | `cached` | 36 | 766,847 | `a42bd6658aaa` |
+| `ril_media_release_2026_q1` | Jio | `2026-Q1` | Media Release | 2026-04-24 | `cached` | 42 | 986,633 | `2c9080813978` |
+| `ril_media_release_2026_q2` | Jio | `2026-Q2` | Media Release | 2026-07-17 | `cached` | 34 | 858,218 | `cc99e455d250` |
+| `ril_media_release_2026_q3` | Jio | `2026-Q3` | Media Release | 2026-10-30 | `cached` | 42 | 2,008,247 | `c737e8582683` |
+| `jio_presentation_2026_q3` | Jio | `2026-Q3` | Investor Presentation | 2026-10-30 | `cached` | 23 | 1,798,362 | `b3414eaff4eb` |
+| `vi_qr_2025_q2` | Vi | `2025-Q2` | Quarterly Report | 2025-08-14 | `cached` | 18 | 583,494 | `52939f767b3f` |
+| `vi_qr_2025_q3` | Vi | `2025-Q3` | Quarterly Report | 2025-11-10 | `cached` | 19 | 802,611 | `da0786cd41a7` |
+| `vi_qr_2025_q4` | Vi | `2025-Q4` | Quarterly Report | 2026-01-27 | `cached` | 17 | 679,513 | `6ddb1df1e665` |
+| `vi_qr_2026_q1` | Vi | `2026-Q1` | Quarterly Report | 2026-05-16 | `cached` | 19 | 706,430 | `f90b60e36741` |
+| `vi_pr_2026_q1` | Vi | `2026-Q1` | Media Release | 2026-05-16 | `cached` | 3 | 295,221 | `d0fc15fe8596` |
+| `vi_bse_fin_2026_q2` | Vi | `2026-Q2` | Financial Results (BSE) | 2026-08-10 | `cached` | 14 | 9,927,619 | `28b60cca7fc5` |
+| `vi_bse_qr_2026_q3` | Vi | `2026-Q3` | Quarterly Report (BSE) | 2026-11-12 | `cached` | 19 | 1,415,571 | `c7e27520522b` |
+| `trai_qpir_2025_q2` | TRAI | `2025-Q2` | Regulator Report (QPIR) | 2025-09-03 | `cached` | 206 | 5,840,525 | `90555a3891bd` |
+| `trai_qpir_2025_q3` | TRAI | `2025-Q3` | Regulator Report (QPIR) | 2025-12-03 | `cached` | 178 | 2,496,308 | `1213bf904b7b` |
+| `trai_qpir_2025_q4` | TRAI | `2025-Q4` | Regulator Report (QPIR) | 2026-03-03 | `cached` | 173 | 2,660,667 | `d1bb92546460` |
+| `trai_qpir_2026_q1` | TRAI | `2026-Q1` | Regulator Report (QPIR) | 2026-06-22 | `cached` | 171 | 4,826,655 | `1d826e7397a3` |
+| `trai_qpir_2026_q2` | TRAI | `2026-Q2` | Regulator Report (QPIR) | 2026-10-12 | `cached` | 177 | 4,811,275 | `fefa37efa156` |
+| `trai_qpir_2026_q3` | TRAI | `2026-Q3` | Regulator Report (QPIR) | *Pending* | `not_published` | — | — | — |
+| `trai_sub_pr_2026_q3` | TRAI | `2026-Q3` | Regulator Press Release | 2026-10-29 | `cached` | 25 | 2,662,994 | `c93754524a1f` |
+
+---
+
+## 3. Metric-by-Quarter Coverage Matrix
+
+| Entity | Scope | Revenue | EBITDA | EBITDA Margin | CAPEX | ARPU | Subscribers | Market Share (TRAI) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Bharti Airtel** | `india_mobile` | 6 / 6 | 6 / 6 | 6 / 6 | 6 / 6 | 6 / 6 | 6 / 6 | 6 / 6 (`trai_wireless_total`) |
+| **Bharti Airtel** | `consolidated_group` | 6 / 6 | 6 / 6 | 6 / 6 | 6 / 6 | N/A (`6` NULL) | 6 / 6 | — |
+| **Reliance Jio** | `digital_services_jpl` | 6 / 6 | 6 / 6 | 6 / 6 | **0 / 6 (NULL)** | 6 / 6 | 6 / 6 | 6 / 6 (`trai_wireless_total`) |
+| **Reliance Jio** | `rjil_standalone` | 6 / 6 | 6 / 6 | **3 / 6** | — | — | — | — |
+| **Vodafone Idea** | `consolidated_india` | 6 / 6 | 6 / 6 | 6 / 6 | **5 / 6** | 6 / 6 | 6 / 6 | 6 / 6 (`trai_wireless_total`) |
+| **Vodafone Idea** | `cash_ebitda_pre_indas116` | — | 6 / 6 | 6 / 6 | — | — | — | — |
+
+---
+
+## 4. Documented Extraction Workarounds & Manual Verification Rationale
+
+Automated extraction failed or carried unacceptable parsing risk on `26` verified observations stored in `data/staging/telecom_manual_verified.csv` (every cell retains page-level provenance):
+
+1. **Bharti Airtel Q3 FY26 (`2025-Q4`) Image-Rendered Tables (`6` rows):**
+   In `airtel_ir_pack_2025_q4.pdf`, Section `4.2` (p.18), Section `9.2` (p.45), and Section `9.4` (p.47) embed India Mobile tables as raster images (`0` extractable table text). All `6` metrics were recovered from the selectable-text `Dec-25` comparison column in `airtel_ir_pack_2026_q1.pdf` (pp. 46 & 48).
+2. **Reliance Jio (`rjil_standalone`) Visual Slide Bar Charts (`15` rows):**
+   Page 22 of the [June 2025 analyst presentation](../data/raw/telecom/jio/2025-Q2_RIL_Analyst_Presentation.pdf) reports RJIL operating revenue of ₹30,882 crore, EBITDA of ₹17,301 crore and an EBITDA margin of 56.0%. In `jio_presentation_2026_q3.pdf` Slide 16 (p.17), RJIL operating revenue (`Sep-25`..`Sep-26`), EBITDA (`Sep-25`..`Sep-26`), and EBITDA margins (`Sep-25`, `Sep-26`) are rendered inside chart labels rather than structured PDF tables.
+3. **Vodafone Idea Narrative MD&A Capex & Unit Transition (`5` rows):**
+   Vi reports quarterly Capex in MD&A prose rather than its P&L table, shifting units mid-year from `Rs. billion` (`2025-Q2`, `2025-Q3`) to `Rs. Cr` (`2025-Q4`, `2026-Q3`), and placing `2026-Q1` (`Q4 FY26`) Capex (`Rs. 2,294 Cr`) exclusively in its separate Press Release (`vi_pr_2026_q1.pdf` p.2).
+
+---
+
+## 5. Unresolved Data Gaps & Review Flags
+
+### 5.1 Unresolved data gaps
+1. **Reliance Jio (`digital_services_jpl`) Quarterly Standalone CAPEX (`2025-Q2`..`2026-Q3`):**
+   RIL quarterly Media Releases report consolidated RIL Group Capex (`₹29,875 Cr` in Q1 FY26, etc.) and omit a standalone quarterly Jio Capex line item. Jio Platforms' Q2 FY27 presentation reports `EBITDA less Cash Capex` (p.15) for selected periods, but to avoid fabricating derived figures not explicitly published as quarterly Capex across all 6 quarters, `capex` remains `NULL` (`missing`).
+2. **Reliance Jio (`rjil_standalone`) intermediate EBITDA margins**  
+   The two presentations label margins for June 2025, September 2025 and September 2026. The three intervening quarters have revenue and EBITDA observations, but the chart omits their margin labels.
+3. **Vodafone Idea Q1 FY27 (`2026-Q2`) CAPEX:**
+   On `myvi.in`, Vi's investor portal transitioned to a client-rendered Next.js frontend and no standalone Q1 FY27 Quarterly Report or Press Release PDF was indexed on static paths or BSE. While P&L and KPI metrics for Q1 FY27 were cleanly recovered from the 5-quarter comparison table in Vi's BSE Q2 FY27 Quarterly Report (`vi_bse_qr_2026_q3.pdf` pp. 4–5), Q1 FY27 Capex is omitted from the scanned BSE Reg 33 filing (`vi_bse_fin_2026_q2.pdf`) and therefore remains `NULL` (`missing`).
+4. **TRAI Q2 FY27 (`2026-Q3`) Performance Indicators Report (`trai_qpir_2026_q3`):**
+   TRAI publishes QPIRs ~60–75 days after quarter end; as of December 1, 2026, only `Apr–Jun 2026` (`QPIR_12102026.pdf`) is released. Sector-wide financial GR/AGR/ARPU for Q2 FY27 are therefore unavailable from TRAI QPIR. Subscriber counts and shares for Sep 2026 were sourced from TRAI Press Release No. 140/2026 (`trai_sub_pr_2026_q3.pdf`).
+5. **TRAI Operator-Wise Gross Revenue / Regulatory ARPU:**
+   Empirical inspection of TRAI QPIR Chapter 3 confirms TRAI publishes GR, AGR, and wireless ARPU at the **sector and circle (LSA) aggregate level**, not disaggregated by Jio, Airtel, and Vi.
+
+### 5.2 Observations Flagged `needs_review` (`8` Warnings)
+1. **Airtel `2025-Q4` (`Dec-25`) TRAI Subscribers & Market Share (`2` rows):**
+   TRAI Table 1.11 flags `*Bharti Airtel` jumping `+71.72M` (`394.73M / 33.39%` -> `466.46M / 37.06%`) due to consolidation of M2M cellular mobile connections into reported wireless subscribers. Analysts must account for this structural break before interpreting QoQ market share shifts.
+2. **All Operators `2026-Q3` (`Sep-26`) TRAI Subscribers & Market Share (`6` rows):**
+   Subscriber counts sum the applicable operator columns in `PR No. 140/2026` Annexure-II (`Wireless Mobile`, p.20), Annexure-V (`5G FWA`, p.24), and Annexure-VI (`UBR FWA`, p.25). Market share divides each count by the national total on p.6 (`1,319.19M`). An unreadable operator input leaves its count and share NULL. A missing or invalid national total leaves only shares NULL. Flagged `needs_review` until TRAI publishes the official Q2 FY27 QPIR Table 1.11.

@@ -1,0 +1,155 @@
+# Quantour
+
+**Quantour** is an open-source, extensible industry intelligence platform designed for competitive benchmarking, auditable data analytics, and evidence-backed research.
+
+Currently implemented: **Phase 1 (Project foundation & data ingestion)**, **Phase 2 (Data profiling, cleaning, validation & exploratory data analysis)**, **Phase 3 (SQL analytics and deterministic insights)**, **Phase 4 (interactive research terminal and read-only API)**, and **Phase 5 (Hybrid Text-to-SQL and Verified AI Research Analyst)** for Indian Telecommunications (**Reliance Jio**, **Bharti Airtel**, **Vodafone Idea**, and **TRAI**, across `2025-Q2` / `Q1_FY26` through `2026-Q3` / `Q2_FY27`).
+
+---
+
+## Architecture Overview
+
+Quantour uses a **simple modular monolith** separating an industry-agnostic core engine (`quantour.core`) and reusable analytics (`quantour.analytics`) from pluggable vertical adapters (`quantour.industries.<vertical>`) and deterministic rules (`quantour.intelligence`):
+
+- **Core Engine (`quantour/core/`)**: Handles HTTP acquisition with SHA-256 caching (`ingestion.py`), PyMuPDF page-level text/table staging (`ingestion.py`), identifier/unit normalization & conflict reconciliation (`normalization.py`), reusable dataset profiling (`profiling.py`), comprehensive schema/FK/provenance/scope validation & quarantine partitioning (`validation.py`), relational DuckDB persistence with read-only analytical views (`database.py`), and parameterized read-only SQL helpers (`sql_queries.py`).
+- **Analytics Layer (`quantour/analytics/`)**: Typed result schemas preserving lineage (`schemas.py`), comparability/additivity/denominator guards (`guards.py`), industry-independent QoQ/YoY/CAGR/MA/index/peer-ranking/weighted-aggregate engine (`engine.py`), Phase 2 EDA helpers (`benchmarks.py`), and reproducible Data Quality reporting (`quality_report.py`).
+- **Industry Adapters (`quantour/industries/`)**: Declarative configuration, aliases, metric contracts, official source manifests, PDF parsers (`telecom/`), and telecom-specific financial models (`telecom/analytics.py`: ARPU, EBITDA/Ind AS 116 wedge, CAPEX intensity, gated HHI, revenue growth decomposition).
+- **Intelligence & AI Analyst (`quantour/intelligence/`)**: Deterministic rule-based insights (`insights.py`), provider-independent LLM client (`llm.py`: Gemini, Groq, Mock, Disabled), versioned schema-grounding catalog (`semantic_catalog.py`), SQLGlot AST validator (`sql_validator.py`), isolated read-only DuckDB Text-to-SQL runner (`text_to_sql.py`), typed Phase 3 analytical tools (`tools.py`), anti-hallucination numeric verifier (`verifier.py`), orchestrator (`analyst.py`), and 28-question independent benchmark (`benchmark.py`).
+- **Research terminal**. Seven Next.js pages in `web/` (Market Overview, Benchmarking, Company Deep-Dive, Intelligence Feed, Evidence Explorer, Data Integrity, and AI Analyst) consume the FastAPI endpoints in `quantour/api/`. The API opens the analytical warehouse read-only.
+
+```
+quantour/
+├── data/
+│   ├── raw/                     # Unmodified downloaded PDFs + source_manifest.json/.csv
+│   ├── staging/                 # Page-level PyMuPDF JSON extracts + telecom_manual_verified.csv
+│   └── processed/               # quantour.duckdb + cleaned & quarantined CSV exports
+├── quantour/
+│   ├── cli.py                   # CLI entrypoint (`ingest`, `quality-report`, `analyze`, `insights`)
+│   ├── core/
+│   │   ├── models.py            # Shared dataclasses across core and adapters
+│   │   ├── ingestion.py         # Downloader, caching, SHA-256 checksums, PyMuPDF staging
+│   │   ├── normalization.py     # Canonicalization, unit scaling, null states, reconciliation
+│   │   ├── profiling.py         # Reusable profiling functions (missingness, distributions, lineage)
+│   │   ├── validation.py        # Schema/FK/range/scope validation & quarantine partitioning
+│   │   ├── database.py          # DuckDB DDL, FK-safe upserts, read-only guard, Phase 2 & 3 views
+│   │   └── sql_queries.py       # Parameterized read-only SQL views & query helpers
+│   ├── analytics/
+│   │   ├── schemas.py           # Structured JSON-safe analytical dataclasses & source refs
+│   │   ├── guards.py            # Comparability, additivity, zero/negative base & period guards
+│   │   ├── engine.py            # Industry-agnostic QoQ, YoY, CAGR, MA, rank & aggregate engine
+│   │   ├── benchmarks.py        # Scope-safe QoQ/YoY growth, IQR outliers, safe correlations
+│   │   └── quality_report.py    # Read-only Markdown Data Quality Report generator
+│   ├── industries/
+│   │   ├── base.py              # IndustryAdapter protocol
+│   │   ├── registry.py          # Vertical adapter lookup
+│   │   └── telecom/
+│   │       ├── config.yaml      # Telecom companies, quarters, scope groups & aliases
+│   │       ├── metrics.py       # Canonical metrics, units, bounds, scope & alias loaders
+│   │       ├── sources.py       # Verified official IR, BSE, and TRAI manifest
+│   │       ├── extractor.py     # Automated PDF text parsers + manual CSV merger
+│   │       └── analytics.py     # ARPU, margin/Ind AS 116 wedge, CAPEX intensity, HHI, decomp
+│   ├── api/                     # Versioned FastAPI read-only endpoints + OpenAPI spec
+│   └── intelligence/
+│       ├── insights.py          # Deterministic non-LLM evidence-backed business insight rules
+│       ├── llm.py               # Provider-independent structured LLM layer (Gemini, Groq, Mock)
+│       ├── semantic_catalog.py  # Compact schema-grounding catalog & alias resolvers
+│       ├── sql_validator.py     # SQLGlot AST allowlist & semantic comparability guard
+│       ├── text_to_sql.py       # Isolated read-only DuckDB Text-to-SQL executor + lineage
+│       ├── tools.py             # Typed Phase 3 analytical tool wrappers
+│       ├── verifier.py          # Numeric grounding & non-causal answer verifier
+│       ├── analyst.py           # 10-step Hybrid AI Analyst orchestrator
+│       └── benchmark.py         # Independent 28-question real-data benchmark suite
+├── notebooks/
+│   ├── 01_telecom_ingestion.ipynb
+│   ├── 02_telecom_data_profiling_and_cleaning.ipynb
+│   ├── 03_telecom_exploratory_data_analysis.ipynb
+│   ├── 04_sql_analytics_foundations_and_window_functions.ipynb
+│   └── 05_telecom_financial_models_and_insights.ipynb
+├── tests/
+├── web/                         # Next.js research terminal & AI Analyst UI + Playwright tests
+├── app/                         # Directory guide to the web app and API
+├── docs/
+│   ├── api_reference.md
+│   ├── data_dictionary.md
+│   ├── source_coverage_report.md
+│   ├── data_quality_report.md
+│   ├── methodology_and_formulas.md
+│   ├── phase3_walkthrough.md
+│   ├── phase4_walkthrough.md
+│   └── phase5_walkthrough.md
+└── pyproject.toml
+```
+
+---
+
+## Setup & Reproducibility Commands
+
+### 1. Create Isolated Virtual Environment & Install Dependencies
+```bash
+uv venv .venv --python 3.14
+source .venv/bin/activate
+uv pip install -e ".[dev]"
+```
+
+### 2. Run the Pipeline, Analytical CLI & Insight Engine
+```bash
+# Offline cached run (reproduces staging, reconciliation, validation, CSV exports, DuckDB views & DQ report)
+.venv/bin/quantour ingest --industry telecom --offline --verbose
+
+# Or regenerate only the Markdown Data Quality Report from DuckDB:
+.venv/bin/quantour quality-report --industry telecom
+
+# Read-only Phase 3 benchmarks, gated HHI, and revenue decomposition:
+.venv/bin/quantour analyze --industry telecom --period 2026-Q3
+
+# Read-only deterministic, source-cited business insights:
+.venv/bin/quantour insights --industry telecom
+```
+*(Omit `--offline` on `ingest` to fetch uncached official PDFs live.)*
+
+### Launch the Phase 4 terminal
+
+Use a populated DuckDB from the ingestion step above. From the repository root, start the API in one terminal.
+
+```bash
+.venv/bin/uvicorn quantour.api.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+In a second terminal, install the locked frontend dependencies and start Next.js.
+
+```bash
+cd web
+npm ci
+npm run dev
+```
+
+Open [the dashboard](http://localhost:3000) or [the API explorer](http://127.0.0.1:8000/docs). For a local production run, start Uvicorn with the same command omitting `--reload`. In `web/`, run `npm run build` followed by `npm run start`. To use different hosts, set the API URL before building and configure the API's allowed browser origins. See the [API settings](.env.example) and [frontend settings](web/.env.example).
+
+The [Phase 4 walkthrough](docs/phase4_walkthrough.md) explains the six pages and includes the verification results. The [API reference](docs/api_reference.md) describes the endpoints.
+
+### 3. Run Automated Tests
+```bash
+.venv/bin/pytest -v
+```
+
+### 4. Re-Execute or Open Educational Notebooks
+```bash
+.venv/bin/jupyter nbconvert --to notebook --execute --inplace notebooks/01_telecom_ingestion.ipynb
+.venv/bin/jupyter nbconvert --to notebook --execute --inplace notebooks/02_telecom_data_profiling_and_cleaning.ipynb
+.venv/bin/jupyter nbconvert --to notebook --execute --inplace notebooks/03_telecom_exploratory_data_analysis.ipynb
+.venv/bin/jupyter nbconvert --to notebook --execute --inplace notebooks/04_sql_analytics_foundations_and_window_functions.ipynb
+.venv/bin/jupyter nbconvert --to notebook --execute --inplace notebooks/05_telecom_financial_models_and_insights.ipynb
+```
+
+---
+
+## Documentation & Audit Artifacts
+
+- **[Data Dictionary](docs/data_dictionary.md)**: Full DuckDB relational schema, Phase 2 & Phase 3 SQL views, transformation metadata fields, canonical units, and `scope_group` comparability rules.
+- **[Methodology & Formulas](docs/methodology_and_formulas.md)**: Mathematical formulas, worked examples, additivity matrix, HHI/CAGR/decomposition gates, and unresolved limitations.
+- **[Phase 3 Walkthrough & Exercises](docs/phase3_walkthrough.md)**: Beginner-friendly architecture walkthrough, clause-by-clause SQL breakdown, edge cases, exercises, and interview questions.
+- **[Phase 4 Walkthrough & Verification](docs/phase4_walkthrough.md)**: Full-stack FastAPI + Next.js research terminal architecture, design rationale, and API parity report.
+- **[Phase 5 AI Analyst Guide](docs/phase5_walkthrough.md)**: Beginner-friendly guide to LLMs, schema grounding, semantic layers, Pydantic structured outputs, tool calling, SQLGlot AST security, isolated DuckDB execution, verification, exercises, and interview prep.
+- **[API Reference](docs/api_reference.md)**: Complete REST contract for all 28 FastAPI endpoints including `/api/v1/analyst/*`.
+- **[Source Coverage Report](docs/source_coverage_report.md)**: Verified manifest inventory (`28` sources: `27` downloaded & cached, `1` genuinely `not_published`), manual extraction rationale, and unresolved source gaps.
+- **[Data Quality Report](docs/data_quality_report.md)**: Live profiling & validation output (`212` observations: `186` valid, `10` quarantined, `16` preserved `NULL`s split into `10` unknown vs. `6` N/A, `0` schema/FK errors).
+- **Cleaned & Quarantined Exports**: `data/processed/telecom_cleaned_observations.csv` and `data/processed/telecom_quarantined_observations.csv`.

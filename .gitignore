@@ -1,0 +1,35 @@
+# Python & Virtual Environments
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Environment variables & logs
+.env
+*.log
+
+# Large downloaded binary artifacts & generated DB (reproducible via pipeline)
+# Keep manifest & manually verified staging CSV tracked; ignore raw PDFs & binary DB if desired.
+data/raw/**/*.pdf
+data/staging/**/*.json
+data/staging/**/*.jsonl
+data/processed/*.duckdb
+data/processed/*.duckdb.wal
+
+# Frontend (Next.js / Playwright)
+web/node_modules/
+web/.next/
+web/out/
+web/.env*.local
+web/playwright-report/
+web/test-results/
+web/tsconfig.tsbuildinfo
+
+# Agent teamwork scratch artifacts
+.agents/

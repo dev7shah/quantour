@@ -1,0 +1,42 @@
+{
+  "name": "quantour-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Quantour Competitive Intelligence & Auditable Financial Analytics Terminal",
+  "scripts": {
+    "dev": "next dev --turbopack",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "tsc --module commonjs --moduleResolution node --target es2022 --esModuleInterop --strict --skipLibCheck --outDir /tmp/quantour-web-unit tests/format.test.ts && node --test /tmp/quantour-web-unit/tests/format.test.js",
+    "test:e2e": "playwright test",
+    "gen:types": "openapi-typescript ../quantour/api/openapi.json -o src/lib/api/openapi.generated.ts"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.90.0",
+    "@tanstack/react-table": "^8.21.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "echarts": "^6.0.0",
+    "lucide-react": "^0.545.0",
+    "next": "^15.5.0",
+    "radix-ui": "^1.4.3",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "tailwind-merge": "^3.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@tailwindcss/postcss": "^4.1.0",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "eslint": "^9.35.0",
+    "eslint-config-next": "^15.5.0",
+    "openapi-typescript": "^7.10.0",
+    "postcss": "^8.5.6",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.9.0"
+  }
+}

@@ -1,0 +1,112 @@
+"""FastAPI application factory for the Quantour Intelligence API."""
+
+from __future__ import annotations
+
+import logging
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from quantour.api.config import ApiSettings, get_settings
+from quantour.api.errors import register_exception_handlers
+from quantour.api.routers import analyst, analytics, catalog, evidence, intelligence, quality, system
+from quantour.api.schemas import ApiRootLinksModel, ApiRootResponse
+
+OPENAPI_TAGS = [
+    {
+        "name": "System & Metadata",
+        "description": "Readiness probes, dataset version fingerprint, and DuckDB inventory counts.",
+    },
+    {
+        "name": "Catalog",
+        "description": "Implemented industry verticals, companies, chronological periods, canonical metrics, and scope boundaries.",
+    },
+    {
+        "name": "Analytics",
+        "description": "Scope-isolated, additivity-guarded financial and telecom models backed by read-only DuckDB.",
+    },
+    {
+        "name": "Intelligence",
+        "description": "Deterministic, zero-LLM evidence-backed business insights with non-causal caveats.",
+    },
+    {
+        "name": "Evidence & Provenance",
+        "description": "Audited observation lineage, PDF page snippets, and primary source provenance explorer.",
+    },
+    {
+        "name": "Data Quality & Governance",
+        "description": "Coverage gap matrix, quarantined anomalies, validation findings, and dataset limitations.",
+    },
+    {
+        "name": "AI Analyst",
+        "description": "Hybrid Text-to-SQL and verified tool-calling AI financial analyst.",
+    },
+]
+
+
+def create_app(settings: ApiSettings | None = None) -> FastAPI:
+    """Create and configure the read-only Quantour FastAPI application."""
+    active_settings = settings or get_settings()
+    logging.getLogger("quantour.api").setLevel(active_settings.log_level)
+
+    application = FastAPI(
+        title=active_settings.api_title,
+        version=active_settings.api_version,
+        description=(
+            "Read-only REST API for competitive benchmarking, auditable financial analytics, "
+            "and primary-source evidence exploration over DuckDB."
+        ),
+        openapi_tags=OPENAPI_TAGS,
+        docs_url="/docs",
+        redoc_url="/redoc",
+        openapi_url="/openapi.json",
+    )
+
+    application.state.settings = active_settings
+    application.dependency_overrides[get_settings] = lambda: active_settings
+
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=active_settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "HEAD", "OPTIONS"],
+        allow_headers=["*"],
+    )
+
+    register_exception_handlers(application)
+
+    prefix = active_settings.api_prefix
+    application.include_router(system.router, prefix=prefix)
+    application.include_router(catalog.router, prefix=prefix)
+    application.include_router(analytics.router, prefix=prefix)
+    application.include_router(intelligence.router, prefix=prefix)
+    application.include_router(evidence.router, prefix=prefix)
+    application.include_router(quality.router, prefix=prefix)
+    application.include_router(analyst.router, prefix=prefix)
+
+    @application.get(
+        "/",
+        response_model=ApiRootResponse,
+        tags=["System & Metadata"],
+        summary="API root metadata and documentation links",
+    )
+    def api_root() -> ApiRootResponse:
+        base = prefix
+        return ApiRootResponse(
+            service=active_settings.api_title,
+            version=active_settings.api_version,
+            read_only=True,
+            links=ApiRootLinksModel(
+                docs="/docs",
+                redoc="/redoc",
+                openapi="/openapi.json",
+                health=f"{base}/health",
+                dataset_meta=f"{base}/meta/dataset",
+                industries=f"{base}/industries",
+            ),
+        )
+
+    return application
+
+
+app = create_app()

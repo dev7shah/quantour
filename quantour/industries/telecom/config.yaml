@@ -1,0 +1,199 @@
+industry:
+  industry_id: telecom
+  industry_name: Indian Telecommunications
+  description: >
+    Indian wireless and wireline telecommunications operators and sector
+    regulatory disclosures (Reliance Jio, Bharti Airtel, Vodafone Idea, TRAI).
+  default_currency: INR
+
+companies:
+  - company_id: jio
+    company_name: Reliance Jio
+    legal_entity_name: Reliance Jio Infocomm Limited / Jio Platforms Limited
+    ticker: RELIANCE.NS
+    exchange: NSE/BSE
+    parent_company: Reliance Industries Limited
+    reporting_fiscal_start_month: 4
+    default_reporting_scope: digital_services_jpl
+
+  - company_id: airtel
+    company_name: Bharti Airtel
+    legal_entity_name: Bharti Airtel Limited
+    ticker: BHARTIARTL.NS
+    exchange: NSE/BSE
+    parent_company: Bharti Airtel Limited
+    reporting_fiscal_start_month: 4
+    default_reporting_scope: india_mobile
+
+  - company_id: vi
+    company_name: Vodafone Idea
+    legal_entity_name: Vodafone Idea Limited
+    ticker: IDEA.NS
+    exchange: NSE/BSE
+    parent_company: Vodafone Idea Limited
+    reporting_fiscal_start_month: 4
+    default_reporting_scope: consolidated_india
+
+reporting_periods:
+  - period_id: 2025-Q2
+    fiscal_period_code: Q1_FY26
+    fiscal_year: FY26
+    period_label: Apr-Jun 2025 (Q1 FY26)
+    period_start_date: "2025-04-01"
+    period_end_date: "2025-06-30"
+    duration_days: 91
+
+  - period_id: 2025-Q3
+    fiscal_period_code: Q2_FY26
+    fiscal_year: FY26
+    period_label: Jul-Sep 2025 (Q2 FY26)
+    period_start_date: "2025-07-01"
+    period_end_date: "2025-09-30"
+    duration_days: 92
+
+  - period_id: 2025-Q4
+    fiscal_period_code: Q3_FY26
+    fiscal_year: FY26
+    period_label: Oct-Dec 2025 (Q3 FY26)
+    period_start_date: "2025-10-01"
+    period_end_date: "2025-12-31"
+    duration_days: 92
+
+  - period_id: 2026-Q1
+    fiscal_period_code: Q4_FY26
+    fiscal_year: FY26
+    period_label: Jan-Mar 2026 (Q4 FY26)
+    period_start_date: "2026-01-01"
+    period_end_date: "2026-03-31"
+    duration_days: 90
+
+  - period_id: 2026-Q2
+    fiscal_period_code: Q1_FY27
+    fiscal_year: FY27
+    period_label: Apr-Jun 2026 (Q1 FY27)
+    period_start_date: "2026-04-01"
+    period_end_date: "2026-06-30"
+    duration_days: 91
+
+  - period_id: 2026-Q3
+    fiscal_period_code: Q2_FY27
+    fiscal_year: FY27
+    period_label: Jul-Sep 2026 (Q2 FY27)
+    period_start_date: "2026-07-01"
+    period_end_date: "2026-09-30"
+    duration_days: 92
+
+scope_groups:
+  india_operator_reported:
+    description: >
+      Company-reported Indian telecom operations under Ind AS 116 (Airtel India
+      Mobile / India, Vodafone Idea Consolidated India, Reliance Jio RJIL).
+    compatible_scopes:
+      - india_mobile
+      - india_operations
+      - consolidated_india
+      - rjil_standalone
+  jpl_digital_consolidated:
+    description: >
+      Jio Platforms Limited (JPL) consolidated digital services including RJIL
+      connectivity plus digital applications and platforms.
+    compatible_scopes:
+      - digital_services_jpl
+  airtel_consolidated_group:
+    description: >
+      Bharti Airtel global consolidated perimeter (India + Airtel Africa + DTH +
+      Enterprise + Indus Towers consolidation). Not directly comparable to India-only peers.
+    compatible_scopes:
+      - consolidated_group
+  pre_indas116_cash:
+    description: >
+      Cash EBITDA excluding Ind AS 116 lease accounting adjustments (e.g., Vi Cash EBITDA).
+    compatible_scopes:
+      - cash_ebitda_pre_indas116
+  trai_regulatory_wireless:
+    description: >
+      TRAI regulatory definitions (Gross Revenue / AGR, reported wireless
+      subscribers, subscriber market share, and regulatory wireless ARPU).
+    compatible_scopes:
+      - trai_wireless_total
+      - trai_access_gross_revenue
+      - trai_wireless_arpu
+
+aliases:
+  companies:
+    jio: jio
+    reliance jio: jio
+    reliance jio infocomm: jio
+    reliance jio infocomm limited: jio
+    jio platforms: jio
+    jio platforms limited: jio
+    rjil: jio
+    jpl: jio
+    airtel: airtel
+    bharti airtel: airtel
+    bharti airtel limited: airtel
+    bharti: airtel
+    vi: vi
+    vodafone idea: vi
+    vodafone idea limited: vi
+    vodafone idea ltd: vi
+    vil: vi
+  periods:
+    2025 q2: 2025-Q2
+    q1 fy26: 2025-Q2
+    q1fy26: 2025-Q2
+    1q fy26: 2025-Q2
+    jun 25: 2025-Q2
+    june 2025: 2025-Q2
+    2025 q3: 2025-Q3
+    q2 fy26: 2025-Q3
+    q2fy26: 2025-Q3
+    2q fy26: 2025-Q3
+    sep 25: 2025-Q3
+    september 2025: 2025-Q3
+    2025 q4: 2025-Q4
+    q3 fy26: 2025-Q4
+    q3fy26: 2025-Q4
+    3q fy26: 2025-Q4
+    dec 25: 2025-Q4
+    december 2025: 2025-Q4
+    2026 q1: 2026-Q1
+    q4 fy26: 2026-Q1
+    q4fy26: 2026-Q1
+    4q fy26: 2026-Q1
+    mar 26: 2026-Q1
+    march 2026: 2026-Q1
+    2026 q2: 2026-Q2
+    q1 fy27: 2026-Q2
+    q1fy27: 2026-Q2
+    1q fy27: 2026-Q2
+    jun 26: 2026-Q2
+    june 2026: 2026-Q2
+    2026 q3: 2026-Q3
+    q2 fy27: 2026-Q3
+    q2fy27: 2026-Q3
+    2q fy27: 2026-Q3
+    sep 26: 2026-Q3
+    september 2026: 2026-Q3
+  metrics:
+    revenue: revenue
+    operating revenue: revenue
+    revenue from operations: revenue
+    total revenues: revenue
+    ebitda: ebitda
+    cash ebitda: ebitda
+    ebitda margin: ebitda_margin
+    ebitda total revenues: ebitda_margin
+    cash ebitda margin: ebitda_margin
+    capex: capex
+    capital expenditure: capex
+    arpu: arpu
+    average revenue per user: arpu
+    customer arpu excluding m2m: arpu
+    monthly arpu: arpu
+    subscribers: subscribers
+    total customer base: subscribers
+    customer base: subscribers
+    subscriber base eop: subscribers
+    market share: market_share
+    wireless subscriber market share: market_share

@@ -1,0 +1,221 @@
+"""Configuration settings for the Quantour FastAPI backend."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+import json
+from pathlib import Path
+from typing import Annotated, Any
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+_DEFAULT_RELATIVE_DB_PATH = Path("data/processed/quantour.duckdb")
+
+
+def _resolve_repo_relative_path(raw_path: str | Path) -> Path:
+    path = Path(raw_path)
+    if path.is_absolute():
+        return path
+    if (_REPO_ROOT / "pyproject.toml").exists():
+        return (_REPO_ROOT / path).resolve()
+    return path.resolve()
+
+
+class ApiSettings(BaseSettings):
+    """Environment-driven API configuration with `QUANTOUR_` prefix."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="QUANTOUR_",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    db_path: Path = Field(
+        default=_DEFAULT_RELATIVE_DB_PATH,
+        description="Path to the read-only Quantour DuckDB analytics database.",
+    )
+    api_prefix: str = Field(
+        default="/api/v1",
+        description="URL prefix mounted for all versioned API routers.",
+    )
+    api_title: str = Field(
+        default="Quantour Intelligence API",
+        description="OpenAPI title for the Quantour read-only REST service.",
+    )
+    api_version: str = Field(
+        default="0.1.0",
+        description="Semantic version of the Quantour Intelligence API.",
+    )
+    host: str = Field(
+        default="127.0.0.1",
+        description="Bind host when serving with Uvicorn.",
+    )
+    port: int = Field(
+        default=8000,
+        ge=1,
+        le=65535,
+        description="Bind port when serving with Uvicorn.",
+    )
+    cors_origins: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["http://127.0.0.1:3000", "http://localhost:3000"],
+        description="Allowed CORS origins (comma-separated string or JSON list).",
+    )
+    log_level: str = Field(
+        default="INFO",
+        description="Logging verbosity level (DEBUG, INFO, WARNING, ERROR).",
+    )
+
+    # Phase 5: Server-side LLM & AI Analyst configuration (never exposed to web/)
+    llm_provider: str = Field(
+        default="auto",
+        description="LLM provider selector: auto, disabled, mock, gemini, or groq.",
+    )
+    llm_model: str | None = Field(
+        default=None,
+        description="Optional override model name for the active LLM provider.",
+    )
+    gemini_api_key: str | None = Field(
+        default=None,
+        repr=False,
+        description="Server-side Gemini API key (QUANTOUR_GEMINI_API_KEY).",
+    )
+    gemini_base_url: str = Field(
+        default="https://generativelanguage.googleapis.com/v1beta",
+        description="Base URL for Gemini REST API.",
+    )
+    groq_api_key: str | None = Field(
+        default=None,
+        repr=False,
+        description="Server-side Groq API key (QUANTOUR_GROQ_API_KEY).",
+    )
+    groq_base_url: str = Field(
+        default="https://api.groq.com/openai/v1",
+        description="Base URL for Groq OpenAI-compatible REST API.",
+    )
+    llm_timeout_seconds: float = Field(
+        default=15.0,
+        ge=0.5,
+        le=120.0,
+        description="Per-call HTTP timeout for external LLM requests in seconds.",
+    )
+    llm_max_retries: int = Field(
+        default=2,
+        ge=0,
+        le=5,
+        description="Maximum bounded retries on transient 429/5xx LLM failures.",
+    )
+    llm_temperature: float = Field(
+        default=0.0,
+        ge=0.0,
+        le=1.0,
+        description="Sampling temperature for structured LLM generation.",
+    )
+    llm_max_output_tokens: int = Field(
+        default=900,
+        ge=64,
+        le=4096,
+        description="Maximum tokens requested per structured LLM completion.",
+    )
+    analyst_rate_limit_rpm: int = Field(
+        default=20,
+        ge=1,
+        le=600,
+        description="Application-level requests-per-minute limit for AI Analyst.",
+    )
+    analyst_daily_llm_budget: int = Field(
+        default=100,
+        ge=0,
+        le=10000,
+        description="Maximum external LLM calls per day before deterministic fallback takes over.",
+    )
+    analyst_sql_timeout_seconds: float = Field(
+        default=5.0,
+        ge=0.1,
+        le=60.0,
+        description="Hard query timeout in seconds for constrained Text-to-SQL execution.",
+    )
+    analyst_sql_max_rows: int = Field(
+        default=200,
+        ge=1,
+        le=1000,
+        description="Maximum rows returned by constrained Text-to-SQL execution.",
+    )
+    analyst_sql_memory_limit: str = Field(
+        default="128MB",
+        description="DuckDB session memory_limit applied to isolated Text-to-SQL connections.",
+    )
+    analyst_sql_max_concurrency: int = Field(
+        default=4,
+        ge=1,
+        le=16,
+        description="Maximum concurrent isolated Text-to-SQL executions.",
+    )
+
+    @field_validator("llm_provider", mode="before")
+    @classmethod
+    def _normalize_llm_provider(cls, value: Any) -> str:
+        raw = str(value or "auto").strip().lower()
+        if raw not in {"auto", "disabled", "mock", "gemini", "groq"}:
+            raise ValueError(
+                f"Unsupported llm_provider '{value}'. Allowed: auto, disabled, mock, gemini, groq."
+            )
+        return raw
+
+    @field_validator("gemini_api_key", "groq_api_key", "llm_model", mode="before")
+    @classmethod
+    def _strip_optional_secret_or_str(cls, value: Any) -> str | None:
+        if value is None:
+            return None
+        cleaned = str(value).strip()
+        return cleaned if cleaned else None
+
+    @field_validator("db_path", mode="before")
+    @classmethod
+    def _validate_db_path(cls, value: Any) -> Path:
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return _resolve_repo_relative_path(_DEFAULT_RELATIVE_DB_PATH)
+        return _resolve_repo_relative_path(value)
+
+    @field_validator("api_prefix", mode="before")
+    @classmethod
+    def _normalize_api_prefix(cls, value: Any) -> str:
+        raw = str(value or "/api/v1").strip()
+        if not raw or raw == "/":
+            return ""
+        if not raw.startswith("/"):
+            raw = "/" + raw
+        return raw.rstrip("/")
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _parse_cors_origins(cls, value: Any) -> list[str]:
+        if value is None:
+            return ["http://127.0.0.1:3000", "http://localhost:3000"]
+        if isinstance(value, str):
+            stripped = value.strip()
+            if not stripped:
+                return []
+            if stripped.startswith("["):
+                parsed = json.loads(stripped)
+                if isinstance(parsed, list):
+                    return [str(item).strip() for item in parsed if str(item).strip()]
+            return [part.strip() for part in stripped.split(",") if part.strip()]
+        if isinstance(value, (list, tuple, set)):
+            return [str(item).strip() for item in value if str(item).strip()]
+        raise ValueError("cors_origins must be a list of origins or a comma-separated string.")
+
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def _normalize_log_level(cls, value: Any) -> str:
+        level = str(value or "INFO").strip().upper()
+        if level not in {"CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"}:
+            raise ValueError(f"Unsupported log_level: {level}")
+        return level
+
+
+@lru_cache
+def get_settings() -> ApiSettings:
+    """Return cached API settings resolved from environment variables."""
+    return ApiSettings()

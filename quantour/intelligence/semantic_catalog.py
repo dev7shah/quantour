@@ -1,0 +1,771 @@
+"""Schema grounding and versioned semantic layer for Quantour Phase 5.
+
+Constructs a compact, versioned `SemanticCatalog` from existing Phase 1-4
+DuckDB metadata (`industries`, `companies`, `reporting_periods`, `metrics`,
+`v_comparable_peer_groups`) and industry adapters (`quantour.industries`),
+exposing ONLY approved read-only analytical views (`v_*`) while excluding
+secrets, local filesystem paths, and system tables.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+import re
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from quantour.analytics.guards import enforce_aggregation_rule
+from quantour.core.database import QuantourDatabase
+from quantour.core.sql_queries import DEFAULT_DB_PATH, DbHandleOrPath, execute_readonly_sql
+from quantour.industries.registry import get_adapter, list_supported_industries
+
+CATALOG_VERSION = "phase5-semantic-v1"
+
+# Strictly approved read-only SQL views exposed to Text-to-SQL and semantic inspection.
+# Raw base tables and system tables are intentionally excluded, as are local filesystem paths.
+APPROVED_VIEW_DEFINITIONS: dict[str, dict[str, Any]] = {
+    "v_analytics_observations": {
+        "purpose": "Primary validated observations view enriched with company, metric, period calendar, currency, aggregation_method, and full PDF provenance.",
+        "grain": "1 row per (industry_id, company_id, period_id, metric_id, reporting_scope) valid observation",
+        "default_filter": "industry_id = 'telecom' (already filtered to validation_status = 'valid' AND canonical_value IS NOT NULL)",
+        "provenance_columns": ["observation_id", "source_id", "document_url", "source_page_number"],
+        "excluded_columns": [],
+    },
+    "v_kpi_timeseries": {
+        "purpose": "Calendar-scaffolded KPI series with pre-computed QoQ (qoq_diff, qoq_pct), YoY (yoy_diff, yoy_pct), rolling 4Q average, indexed_value, and source provenance.",
+        "grain": "1 row per valid observation with calendar-aligned lag diagnostics",
+        "default_filter": "Compare within one (company_id, reporting_scope, metric_id) or aligned scope_group",
+        "provenance_columns": ["observation_id", "source_id", "document_url", "source_page_number"],
+        "excluded_columns": [],
+    },
+    "v_peer_benchmarks": {
+        "purpose": "Cross-company peer rankings, peer_mean, peer_min, peer_max, and delta vs peer mean isolated strictly per (industry_id, period_id, metric_id, scope_group).",
+        "grain": "1 row per company observation ranked within its compatible scope_group",
+        "default_filter": "Filter metric_id, period_id, scope_group together",
+        "provenance_columns": ["observation_id", "source_id", "document_url", "source_page_number"],
+        "excluded_columns": [],
+    },
+    "v_comparable_peer_groups": {
+        "purpose": "Comparability catalog showing valid period coverage and whether peer_group_company_count >= 2 (is_peer_comparable).",
+        "grain": "1 row per (industry_id, scope_group, reporting_scope, company_id, metric_id) series",
+        "default_filter": "Use is_peer_comparable = TRUE before peer rankings",
+        "provenance_columns": [],
+        "excluded_columns": [],
+    },
+    "v_data_coverage_gaps": {
+        "purpose": "Full 228-cell company x period x metric coverage matrix classifying valid, quarantined, missing_not_applicable, missing_unknown_not_disclosed, and unrecorded_gap.",
+        "grain": "1 row per expected series x reporting period",
+        "default_filter": "Use coverage_status != 'valid' to list missing or quarantined cells",
+        "provenance_columns": [],
+        "excluded_columns": [],
+    },
+    "v_observation_audit": {
+        "purpose": "Audit ledger including valid, quarantined (e.g., TRAI M2M structural breaks or superseded filings), and structurally missing/N/A rows with review_reason.",
+        "grain": "1 row per observation in observations",
+        "default_filter": "Filter validation_status IN ('valid', 'quarantined', 'missing') explicitly",
+        "provenance_columns": ["observation_id", "source_id", "document_url", "source_page_number"],
+        "excluded_columns": [],
+    },
+    "v_source_provenance": {
+        "purpose": "Source PDF registry with publisher, publication_date, sha256_checksum, download_status, document_url, and observation counts.",
+        "grain": "1 row per ingested document/source",
+        "default_filter": "Safe source lineage table (local server paths redacted)",
+        "provenance_columns": ["source_id", "document_url"],
+        "excluded_columns": ["local_path"],
+    },
+}
+
+TELECOM_FORMULAS: dict[str, str] = {
+    "qoq_pct": "((value_t - value_t_minus_1) / value_t_minus_1) * 100 for exact adjacent quarters (period_seq delta = 1)",
+    "yoy_pct": "((value_t - value_t_minus_4) / value_t_minus_4) * 100 for exact 4-quarter gap (period_seq delta = 4)",
+    "cagr": "(value_end / value_start) ^ (1 / years) - 1 (blocked when history < 8 quarters / 2.0 years unless overridden)",
+    "ebitda_margin": "(ebitda / revenue) * 100 within identical company_id, period_id, reporting_scope, and Ind AS 116 basis",
+    "capex_intensity_pct": "(capex / revenue) * 100 within identical company_id, period_id, and reporting_scope",
+    "hhi": "SUM(market_share_pct_i^2) across valid TRAI wireless shares (scale 0..10,000; covered share >= 80%)",
+    "revenue_growth_decomposition": "Delta Revenue = ARPU_Effect + Subscriber_Effect + Interaction_Effect, where Revenue(t) ≈ ARPU(t) * Subscribers(t) * 0.3",
+    "indas116_wedge_inr_cr": "Reported_EBITDA (post-Ind AS 116) - Cash_EBITDA (pre-Ind AS 116)",
+}
+
+
+class SemanticColumn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str
+    data_type: str
+
+
+class SemanticView(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    view_name: str
+    purpose: str
+    grain: str
+    default_filter: str
+    columns: list[SemanticColumn]
+    provenance_columns: list[str] = Field(default_factory=list)
+
+
+class SemanticRelationship(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    left_view: str
+    right_view: str
+    join_keys: list[str]
+    relationship: str
+
+
+class SemanticIndustry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    industry_id: str
+    industry_name: str
+    default_currency: str
+    description: str
+
+
+class SemanticCompany(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    company_id: str
+    industry_id: str
+    company_name: str
+    legal_entity_name: str
+    ticker: str | None = None
+    default_reporting_scope: str
+    observed_reporting_scopes: list[str] = Field(default_factory=list)
+    observed_scope_groups: list[str] = Field(default_factory=list)
+    aliases: list[str] = Field(default_factory=list)
+
+
+class SemanticPeriod(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    period_id: str
+    fiscal_period_code: str
+    fiscal_year: str
+    period_label: str
+    period_start_date: str
+    period_end_date: str
+    period_seq: int
+    aliases: list[str] = Field(default_factory=list)
+
+
+class SemanticMetric(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    metric_id: str
+    industry_id: str
+    metric_name: str
+    category: str
+    canonical_unit: str
+    default_currency: str
+    aggregation_method: str
+    is_time_additive: bool
+    is_peer_summable: bool
+    comparability_notes: str
+    expected_min: float | None = None
+    expected_max: float | None = None
+    observed_scope_groups: list[str] = Field(default_factory=list)
+    formula: str | None = None
+    aliases: list[str] = Field(default_factory=list)
+
+
+class SemanticScopeGroup(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    scope_group: str
+    description: str
+    compatible_scopes: list[str]
+    peer_comparable: bool
+    observed_companies: list[str] = Field(default_factory=list)
+    observed_metrics: list[str] = Field(default_factory=list)
+    aliases: list[str] = Field(default_factory=list)
+
+
+class SemanticCatalog(BaseModel):
+    """Complete versioned schema-grounding & financial methodology catalog."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    catalog_version: str = CATALOG_VERSION
+    dataset_version: str
+    supported_industries: list[str]
+    industries: list[SemanticIndustry]
+    companies: list[SemanticCompany]
+    reporting_periods: list[SemanticPeriod]
+    metrics: list[SemanticMetric]
+    scope_groups: list[SemanticScopeGroup]
+    approved_views: list[SemanticView]
+    table_relationships: list[SemanticRelationship]
+    formulas: dict[str, str]
+    aggregation_rules: dict[str, str]
+    comparability_constraints: list[str]
+    provenance_requirements: list[str]
+    company_aliases: dict[str, str]
+    metric_aliases: dict[str, str]
+    period_aliases: dict[str, str]
+    scope_aliases: dict[str, str]
+
+    def allowed_view_names(self) -> set[str]:
+        return {v.view_name for v in self.approved_views}
+
+    def view_columns_map(self) -> dict[str, set[str]]:
+        return {
+            v.view_name: {c.name.lower() for c in v.columns}
+            for v in self.approved_views
+        }
+
+    def get_metric(self, metric_id: str) -> SemanticMetric | None:
+        key = metric_id.strip().lower()
+        for m in self.metrics:
+            if m.metric_id == key:
+                return m
+        return None
+
+    def get_company(self, company_id: str) -> SemanticCompany | None:
+        key = company_id.strip().lower()
+        for c in self.companies:
+            if c.company_id == key:
+                return c
+        return None
+
+    def get_period(self, period_id: str) -> SemanticPeriod | None:
+        key = period_id.strip()
+        for p in self.reporting_periods:
+            if p.period_id == key:
+                return p
+        return None
+
+    def latest_period_id(self) -> str | None:
+        if not self.reporting_periods:
+            return None
+        return max(self.reporting_periods, key=lambda p: p.period_seq).period_id
+
+    def earliest_period_id(self) -> str | None:
+        if not self.reporting_periods:
+            return None
+        return min(self.reporting_periods, key=lambda p: p.period_seq).period_id
+
+    def to_compact_prompt_context(
+        self,
+        *,
+        industry_id: str = "telecom",
+        max_chars: int = 5800,
+    ) -> str:
+        """Serialize catalog into a compact token-efficient prompt block (<~1.5k tokens)."""
+        lines: list[str] = [
+            f"Quantour Semantic Catalog v={self.catalog_version} dataset={self.dataset_version} industry={industry_id}",
+            "COMPANIES: "
+            + "; ".join(
+                f"{c.company_id} ({c.company_name}, default_scope={c.default_reporting_scope}, groups={','.join(c.observed_scope_groups)})"
+                for c in self.companies
+                if c.industry_id == industry_id
+            ),
+            "PERIODS (oldest->latest): "
+            + ", ".join(
+                f"{p.period_id}[{p.fiscal_period_code}]"
+                for p in sorted(self.reporting_periods, key=lambda item: item.period_seq)
+            ),
+            "METRICS:",
+        ]
+        for m in self.metrics:
+            if m.industry_id != industry_id:
+                continue
+            lines.append(
+                f"- {m.metric_id}: {m.metric_name} | unit={m.canonical_unit} ({m.default_currency}) | agg={m.aggregation_method} | time_sum={m.is_time_additive} peer_sum={m.is_peer_summable} | scopes={','.join(m.observed_scope_groups)}"
+            )
+        lines.append("SCOPE_GROUPS:")
+        for sg in self.scope_groups:
+            lines.append(
+                f"- {sg.scope_group} (peer_comparable={sg.peer_comparable}): scopes=[{','.join(sg.compatible_scopes)}] companies=[{','.join(sg.observed_companies)}]"
+            )
+        lines.append("APPROVED_VIEWS (DuckDB SQL ONLY):")
+        for v in self.approved_views:
+            col_list = ", ".join(c.name for c in v.columns)
+            lines.append(f"- {v.view_name}: {v.purpose} Columns: {col_list}")
+        lines.append("COMPARABILITY_RULES:")
+        for idx, rule in enumerate(self.comparability_constraints, 1):
+            lines.append(f"{idx}. {rule}")
+        text = "\n".join(lines)
+        if len(text) > max_chars:
+            text = text[: max_chars - 24] + "\n...[truncated safely]"
+        return text
+
+
+def _normalize_text_for_match(text: str) -> str:
+    lowered = text.lower().strip()
+    lowered = re.sub(r"['’]s\b", "", lowered)
+    lowered = re.sub(r"[/_,.-]+", " ", lowered)
+    lowered = re.sub(r"\s+", " ", lowered)
+    return lowered
+
+
+def _compute_dataset_fingerprint(db: QuantourDatabase, db_path: Path | None) -> str:
+    obs = execute_readonly_sql(
+        "SELECT COUNT(*) AS cnt, MAX(ingested_at) AS max_ing FROM observations",
+        db=db,
+    )
+    src = execute_readonly_sql("SELECT COUNT(*) AS cnt FROM sources", db=db)
+    val = execute_readonly_sql("SELECT MAX(run_timestamp) AS max_val FROM validation_issues", db=db)
+    payload = {
+        "obs_cnt": int(obs["cnt"].iloc[0]) if not obs.empty else 0,
+        "max_ing": str(obs["max_ing"].iloc[0]) if not obs.empty else "",
+        "src_cnt": int(src["cnt"].iloc[0]) if not src.empty else 0,
+        "max_val": str(val["max_val"].iloc[0]) if not val.empty else "",
+        "size": db_path.stat().st_size if db_path and db_path.exists() else 0,
+    }
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+
+
+def build_semantic_catalog(
+    *,
+    db: DbHandleOrPath = None,
+    db_path: str | Path = DEFAULT_DB_PATH,
+) -> SemanticCatalog:
+    """Build the live versioned `SemanticCatalog` from read-only DuckDB + adapters."""
+    if isinstance(db, QuantourDatabase):
+        if not db.read_only:
+            raise PermissionError(
+                "build_semantic_catalog requires a read_only=True QuantourDatabase."
+            )
+        return _build_catalog_from_ro_db(db, db.db_path)
+
+    target_path = Path(db) if db is not None else Path(db_path)
+    with QuantourDatabase(target_path, read_only=True) as ro_db:
+        return _build_catalog_from_ro_db(ro_db, target_path)
+
+
+def _build_catalog_from_ro_db(db: QuantourDatabase, db_path: Path) -> SemanticCatalog:
+    supported = list_supported_industries()
+    dataset_version = _compute_dataset_fingerprint(db, db_path)
+
+    placeholders = ", ".join("?" for _ in supported)
+    ind_df = execute_readonly_sql(
+        f"""
+        SELECT industry_id, industry_name, default_currency, description
+        FROM industries
+        WHERE industry_id IN ({placeholders})
+        ORDER BY industry_id
+        """,
+        supported,
+        db=db,
+    )
+    industries = [
+        SemanticIndustry(
+            industry_id=str(r["industry_id"]),
+            industry_name=str(r["industry_name"]),
+            default_currency=str(r["default_currency"]),
+            description=str(r["description"] or "").strip(),
+        )
+        for _, r in ind_df.iterrows()
+    ]
+    ind_currency_map = {ind.industry_id: ind.default_currency for ind in industries}
+
+    # Aliases & config metadata per implemented industry
+    company_aliases: dict[str, str] = {}
+    metric_aliases: dict[str, str] = {}
+    period_aliases: dict[str, str] = {}
+    scope_aliases: dict[str, str] = {
+        "india mobile": "india_operator_reported",
+        "india reported": "india_operator_reported",
+        "india operator": "india_operator_reported",
+        "rjil": "india_operator_reported",
+        "rjil standalone": "india_operator_reported",
+        "jio standalone": "india_operator_reported",
+        "india operations": "india_operator_reported",
+        "consolidated india": "india_operator_reported",
+        "jpl": "jpl_digital_consolidated",
+        "jpl consolidated": "jpl_digital_consolidated",
+        "jio platforms": "jpl_digital_consolidated",
+        "jio platforms consolidated": "jpl_digital_consolidated",
+        "digital services": "jpl_digital_consolidated",
+        "digital services jpl": "jpl_digital_consolidated",
+        "airtel consolidated": "airtel_consolidated_group",
+        "airtel global": "airtel_consolidated_group",
+        "global consolidated": "airtel_consolidated_group",
+        "consolidated group": "airtel_consolidated_group",
+        "cash ebitda": "pre_indas116_cash",
+        "pre ind as 116": "pre_indas116_cash",
+        "pre indas 116": "pre_indas116_cash",
+        "pre indas116": "pre_indas116_cash",
+        "trai": "trai_regulatory_wireless",
+        "regulatory": "trai_regulatory_wireless",
+        "trai wireless": "trai_regulatory_wireless",
+    }
+
+    raw_scope_cfg: dict[str, dict[str, Any]] = {}
+    if "telecom" in supported:
+        from quantour.industries.telecom.metrics import get_telecom_aliases, load_telecom_config
+
+        t_aliases = get_telecom_aliases()
+        for k, v in t_aliases.get("companies", {}).items():
+            company_aliases[_normalize_text_for_match(k)] = v
+        for k, v in t_aliases.get("metrics", {}).items():
+            metric_aliases[_normalize_text_for_match(k)] = v
+        for k, v in t_aliases.get("periods", {}).items():
+            period_aliases[_normalize_text_for_match(k)] = v
+        cfg_groups = load_telecom_config().get("scope_groups", {})
+        if isinstance(cfg_groups, dict):
+            raw_scope_cfg = cfg_groups
+
+    # Companies + observed scopes
+    comp_df = execute_readonly_sql(
+        f"""
+        SELECT company_id, industry_id, company_name, legal_entity_name, ticker, default_reporting_scope
+        FROM companies
+        WHERE industry_id IN ({placeholders})
+        ORDER BY company_id
+        """,
+        supported,
+        db=db,
+    )
+    obs_comp_scopes = execute_readonly_sql(
+        "SELECT DISTINCT company_id, reporting_scope, scope_group FROM observations",
+        db=db,
+    )
+    comp_scopes_map: dict[str, set[str]] = {}
+    comp_groups_map: dict[str, set[str]] = {}
+    for _, row in obs_comp_scopes.iterrows():
+        cid = str(row["company_id"])
+        comp_scopes_map.setdefault(cid, set()).add(str(row["reporting_scope"]))
+        comp_groups_map.setdefault(cid, set()).add(str(row["scope_group"]))
+
+    companies: list[SemanticCompany] = []
+    for _, r in comp_df.iterrows():
+        cid = str(r["company_id"])
+        company_aliases.setdefault(cid, cid)
+        company_aliases.setdefault(_normalize_text_for_match(str(r["company_name"])), cid)
+        aliases_for_co = sorted(k for k, v in company_aliases.items() if v == cid)
+        companies.append(
+            SemanticCompany(
+                company_id=cid,
+                industry_id=str(r["industry_id"]),
+                company_name=str(r["company_name"]),
+                legal_entity_name=str(r["legal_entity_name"]),
+                ticker=str(r["ticker"]) if r["ticker"] is not None else None,
+                default_reporting_scope=str(r["default_reporting_scope"]),
+                observed_reporting_scopes=sorted(comp_scopes_map.get(cid, set())),
+                observed_scope_groups=sorted(comp_groups_map.get(cid, set())),
+                aliases=aliases_for_co,
+            )
+        )
+
+    # Reporting periods
+    per_df = execute_readonly_sql(
+        """
+        SELECT
+            period_id,
+            fiscal_period_code,
+            fiscal_year,
+            period_label,
+            CAST(period_start_date AS VARCHAR) AS period_start_date,
+            CAST(period_end_date AS VARCHAR) AS period_end_date,
+            DENSE_RANK() OVER (ORDER BY period_start_date) AS period_seq
+        FROM reporting_periods
+        ORDER BY period_start_date
+        """,
+        db=db,
+    )
+    reporting_periods: list[SemanticPeriod] = []
+    for _, r in per_df.iterrows():
+        pid = str(r["period_id"])
+        fcode = str(r["fiscal_period_code"])
+        period_aliases.setdefault(_normalize_text_for_match(pid), pid)
+        period_aliases.setdefault(_normalize_text_for_match(fcode), pid)
+        aliases_for_p = sorted(k for k, v in period_aliases.items() if v == pid)
+        reporting_periods.append(
+            SemanticPeriod(
+                period_id=pid,
+                fiscal_period_code=fcode,
+                fiscal_year=str(r["fiscal_year"]),
+                period_label=str(r["period_label"]),
+                period_start_date=str(r["period_start_date"]),
+                period_end_date=str(r["period_end_date"]),
+                period_seq=int(r["period_seq"]),
+                aliases=aliases_for_p,
+            )
+        )
+
+    # Extra common phrasing aliases for metrics
+    metric_aliases.update(
+        {
+            "rev": "revenue",
+            "sales": "revenue",
+            "top line": "revenue",
+            "margin": "ebitda_margin",
+            "operating margin": "ebitda_margin",
+            "ebitda %": "ebitda_margin",
+            "capex intensity": "capex",
+            "capital intensity": "capex",
+            "subs": "subscribers",
+            "customer": "subscribers",
+            "customers": "subscribers",
+            "subscriber": "subscribers",
+            "wireless subscribers": "subscribers",
+            "hhi": "market_share",
+            "market concentration": "market_share",
+            "share": "market_share",
+        }
+    )
+
+    met_df = execute_readonly_sql(
+        f"""
+        SELECT metric_id, industry_id, metric_name, category, canonical_unit,
+               aggregation_method, comparability_notes, expected_min, expected_max
+        FROM metrics
+        WHERE industry_id IN ({placeholders})
+        ORDER BY metric_id
+        """,
+        supported,
+        db=db,
+    )
+    met_sg_df = execute_readonly_sql(
+        "SELECT DISTINCT metric_id, scope_group FROM v_analytics_observations ORDER BY metric_id, scope_group",
+        db=db,
+    )
+    met_sg_map: dict[str, list[str]] = {}
+    for _, row in met_sg_df.iterrows():
+        met_sg_map.setdefault(str(row["metric_id"]), []).append(str(row["scope_group"]))
+
+    formula_lookup = {
+        "ebitda_margin": TELECOM_FORMULAS["ebitda_margin"],
+        "capex": TELECOM_FORMULAS["capex_intensity_pct"],
+        "market_share": TELECOM_FORMULAS["hhi"],
+        "revenue": TELECOM_FORMULAS["revenue_growth_decomposition"],
+    }
+    metrics: list[SemanticMetric] = []
+    for _, r in met_df.iterrows():
+        mid = str(r["metric_id"])
+        ind = str(r["industry_id"])
+        agg = str(r["aggregation_method"])
+        unit = str(r["canonical_unit"])
+        metric_aliases.setdefault(_normalize_text_for_match(mid), mid)
+        metric_aliases.setdefault(_normalize_text_for_match(str(r["metric_name"])), mid)
+        peer_sum_diags = enforce_aggregation_rule(
+            agg, "peer_sum", canonical_unit=unit, raise_on_violation=False
+        )
+        metrics.append(
+            SemanticMetric(
+                metric_id=mid,
+                industry_id=ind,
+                metric_name=str(r["metric_name"]),
+                category=str(r["category"]),
+                canonical_unit=unit,
+                default_currency=ind_currency_map.get(ind, "INR"),
+                aggregation_method=agg,
+                is_time_additive=(agg == "flow_sum"),
+                is_peer_summable=not any(d.severity == "ERROR" for d in peer_sum_diags),
+                comparability_notes=str(r["comparability_notes"]),
+                expected_min=float(r["expected_min"]) if r["expected_min"] is not None else None,
+                expected_max=float(r["expected_max"]) if r["expected_max"] is not None else None,
+                observed_scope_groups=met_sg_map.get(mid, []),
+                formula=formula_lookup.get(mid),
+                aliases=sorted(k for k, v in metric_aliases.items() if v == mid),
+            )
+        )
+
+    # Scope groups
+    sg_obs_df = execute_readonly_sql(
+        """
+        SELECT DISTINCT scope_group, reporting_scope, company_id, metric_id
+        FROM v_analytics_observations
+        ORDER BY scope_group, company_id, metric_id
+        """,
+        db=db,
+    )
+    sg_scopes: dict[str, set[str]] = {}
+    sg_cos: dict[str, set[str]] = {}
+    sg_mets: dict[str, set[str]] = {}
+    for _, row in sg_obs_df.iterrows():
+        sg = str(row["scope_group"])
+        sg_scopes.setdefault(sg, set()).add(str(row["reporting_scope"]))
+        sg_cos.setdefault(sg, set()).add(str(row["company_id"]))
+        sg_mets.setdefault(sg, set()).add(str(row["metric_id"]))
+
+    ordered_sgs = list(dict.fromkeys([*raw_scope_cfg.keys(), *sorted(sg_scopes.keys())]))
+    scope_groups: list[SemanticScopeGroup] = []
+    for sg in ordered_sgs:
+        cfg = raw_scope_cfg.get(sg, {})
+        compat = list(cfg.get("compatible_scopes", [])) if isinstance(cfg, dict) else []
+        for s in sorted(sg_scopes.get(sg, set())):
+            if s not in compat:
+                compat.append(s)
+        companies_in_sg = sorted(sg_cos.get(sg, set()))
+        scope_aliases.setdefault(_normalize_text_for_match(sg), sg)
+        for s in compat:
+            scope_aliases.setdefault(_normalize_text_for_match(s), sg)
+        scope_groups.append(
+            SemanticScopeGroup(
+                scope_group=sg,
+                description=str(cfg.get("description", "")).strip() if isinstance(cfg, dict) else "",
+                compatible_scopes=compat,
+                peer_comparable=len(companies_in_sg) >= 2,
+                observed_companies=companies_in_sg,
+                observed_metrics=sorted(sg_mets.get(sg, set())),
+                aliases=sorted(k for k, v in scope_aliases.items() if v == sg),
+            )
+        )
+
+    # Approved view schemas queried live from information_schema.columns (filtered strictly)
+    col_df = execute_readonly_sql(
+        """
+        SELECT table_name, column_name, data_type
+        FROM information_schema.columns
+        WHERE table_schema = 'main'
+        ORDER BY table_name, ordinal_position
+        """,
+        db=db,
+    )
+    cols_by_view: dict[str, list[SemanticColumn]] = {}
+    for _, row in col_df.iterrows():
+        vname = str(row["table_name"])
+        if vname not in APPROVED_VIEW_DEFINITIONS:
+            continue
+        cname = str(row["column_name"])
+        excluded = set(APPROVED_VIEW_DEFINITIONS[vname].get("excluded_columns", []))
+        if cname in excluded:
+            continue
+        cols_by_view.setdefault(vname, []).append(
+            SemanticColumn(name=cname, data_type=str(row["data_type"]))
+        )
+
+    approved_views = [
+        SemanticView(
+            view_name=vname,
+            purpose=meta["purpose"],
+            grain=meta["grain"],
+            default_filter=meta["default_filter"],
+            columns=cols_by_view.get(vname, []),
+            provenance_columns=list(meta["provenance_columns"]),
+        )
+        for vname, meta in APPROVED_VIEW_DEFINITIONS.items()
+    ]
+
+    relationships = [
+        SemanticRelationship(
+            left_view="v_analytics_observations",
+            right_view="v_kpi_timeseries",
+            join_keys=["observation_id"],
+            relationship="1:1 enriched observation to calendar-scaffolded QoQ/YoY row",
+        ),
+        SemanticRelationship(
+            left_view="v_analytics_observations",
+            right_view="v_peer_benchmarks",
+            join_keys=["observation_id"],
+            relationship="1:1 valid observation to peer rank and peer mean slice",
+        ),
+        SemanticRelationship(
+            left_view="v_analytics_observations",
+            right_view="v_source_provenance",
+            join_keys=["source_id"],
+            relationship="N:1 observation to official PDF source metadata",
+        ),
+    ]
+
+    # Ensure adapters load cleanly cleanly as sanity check
+    for ind_id in supported:
+        get_adapter(ind_id)
+
+    return SemanticCatalog(
+        catalog_version=CATALOG_VERSION,
+        dataset_version=dataset_version,
+        supported_industries=supported,
+        industries=industries,
+        companies=companies,
+        reporting_periods=reporting_periods,
+        metrics=metrics,
+        scope_groups=scope_groups,
+        approved_views=approved_views,
+        table_relationships=relationships,
+        formulas=dict(TELECOM_FORMULAS),
+        aggregation_rules={
+            "flow_sum": "Quarterly flow metrics (revenue, ebitda, capex) can be summed across contiguous periods or comparable peers within identical unit, currency, and scope_group.",
+            "point_in_time": "Stock/rate KPIs (subscribers, arpu) MUST NEVER be summed across quarters or peers; use average or point-in-time comparisons.",
+            "ratio": "Percentages/ratios (ebitda_margin) MUST NEVER be summed across quarters or peers; report unweighted mean or recalculate ratio from summed numerator/denominator.",
+            "share_percent": "TRAI subscriber market share; covered-peer sum <= 100%, remainder belongs to uncovered operators (e.g., BSNL/MTNL).",
+        },
+        comparability_constraints=[
+            "Never mix scope_group='india_operator_reported' with 'airtel_consolidated_group' (includes Africa/Indus Towers) or 'jpl_digital_consolidated' (includes digital platforms/FTTH).",
+            "Never mix post-Ind AS 116 EBITDA (scope_group='india_operator_reported') with Cash EBITDA pre-Ind AS 116 (scope_group='pre_indas116_cash').",
+            "Authoritative market_share and regulatory subscribers live ONLY under scope_group='trai_regulatory_wireless' (2026-Q3 pending QPIR, 2025-Q4 Airtel quarantined for M2M consolidation).",
+            "Reliance Jio quarterly standalone capex is not broken out (validation_status='missing'); RJIL EBITDA margin is disclosed for 2025-Q2, 2025-Q3, and 2026-Q3 only.",
+            "Never fabricate missing values or render missing NULLs as 0.0.",
+            "Distinguish percentage changes (% QoQ/YoY on revenue/subscribers/ARPU) from percentage-point changes (pp QoQ/YoY on EBITDA margin/market share/CAPEX intensity).",
+            "Covered top-3 totals (Jio + Airtel + Vi) are not full Indian telecom sector totals.",
+        ],
+        provenance_requirements=[
+            "Every numeric result row must trace back to valid DuckDB observations and preserve source_id, document_url, and source_page_number when available.",
+            "Descriptive analytics must never assert unverified causal reasons.",
+        ],
+        company_aliases=company_aliases,
+        metric_aliases=metric_aliases,
+        period_aliases=period_aliases,
+        scope_aliases=scope_aliases,
+    )
+
+
+def resolve_aliases_in_text(
+    text: str,
+    alias_map: dict[str, str],
+) -> list[str]:
+    norm = _normalize_text_for_match(text)
+    occupied: list[tuple[int, int]] = []
+    found: list[tuple[int, str]] = []
+
+    for alias in sorted(alias_map.keys(), key=len, reverse=True):
+        if not alias:
+            continue
+        pattern = re.compile(rf"(?<![a-z0-9]){re.escape(alias)}(?![a-z0-9])")
+        for m in pattern.finditer(norm):
+            start, end = m.span()
+            if any(not (end <= o_start or start >= o_end) for o_start, o_end in occupied):
+                continue
+            occupied.append((start, end))
+            found.append((start, alias_map[alias]))
+
+    ordered: list[str] = []
+    for _, canonical in sorted(found, key=lambda item: item[0]):
+        if canonical not in ordered:
+            ordered.append(canonical)
+    return ordered
+
+
+def resolve_companies_from_text(text: str, catalog: SemanticCatalog) -> list[str]:
+    """Deterministically resolve canonical company IDs mentioned in natural language."""
+    return resolve_aliases_in_text(text, catalog.company_aliases)
+
+
+def resolve_metrics_from_text(text: str, catalog: SemanticCatalog) -> list[str]:
+    """Deterministically resolve canonical metric IDs mentioned in natural language."""
+    return resolve_aliases_in_text(text, catalog.metric_aliases)
+
+
+def resolve_periods_from_text(text: str, catalog: SemanticCatalog) -> list[str]:
+    """Deterministically resolve canonical period IDs mentioned in natural language."""
+    return resolve_aliases_in_text(text, catalog.period_aliases)
+
+
+def resolve_scope_group_from_text(text: str, catalog: SemanticCatalog) -> str | None:
+    """Resolve an explicit reporting scope group cue if mentioned in text."""
+    norm = _normalize_text_for_match(text)
+    for alias in sorted(catalog.scope_aliases.keys(), key=len, reverse=True):
+        pattern = re.compile(rf"(?<![a-z0-9]){re.escape(alias)}(?![a-z0-9])")
+        if pattern.search(norm):
+            return catalog.scope_aliases[alias]
+    return None
+
+
+__all__ = [
+    "APPROVED_VIEW_DEFINITIONS",
+    "CATALOG_VERSION",
+    "SemanticCatalog",
+    "SemanticColumn",
+    "SemanticCompany",
+    "SemanticIndustry",
+    "SemanticMetric",
+    "SemanticPeriod",
+    "SemanticRelationship",
+    "SemanticScopeGroup",
+    "SemanticView",
+    "TELECOM_FORMULAS",
+    "build_semantic_catalog",
+    "resolve_companies_from_text",
+    "resolve_metrics_from_text",
+    "resolve_periods_from_text",
+    "resolve_scope_group_from_text",
+]

@@ -1,0 +1,167 @@
+"""FastAPI dependencies for read-only DuckDB access, industry checks, and dataset versioning."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Sequence
+import hashlib
+from pathlib import Path
+
+from fastapi import Depends
+
+from quantour.api.config import ApiSettings, get_settings
+from quantour.api.errors import ResourceNotFoundError, UnsupportedIndustryError
+from quantour.api.utils import clean_iso_datetime
+from quantour.core.database import QuantourDatabase
+from quantour.core.sql_queries import execute_readonly_sql, open_analytics_db
+from quantour.industries.registry import get_adapter, list_supported_industries
+
+
+def get_ro_db(
+    settings: ApiSettings = Depends(get_settings),
+) -> Iterator[QuantourDatabase]:
+    """Open a strictly read-only DuckDB handle and guarantee deterministic teardown."""
+    db = open_analytics_db(settings.db_path)
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def validate_supported_industry(industry_id: str = "telecom") -> str:
+    """Validate that `industry_id` is an implemented adapter vertical."""
+    normalized = industry_id.strip().lower()
+    supported = list_supported_industries()
+    if normalized not in supported:
+        raise UnsupportedIndustryError(industry_id=industry_id, supported_industries=supported)
+    return normalized
+
+
+def compute_dataset_version(db: QuantourDatabase, db_path: Path) -> str:
+    """Compute deterministic dataset fingerprint from file stats and latest DB run timestamps."""
+    stat = db_path.stat()
+    obs_df = execute_readonly_sql(
+        "SELECT COUNT(*) AS obs_count, MAX(ingested_at) AS latest_ingested_at FROM observations",
+        db=db,
+    )
+    val_df = execute_readonly_sql(
+        "SELECT COUNT(*) AS issue_count, MAX(run_timestamp) AS latest_validation_run FROM validation_issues",
+        db=db,
+    )
+    obs_count = int(obs_df["obs_count"].iloc[0]) if not obs_df.empty else 0
+    latest_ingested = (
+        clean_iso_datetime(obs_df["latest_ingested_at"].iloc[0]) if not obs_df.empty else None
+    )
+    issue_count = int(val_df["issue_count"].iloc[0]) if not val_df.empty else 0
+    latest_val = (
+        clean_iso_datetime(val_df["latest_validation_run"].iloc[0]) if not val_df.empty else None
+    )
+    raw = "|".join(
+        [
+            str(stat.st_size),
+            str(stat.st_mtime_ns),
+            str(obs_count),
+            latest_ingested or "none",
+            str(issue_count),
+            latest_val or "none",
+        ]
+    )
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def validate_catalog_ids(
+    db: QuantourDatabase,
+    *,
+    industry_id: str,
+    metric_id: str | None = None,
+    period_ids: Sequence[str] | None = None,
+    company_ids: Sequence[str] | None = None,
+    scope_group: str | None = None,
+    reporting_scope: str | None = None,
+) -> None:
+    """Validate requested metric, period, company, and scope IDs against DB/adapter catalogs."""
+    if metric_id is not None:
+        m_df = execute_readonly_sql(
+            "SELECT metric_id FROM metrics WHERE industry_id = ?",
+            [industry_id],
+            db=db,
+        )
+        valid_metrics = sorted(str(v) for v in m_df["metric_id"].tolist()) if not m_df.empty else []
+        if metric_id not in valid_metrics:
+            raise ResourceNotFoundError(
+                f"Metric '{metric_id}' does not exist for industry '{industry_id}'.",
+                code="UNKNOWN_METRIC",
+                details={"industry_id": industry_id, "metric_id": metric_id, "available_metrics": valid_metrics},
+            )
+
+    if period_ids:
+        p_df = execute_readonly_sql(
+            "SELECT period_id FROM reporting_periods ORDER BY period_start_date",
+            db=db,
+        )
+        valid_periods = [str(v) for v in p_df["period_id"].tolist()] if not p_df.empty else []
+        for pid in period_ids:
+            if pid not in valid_periods:
+                raise ResourceNotFoundError(
+                    f"Period '{pid}' does not exist in reporting_periods.",
+                    code="UNKNOWN_PERIOD",
+                    details={"industry_id": industry_id, "period_id": pid, "available_periods": valid_periods},
+                )
+
+    if company_ids:
+        c_df = execute_readonly_sql(
+            "SELECT company_id FROM companies WHERE industry_id = ? ORDER BY company_id",
+            [industry_id],
+            db=db,
+        )
+        valid_companies = [str(v) for v in c_df["company_id"].tolist()] if not c_df.empty else []
+        for cid in company_ids:
+            if cid not in valid_companies:
+                raise ResourceNotFoundError(
+                    f"Company '{cid}' does not exist for industry '{industry_id}'.",
+                    code="UNKNOWN_COMPANY",
+                    details={"industry_id": industry_id, "company_id": cid, "available_companies": valid_companies},
+                )
+
+    if scope_group is not None or reporting_scope is not None:
+        obs_scopes_df = execute_readonly_sql(
+            "SELECT DISTINCT scope_group, reporting_scope FROM observations WHERE industry_id = ?",
+            [industry_id],
+            db=db,
+        )
+        valid_groups = (
+            {str(v) for v in obs_scopes_df["scope_group"].dropna().tolist()}
+            if not obs_scopes_df.empty
+            else set()
+        )
+        valid_scopes = (
+            {str(v) for v in obs_scopes_df["reporting_scope"].dropna().tolist()}
+            if not obs_scopes_df.empty
+            else set()
+        )
+        adapter = get_adapter(industry_id)
+        if hasattr(adapter, "get_scope_groups"):
+            cfg_groups = adapter.get_scope_groups()
+            valid_groups.update(cfg_groups.keys())
+            for scope_list in cfg_groups.values():
+                valid_scopes.update(scope_list)
+
+        if scope_group is not None and scope_group not in valid_groups:
+            raise ResourceNotFoundError(
+                f"Scope group '{scope_group}' does not exist for industry '{industry_id}'.",
+                code="UNKNOWN_SCOPE_GROUP",
+                details={
+                    "industry_id": industry_id,
+                    "scope_group": scope_group,
+                    "available_scope_groups": sorted(valid_groups),
+                },
+            )
+        if reporting_scope is not None and reporting_scope not in valid_scopes:
+            raise ResourceNotFoundError(
+                f"Reporting scope '{reporting_scope}' does not exist for industry '{industry_id}'.",
+                code="UNKNOWN_REPORTING_SCOPE",
+                details={
+                    "industry_id": industry_id,
+                    "reporting_scope": reporting_scope,
+                    "available_reporting_scopes": sorted(valid_scopes),
+                },
+            )

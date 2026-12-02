@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "quantour"
+version = "0.1.0"
+description = "Open-source, extensible industry intelligence platform for competitive benchmarking, auditable data analytics, and evidence-backed research."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [
+    { name = "Quantour Contributors" }
+]
+dependencies = [
+    "duckdb>=1.0.0",
+    "pandas>=2.2.0",
+    "pymupdf>=1.24.0",
+    "requests>=2.31.0",
+    "pyyaml>=6.0.1",
+    "fastapi>=0.115.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.6.0",
+    "uvicorn[standard]>=0.32.0",
+    "httpx>=0.27.0",
+    "sqlglot>=25.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "httpx>=0.27.0",
+    "jupyter>=1.0.0",
+    "ipykernel>=6.29.0",
+    "nbformat>=5.10.0",
+    "nbconvert>=7.16.0",
+    "matplotlib>=3.8.0",
+]
+
+[project.scripts]
+quantour = "quantour.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["quantour*"]
+
+[tool.setuptools.package-data]
+"quantour.industries.telecom" = ["config.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "-v"

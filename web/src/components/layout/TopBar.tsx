@@ -1,0 +1,271 @@
+"use client";
+
+import { useMemo } from "react";
+import { Menu } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
+  useDatasetMeta,
+  useHealth,
+  useIndustries,
+  usePeriods,
+  useScopes,
+} from "@/lib/api/queries";
+import {
+  getScopeGroupLabel,
+  getScopeGroupShortLabel,
+  SCOPE_GROUP_METADATA,
+} from "@/lib/constants";
+import { useGlobalFilters } from "@/lib/filters";
+import { formatDate, formatPeriodShort } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+interface TopBarProps {
+  onOpenMobileNav?: () => void;
+}
+
+export function TopBar({ onOpenMobileNav }: TopBarProps) {
+  const {
+    industryId,
+    periodId,
+    scopeGroup,
+    setIndustryId,
+    setPeriodId,
+    setScopeGroup,
+  } = useGlobalFilters();
+
+  const { data: health, isLoading: healthLoading, isError: healthError } = useHealth();
+  const { data: datasetMeta } = useDatasetMeta();
+  const { data: industriesData } = useIndustries();
+  const { data: periodsData } = usePeriods(industryId);
+  const { data: scopesData } = useScopes(industryId);
+
+  const industryOptions = useMemo(() => {
+    const items = industriesData?.items ?? [];
+    if (items.length > 0) return items;
+    return [
+      {
+        industry_id: industryId,
+        industry_name:
+          industryId === "telecom" ? "Indian Telecommunications" : industryId,
+      },
+    ];
+  }, [industriesData, industryId]);
+
+  const periodOptions = useMemo(() => {
+    const items = periodsData?.items ?? [];
+    if (items.length > 0) {
+      return [...items].sort((a, b) => b.period_seq - a.period_seq);
+    }
+    return [
+      {
+        period_id: periodId,
+        fiscal_period_code: null as string | null,
+        period_label: periodId,
+      },
+    ];
+  }, [periodsData, periodId]);
+
+  const scopeOptions = useMemo(() => {
+    const groups = scopesData?.scope_groups ?? [];
+    if (groups.length > 0) {
+      return groups.map((g) => ({
+        scope_group: g.scope_group,
+        label: getScopeGroupShortLabel(g.scope_group),
+        fullLabel: getScopeGroupLabel(g.scope_group),
+        peerComparable:
+          SCOPE_GROUP_METADATA[g.scope_group]?.peerComparable ??
+          (g.observed_companies?.length ?? 0) > 1,
+      }));
+    }
+    const fallbackMeta = SCOPE_GROUP_METADATA[scopeGroup];
+    return [
+      {
+        scope_group: scopeGroup,
+        label: fallbackMeta?.shortLabel ?? scopeGroup,
+        fullLabel: fallbackMeta?.label ?? scopeGroup,
+        peerComparable: fallbackMeta?.peerComparable ?? true,
+      },
+    ];
+  }, [scopesData, scopeGroup]);
+
+  const apiHealthy = Boolean(health?.status === "ok" && health.database_ready);
+
+  return (
+    <header className="sticky top-0 z-30 flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white px-4 py-1.5">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        {/* Mobile navigation drawer trigger */}
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Open navigation menu"
+          className="lg:hidden"
+          onClick={onOpenMobileNav}
+        >
+          <Menu className="size-4" />
+        </Button>
+
+        {/* Industry selector (strictly implemented verticals) */}
+        <div className="flex items-center gap-1.5">
+          <span className="hidden text-[11px] font-medium text-[#475569] sm:inline">
+            Industry
+          </span>
+          <Select value={industryId} onValueChange={setIndustryId}>
+            <SelectTrigger
+              size="sm"
+              aria-label="Select industry vertical"
+              className="min-w-[140px] sm:min-w-[175px]"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {industryOptions.map((item) => (
+                <SelectItem key={item.industry_id} value={item.industry_id}>
+                  {item.industry_name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* Reporting Period selector */}
+        <div className="flex items-center gap-1.5">
+          <span className="hidden text-[11px] font-medium text-[#475569] sm:inline">
+            Period
+          </span>
+          <Select value={periodId} onValueChange={setPeriodId}>
+            <SelectTrigger
+              size="sm"
+              aria-label="Select reporting period"
+              className="min-w-[130px] font-mono tabular-nums"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {periodOptions.map((p) => (
+                <SelectItem key={p.period_id} value={p.period_id}>
+                  <span className="font-mono tabular-nums">
+                    {formatPeriodShort(p.period_id, p.fiscal_period_code)} ·{" "}
+                    {p.period_id}
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* Default Scope Group selector */}
+        <div className="flex items-center gap-1.5">
+          <span className="hidden text-[11px] font-medium text-[#475569] md:inline">
+            Scope
+          </span>
+          <Select value={scopeGroup} onValueChange={setScopeGroup}>
+            <SelectTrigger
+              size="sm"
+              aria-label="Select default reporting scope group"
+              className="min-w-[155px] sm:min-w-[185px]"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {scopeOptions.map((scope) => (
+                <SelectItem key={scope.scope_group} value={scope.scope_group}>
+                  <span className="flex items-center gap-2">
+                    <span>{scope.label}</span>
+                    {!scope.peerComparable ? (
+                      <span className="rounded bg-amber-50 px-1 py-0.2 text-[10px] font-medium text-amber-800">
+                        Isolated
+                      </span>
+                    ) : null}
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {/* Right side: API health & dataset freshness pill */}
+      <div className="flex items-center gap-2">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Badge
+              variant={
+                apiHealthy
+                  ? "success"
+                  : healthError
+                    ? "destructive"
+                    : "secondary"
+              }
+              className="cursor-default gap-1.5 px-2 py-1 font-mono text-[11px]"
+            >
+              <span
+                className={cn(
+                  "h-1.5 w-1.5 rounded-full",
+                  apiHealthy
+                    ? "bg-emerald-600"
+                    : healthError
+                      ? "bg-rose-600"
+                      : "bg-slate-400",
+                )}
+              />
+              <span>
+                {apiHealthy
+                  ? "API Live"
+                  : healthLoading
+                    ? "Connecting"
+                    : "API Offline"}
+              </span>
+              {health?.dataset_version ? (
+                <span className="hidden text-emerald-700/80 sm:inline">
+                  · {health.dataset_version.slice(0, 8)}
+                </span>
+              ) : null}
+            </Badge>
+          </TooltipTrigger>
+          <TooltipContent align="end">
+            {apiHealthy ? (
+              <div className="space-y-1">
+                <div className="font-semibold text-white">
+                  Read-Only DuckDB Ready
+                </div>
+                <div className="font-mono text-[10px] text-slate-300">
+                  Version: {health?.dataset_version ?? "—"}
+                </div>
+                <div className="text-[10px] text-slate-300">
+                  DB modified:{" "}
+                  {formatDate(datasetMeta?.db_modified_at ?? null)}
+                </div>
+                {datasetMeta?.period_span ? (
+                  <div className="text-[10px] text-slate-300">
+                    Span: {datasetMeta.period_span.min_period_id ?? "—"} to{" "}
+                    {datasetMeta.period_span.max_period_id ?? "—"} (
+                    {datasetMeta.period_span.period_count} quarters)
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <div>
+                {healthError
+                  ? "Unable to reach Quantour FastAPI backend. Start uvicorn quantour.api.main:app on port 8000."
+                  : "Checking FastAPI readiness..."}
+              </div>
+            )}
+          </TooltipContent>
+        </Tooltip>
+      </div>
+    </header>
+  );
+}
