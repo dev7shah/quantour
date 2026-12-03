@@ -46,6 +46,7 @@ from quantour.industries.telecom.analytics import (
     decompose_revenue_growth,
 )
 from quantour.intelligence.insights import generate_insights, generate_telecom_insights
+from quantour.mcp.server import add_mcp_arguments, run_mcp_cli
 
 DEFAULT_TABLE_KEYWORDS = [
     "arpu",
@@ -311,7 +312,12 @@ def main(argv: list[str] | None = None) -> int:
     val_rep.add_argument("artifact_json", help="Path to saved ReportArtifact JSON file")
     val_rep.add_argument("--format", choices=["summary", "json"], default="summary", help="Stdout format")
 
+    mcp_cmd = subparsers.add_parser("mcp", help="Run Quantour Phase 10 read-only MCP financial intelligence server")
+    add_mcp_arguments(mcp_cmd)
+
     args = parser.parse_args(argv)
+    if args.command == "mcp":
+        return run_mcp_cli(args)
     logging.basicConfig(
         level=logging.INFO if getattr(args, "verbose", False) else logging.WARNING,
         format="%(levelname)s %(name)s: %(message)s",

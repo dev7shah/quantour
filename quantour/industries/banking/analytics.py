@@ -1113,6 +1113,7 @@ def summarize_banking_overview(
                     metric_id=mid,
                     scope_group=scope_group,
                     industry_id=BANKING_INDUSTRY_ID,
+                    as_of_period_id=period_id,
                     db=ro_db,
                 )
             else:

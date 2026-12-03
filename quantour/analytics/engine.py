@@ -2273,13 +2273,18 @@ def get_kpi_summary(
     reporting_scope: str | None = None,
     scope_group: str | None = None,
     industry_id: str | None = None,
+    as_of_period_id: str | None = None,
     cagr_min_periods: int = 8,
     cagr_min_years: float = 2.0,
     ma_window: int = 4,
     db: DbHandleOrPath = None,
     db_path: str | Path = DEFAULT_DB_PATH,
 ) -> AnalyticsResult:
-    """Return a JSON-safe KPI summary bundle (latest value, QoQ/YoY, rolling MA, index, CAGR)."""
+    """Return a KPI summary for the requested quarter or the latest available quarter."""
+
+    as_of_seq = _parse_period_seq(as_of_period_id) if as_of_period_id is not None else None
+    if as_of_period_id is not None and as_of_seq is None:
+        raise ValueError("as_of_period_id must be a calendar quarter in YYYY-Qn format.")
 
     def _run(ro_db: QuantourDatabase) -> AnalyticsResult:
         df = _resolve_observations_df(
@@ -2292,14 +2297,17 @@ def get_kpi_summary(
             reporting_scope=reporting_scope,
             scope_group=scope_group,
         )
-        if df.empty:
+        if df.empty or (as_of_period_id is not None and not df["period_id"].eq(as_of_period_id).any()):
             return _check_empty_slice(
                 df,
                 metric_id=metric_id,
                 operation="kpi_summary",
+                period=as_of_period_id or "",
                 reporting_scope=reporting_scope or "",
                 scope_group=scope_group or "",
             )
+        if as_of_seq is not None:
+            df = df.loc[df["period_seq"] <= as_of_seq]
 
         comp_diags = validate_comparability(
             df,

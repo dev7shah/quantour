@@ -1069,6 +1069,18 @@ def test_centralized_db_wrappers_type_hints_and_json_lineage_contracts() -> None
     assert kpi.sources
     json.dumps(kpi.to_dict())
 
+    missing_quarter = get_kpi_summary(
+        company_id="vi",
+        metric_id="capex",
+        industry_id="telecom",
+        scope_group="india_operator_reported",
+        as_of_period_id="2026-Q2",
+        db_path=REPO_DB,
+    )
+    assert missing_quarter.status == "insufficient_data"
+    assert missing_quarter.period == "2026-Q2"
+    assert missing_quarter.value is None
+
     kpi_blocked = get_kpi_summary(company_id="airtel", metric_id="revenue", db_path=REPO_DB)
     assert kpi_blocked.status == "blocked"
     assert any(d.code == "INCOMPATIBLE_SCOPE" for d in kpi_blocked.diagnostics)

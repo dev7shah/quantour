@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "quantour": {
+      "command": "python",
+      "args": [
+        "-m",
+        "quantour.mcp.server",
+        "--transport",
+        "stdio",
+        "--db-path",
+        "data/processed/quantour.duckdb",
+        "--rag-index-dir",
+        "data/rag/index",
+        "--rag-mode",
+        "bm25_only"
+      ],
+      "env": {
+        "PYTHONUNBUFFERED": "1"
+      }
+    }
+  }
+}
