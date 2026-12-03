@@ -469,10 +469,12 @@ export function BankingOverviewView({
           </div>
           <p className="mt-1 text-xs text-[#475569]">
             Covered private-sector banking benchmark across{" "}
-            {(companiesQuery.data?.items ?? [])
-              .filter((c) => c.company_id !== "industry_regulator")
-              .map((c) => getCompanyShortName(c.company_id, c.company_name))
-              .join(", ")}{" "}
+            {((companiesQuery.data?.items ?? []).length > 0
+              ? (companiesQuery.data?.items ?? [])
+                  .filter((c) => c.company_id !== "industry_regulator")
+                  .map((c) => getCompanyShortName(c.company_id, c.company_name))
+                  .join(", ")
+              : "HDFC Bank, ICICI Bank, Axis Bank")}{" "}
             backed by SEBI Reg 33 NSE XBRL filings, bank IR releases, and RBI WSS macro tables.
           </p>
         </div>
@@ -710,7 +712,7 @@ export function BankingOverviewView({
               />
             ) : (
               <TimeSeriesChart
-                calendar={periodsQuery.data?.items ?? []}
+                calendar={periodsQuery.data?.items ?? staticFallback?.periods?.banking?.items ?? []}
                 series={trendSeries}
                 unit={trendIndexed ? "INDEX_100" : activeTrendMeta.unit}
                 isIndexed={trendIndexed}
@@ -792,7 +794,25 @@ export function BankingOverviewView({
             </div>
           ) : (
             <DataTable
-              data={snapshotBenchmarkQuery.data?.rankings ?? []}
+              data={
+                snapshotBenchmarkQuery.data?.rankings ??
+                (() => {
+                  const map: Record<string, PeerRankEntryModel[] | undefined> = {
+                    deposits: kpis.deposits_rankings,
+                    advances: kpis.advances_rankings,
+                    net_interest_income: kpis.nii_rankings,
+                    net_interest_margin: kpis.nim_rankings,
+                    profit_after_tax: kpis.pat_rankings,
+                    gross_npa_ratio: kpis.gnpa_ratio_rankings,
+                    net_npa_ratio: kpis.nnpa_ratio_rankings,
+                    casa_ratio: kpis.casa_ratio_rankings,
+                    credit_to_deposit_ratio: kpis.cd_ratio_rankings,
+                    crar: kpis.crar_rankings,
+                    roa: kpis.roa_rankings,
+                  };
+                  return map[snapshotMetric] ?? [];
+                })()
+              }
               columns={snapshotColumns}
               className="rounded-none border-0"
               emptyMessage={`No valid observations in '${scopeGroup}' for ${snapshotMetric} at ${overview.period_id}.`}

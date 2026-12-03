@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Menu } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,7 +30,36 @@ import {
 } from "@/lib/constants";
 import { useGlobalFilters } from "@/lib/filters";
 import { formatDate, formatPeriodShort } from "@/lib/format";
+import { loadStaticOverviewSnapshot, type StaticOverviewSnapshot } from "@/lib/staticFallback";
 import { cn } from "@/lib/utils";
+
+const DEFAULT_FALLBACK_INDUSTRIES = [
+  { industry_id: "telecom", industry_name: "Indian Telecommunications" },
+  { industry_id: "banking", industry_name: "Indian Banking" },
+];
+
+const DEFAULT_FALLBACK_PERIODS = [
+  "2026-Q3",
+  "2026-Q2",
+  "2026-Q1",
+  "2025-Q4",
+  "2025-Q3",
+  "2025-Q2",
+];
+
+const DEFAULT_SCOPE_GROUPS_BY_INDUSTRY: Record<string, string[]> = {
+  telecom: [
+    "india_operator_reported",
+    "jpl_digital_consolidated",
+    "airtel_consolidated_group",
+    "trai_regulatory_wireless",
+  ],
+  banking: [
+    "banking_standalone",
+    "banking_consolidated",
+    "hdfc_non_annualised_roa",
+  ],
+};
 
 interface TopBarProps {
   onOpenMobileNav?: () => void;
@@ -48,39 +77,58 @@ export function TopBar({ onOpenMobileNav }: TopBarProps) {
 
   const { data: health, isLoading: healthLoading, isError: healthError } = useHealth();
   const { data: datasetMeta } = useDatasetMeta();
-  const { data: industriesData } = useIndustries();
-  const { data: periodsData } = usePeriods(industryId);
-  const { data: scopesData } = useScopes(industryId);
+  const { data: industriesData, isError: industriesError } = useIndustries();
+  const { data: periodsData, isError: periodsError } = usePeriods(industryId);
+  const { data: scopesData, isError: scopesError } = useScopes(industryId);
+  const [staticFallback, setStaticFallback] = useState<StaticOverviewSnapshot | null>(null);
+
+  useEffect(() => {
+    if (!healthError && !industriesError && !periodsError && !scopesError) {
+      return;
+    }
+    let active = true;
+    void loadStaticOverviewSnapshot().then((snap) => {
+      if (active && snap) {
+        setStaticFallback(snap);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [healthError, industriesError, periodsError, scopesError]);
 
   const industryOptions = useMemo(() => {
     const items = industriesData?.items ?? [];
     if (items.length > 0) return items;
+    const snapItems = staticFallback?.industries?.items ?? [];
+    if (snapItems.length > 0) return snapItems;
+    if (DEFAULT_FALLBACK_INDUSTRIES.some((i) => i.industry_id === industryId)) {
+      return DEFAULT_FALLBACK_INDUSTRIES;
+    }
     return [
-      {
-        industry_id: industryId,
-        industry_name:
-          industryId === "telecom"
-            ? "Indian Telecommunications"
-            : industryId === "banking"
-              ? "Indian Banking"
-              : industryId,
-      },
+      ...DEFAULT_FALLBACK_INDUSTRIES,
+      { industry_id: industryId, industry_name: industryId },
     ];
-  }, [industriesData, industryId]);
+  }, [industriesData, staticFallback, industryId]);
 
   const periodOptions = useMemo(() => {
     const items = periodsData?.items ?? [];
     if (items.length > 0) {
       return [...items].sort((a, b) => b.period_seq - a.period_seq);
     }
-    return [
-      {
-        period_id: periodId,
-        fiscal_period_code: null as string | null,
-        period_label: periodId,
-      },
-    ];
-  }, [periodsData, periodId]);
+    const snapPeriods = staticFallback?.periods?.[industryId]?.items ?? [];
+    if (snapPeriods.length > 0) {
+      return [...snapPeriods].sort((a, b) => b.period_seq - a.period_seq);
+    }
+    const ids = DEFAULT_FALLBACK_PERIODS.includes(periodId)
+      ? DEFAULT_FALLBACK_PERIODS
+      : [periodId, ...DEFAULT_FALLBACK_PERIODS];
+    return ids.map((pid) => ({
+      period_id: pid,
+      fiscal_period_code: null as string | null,
+      period_label: pid,
+    }));
+  }, [periodsData, staticFallback, industryId, periodId]);
 
   const scopeOptions = useMemo(() => {
     const groups = scopesData?.scope_groups ?? [];
@@ -94,16 +142,20 @@ export function TopBar({ onOpenMobileNav }: TopBarProps) {
           (g.observed_companies?.length ?? 0) > 1,
       }));
     }
-    const fallbackMeta = SCOPE_GROUP_METADATA[scopeGroup];
-    return [
-      {
-        scope_group: scopeGroup,
-        label: fallbackMeta?.shortLabel ?? scopeGroup,
-        fullLabel: fallbackMeta?.label ?? scopeGroup,
-        peerComparable: fallbackMeta?.peerComparable ?? true,
-      },
-    ];
-  }, [scopesData, scopeGroup]);
+    const fallbackGroupIds = DEFAULT_SCOPE_GROUPS_BY_INDUSTRY[industryId] ?? [scopeGroup];
+    const uniqueGroups = fallbackGroupIds.includes(scopeGroup)
+      ? fallbackGroupIds
+      : [scopeGroup, ...fallbackGroupIds];
+    return uniqueGroups.map((sg) => {
+      const meta = SCOPE_GROUP_METADATA[sg];
+      return {
+        scope_group: sg,
+        label: meta?.shortLabel ?? sg,
+        fullLabel: meta?.label ?? sg,
+        peerComparable: meta?.peerComparable ?? true,
+      };
+    });
+  }, [scopesData, industryId, scopeGroup]);
 
   const apiHealthy = Boolean(health?.status === "ok" && health.database_ready);
 

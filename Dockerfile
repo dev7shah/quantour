@@ -17,6 +17,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     QUANTOUR_LLM_PROVIDER=disabled \
     QUANTOUR_REPORTS_ALLOW_DISK_SAVE=false \
     QUANTOUR_STRUCTURED_LOGS=true \
+    QUANTOUR_DB_PATH=/app/data/public_bundle/quantour_public.duckdb \
+    QUANTOUR_RAG_INDEX_DIR=/app/data/public_bundle/rag/index \
     QUANTOUR_PUBLIC_SNAPSHOT_MANIFEST_PATH=/app/data/public_bundle/deployment_manifest.json
 
 WORKDIR /app

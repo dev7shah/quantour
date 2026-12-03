@@ -816,7 +816,7 @@ export default function MarketOverviewPage() {
               />
             ) : (
               <TimeSeriesChart
-                calendar={periodsQuery.data?.items ?? []}
+                calendar={periodsQuery.data?.items ?? staticFallback?.periods?.telecom?.items ?? []}
                 series={trendSeries}
                 unit={activeTrendOption?.unit ?? "UNKNOWN"}
                 isIndexed={trendIndexed}
@@ -878,7 +878,7 @@ export default function MarketOverviewPage() {
 
             {snapshotBenchmarkQuery.isLoading ? (
               <LoadingBlock rows={3} />
-            ) : snapshotBenchmarkQuery.isError ? (
+            ) : snapshotBenchmarkQuery.isError && !isStaticFallbackActive ? (
               <StateBanner
                 variant="warning"
                 title="Benchmark snapshot unavailable"
@@ -888,7 +888,18 @@ export default function MarketOverviewPage() {
             ) : (
               <>
                 <DataTable
-                  data={snapshotBenchmarkQuery.data?.rankings ?? []}
+                  data={
+                    snapshotBenchmarkQuery.data?.rankings ??
+                    (() => {
+                      const map: Record<string, PeerRankEntryModel[] | undefined> = {
+                        revenue: kpis.revenue_rankings,
+                        ebitda_margin: kpis.ebitda_margin_rankings,
+                        arpu: kpis.arpu_benchmark?.rankings,
+                        subscribers: kpis.subscribers_rankings,
+                      };
+                      return map[snapshotMetric] ?? [];
+                    })()
+                  }
                   columns={snapshotColumns}
                   compact
                   emptyMessage={`No comparable peers for '${snapshotMetric}' in ${periodId} under '${scopeGroup}'.`}
