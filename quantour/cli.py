@@ -199,9 +199,11 @@ def run_ingestion(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="quantour", description="Quantour Industry Intelligence CLI")
     from quantour.providers.cli import add_provider_command, run_provider_command
+    from quantour.ingestion.cli import INGESTION_COMMANDS, add_ingestion_commands, handle_ingestion_command
 
     subparsers = parser.add_subparsers(dest="command", required=True)
     add_provider_command(subparsers)
+    add_ingestion_commands(subparsers)
 
     ingest_cmd = subparsers.add_parser("ingest", help="Run ingestion, cleaning, profiling, and validation")
     ingest_cmd.add_argument("--industry", default="telecom", help="Industry adapter ID")
@@ -317,6 +319,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "acquire":
         return run_provider_command(args)
+
+    if args.command in INGESTION_COMMANDS:
+        return handle_ingestion_command(args)
 
     if args.command == "ingest":
         return run_ingestion(

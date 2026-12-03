@@ -53,6 +53,7 @@ include = ["quantour*"]
 [tool.setuptools.package-data]
 "quantour.industries.telecom" = ["config.yaml"]
 "quantour.industries.banking" = ["config.yaml"]
+"quantour.ingestion" = ["config/*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

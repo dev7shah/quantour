@@ -1,0 +1,516 @@
+registry_version: "1.0.0"
+
+# Source-type precedence rules: higher numeric priority wins when primary/secondary disclosures conflict
+# within configured verification policies. Notice unofficial/restricted providers stay lowest and never auto-promote.
+source_precedence:
+  edgar_filing: 100
+  edgar: 100
+  nse_xbrl_filing: 100
+  nse: 100
+  key_parameters: 85
+  press_release: 80
+  performance_review: 80
+  investor_presentation: 70
+  regulatory_release: 95
+  rbi_handbook_xlsx: 95
+  manual_review: 50
+  yahoo: 10
+
+canonical_metrics:
+  global_technology:
+    revenue:
+      metric_name: Total Revenue
+      category: income_statement
+      canonical_unit: USD_MILLION
+      aggregation_method: flow_sum
+      expected_min: 0.0
+      expected_max: 500000.0
+      comparability_notes: Quarterly consolidated net sales / revenue in USD Million (excludes YTD cumulative durations).
+    operating_income:
+      metric_name: Operating Income
+      category: profitability
+      canonical_unit: USD_MILLION
+      aggregation_method: flow_sum
+      expected_min: -50000.0
+      expected_max: 200000.0
+      comparability_notes: Quarterly consolidated GAAP operating income in USD Million.
+    net_income:
+      metric_name: Net Income
+      category: profitability
+      canonical_unit: USD_MILLION
+      aggregation_method: flow_sum
+      expected_min: -50000.0
+      expected_max: 200000.0
+      comparability_notes: Quarterly consolidated GAAP net income in USD Million.
+    total_assets:
+      metric_name: Total Assets
+      category: balance_sheet
+      canonical_unit: USD_MILLION
+      aggregation_method: point_in_time
+      expected_min: 0.0
+      expected_max: 2000000.0
+      comparability_notes: Period-end consolidated total assets in USD Million (non-additive across quarters).
+    total_liabilities:
+      metric_name: Total Liabilities
+      category: balance_sheet
+      canonical_unit: USD_MILLION
+      aggregation_method: point_in_time
+      expected_min: 0.0
+      expected_max: 2000000.0
+      comparability_notes: Period-end consolidated total liabilities in USD Million.
+    stockholders_equity:
+      metric_name: Stockholders Equity
+      category: balance_sheet
+      canonical_unit: USD_MILLION
+      aggregation_method: point_in_time
+      expected_min: -100000.0
+      expected_max: 1000000.0
+      comparability_notes: Period-end consolidated stockholders equity in USD Million.
+    cash_and_equivalents:
+      metric_name: Cash and Cash Equivalents
+      category: liquidity
+      canonical_unit: USD_MILLION
+      aggregation_method: point_in_time
+      expected_min: 0.0
+      expected_max: 500000.0
+      comparability_notes: Period-end cash and cash equivalents at carrying value in USD Million.
+
+mappings:
+  # ------------------------------------------------------------------
+  # SEC EDGAR (us-gaap) -> global_technology
+  # ------------------------------------------------------------------
+  - mapping_id: edgar_usgaap_revenue_contract
+    mapping_version: "1.0.0"
+    provider: edgar
+    taxonomy: us-gaap
+    concept: RevenueFromContractWithCustomerExcludingAssessedTax
+    industry_id: global_technology
+    canonical_metric_id: revenue
+    metric_classification: flow
+    period_type: duration
+    min_duration_days: 70
+    max_duration_days: 110
+    expected_raw_unit: USD
+    canonical_unit: USD_MILLION
+    currency: USD
+    accounting_standard: US-GAAP
+    tolerance_abs: 1.0
+    tolerance_rel: 0.005
+    status: verified
+    notes: Quarterly ASC 606 revenue; rejects 6M/9M YTD and FY flows via duration bounds.
+
+  - mapping_id: edgar_usgaap_operating_income
+    mapping_version: "1.0.0"
+    provider: edgar
+    taxonomy: us-gaap
+    concept: OperatingIncomeLoss
+    industry_id: global_technology
+    canonical_metric_id: operating_income
+    metric_classification: flow
+    period_type: duration
+    min_duration_days: 70
+    max_duration_days: 110
+    expected_raw_unit: USD
+    canonical_unit: USD_MILLION
+    currency: USD
+    accounting_standard: US-GAAP
+    tolerance_abs: 1.0
+    tolerance_rel: 0.005
+    status: verified
+    notes: Quarterly GAAP operating income in USD; converted to USD_MILLION.
+
+  - mapping_id: edgar_usgaap_net_income
+    mapping_version: "1.0.0"
+    provider: edgar
+    taxonomy: us-gaap
+    concept: NetIncomeLoss
+    industry_id: global_technology
+    canonical_metric_id: net_income
+    metric_classification: flow
+    period_type: duration
+    min_duration_days: 70
+    max_duration_days: 110
+    expected_raw_unit: USD
+    canonical_unit: USD_MILLION
+    currency: USD
+    accounting_standard: US-GAAP
+    tolerance_abs: 1.0
+    tolerance_rel: 0.005
+    status: verified
+    notes: Quarterly GAAP net income in USD; converted to USD_MILLION.
+
+  - mapping_id: edgar_usgaap_total_assets
+    mapping_version: "1.0.0"
+    provider: edgar
+    taxonomy: us-gaap
+    concept: Assets
+    industry_id: global_technology
+    canonical_metric_id: total_assets
+    metric_classification: stock
+    period_type: instant
+    expected_raw_unit: USD
+    canonical_unit: USD_MILLION
+    currency: USD
+    accounting_standard: US-GAAP
+    tolerance_abs: 1.0
+    tolerance_rel: 0.005
+    status: verified
+    notes: Period-end point-in-time total assets.
+
+  - mapping_id: edgar_usgaap_total_liabilities
+    mapping_version: "1.0.0"
+    provider: edgar
+    taxonomy: us-gaap
+    concept: Liabilities
+    industry_id: global_technology
+    canonical_metric_id: total_liabilities
+    metric_classification: stock
+    period_type: instant
+    expected_raw_unit: USD
+    canonical_unit: USD_MILLION
+    currency: USD
+    accounting_standard: US-GAAP
+    tolerance_abs: 1.0
+    tolerance_rel: 0.005
+    status: verified
+    notes: Period-end point-in-time total liabilities.
+
+  - mapping_id: edgar_usgaap_stockholders_equity
+    mapping_version: "1.0.0"
+    provider: edgar
+    taxonomy: us-gaap
+    concept: StockholdersEquity
+    industry_id: global_technology
+    canonical_metric_id: stockholders_equity
+    metric_classification: stock
+    period_type: instant
+    expected_raw_unit: USD
+    canonical_unit: USD_MILLION
+    currency: USD
+    accounting_standard: US-GAAP
+    tolerance_abs: 1.0
+    tolerance_rel: 0.005
+    status: verified
+    notes: Period-end point-in-time total stockholders equity.
+
+  - mapping_id: edgar_usgaap_cash
+    mapping_version: "1.0.0"
+    provider: edgar
+    taxonomy: us-gaap
+    concept: CashAndCashEquivalentsAtCarryingValue
+    industry_id: global_technology
+    canonical_metric_id: cash_and_equivalents
+    metric_classification: stock
+    period_type: instant
+    expected_raw_unit: USD
+    canonical_unit: USD_MILLION
+    currency: USD
+    accounting_standard: US-GAAP
+    tolerance_abs: 1.0
+    tolerance_rel: 0.005
+    status: verified
+    notes: Period-end cash and cash equivalents.
+
+  - mapping_id: edgar_usgaap_revenues_ambiguous
+    mapping_version: "1.0.0"
+    provider: edgar
+    taxonomy: us-gaap
+    concept: Revenues
+    industry_id: global_technology
+    canonical_metric_id: revenue
+    metric_classification: flow
+    period_type: duration
+    min_duration_days: 70
+    max_duration_days: 110
+    expected_raw_unit: USD
+    canonical_unit: USD_MILLION
+    currency: USD
+    accounting_standard: US-GAAP
+    tolerance_abs: 1.0
+    tolerance_rel: 0.005
+    status: ambiguous
+    notes: Blocked ambiguous tag when company reports ASC 606 RevenueFromContractWithCustomerExcludingAssessedTax.
+
+  # ------------------------------------------------------------------
+  # NSE XBRL (in-gaap-banking) -> banking
+  # ------------------------------------------------------------------
+  - mapping_id: nse_banking_interest_earned
+    mapping_version: "1.0.0"
+    provider: nse
+    taxonomy: in-gaap-banking
+    concept: InterestEarned
+    industry_id: banking
+    canonical_metric_id: interest_income
+    metric_classification: flow
+    period_type: duration
+    min_duration_days: 75
+    max_duration_days: 105
+    expected_raw_unit: INR
+    canonical_unit: INR_CRORE
+    currency: INR
+    accounting_standard: Indian GAAP (RBI)
+    tolerance_abs: 0.5
+    tolerance_rel: 0.002
+    status: verified
+    notes: Quarterly standalone/consolidated Interest Earned; excludes 6M/FY cumulative contexts.
+
+  - mapping_id: nse_banking_interest_expended
+    mapping_version: "1.0.0"
+    provider: nse
+    taxonomy: in-gaap-banking
+    concept: InterestExpended
+    industry_id: banking
+    canonical_metric_id: interest_expense
+    metric_classification: flow
+    period_type: duration
+    min_duration_days: 75
+    max_duration_days: 105
+    expected_raw_unit: INR
+    canonical_unit: INR_CRORE
+    currency: INR
+    accounting_standard: Indian GAAP (RBI)
+    tolerance_abs: 0.5
+    tolerance_rel: 0.002
+    status: verified
+    notes: Quarterly Interest Expended.
+
+  - mapping_id: nse_banking_pat
+    mapping_version: "1.0.0"
+    provider: nse
+    taxonomy: in-gaap-banking
+    concept: ProfitLossForThePeriod
+    industry_id: banking
+    canonical_metric_id: profit_after_tax
+    metric_classification: flow
+    period_type: duration
+    min_duration_days: 75
+    max_duration_days: 105
+    expected_raw_unit: INR
+    canonical_unit: INR_CRORE
+    currency: INR
+    accounting_standard: Indian GAAP (RBI)
+    tolerance_abs: 0.5
+    tolerance_rel: 0.002
+    status: verified
+    notes: Quarterly Profit/Loss after tax.
+
+  - mapping_id: nse_banking_operating_profit
+    mapping_version: "1.0.0"
+    provider: nse
+    taxonomy: in-gaap-banking
+    concept: OperatingProfitBeforeProvisionAndContingencies
+    industry_id: banking
+    canonical_metric_id: operating_profit
+    metric_classification: flow
+    period_type: duration
+    min_duration_days: 75
+    max_duration_days: 105
+    expected_raw_unit: INR
+    canonical_unit: INR_CRORE
+    currency: INR
+    accounting_standard: Indian GAAP (RBI)
+    tolerance_abs: 0.5
+    tolerance_rel: 0.002
+    status: verified
+    notes: Quarterly Operating Profit before provisions and contingencies.
+
+  - mapping_id: nse_banking_gross_npa
+    mapping_version: "1.0.0"
+    provider: nse
+    taxonomy: in-gaap-banking
+    concept: GrossNonPerformingAssets
+    industry_id: banking
+    canonical_metric_id: gross_npa
+    metric_classification: stock
+    period_type: any
+    min_duration_days: 75
+    max_duration_days: 105
+    expected_raw_unit: INR
+    canonical_unit: INR_CRORE
+    currency: INR
+    accounting_standard: Indian GAAP (RBI)
+    scope_overrides:
+      hdfc_consolidated: ambiguous
+      consolidated: ambiguous
+    tolerance_abs: 1.0
+    tolerance_rel: 0.005
+    status: verified
+    notes: Standalone Gross NPA stock (XBRL tags over quarter duration); consolidated blocked due to zero placeholders.
+
+  - mapping_id: nse_banking_deposits
+    mapping_version: "1.0.0"
+    provider: nse
+    taxonomy: in-gaap-banking
+    concept: Deposits
+    industry_id: banking
+    canonical_metric_id: deposits
+    metric_classification: stock
+    period_type: instant
+    expected_raw_unit: INR
+    canonical_unit: INR_CRORE
+    currency: INR
+    accounting_standard: Indian GAAP (RBI)
+    tolerance_abs: 1.0
+    tolerance_rel: 0.001
+    status: verified
+    notes: Period-end customer deposits stock.
+
+  - mapping_id: nse_banking_advances
+    mapping_version: "1.0.0"
+    provider: nse
+    taxonomy: in-gaap-banking
+    concept: Advances
+    industry_id: banking
+    canonical_metric_id: advances
+    metric_classification: stock
+    period_type: instant
+    expected_raw_unit: INR
+    canonical_unit: INR_CRORE
+    currency: INR
+    accounting_standard: Indian GAAP (RBI)
+    tolerance_abs: 1.0
+    tolerance_rel: 0.001
+    status: verified
+    notes: Period-end net advances stock.
+
+  - mapping_id: nse_banking_assets
+    mapping_version: "1.0.0"
+    provider: nse
+    taxonomy: in-gaap-banking
+    concept: Assets
+    industry_id: banking
+    canonical_metric_id: total_assets
+    metric_classification: stock
+    period_type: instant
+    expected_raw_unit: INR
+    canonical_unit: INR_CRORE
+    currency: INR
+    accounting_standard: Indian GAAP (RBI)
+    tolerance_abs: 1.0
+    tolerance_rel: 0.001
+    status: verified
+    notes: Period-end total assets stock.
+
+  - mapping_id: nse_banking_gnpa_ratio
+    mapping_version: "1.0.0"
+    provider: nse
+    taxonomy: in-gaap-banking
+    concept: PercentageOfGrossNpa
+    industry_id: banking
+    canonical_metric_id: gross_npa_ratio
+    metric_classification: ratio
+    period_type: duration
+    min_duration_days: 75
+    max_duration_days: 105
+    expected_raw_unit: RATIO
+    canonical_unit: PERCENT
+    currency: PERCENT
+    accounting_standard: Indian GAAP (RBI)
+    tolerance_abs: 0.02
+    tolerance_rel: 0.02
+    status: verified
+    notes: XBRL pure decimal ratio (e.g. 0.0111 -> 1.11%).
+
+  - mapping_id: nse_banking_nnpa_ratio
+    mapping_version: "1.0.0"
+    provider: nse
+    taxonomy: in-gaap-banking
+    concept: PercentageOfNpa
+    industry_id: banking
+    canonical_metric_id: net_npa_ratio
+    metric_classification: ratio
+    period_type: duration
+    min_duration_days: 75
+    max_duration_days: 105
+    expected_raw_unit: RATIO
+    canonical_unit: PERCENT
+    currency: PERCENT
+    accounting_standard: Indian GAAP (RBI)
+    tolerance_abs: 0.02
+    tolerance_rel: 0.02
+    status: verified
+    notes: XBRL pure decimal Net NPA ratio (e.g. 0.0037 -> 0.37%).
+
+  # Explicitly blocked/ambiguous Banking XBRL concepts:
+  - mapping_id: nse_banking_roa_hdfc_ambiguous
+    mapping_version: "1.0.0"
+    provider: nse
+    taxonomy: in-gaap-banking
+    concept: ReturnOnAssets
+    industry_id: banking
+    canonical_metric_id: roa
+    metric_classification: ratio
+    period_type: duration
+    min_duration_days: 75
+    max_duration_days: 105
+    expected_raw_unit: RATIO
+    canonical_unit: PERCENT
+    currency: PERCENT
+    accounting_standard: Indian GAAP (RBI)
+    company_overrides:
+      hdfc: ambiguous
+    tolerance_abs: 0.02
+    tolerance_rel: 0.02
+    status: verified
+    notes: HDFC tags non-annualised quarterly ROA in SEBI XBRL vs peer annualised ROA; blocked for hdfc.
+
+  - mapping_id: nse_banking_cet1_hdfc_ambiguous
+    mapping_version: "1.0.0"
+    provider: nse
+    taxonomy: in-gaap-banking
+    concept: CET1Ratio
+    industry_id: banking
+    canonical_metric_id: cet1_ratio
+    metric_classification: ratio
+    period_type: duration
+    min_duration_days: 75
+    max_duration_days: 105
+    expected_raw_unit: RATIO
+    canonical_unit: PERCENT
+    currency: PERCENT
+    accounting_standard: Basel III
+    company_overrides:
+      hdfc: ambiguous
+    tolerance_abs: 0.05
+    tolerance_rel: 0.01
+    status: verified
+    notes: HDFC maps Total CRAR into XBRL CET1Ratio; blocked for hdfc (use official press release CET1).
+
+  # ------------------------------------------------------------------
+  # yfinance (restricted research-only feed; never public deployment eligible)
+  # ------------------------------------------------------------------
+  - mapping_id: yahoo_total_revenue_restricted
+    mapping_version: "1.0.0"
+    provider: yahoo
+    taxonomy: yfinance
+    concept: TotalRevenue
+    industry_id: global_technology
+    canonical_metric_id: revenue
+    metric_classification: flow
+    period_type: duration
+    expected_raw_unit: USD
+    canonical_unit: USD_MILLION
+    currency: USD
+    accounting_standard: US-GAAP (Aggregator)
+    tolerance_abs: 5.0
+    tolerance_rel: 0.01
+    status: restricted_staging_only
+    notes: Unofficial Yahoo Finance feed; blocked from public promotion and ambiguous scope.
+
+  - mapping_id: yahoo_total_assets_restricted
+    mapping_version: "1.0.0"
+    provider: yahoo
+    taxonomy: yfinance
+    concept: TotalAssets
+    industry_id: global_technology
+    canonical_metric_id: total_assets
+    metric_classification: stock
+    period_type: instant
+    expected_raw_unit: USD
+    canonical_unit: USD_MILLION
+    currency: USD
+    accounting_standard: US-GAAP (Aggregator)
+    tolerance_abs: 5.0
+    tolerance_rel: 0.01
+    status: restricted_staging_only
+    notes: Unofficial Yahoo Finance feed; blocked from public promotion.

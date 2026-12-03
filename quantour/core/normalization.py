@@ -29,6 +29,14 @@ UNIT_CONVERSION_FACTORS: dict[tuple[str, str], float] = {
     ("INR_BILLION", "INR_CRORE"): 100.0,
     ("INR_LAKH", "INR_CRORE"): 0.01,
     ("INR", "INR_CRORE"): 1e-7,
+    # US Dollar monetary scale -> USD_MILLION / USD_BILLION
+    ("USD", "USD_MILLION"): 1e-6,
+    ("USD_THOUSAND", "USD_MILLION"): 0.001,
+    ("USD_MILLION", "USD_MILLION"): 1.0,
+    ("USD_BILLION", "USD_MILLION"): 1000.0,
+    ("USD", "USD_BILLION"): 1e-9,
+    ("USD_MILLION", "USD_BILLION"): 0.001,
+    ("USD_BILLION", "USD_BILLION"): 1.0,
     # Subscriber counts -> MILLION_SUBSCRIBERS
     ("MILLION_SUBSCRIBERS", "MILLION_SUBSCRIBERS"): 1.0,
     ("CRORE_SUBSCRIBERS", "MILLION_SUBSCRIBERS"): 10.0,

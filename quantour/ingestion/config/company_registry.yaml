@@ -1,0 +1,100 @@
+registry_version: "1.0.0"
+
+industries:
+  banking:
+    industry_id: banking
+    industry_name: Indian Banking
+    default_currency: INR
+    description: Indian scheduled commercial banks financial, asset quality, and capital metrics.
+  telecom:
+    industry_id: telecom
+    industry_name: Indian Telecommunications
+    default_currency: INR
+    description: Indian wireless telecom financial and subscriber metrics.
+  global_technology:
+    industry_id: global_technology
+    industry_name: Global Technology
+    default_currency: USD
+    description: Config-onboarded US-GAAP SEC-reporting technology companies for isolated analytical ingestion.
+
+companies:
+  hdfc:
+    company_id: hdfc
+    company_name: HDFC Bank
+    legal_entity_name: HDFC Bank Limited
+    ticker: HDFCBANK
+    exchange: NSE
+    cik: null
+    industry_id: banking
+    accounting_standard: Indian GAAP (RBI)
+    fiscal_year_start_month: 4
+    default_reporting_scope: hdfc_standalone
+    scope_group: banking_standalone
+    supported_providers:
+      - nse
+      - yahoo
+
+  icici:
+    company_id: icici
+    company_name: ICICI Bank
+    legal_entity_name: ICICI Bank Limited
+    ticker: ICICIBANK
+    exchange: NSE
+    cik: "0001103838"
+    industry_id: banking
+    accounting_standard: Indian GAAP (RBI)
+    fiscal_year_start_month: 4
+    default_reporting_scope: icici_standalone
+    scope_group: banking_standalone
+    supported_providers:
+      - nse
+      - edgar
+      - yahoo
+
+  axis:
+    company_id: axis
+    company_name: Axis Bank
+    legal_entity_name: Axis Bank Limited
+    ticker: AXISBANK
+    exchange: NSE
+    cik: null
+    industry_id: banking
+    accounting_standard: Indian GAAP (RBI)
+    fiscal_year_start_month: 4
+    default_reporting_scope: axis_standalone
+    scope_group: banking_standalone
+    supported_providers:
+      - nse
+      - yahoo
+
+  aapl:
+    company_id: aapl
+    company_name: Apple Inc.
+    legal_entity_name: Apple Inc.
+    ticker: AAPL
+    exchange: NASDAQ
+    cik: "0000320193"
+    industry_id: global_technology
+    accounting_standard: US-GAAP
+    fiscal_year_start_month: 10
+    default_reporting_scope: aapl_consolidated
+    scope_group: us_gaap_consolidated
+    supported_providers:
+      - edgar
+      - yahoo
+
+  msft:
+    company_id: msft
+    company_name: Microsoft Corp.
+    legal_entity_name: Microsoft Corporation
+    ticker: MSFT
+    exchange: NASDAQ
+    cik: "0000789019"
+    industry_id: global_technology
+    accounting_standard: US-GAAP
+    fiscal_year_start_month: 7
+    default_reporting_scope: msft_consolidated
+    scope_group: us_gaap_consolidated
+    supported_providers:
+      - edgar
+      - yahoo
