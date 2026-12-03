@@ -28,6 +28,7 @@ import type {
 } from "@/lib/api/types";
 
 export interface ReportBuilderPanelProps {
+  publicDemo?: boolean;
   configOptions: ReportConfigOptionsResponse;
   bundledArtifacts: ReportArtifactSummaryModel[];
   sessionHistory: ReportArtifactSummaryModel[];
@@ -41,6 +42,7 @@ export interface ReportBuilderPanelProps {
 }
 
 export function ReportBuilderPanel({
+  publicDemo = false,
   configOptions,
   bundledArtifacts,
   sessionHistory,
@@ -140,7 +142,9 @@ export function ReportBuilderPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <BookOpenCheck className="size-4 text-[#1D4ED8]" />
-            <CardTitle className="text-sm">Report Studio Configurator &amp; Presets</CardTitle>
+            <CardTitle className="text-sm">
+              {publicDemo ? "Public report examples" : "Report Studio Configurator & Presets"}
+            </CardTitle>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant={configOptions.rag_ready ? "success" : "warning"}>
@@ -152,7 +156,9 @@ export function ReportBuilderPanel({
           </div>
         </div>
         <CardDescription className="text-xs">
-          Load a bundled verified deliverable instantaneously or configure and synthesize a fresh report over read-only DuckDB &amp; RAG.
+          {publicDemo
+            ? "Open a bundled example to inspect its calculations, citations, and exports. Custom reports are available in local research mode."
+            : "Open a bundled report or generate a report from financial observations and document evidence."}
         </CardDescription>
       </CardHeader>
 
@@ -183,8 +189,12 @@ export function ReportBuilderPanel({
               })}
             </div>
           </div>
+        ) : publicDemo ? (
+          <p className="text-xs text-slate-600">This public snapshot has no bundled reports for the selected industry.</p>
         ) : null}
 
+        {!publicDemo && (
+        <>
         {/* Builder Controls Grid */}
         <div className="grid gap-3 border-t border-[#E2E8F0] pt-3 sm:grid-cols-2 lg:grid-cols-5">
           <div className="space-y-1 lg:col-span-2">
@@ -417,6 +427,8 @@ export function ReportBuilderPanel({
             {generateError}
           </div>
         ) : null}
+        </>
+        )}
       </CardContent>
     </Card>
   );

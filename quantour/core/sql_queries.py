@@ -39,9 +39,11 @@ __all__ = [
 ]
 
 
-def open_analytics_db(db_path: str | Path = DEFAULT_DB_PATH) -> QuantourDatabase:
+def open_analytics_db(
+    db_path: str | Path = DEFAULT_DB_PATH, *, allow_local_sources: bool = True
+) -> QuantourDatabase:
     """Open the Quantour DuckDB store strictly in read-only mode."""
-    return QuantourDatabase(db_path, read_only=True)
+    return QuantourDatabase(db_path, read_only=True, allow_local_sources=allow_local_sources)
 
 
 def _run_readonly(

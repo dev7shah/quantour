@@ -2,15 +2,45 @@
 
 from __future__ import annotations
 
+import asyncio
+from datetime import datetime, timezone
+import json
 import logging
+import time
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from quantour.api.config import ApiSettings, get_settings
 from quantour.api.errors import register_exception_handlers
+from quantour.api.public_bundle import require_public_bundle
 from quantour.api.routers import analyst, analytics, catalog, evaluation, evidence, intelligence, quality, rag, reports, system
 from quantour.api.schemas import ApiRootLinksModel, ApiRootResponse
+
+
+class _StructuredJsonFormatter(logging.Formatter):
+    """Emit structured JSON logs to stderr when structured_logs=True."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        payload = {
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "level": record.levelname,
+            "logger": record.name,
+            "message": record.getMessage(),
+        }
+        return json.dumps(payload, ensure_ascii=False)
+
+
+def _configure_api_logging(settings: ApiSettings) -> None:
+    api_logger = logging.getLogger("quantour.api")
+    api_logger.setLevel(settings.log_level)
+    if settings.structured_logs:
+        if not any(isinstance(h.formatter, _StructuredJsonFormatter) for h in api_logger.handlers):
+            handler = logging.StreamHandler()
+            handler.setFormatter(_StructuredJsonFormatter())
+            api_logger.handlers = [handler]
+            api_logger.propagate = False
 
 OPENAPI_TAGS = [
     {
@@ -59,7 +89,8 @@ OPENAPI_TAGS = [
 def create_app(settings: ApiSettings | None = None) -> FastAPI:
     """Create and configure the read-only Quantour FastAPI application."""
     active_settings = settings or get_settings()
-    logging.getLogger("quantour.api").setLevel(active_settings.log_level)
+    _configure_api_logging(active_settings)
+    api_logger = logging.getLogger("quantour.api")
 
     application = FastAPI(
         title=active_settings.api_title,
@@ -72,6 +103,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
         docs_url="/docs",
         redoc_url="/redoc",
         openapi_url="/openapi.json",
+        dependencies=[Depends(require_public_bundle)],
     )
 
     application.state.settings = active_settings
@@ -84,6 +116,47 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
         allow_methods=["GET", "POST", "HEAD", "OPTIONS"],
         allow_headers=["*"],
     )
+
+    @application.middleware("http")
+    async def _observability_and_timeout_middleware(request: Request, call_next):
+        started = time.perf_counter()
+        try:
+            response = await asyncio.wait_for(
+                call_next(request),
+                timeout=float(active_settings.request_timeout_seconds),
+            )
+        except TimeoutError:
+            return JSONResponse(
+                status_code=504,
+                content={
+                    "error": {
+                        "code": "REQUEST_TIMEOUT",
+                        "message": f"Request exceeded configured {active_settings.request_timeout_seconds:.0f}s budget.",
+                        "status_code": 504,
+                        "path": request.url.path,
+                        "diagnostics": [],
+                        "details": {},
+                    }
+                },
+            )
+        elapsed_ms = round((time.perf_counter() - started) * 1000.0, 2)
+        response.headers["X-Process-Time-Ms"] = str(elapsed_ms)
+        response.headers["X-Quantour-Mode"] = f"{active_settings.environment}/{active_settings.deployment_mode}"
+        if (
+            request.method == "GET"
+            and active_settings.environment == "production"
+            and "Cache-Control" not in response.headers
+            and request.url.path.startswith(f"{active_settings.api_prefix}/")
+        ):
+            probe = request.url.path in {f"{active_settings.api_prefix}/health", f"{active_settings.api_prefix}/ready"}
+            response.headers["Cache-Control"] = (
+                "no-store" if probe or response.status_code >= 400 else "public, max-age=120"
+            )
+        if active_settings.structured_logs:
+            api_logger.info(
+                f"{request.method} {request.url.path} status={response.status_code} ms={elapsed_ms}"
+            )
+        return response
 
     register_exception_handlers(application)
 

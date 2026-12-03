@@ -26,6 +26,7 @@ data/rag/processed/
 data/rag/cache/
 data/rag/index/
 data/provider_cache/
+data/public_bundle/
 
 # Frontend (Next.js / Playwright)
 web/node_modules/

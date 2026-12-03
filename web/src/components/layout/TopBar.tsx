@@ -204,8 +204,30 @@ export function TopBar({ onOpenMobileNav }: TopBarProps) {
         </div>
       </div>
 
-      {/* Right side: API health & dataset freshness pill */}
+      {/* Right side: Operating mode & API health / dataset freshness pill */}
       <div className="flex items-center gap-2">
+        {apiHealthy && datasetMeta ? (
+          <Badge
+            variant={
+              datasetMeta.is_synthetic_demo
+                ? "warning"
+                : datasetMeta.deployment_mode === "public"
+                  ? "primary"
+                  : "outline"
+            }
+            className="hidden cursor-default px-2 py-0.5 font-mono text-[10px] sm:inline-flex"
+            title={
+              datasetMeta.public_warning ??
+              `Mode: ${datasetMeta.deployment_mode ?? "local"} | Origin: ${datasetMeta.data_origin ?? "local_research"} | RAG: ${health?.rag_retrieval_mode ?? "auto"}`
+            }
+          >
+            {datasetMeta.is_synthetic_demo
+              ? "Synthetic Demo"
+              : datasetMeta.deployment_mode === "public"
+                ? "Public Demo"
+                : "Local Research"}
+          </Badge>
+        ) : null}
         <Tooltip>
           <TooltipTrigger asChild>
             <Badge
@@ -249,6 +271,10 @@ export function TopBar({ onOpenMobileNav }: TopBarProps) {
                   Read-Only DuckDB Ready
                 </div>
                 <div className="font-mono text-[10px] text-slate-300">
+                  Mode: {datasetMeta?.deployment_mode ?? health?.deployment_mode ?? "local"} ·{" "}
+                  Origin: {datasetMeta?.data_origin ?? "local_research"}
+                </div>
+                <div className="font-mono text-[10px] text-slate-300">
                   Version: {health?.dataset_version ?? "—"}
                 </div>
                 <div className="text-[10px] text-slate-300">
@@ -266,8 +292,8 @@ export function TopBar({ onOpenMobileNav }: TopBarProps) {
             ) : (
               <div>
                 {healthError
-                  ? "Unable to reach Quantour FastAPI backend. Start uvicorn quantour.api.main:app on port 8000."
-                  : "Checking FastAPI readiness..."}
+                  ? "Unable to reach Quantour FastAPI backend. Free-tier hosted instances can take ~30–60s to wake on first request, or Overview will load the synthetic fallback preview."
+                  : "Checking FastAPI readiness (free-tier instances may take ~30–60s on cold start)..."}
               </div>
             )}
           </TooltipContent>

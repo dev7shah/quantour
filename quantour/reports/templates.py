@@ -410,6 +410,7 @@ REPORT_TEMPLATES: dict[ReportType, ReportTemplateMetadata] = {
         min_companies=1,
         max_companies=3,
         default_companies=["hdfc", "icici", "axis"],
+        default_scope_group="banking_standalone",
         supported_sections=[
             "executive_summary",
             "deposit_loan_growth",

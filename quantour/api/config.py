@@ -5,10 +5,12 @@ from __future__ import annotations
 from functools import lru_cache
 import json
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+from quantour.core.public_bundle import PUBLIC_DB, PUBLIC_RAG_INDEX, PUBLIC_RAG_PROCESSED
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _DEFAULT_RELATIVE_DB_PATH = Path("data/processed/quantour.duckdb")
@@ -65,6 +67,28 @@ class ApiSettings(BaseSettings):
     log_level: str = Field(
         default="INFO",
         description="Logging verbosity level (DEBUG, INFO, WARNING, ERROR).",
+    )
+    environment: Literal["development", "production"] = Field(
+        default="development",
+        description="Runtime environment profile: development or production.",
+    )
+    deployment_mode: Literal["local", "public"] = Field(
+        default="local",
+        description="Operating mode: local (complete local workspace) or public (rights-cleared read-only demo).",
+    )
+    structured_logs: bool = Field(
+        default=False,
+        description="Emit structured JSON log lines to stderr for container/Render aggregation.",
+    )
+    request_timeout_seconds: float = Field(
+        default=30.0,
+        ge=1.0,
+        le=120.0,
+        description="Configured soft HTTP request timeout budget in seconds.",
+    )
+    public_snapshot_manifest_path: Path | None = Field(
+        default=None,
+        description="Path to the deployment manifest created by quantour build-public-bundle, required in public mode.",
     )
 
     # Phase 5: Server-side LLM & AI Analyst configuration (never exposed to web/)
@@ -353,6 +377,41 @@ class ApiSettings(BaseSettings):
         if level not in {"CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"}:
             raise ValueError(f"Unsupported log_level: {level}")
         return level
+
+    @field_validator("environment", "deployment_mode", mode="before")
+    @classmethod
+    def _normalize_profile_modes(cls, value: Any, info: Any) -> str:
+        default_val = "development" if info.field_name == "environment" else "local"
+        return str(value or default_val).strip().lower()
+
+    @field_validator("public_snapshot_manifest_path", mode="before")
+    @classmethod
+    def _normalize_optional_manifest(cls, value: Any) -> Path | None:
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return None
+        return _resolve_repo_relative_path(value)
+
+    @model_validator(mode="after")
+    def _enforce_profile_safety(self) -> ApiSettings:
+        if self.environment == "production" and "*" in self.cors_origins:
+            raise ValueError(
+                "Wildcard CORS origin '*' is forbidden when QUANTOUR_ENVIRONMENT=production."
+            )
+        if self.deployment_mode == "public":
+            self.reports_allow_disk_save = False
+            if self.rag_retrieval_mode != "disabled":
+                self.rag_retrieval_mode = "bm25_only"
+            self.rag_embedding_backend = "disabled"
+            if self.public_snapshot_manifest_path is not None:
+                root = self.public_snapshot_manifest_path.parent.resolve()
+                if "db_path" not in self.model_fields_set:
+                    self.db_path = root / PUBLIC_DB
+                if "rag_index_dir" not in self.model_fields_set:
+                    self.rag_index_dir = root / PUBLIC_RAG_INDEX
+                self.rag_processed_dir = root / PUBLIC_RAG_PROCESSED
+            if self.environment == "production" and "structured_logs" not in self.model_fields_set:
+                self.structured_logs = True
+        return self
 
 
 @lru_cache

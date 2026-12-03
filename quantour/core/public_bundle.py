@@ -1,0 +1,23 @@
+"""File layout and integrity metadata shared by the public builder and API."""
+
+import hashlib
+from pathlib import Path
+
+PUBLIC_DB = Path("quantour_public.duckdb")
+PUBLIC_RAG_INDEX = Path("rag/index")
+PUBLIC_RAG_PROCESSED = Path("rag/processed")
+PUBLIC_OVERVIEWS = Path("static_overview_snapshot.json")
+PUBLIC_REPORTS = Path("report_presets.json")
+PUBLIC_BUNDLE_FILES = (
+    PUBLIC_DB,
+    PUBLIC_RAG_INDEX / "manifest.json",
+    PUBLIC_RAG_INDEX / "chunks.jsonl",
+    PUBLIC_RAG_INDEX / "chunk_mapping.json",
+    PUBLIC_OVERVIEWS,
+    PUBLIC_REPORTS,
+)
+
+
+def public_file_sha256(path: Path) -> str:
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest()

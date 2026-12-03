@@ -1,0 +1,461 @@
+"""Phase 11 tests: operating modes, caching, lazy ML imports, public bundles, and MCP preservation."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+import pytest
+
+from quantour.api.cache import ReadonlyApiCache
+from quantour.api.config import ApiSettings
+from quantour.api.main import create_app
+from quantour.api.schemas import BankingOverviewResponse, MarketOverviewResponse
+from quantour.core.database import QuantourDatabase
+from quantour.core.models import DownloadRecord, ObservationRecord, SourceSpec
+from quantour.industries.registry import get_adapter
+from quantour.ingestion.licensing import build_public_deployment_bundle
+from quantour.mcp.config import QuantourMCPConfig
+from quantour.mcp.server import create_mcp_server, run_mcp_cli
+from quantour.rag.index_store import LoadedRAGIndex, load_index
+from quantour.rag.schemas import ChunkerConfig, DocumentChunk, EmbeddingConfig
+
+
+def _create_restricted_source_fixture(tmp_path: Path) -> dict[str, Path]:
+    """Create minimal restricted DuckDB + CSV + RAG + report + eval fixtures."""
+    src_db = tmp_path / "restricted.duckdb"
+    telecom = get_adapter("telecom")
+    periods = telecom.get_periods()[:2]
+    companies = [c for c in telecom.get_companies() if c.company_id == "airtel"]
+    metrics = [m for m in telecom.get_metrics() if m.metric_id == "revenue"]
+
+    with QuantourDatabase(src_db) as db:
+        db.initialize_schema()
+        db.upsert_industries([telecom.get_industry()])
+        db.upsert_companies(companies)
+        db.upsert_periods(periods)
+        db.upsert_metrics(metrics)
+        src = SourceSpec(
+            source_id="src_airtel_restricted_ir",
+            industry_id="telecom",
+            company_id="airtel",
+            period_id=periods[0].period_id,
+            source_type="investor_presentation",
+            publisher="Bharti Airtel Limited",
+            title="Restricted Investor Presentation",
+            document_url="https://www.airtel.in/restricted.pdf",
+            landing_page_url="https://www.airtel.in",
+            publication_date=periods[0].period_end_date,
+            local_relative_path="data/raw/telecom/airtel_restricted.pdf",
+        )
+        dl = DownloadRecord(
+            source_id=src.source_id,
+            download_status="downloaded",
+            local_path="/secret/host/path/airtel_restricted.pdf",
+            sha256_checksum="a" * 64,
+        )
+        db.upsert_sources([src], download_records={src.source_id: dl})
+        db.upsert_observations(
+            [
+                ObservationRecord(
+                    observation_id="obs_airtel_restricted",
+                    industry_id="telecom",
+                    company_id="airtel",
+                    period_id=periods[0].period_id,
+                    metric_id="revenue",
+                    source_id=src.source_id,
+                    raw_value="30000",
+                    raw_unit="INR_CRORE",
+                    canonical_value=30000.0,
+                    canonical_unit="INR_CRORE",
+                    reporting_scope="airtel_india",
+                    scope_group="india_operator_reported",
+                    accounting_standard="Ind AS",
+                    extraction_method="pdf_table",
+                    source_page_number=4,
+                    evidence_snippet="Mobile Services India revenue 30,000 Cr",
+                    confidence_score=0.95,
+                    review_status="verified",
+                    validation_status="valid",
+                    ingested_at=datetime.now(timezone.utc),
+                )
+            ]
+        )
+
+    proc_dir = tmp_path / "processed"
+    proc_dir.mkdir(parents=True, exist_ok=True)
+    (proc_dir / "telecom_cleaned_observations.csv").write_text("col\n1\n", encoding="utf-8")
+
+    rag_dir = tmp_path / "rag" / "index"
+    rag_dir.mkdir(parents=True, exist_ok=True)
+    chunk = DocumentChunk(
+        chunk_id="chk_restricted_1",
+        source_id="src_airtel_restricted_ir",
+        industry_id="telecom",
+        company_id="airtel",
+        company_name="Bharti Airtel Limited",
+        document_title="Restricted Investor Presentation",
+        publisher="Bharti Airtel Limited",
+        page_numbers=[4],
+        page_start=4,
+        page_end=4,
+        reporting_period=periods[0].period_id,
+        reporting_scope="airtel_india",
+        section_heading="Highlights",
+        document_type="investor_presentation",
+        chunk_type="narrative",
+        extraction_quality_status="good",
+        token_count=6,
+        char_count=35,
+        chunk_index_in_source=0,
+        content_hash="h1" * 16,
+        text="Restricted Airtel quarterly excerpt",
+        retrieval_text="Restricted Airtel quarterly excerpt",
+    )
+    (rag_dir / "chunks.jsonl").write_text(chunk.model_dump_json() + "\n", encoding="utf-8")
+
+    reports_dir = tmp_path / "reports"
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    (reports_dir / "briefing.md").write_text("# Private Report\n", encoding="utf-8")
+
+    eval_dir = tmp_path / "eval"
+    eval_dir.mkdir(parents=True, exist_ok=True)
+    (eval_dir / "phase7_benchmark_results.json").write_text(
+        json.dumps(
+            {
+                "benchmark_version": "v1",
+                "systems": {"hybrid": {"accuracy": 0.9}},
+                "case_details": [{"raw_sql": "SELECT secret"}],
+                "retrieved_passages": ["Sensitive snippet"],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    return {
+        "db": src_db,
+        "processed": proc_dir,
+        "rag": rag_dir,
+        "reports": reports_dir,
+        "eval": eval_dir,
+    }
+
+
+def test_api_settings_profiles_and_production_cors_guard(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("QUANTOUR_ENVIRONMENT", raising=False)
+    monkeypatch.delenv("QUANTOUR_DEPLOYMENT_MODE", raising=False)
+    local_cfg = ApiSettings()
+    assert local_cfg.environment == "development"
+    assert local_cfg.deployment_mode == "local"
+
+    with pytest.raises(ValidationError, match="Wildcard CORS origin '\\*'"):
+        ApiSettings(environment="production", cors_origins=["*"])
+
+    pub_cfg = ApiSettings(
+        environment="production",
+        deployment_mode="public",
+        cors_origins=["https://quantour.vercel.app"],
+        reports_allow_disk_save=True,
+        rag_retrieval_mode="hybrid",
+        rag_embedding_backend="sentence_transformers",
+    )
+    assert pub_cfg.reports_allow_disk_save is False
+    assert pub_cfg.rag_retrieval_mode == "bm25_only"
+    assert pub_cfg.rag_embedding_backend == "disabled"
+
+
+def test_lazy_ml_imports_on_startup_and_bm25_mode(tmp_path: Path) -> None:
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import sys, quantour.api.main; "
+                "heavy = [m for m in ('torch', 'sentence_transformers', 'faiss', 'yfinance', 'matplotlib') if m in sys.modules]; "
+                "assert not heavy, heavy"
+            ),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr or proc.stdout
+
+    rag_dir = tmp_path / "bm25_idx"
+    rag_dir.mkdir(parents=True, exist_ok=True)
+    chunks = [
+        DocumentChunk(
+            chunk_id="chk_1",
+            source_id="syn_telecom_jio_2026_q3",
+            industry_id="telecom",
+            company_id="jio",
+            company_name="Reliance Jio Infocomm",
+            document_title="Synthetic Telecom Profile",
+            publisher="Quantour Synthetic Demonstration Generator",
+            page_numbers=[1],
+            page_start=1,
+            page_end=1,
+            reporting_period="2026-Q3",
+            reporting_scope="rjil_standalone",
+            section_heading="Summary",
+            document_type="synthetic_demo",
+            chunk_type="narrative",
+            extraction_quality_status="good",
+            token_count=10,
+            char_count=76,
+            chunk_index_in_source=0,
+            content_hash="h2" * 16,
+            text="Synthetic telecom ARPU and subscriber trajectory for benchmark verification.",
+            retrieval_text="Synthetic telecom ARPU and subscriber trajectory for benchmark verification.",
+        )
+    ]
+    from quantour.rag.index_store import build_and_save_index
+
+    build_and_save_index(
+        rag_dir,
+        chunks,
+        vectors=None,
+        embedding_config=EmbeddingConfig(
+            backend="disabled", model_id="disabled", model_version="1.0", device="cpu"
+        ),
+        chunking_config=ChunkerConfig(),
+    )
+    loaded = load_index(rag_dir, load_vectors=False)
+    assert isinstance(loaded, LoadedRAGIndex)
+    assert loaded.faiss_index is None
+    assert len(loaded.chunks) == 1
+
+
+def test_readonly_api_cache_hits_and_fingerprint_invalidation(tmp_path: Path) -> None:
+    db_file = tmp_path / "cache_test.duckdb"
+    db_file.write_bytes(b"v1")
+    cache = ReadonlyApiCache(maxsize=8)
+    calls = 0
+
+    def _compute() -> dict[str, int]:
+        nonlocal calls
+        calls += 1
+        return {"count": calls}
+
+    first = cache.get_or_compute(db_path=db_file, namespace="ns", key=("k",), builder=_compute)
+    second = cache.get_or_compute(db_path=db_file, namespace="ns", key=("k",), builder=_compute)
+    assert first == second == {"count": 1}
+    assert calls == 1
+
+    db_file.write_bytes(b"v2_longer")
+    os.utime(db_file, ns=(db_file.stat().st_atime_ns, db_file.stat().st_mtime_ns + 1_000_000))
+    third = cache.get_or_compute(db_path=db_file, namespace="ns", key=("k",), builder=_compute)
+    assert third == {"count": 2}
+    assert calls == 2
+
+
+def test_public_bundle_fail_closed_and_synthetic_api_redaction(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def reject_private_rbi_workbook(**_: object) -> None:
+        pytest.fail("A public bundle must never load a local RBI workbook")
+
+    monkeypatch.setattr(
+        "quantour.industries.banking.analytics.extract_rbi_scb_benchmarks", reject_private_rbi_workbook
+    )
+    fixtures = _create_restricted_source_fixture(tmp_path)
+
+    with pytest.raises(PermissionError, match="Fail-closed public (?:snapshot|bundle) aborted"):
+        build_public_deployment_bundle(
+            fixtures["db"],
+            tmp_path / "fail_closed_bundle",
+            source_rag_index_dir=fixtures["rag"],
+            source_processed_dir=fixtures["processed"],
+            source_reports_dir=fixtures["reports"],
+            source_eval_dir=fixtures["eval"],
+            web_public_dir=None,
+            include_synthetic_demo_if_empty=False,
+            fail_if_empty=True,
+        )
+
+    bundle_dir = tmp_path / "pub_bundle"
+    res = build_public_deployment_bundle(
+        fixtures["db"],
+        bundle_dir,
+        source_rag_index_dir=fixtures["rag"],
+        source_processed_dir=fixtures["processed"],
+        source_reports_dir=fixtures["reports"],
+        source_eval_dir=fixtures["eval"],
+        web_public_dir=None,
+        include_synthetic_demo_if_empty=True,
+    )
+    assert res.is_synthetic_demo is True
+    assert res.data_origin == "synthetic_demo"
+    assert res.excluded_observations == 1
+    assert res.included_observations == 378
+    assert res.rag_chunks_included > 0 and res.rag_chunks_excluded == 1
+    assert res.static_exports_included == 0 and res.static_exports_excluded == 1
+    assert res.reports_included == 4 and res.reports_excluded == 1
+    assert res.evaluation_included == 0 and res.evaluation_excluded == 1
+    assert not (bundle_dir / "evaluation").exists()
+
+    static_snap = json.loads(Path(res.static_overview_path or "").read_text())
+    assert static_snap["is_synthetic_demo"] is True
+    MarketOverviewResponse.model_validate(static_snap["telecom_overview"])
+    BankingOverviewResponse.model_validate(static_snap["banking_overview"])
+
+    pub_settings = ApiSettings(
+        environment="production",
+        deployment_mode="public",
+        cors_origins=["https://quantour.vercel.app"],
+        rag_retrieval_mode="bm25_only",
+        llm_provider="disabled",
+        evaluation_results_path=fixtures["eval"] / "phase7_benchmark_results.json",
+        reports_dir=fixtures["reports"],
+        public_snapshot_manifest_path=Path(res.manifest_path),
+    )
+    app = create_app(pub_settings)
+
+    for bad_settings in (
+        pub_settings.model_copy(update={"public_snapshot_manifest_path": None}),
+        pub_settings.model_copy(update={"db_path": fixtures["db"]}),
+    ):
+        with TestClient(create_app(bad_settings)) as client:
+            assert client.get("/api/v1/ready").status_code == 503
+            assert client.get("/api/v1/evidence/sources").status_code == 503
+
+    with TestClient(app) as client:
+        ready = client.get("/api/v1/ready")
+        assert ready.status_code == 200
+        assert ready.json()["status"] == "ready"
+        assert ready.json()["deployment_mode"] == "public"
+        assert ready.headers["X-Quantour-Mode"] == "production/public"
+        assert "X-Process-Time-Ms" in ready.headers
+        assert ready.headers["Cache-Control"] == "no-store"
+
+        health = client.get("/api/v1/health").json()
+        assert health["db_path"] == "quantour_public.duckdb"
+        assert health["data_origin"] == "synthetic_demo"
+        assert health["is_synthetic_demo"] is True
+        assert health["rag_retrieval_mode"] == "bm25_only"
+
+        meta = client.get("/api/v1/meta/dataset").json()
+        assert meta["is_synthetic_demo"] is True
+        assert meta["public_warning"]
+        assert meta["counts"]["observations_valid"] == 378
+
+        t_ov = client.get("/api/v1/analytics/market-overview?industry_id=telecom")
+        assert t_ov.status_code == 200
+        b_ov = client.get("/api/v1/analytics/banking/overview?industry_id=banking")
+        assert b_ov.status_code == 200
+        historical = client.get("/api/v1/analytics/banking/overview?period_id=2025-Q2")
+        assert historical.status_code == 200 and historical.json()["period_id"] == "2025-Q2"
+        scopes = client.get("/api/v1/industries/telecom/scopes")
+        assert scopes.status_code == 200 and scopes.json()["total_series"] > 0
+
+        ev = client.get("/api/v1/evidence/observations?industry_id=telecom&limit=5")
+        assert ev.status_code == 200
+        assert all(item["local_path"] is None for item in ev.json()["items"])
+        srcs = client.get("/api/v1/evidence/sources?industry_id=telecom")
+        assert srcs.status_code == 200
+        assert all(item["local_path"] is None for item in srcs.json()["items"])
+
+        search = client.post(
+            "/api/v1/rag/search", json={"query": "telecom revenue EBITDA", "industry_id": "telecom"}
+        )
+        assert search.status_code == 200
+        assert search.json()["evidence"]
+        assert "SYNTHETIC" in search.json()["evidence"][0]["title"]
+        reports = client.get("/api/v1/reports/artifacts?industry_id=telecom").json()
+        assert reports["reports_dir"] == "reports" and reports["total"] == 1
+        assert str(tmp_path) not in json.dumps(reports)
+        generated = client.post("/api/v1/reports/generate", json={"config": {}})
+        assert generated.status_code == 200
+        assert generated.json()["report_id"] == reports["items"][0]["report_id"]
+        assert generated.json()["report_title"].startswith("Synthetic demonstration")
+        assert str(tmp_path) not in generated.text
+        custom = client.post("/api/v1/reports/generate", json={"config": {"research_depth": "deep_dive"}})
+        assert custom.status_code == 400
+        assert custom.json()["error"]["code"] == "PUBLIC_REPORT_PRESET_REQUIRED"
+        assert client.get("/api/v1/evaluation/latest").json()["evaluated"] is False
+        assert client.get("/api/v1/evaluation/cases").json()["total"] == 0
+        assert client.get("/api/v1/evaluation/benchmark-meta").json()["available"] is False
+
+        # A replacement after readiness has succeeded must invalidate the verified bundle cache.
+        with (bundle_dir / "rag/index/chunks.jsonl").open("a", encoding="utf-8") as handle:
+            handle.write("\n")
+        rejected = client.get("/api/v1/ready")
+        assert rejected.status_code == 503
+        assert rejected.json()["error"]["code"] == "PUBLIC_BUNDLE_UNAVAILABLE"
+        assert str(tmp_path) not in rejected.text
+
+
+def test_verified_public_bundle_index_matches_its_snapshot(tmp_path: Path) -> None:
+    fixture = _create_restricted_source_fixture(tmp_path)
+    with QuantourDatabase(fixture["db"]) as db:
+        db.conn.execute(
+            "UPDATE sources SET source_type = 'edgar_filing', document_url = ?",
+            ["https://www.sec.gov/Archives/edgar/data/320193/000032019326000020/fixture.htm"],
+        )
+        db.conn.execute("UPDATE observations SET extraction_method = 'automated_edgar'")
+    chunks_path = fixture["rag"] / "chunks.jsonl"
+    chunk = DocumentChunk.model_validate_json(chunks_path.read_text(encoding="utf-8"))
+    chunk = chunk.model_copy(update={
+        "document_title": "Mock SEC filing",
+        "text": "Mock annual disclosure of audited telecom revenue.",
+        "retrieval_text": "Mock annual disclosure of audited telecom revenue.",
+    })
+    chunks_path.write_text(chunk.model_dump_json() + "\n", encoding="utf-8")
+    result = build_public_deployment_bundle(
+        fixture["db"], tmp_path / "public", source_rag_index_dir=fixture["rag"],
+        source_processed_dir=None, source_reports_dir=None, source_eval_dir=None, web_public_dir=None,
+        fail_if_empty=True,
+    )
+    settings = ApiSettings(
+        deployment_mode="public",
+        public_snapshot_manifest_path=Path(result.manifest_path),
+    )
+    assert result.data_origin == "verified_public"
+    assert result.rag_chunks_included == 1
+    with TestClient(create_app(settings)) as client:
+        status_response = client.get("/api/v1/rag/status").json()
+        assert status_response["dataset_version_match"]
+        assert status_response["bm25_ready"]
+
+
+def test_mcp_server_preservation_in_phase11(tmp_path: Path) -> None:
+    fixtures = _create_restricted_source_fixture(tmp_path)
+    cfg = QuantourMCPConfig(
+        db_path=fixtures["db"],
+        rag_index_dir=fixtures["rag"],
+        rag_processed_dir=fixtures["processed"],
+        rag_retrieval_mode="bm25_only",
+    )
+    server = create_mcp_server(cfg)
+
+    async def _discover() -> tuple[int, int, int]:
+        tools = await server.list_tools()
+        resources = await server.list_resources()
+        templates = await server.list_resource_templates()
+        return len(tools), len(resources), len(templates)
+
+    tool_cnt, res_cnt, tmpl_cnt = asyncio.run(_discover())
+    assert tool_cnt == 11
+    assert res_cnt == 7
+    assert tmpl_cnt == 3
+
+    with pytest.raises(ValueError, match="non-loopback"):
+        run_mcp_cli(
+            argparse.Namespace(
+                transport="streamable-http",
+                host="0.0.0.0",
+                port=8765,
+                db_path=str(fixtures["db"]),
+                rag_index_dir=str(fixtures["rag"]),
+                rag_mode="bm25_only",
+                device="cpu",
+            )
+        )

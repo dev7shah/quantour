@@ -942,7 +942,7 @@ def compute_banking_sector_context(
                 ],
             }
 
-        rbi_df = extract_rbi_scb_benchmarks(raw_dir=raw_dir)
+        rbi_df = extract_rbi_scb_benchmarks(raw_dir=raw_dir) if ro_db.allow_local_sources else pd.DataFrame()
         dep_df = query_valid_observations(
             db=ro_db,
             industry_id=BANKING_INDUSTRY_ID,

@@ -28,6 +28,28 @@
         }
       }
     },
+    "/api/v1/ready": {
+      "get": {
+        "tags": [
+          "System & Metadata"
+        ],
+        "summary": "Lightweight platform readiness probe",
+        "description": "Verify DuckDB readability for hosting health checks with minimal latency.",
+        "operationId": "get_readiness_api_v1_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/meta/dataset": {
       "get": {
         "tags": [
@@ -7164,6 +7186,56 @@
             "type": "string",
             "title": "Non Causal Disclaimer",
             "description": "Standard descriptive non-causal reminder."
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "development",
+              "production"
+            ],
+            "title": "Environment",
+            "description": "Runtime environment profile.",
+            "default": "development"
+          },
+          "deployment_mode": {
+            "type": "string",
+            "enum": [
+              "local",
+              "public"
+            ],
+            "title": "Deployment Mode",
+            "description": "Operating mode (local research vs public demonstration).",
+            "default": "local"
+          },
+          "data_origin": {
+            "type": "string",
+            "enum": [
+              "local_research",
+              "verified_public",
+              "synthetic_demo",
+              "empty"
+            ],
+            "title": "Data Origin",
+            "description": "Provenance classification of active warehouse data.",
+            "default": "local_research"
+          },
+          "is_synthetic_demo": {
+            "type": "boolean",
+            "title": "Is Synthetic Demo",
+            "description": "True only when explicitly serving synthetic demonstration records.",
+            "default": false
+          },
+          "public_warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Warning",
+            "description": "Optional demonstration or licensing banner note."
           }
         },
         "type": "object",
@@ -8459,7 +8531,7 @@
           "db_path": {
             "type": "string",
             "title": "Db Path",
-            "description": "Resolved path to the DuckDB store."
+            "description": "Resolved path or filename to the DuckDB store."
           },
           "dataset_version": {
             "type": "string",
@@ -8473,6 +8545,50 @@
             "type": "array",
             "title": "Supported Industries",
             "description": "Currently implemented industry adapter IDs."
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "development",
+              "production"
+            ],
+            "title": "Environment",
+            "description": "Runtime environment profile.",
+            "default": "development"
+          },
+          "deployment_mode": {
+            "type": "string",
+            "enum": [
+              "local",
+              "public"
+            ],
+            "title": "Deployment Mode",
+            "description": "Operating mode (local research vs public demonstration).",
+            "default": "local"
+          },
+          "data_origin": {
+            "type": "string",
+            "enum": [
+              "local_research",
+              "verified_public",
+              "synthetic_demo",
+              "empty"
+            ],
+            "title": "Data Origin",
+            "description": "Provenance classification of active warehouse data.",
+            "default": "local_research"
+          },
+          "is_synthetic_demo": {
+            "type": "boolean",
+            "title": "Is Synthetic Demo",
+            "description": "True only when explicitly serving the synthetic demonstration dataset.",
+            "default": false
+          },
+          "rag_retrieval_mode": {
+            "type": "string",
+            "title": "Rag Retrieval Mode",
+            "description": "Active document retrieval configuration mode.",
+            "default": "auto"
           }
         },
         "type": "object",
@@ -11652,6 +11768,55 @@
         ],
         "title": "RagStatusResponse",
         "description": "Version, compatibility, checksum, and artifact footprint telemetry for RAG index."
+      },
+      "ReadinessResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ready",
+            "title": "Status",
+            "default": "ready"
+          },
+          "database_ready": {
+            "type": "boolean",
+            "title": "Database Ready",
+            "default": true
+          },
+          "read_only": {
+            "type": "boolean",
+            "title": "Read Only",
+            "default": true
+          },
+          "deployment_mode": {
+            "type": "string",
+            "enum": [
+              "local",
+              "public"
+            ],
+            "title": "Deployment Mode",
+            "default": "local"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "development",
+              "production"
+            ],
+            "title": "Environment",
+            "default": "development"
+          },
+          "dataset_version": {
+            "type": "string",
+            "title": "Dataset Version",
+            "description": "Cached DuckDB dataset fingerprint."
+          }
+        },
+        "type": "object",
+        "required": [
+          "dataset_version"
+        ],
+        "title": "ReadinessResponse",
+        "description": "Lightweight Kubernetes/Render readiness probe payload."
       },
       "ReportArtifact": {
         "properties": {

@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { postExportReport } from "@/lib/api/client";
 import {
   useGenerateReport,
+  useHealth,
   useReportArtifact,
   useReportArtifacts,
   useReportConfig,
@@ -78,6 +79,7 @@ export default function ResearchStudioPage() {
   const { industryId, periodId, scopeGroup } = useGlobalFilters();
   const configQuery = useReportConfig(industryId);
   const artifactsQuery = useReportArtifacts(industryId);
+  const isPublicDemo = useHealth().data?.deployment_mode === "public";
 
   const bundledList = artifactsQuery.data?.items ?? [];
   const defaultBundledId = bundledList[0]?.report_id ?? null;
@@ -366,6 +368,7 @@ export default function ResearchStudioPage() {
       ) : null}
 
       <ReportBuilderPanel
+        publicDemo={isPublicDemo}
         configOptions={configQuery.data}
         bundledArtifacts={bundledList}
         sessionHistory={sessionHistory}

@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lightweight platform readiness probe
+         * @description Verify DuckDB readability for hosting health checks with minimal latency.
+         */
+        get: operations["get_readiness_api_v1_ready_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/meta/dataset": {
         parameters: {
             query?: never;
@@ -2484,6 +2504,38 @@ export interface components {
              * @description Standard descriptive non-causal reminder.
              */
             non_causal_disclaimer: string;
+            /**
+             * Environment
+             * @description Runtime environment profile.
+             * @default development
+             * @enum {string}
+             */
+            environment: "development" | "production";
+            /**
+             * Deployment Mode
+             * @description Operating mode (local research vs public demonstration).
+             * @default local
+             * @enum {string}
+             */
+            deployment_mode: "local" | "public";
+            /**
+             * Data Origin
+             * @description Provenance classification of active warehouse data.
+             * @default local_research
+             * @enum {string}
+             */
+            data_origin: "local_research" | "verified_public" | "synthetic_demo" | "empty";
+            /**
+             * Is Synthetic Demo
+             * @description True only when explicitly serving synthetic demonstration records.
+             * @default false
+             */
+            is_synthetic_demo: boolean;
+            /**
+             * Public Warning
+             * @description Optional demonstration or licensing banner note.
+             */
+            public_warning?: string | null;
         };
         /**
          * DiagnosticMessageModel
@@ -2960,7 +3012,7 @@ export interface components {
             read_only: boolean;
             /**
              * Db Path
-             * @description Resolved path to the DuckDB store.
+             * @description Resolved path or filename to the DuckDB store.
              */
             db_path: string;
             /**
@@ -2973,6 +3025,39 @@ export interface components {
              * @description Currently implemented industry adapter IDs.
              */
             supported_industries: string[];
+            /**
+             * Environment
+             * @description Runtime environment profile.
+             * @default development
+             * @enum {string}
+             */
+            environment: "development" | "production";
+            /**
+             * Deployment Mode
+             * @description Operating mode (local research vs public demonstration).
+             * @default local
+             * @enum {string}
+             */
+            deployment_mode: "local" | "public";
+            /**
+             * Data Origin
+             * @description Provenance classification of active warehouse data.
+             * @default local_research
+             * @enum {string}
+             */
+            data_origin: "local_research" | "verified_public" | "synthetic_demo" | "empty";
+            /**
+             * Is Synthetic Demo
+             * @description True only when explicitly serving the synthetic demonstration dataset.
+             * @default false
+             */
+            is_synthetic_demo: boolean;
+            /**
+             * Rag Retrieval Mode
+             * @description Active document retrieval configuration mode.
+             * @default auto
+             */
+            rag_retrieval_mode: string;
         };
         /**
          * HistoricalComparisonModel
@@ -4294,6 +4379,45 @@ export interface components {
             warnings?: string[];
             /** Errors */
             errors?: string[];
+        };
+        /**
+         * ReadinessResponse
+         * @description Lightweight Kubernetes/Render readiness probe payload.
+         */
+        ReadinessResponse: {
+            /**
+             * Status
+             * @default ready
+             * @constant
+             */
+            status: "ready";
+            /**
+             * Database Ready
+             * @default true
+             */
+            database_ready: boolean;
+            /**
+             * Read Only
+             * @default true
+             */
+            read_only: boolean;
+            /**
+             * Deployment Mode
+             * @default local
+             * @enum {string}
+             */
+            deployment_mode: "local" | "public";
+            /**
+             * Environment
+             * @default development
+             * @enum {string}
+             */
+            environment: "development" | "production";
+            /**
+             * Dataset Version
+             * @description Cached DuckDB dataset fingerprint.
+             */
+            dataset_version: string;
         };
         /**
          * ReportArtifact
@@ -5786,6 +5910,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    get_readiness_api_v1_ready_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessResponse"];
                 };
             };
         };

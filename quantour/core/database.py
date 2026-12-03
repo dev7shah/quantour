@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -1013,12 +1014,22 @@ def validate_readonly_sql(sql: str) -> str:
     return stripped
 
 
+def connect_readonly(db_path: str | Path) -> duckdb.DuckDBPyConnection:
+    """Apply the deployment thread limit before DuckDB allocates workers."""
+    threads = os.environ.get("QUANTOUR_DUCKDB_THREADS")
+    config = {"threads": int(threads)} if threads else {}
+    return duckdb.connect(str(db_path), read_only=True, config=config)
+
+
 class QuantourDatabase:
     """Thin, transparent DuckDB persistence wrapper with idempotent upserts and read-only mode."""
 
-    def __init__(self, db_path: str | Path, *, read_only: bool = False) -> None:
+    def __init__(
+        self, db_path: str | Path, *, read_only: bool = False, allow_local_sources: bool = True
+    ) -> None:
         raw_path = str(db_path)
         self.read_only = bool(read_only)
+        self.allow_local_sources = allow_local_sources
         self.db_path = Path(db_path)
 
         if raw_path == ":memory:" or raw_path.startswith(":memory:"):
@@ -1036,7 +1047,7 @@ class QuantourDatabase:
                 raise IsADirectoryError(
                     f"Expected a DuckDB database file, got directory: {self.db_path}"
                 )
-            self.conn = duckdb.connect(str(self.db_path), read_only=True)
+            self.conn = connect_readonly(self.db_path)
         else:
             self.db_path.parent.mkdir(parents=True, exist_ok=True)
             self.conn = duckdb.connect(str(self.db_path))

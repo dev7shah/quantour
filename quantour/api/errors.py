@@ -220,22 +220,26 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def _handle_permission_error(
         request: Request, exc: PermissionError
     ) -> JSONResponse:
+        settings = request.app.state.settings
+        message = "Write operations are prohibited on read-only analytics connections."
         return _error_response(
             request,
             status_code=status.HTTP_403_FORBIDDEN,
             code="READONLY_PERMISSION_DENIED",
-            message=str(exc) or "Write operations are prohibited on read-only analytics connections.",
+            message=message if settings.deployment_mode == "public" else str(exc) or message,
         )
 
     @app.exception_handler(FileNotFoundError)
     async def _handle_database_unavailable(
         request: Request, exc: FileNotFoundError
     ) -> JSONResponse:
+        settings = request.app.state.settings
+        message = "Analytics DuckDB database is unavailable."
         return _error_response(
             request,
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             code="DATABASE_UNAVAILABLE",
-            message=str(exc) or "Analytics DuckDB database is unavailable.",
+            message=message if settings.deployment_mode == "public" else str(exc) or message,
         )
 
     @app.exception_handler(RequestValidationError)
@@ -265,4 +269,15 @@ def register_exception_handlers(app: FastAPI) -> None:
             message="One or more request parameters failed validation.",
             diagnostics=diags,
             details={"errors": clean_errors},
+        )
+
+    @app.exception_handler(Exception)
+    async def _handle_unexpected_error(
+        request: Request, exc: Exception
+    ) -> JSONResponse:
+        return _error_response(
+            request,
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            code="INTERNAL_SERVER_ERROR",
+            message="An internal read-only processing error occurred.",
         )

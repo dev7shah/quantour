@@ -27,7 +27,7 @@ import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
 from quantour.analytics.schemas import DiagnosticMessage, SourceReference, merge_source_refs, source_refs_from_df
-from quantour.core.database import QuantourDatabase
+from quantour.core.database import QuantourDatabase, connect_readonly
 from quantour.core.sql_queries import DEFAULT_DB_PATH, DbHandleOrPath, execute_readonly_sql
 from quantour.intelligence.llm import LLMProvider
 from quantour.intelligence.semantic_catalog import (
@@ -141,7 +141,7 @@ def _execute_isolated_duckdb_query(
     conn: duckdb.DuckDBPyConnection | None = None
     timer: threading.Timer | None = None
     try:
-        conn = duckdb.connect(str(db_path), read_only=True)
+        conn = connect_readonly(db_path)
         cfg_row = conn.execute(
             "SELECT current_setting('enable_external_access'), current_setting('lock_configuration')"
         ).fetchone()

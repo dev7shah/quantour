@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -20,6 +20,7 @@ import { BankingOverviewView } from "@/components/banking/BankingOverviewView";
 import { DiagnosticsPanel } from "@/components/common/DiagnosticsPanel";
 import { KpiCard } from "@/components/common/KpiCard";
 import { MethodologyPopover } from "@/components/common/MethodologyPopover";
+import { RecruiterDemoBar } from "@/components/common/RecruiterDemoBar";
 import { LoadingBlock, StateBanner } from "@/components/common/StateBanner";
 import { DataTable } from "@/components/data/DataTable";
 import { useEvidenceDrawer } from "@/components/evidence/context";
@@ -36,11 +37,14 @@ import {
 import {
   useBenchmarks,
   useCompanies,
+  useDatasetMeta,
+  useHealth,
   useMarketOverview,
   usePeriods,
   useTimeseries,
 } from "@/lib/api/queries";
-import type { PeerRankEntryModel } from "@/lib/api/types";
+import type { MarketOverviewResponse, PeerRankEntryModel } from "@/lib/api/types";
+import { loadStaticOverviewSnapshot, type StaticOverviewSnapshot } from "@/lib/staticFallback";
 import {
   COMPANY_SHORT_NAMES,
   getCompanyColor,
@@ -101,8 +105,24 @@ export default function MarketOverviewPage() {
     },
     { enabled: industryId !== "banking" },
   );
+  const healthQuery = useHealth();
+  const datasetMetaQuery = useDatasetMeta();
   const companiesQuery = useCompanies(industryId);
   const periodsQuery = usePeriods(industryId);
+  const [staticFallback, setStaticFallback] = useState<StaticOverviewSnapshot | null>(null);
+
+  useEffect(() => {
+    if (industryId === "banking" || !overviewQuery.isError) return;
+    let active = true;
+    void loadStaticOverviewSnapshot().then((snap) => {
+      if (active && snap?.telecom_overview) {
+        setStaticFallback(snap);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [industryId, overviewQuery.isError]);
 
   const snapshotBenchmarkQuery = useBenchmarks(
     {
@@ -125,7 +145,13 @@ export default function MarketOverviewPage() {
     { enabled: industryId !== "banking" && trendIndexed },
   );
 
-  const overview = overviewQuery.data;
+  const fallbackOverview =
+    !overviewQuery.data && overviewQuery.isError
+      ? (staticFallback?.telecom_overview as MarketOverviewResponse | null | undefined)
+      : null;
+  const overview = overviewQuery.data ?? fallbackOverview ?? undefined;
+  const isStaticFallbackActive = !overviewQuery.data && Boolean(fallbackOverview);
+  const activeMeta = datasetMetaQuery.data ?? staticFallback?.dataset_meta;
   const scopeMeta = SCOPE_GROUP_METADATA[scopeGroup];
   const isIsolatedScope = scopeMeta ? !scopeMeta.peerComparable : false;
 
@@ -279,7 +305,10 @@ export default function MarketOverviewPage() {
   if (overviewQuery.isLoading) {
     return (
       <div className="space-y-4">
-        <LoadingBlock title="Loading Market Overview workspace…" rows={4} />
+        <LoadingBlock
+          title="Loading Market Overview workspace (free-tier public backends may take 30–60s to wake on cold start)…"
+          rows={4}
+        />
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
           <LoadingBlock rows={2} />
           <LoadingBlock rows={2} />
@@ -290,7 +319,7 @@ export default function MarketOverviewPage() {
     );
   }
 
-  if (overviewQuery.isError || !overview) {
+  if (!overview) {
     const err = overviewQuery.error;
     return (
       <div className="space-y-4">
@@ -351,6 +380,36 @@ export default function MarketOverviewPage() {
 
   return (
     <div className="space-y-5">
+      <RecruiterDemoBar
+        industryId={industryId}
+        buildHref={buildHref}
+        deploymentMode={activeMeta?.deployment_mode}
+        dataOrigin={activeMeta?.data_origin}
+        isSyntheticDemo={Boolean(activeMeta?.is_synthetic_demo || isStaticFallbackActive)}
+        ragRetrievalMode={healthQuery.data?.rag_retrieval_mode ?? (isStaticFallbackActive ? "bm25_only" : undefined)}
+        periodCount={activeMeta?.period_span?.period_count ?? 6}
+      />
+
+      {isStaticFallbackActive || activeMeta?.is_synthetic_demo ? (
+        <StateBanner
+          variant="warning"
+          title={
+            isStaticFallbackActive
+              ? "Live Backend Offline / Waking Up — Showing Synthetic Demonstration Preview"
+              : "Synthetic Demonstration Dataset Active"
+          }
+          code="SYNTHETIC_DEMO"
+          message={
+            isStaticFallbackActive
+              ? "Could not reach the live FastAPI backend. Rendering bundled illustrative synthetic preview figures (NOT actual corporate disclosures)."
+              : (activeMeta?.public_warning ??
+                  "Displaying explicitly labelled SYNTHETIC DEMONSTRATION figures (no third-party restricted corporate disclosures exposed).")
+          }
+          actionLabel={isStaticFallbackActive ? "Retry Live API" : undefined}
+          onAction={isStaticFallbackActive ? () => void overviewQuery.refetch() : undefined}
+        />
+      ) : null}
+
       {/* Page Title & Metadata Strip */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>

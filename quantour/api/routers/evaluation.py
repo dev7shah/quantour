@@ -56,6 +56,11 @@ def get_evaluation_latest(
     settings: ApiSettings = Depends(get_settings),
 ) -> EvaluationLatestResponse:
     """Return latest persisted Phase 7 evaluation artifact or explicit `not_evaluated` state."""
+    if settings.deployment_mode == "public":
+        validate_supported_industry(industry_id)
+        return EvaluationLatestResponse(
+            evaluated=False, status="not_evaluated", message="Evaluation scores are available in local research mode."
+        )
     norm_industry, _, results_path = _resolve_eval_paths(settings, industry_id)
     bundle = load_phase7_results(results_path)
     if bundle is None:
@@ -116,6 +121,9 @@ def get_evaluation_cases(
     settings: ApiSettings = Depends(get_settings),
 ) -> EvaluationCasesResponse:
     """Filter evaluated outcomes by system, split, category, pass/fail, and failure taxonomy."""
+    if settings.deployment_mode == "public":
+        validate_supported_industry(industry_id)
+        return EvaluationCasesResponse(evaluated=False, total=0, limit=limit, offset=offset, items=[])
     _, _, results_path = _resolve_eval_paths(settings, industry_id)
     bundle = load_phase7_results(results_path)
     if bundle is None:
@@ -164,6 +172,9 @@ def get_evaluation_benchmark_meta(
     settings: ApiSettings = Depends(get_settings),
 ) -> EvaluationBenchmarkMetaResponse:
     """Return golden dataset composition & dev/heldout leakage check status."""
+    if settings.deployment_mode == "public":
+        validate_supported_industry(industry_id)
+        return EvaluationBenchmarkMetaResponse(available=False)
     _, path, _ = _resolve_eval_paths(settings, industry_id)
     if not path.exists():
         return EvaluationBenchmarkMetaResponse(available=False)

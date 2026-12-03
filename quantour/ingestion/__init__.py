@@ -2,8 +2,10 @@
 
 from quantour.ingestion.licensing import (
     LicensingAuditReport,
+    PublicDeploymentBundleResult,
     PublicSnapshotResult,
     audit_repository_licensing,
+    build_public_deployment_bundle,
     build_public_snapshot,
     check_deployment_eligibility,
 )
@@ -25,11 +27,13 @@ __all__ = [
     "LicensingAuditReport",
     "MetricMappingRule",
     "PromotionResult",
+    "PublicDeploymentBundleResult",
     "PublicSnapshotResult",
     "ReconciliationResult",
     "StageResult",
     "approve_observations",
     "audit_repository_licensing",
+    "build_public_deployment_bundle",
     "build_public_snapshot",
     "check_deployment_eligibility",
     "load_ingestion_registry",

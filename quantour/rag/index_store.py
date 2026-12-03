@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
+import importlib.util
 import json
 import logging
 import os
@@ -29,10 +30,24 @@ from quantour.rag.schemas import (
     IndexManifest,
 )
 
-try:
-    import faiss  # type: ignore[import-not-found]
-except ImportError:  # pragma: no cover - optional dependency degradation (R11)
-    faiss = None
+faiss: Any | None = None
+
+
+def _has_faiss() -> bool:
+    return faiss is not None or importlib.util.find_spec("faiss") is not None
+
+
+def _get_faiss() -> Any | None:
+    """Lazy-import `faiss` only when dense vector indexing or querying is required."""
+    global faiss
+    if faiss is not None:
+        return faiss
+    try:
+        import faiss as _faiss  # type: ignore[import-not-found]
+    except ImportError:  # pragma: no cover - optional dependency degradation (R11)
+        return None
+    faiss = _faiss
+    return faiss
 
 logger = logging.getLogger(__name__)
 
@@ -421,13 +436,16 @@ class LoadedRAGIndex:
                 q = np.ascontiguousarray(q / norm, dtype=np.float32)
 
         if allowed_positions is not None:
+            faiss_mod = _get_faiss()
+            if faiss_mod is None:
+                return []
             candidate_positions = sorted(p for p in allowed_positions if 0 <= p < len(self.chunks))
             if not candidate_positions:
                 return []
             allowed_set = set(candidate_positions)
             k = min(top_k, len(candidate_positions))
-            selector = faiss.IDSelectorArray(np.asarray(candidate_positions, dtype=np.int64))
-            params = faiss.SearchParameters(sel=selector)
+            selector = faiss_mod.IDSelectorArray(np.asarray(candidate_positions, dtype=np.int64))
+            params = faiss_mod.SearchParameters(sel=selector)
             scores, ids = self.faiss_index.search(q, k, params=params)
             results = [
                 (int(pos), float(score))
@@ -518,7 +536,7 @@ def _evaluate_compatibility(
             errors.append(
                 f"Vector index unavailable in {index_dir}, but runtime expects embedding model '{expected_embedding_model_id}'."
             )
-    elif faiss is None:
+    elif not _has_faiss():
         warnings.append("faiss-cpu is not installed; falling back to BM25 lexical retrieval.")
     elif expected_embedding_model_id == "disabled":
         warnings.append("Embedding provider is disabled at runtime; falling back to BM25 lexical retrieval.")
@@ -656,7 +674,8 @@ def build_and_save_index(
         embedding_dimension = 0
 
     vector_index_available = sorted_vectors is not None and len(sorted_chunks) > 0
-    if vector_index_available and faiss is None:
+    faiss_mod = _get_faiss() if vector_index_available else None
+    if vector_index_available and faiss_mod is None:
         raise RuntimeError("faiss-cpu is required to build a dense vector index.")
     if vector_index_available and not normalized_vectors:
         raise ValueError("FAISS IndexFlatIP cosine index requires L2-normalized vectors.")
@@ -699,15 +718,15 @@ def build_and_save_index(
     )
 
     faiss_index: Any | None = None
-    if vector_index_available and sorted_vectors is not None:
-        base_index = faiss.IndexFlatIP(embedding_dimension)
-        faiss_index = faiss.IndexIDMap2(base_index)
+    if vector_index_available and sorted_vectors is not None and faiss_mod is not None:
+        base_index = faiss_mod.IndexFlatIP(embedding_dimension)
+        faiss_index = faiss_mod.IndexIDMap2(base_index)
         ids = np.arange(len(sorted_chunks), dtype=np.int64)
         faiss_index.add_with_ids(sorted_vectors, ids)
 
         tmp_faiss = root / f".{_FAISS_FILENAME}.{os.getpid()}.tmp"
         try:
-            faiss.write_index(faiss_index, str(tmp_faiss))
+            faiss_mod.write_index(faiss_index, str(tmp_faiss))
             os.replace(tmp_faiss, faiss_path)
         finally:
             if tmp_faiss.exists():
@@ -782,6 +801,7 @@ def load_index(
     db_path: str | Path | None = None,
     expected_embedding_model_id: str | None = None,
     strict_compatibility: bool = False,
+    load_vectors: bool = True,
 ) -> LoadedRAGIndex:
     """Verify integrity & checksums, then load FAISS + BM25 index into `LoadedRAGIndex`."""
     root = Path(index_dir)
@@ -799,9 +819,16 @@ def load_index(
         raise IndexCompatibilityError("; ".join(compatibility.errors) or "Incompatible RAG index.")
 
     faiss_index: Any | None = None
-    if manifest.vector_index_available and faiss_path is not None and faiss is not None:
+    should_load_vectors = bool(
+        load_vectors
+        and expected_embedding_model_id != "disabled"
+        and manifest.vector_index_available
+        and faiss_path is not None
+    )
+    faiss_mod = _get_faiss() if should_load_vectors else None
+    if should_load_vectors and faiss_mod is not None:
         try:
-            faiss_index = faiss.read_index(str(faiss_path))
+            faiss_index = faiss_mod.read_index(str(faiss_path))
         except Exception as exc:
             raise IndexIntegrityError(f"Failed loading FAISS index {faiss_path}: {exc}") from exc
         if faiss_index.ntotal != len(chunks):

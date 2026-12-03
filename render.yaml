@@ -1,0 +1,32 @@
+# Render Blueprint — Zero-Cost Public Demonstration API (Free Tier)
+# Note: Free services spin down after 15 minutes idle (~30-60s cold start) and use ephemeral disk.
+
+services:
+  - type: web
+    name: quantour-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/ready
+    autoDeployTrigger: "off"
+    envVars:
+      - key: QUANTOUR_ENVIRONMENT
+        value: production
+      - key: QUANTOUR_DEPLOYMENT_MODE
+        value: public
+      - key: QUANTOUR_STRUCTURED_LOGS
+        value: "true"
+      - key: QUANTOUR_RAG_RETRIEVAL_MODE
+        value: bm25_only
+      - key: QUANTOUR_LLM_PROVIDER
+        value: disabled
+      - key: QUANTOUR_REPORTS_ALLOW_DISK_SAVE
+        value: "false"
+      - key: QUANTOUR_REQUEST_TIMEOUT_SECONDS
+        value: "25.0"
+      - key: QUANTOUR_ANALYST_SQL_MEMORY_LIMIT
+        value: 96MB
+      - key: QUANTOUR_ANALYST_SQL_MAX_CONCURRENCY
+        value: "2"
+      - key: QUANTOUR_CORS_ORIGINS
+        sync: false

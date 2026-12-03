@@ -8,6 +8,7 @@ from pathlib import Path
 
 from fastapi import Depends
 
+from quantour.api.cache import get_ro_cache
 from quantour.api.config import ApiSettings, get_settings
 from quantour.api.errors import ResourceNotFoundError, UnsupportedIndustryError
 from quantour.api.utils import clean_iso_datetime
@@ -20,7 +21,7 @@ def get_ro_db(
     settings: ApiSettings = Depends(get_settings),
 ) -> Iterator[QuantourDatabase]:
     """Open a strictly read-only DuckDB handle and guarantee deterministic teardown."""
-    db = open_analytics_db(settings.db_path)
+    db = open_analytics_db(settings.db_path, allow_local_sources=settings.deployment_mode != "public")
     try:
         yield db
     finally:
@@ -37,35 +38,44 @@ def validate_supported_industry(industry_id: str = "telecom") -> str:
 
 
 def compute_dataset_version(db: QuantourDatabase, db_path: Path) -> str:
-    """Compute deterministic dataset fingerprint from file stats and latest DB run timestamps."""
-    stat = db_path.stat()
-    obs_df = execute_readonly_sql(
-        "SELECT COUNT(*) AS obs_count, MAX(ingested_at) AS latest_ingested_at FROM observations",
-        db=db,
+    """Compute deterministic dataset fingerprint cached safely per DB file `(path, size, mtime_ns)`."""
+
+    def _compute() -> str:
+        stat = db_path.stat()
+        obs_df = execute_readonly_sql(
+            "SELECT COUNT(*) AS obs_count, MAX(ingested_at) AS latest_ingested_at FROM observations",
+            db=db,
+        )
+        val_df = execute_readonly_sql(
+            "SELECT COUNT(*) AS issue_count, MAX(run_timestamp) AS latest_validation_run FROM validation_issues",
+            db=db,
+        )
+        obs_count = int(obs_df["obs_count"].iloc[0]) if not obs_df.empty else 0
+        latest_ingested = (
+            clean_iso_datetime(obs_df["latest_ingested_at"].iloc[0]) if not obs_df.empty else None
+        )
+        issue_count = int(val_df["issue_count"].iloc[0]) if not val_df.empty else 0
+        latest_val = (
+            clean_iso_datetime(val_df["latest_validation_run"].iloc[0]) if not val_df.empty else None
+        )
+        raw = "|".join(
+            [
+                str(stat.st_size),
+                str(stat.st_mtime_ns),
+                str(obs_count),
+                latest_ingested or "none",
+                str(issue_count),
+                latest_val or "none",
+            ]
+        )
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+    return get_ro_cache().get_or_compute(
+        db_path=db_path,
+        namespace="dataset_version",
+        key=str(Path(db_path).resolve()),
+        builder=_compute,
     )
-    val_df = execute_readonly_sql(
-        "SELECT COUNT(*) AS issue_count, MAX(run_timestamp) AS latest_validation_run FROM validation_issues",
-        db=db,
-    )
-    obs_count = int(obs_df["obs_count"].iloc[0]) if not obs_df.empty else 0
-    latest_ingested = (
-        clean_iso_datetime(obs_df["latest_ingested_at"].iloc[0]) if not obs_df.empty else None
-    )
-    issue_count = int(val_df["issue_count"].iloc[0]) if not val_df.empty else 0
-    latest_val = (
-        clean_iso_datetime(val_df["latest_validation_run"].iloc[0]) if not val_df.empty else None
-    )
-    raw = "|".join(
-        [
-            str(stat.st_size),
-            str(stat.st_mtime_ns),
-            str(obs_count),
-            latest_ingested or "none",
-            str(issue_count),
-            latest_val or "none",
-        ]
-    )
-    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
 def validate_catalog_ids(

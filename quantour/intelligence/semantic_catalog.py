@@ -343,17 +343,34 @@ def build_semantic_catalog(
     db_path: str | Path = DEFAULT_DB_PATH,
     industry_id: str | None = None,
 ) -> SemanticCatalog:
-    """Build the live versioned `SemanticCatalog` from read-only DuckDB + adapters."""
+    """Build the live versioned `SemanticCatalog` from read-only DuckDB + adapters (cached cleanly per DB state)."""
+    from quantour.api.cache import get_ro_cache
+
+    norm_key = industry_id.strip().lower() if industry_id is not None else "__all__"
     if isinstance(db, QuantourDatabase):
         if not db.read_only:
             raise PermissionError(
                 "build_semantic_catalog requires a read_only=True QuantourDatabase."
             )
-        return _build_catalog_from_ro_db(db, db.db_path, industry_id=industry_id)
+        return get_ro_cache().get_or_compute(
+            db_path=db.db_path,
+            namespace="semantic_catalog",
+            key=norm_key,
+            builder=lambda: _build_catalog_from_ro_db(db, db.db_path, industry_id=industry_id),
+        )
 
     target_path = Path(db) if db is not None else Path(db_path)
-    with QuantourDatabase(target_path, read_only=True) as ro_db:
-        return _build_catalog_from_ro_db(ro_db, target_path, industry_id=industry_id)
+
+    def _open_and_build() -> SemanticCatalog:
+        with QuantourDatabase(target_path, read_only=True) as ro_db:
+            return _build_catalog_from_ro_db(ro_db, target_path, industry_id=industry_id)
+
+    return get_ro_cache().get_or_compute(
+        db_path=target_path,
+        namespace="semantic_catalog",
+        key=norm_key,
+        builder=_open_and_build,
+    )
 
 
 def _build_catalog_from_ro_db(

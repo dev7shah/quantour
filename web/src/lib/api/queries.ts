@@ -125,7 +125,11 @@ export function shouldRetryQuantourQuery(
   if (error instanceof QuantourApiError && error.isNonRetryableClientError) {
     return false;
   }
-  return failureCount < 2;
+  return failureCount < 3;
+}
+
+export function getQuantourRetryDelay(attemptIndex: number): number {
+  return Math.min(1500 * 2 ** Math.max(0, attemptIndex), 10000);
 }
 
 export type QuantourQueryOptions<TData> = Omit<

@@ -127,9 +127,40 @@ class HealthResponse(ApiBaseModel):
     api_version: str = Field(description="Configured API version.")
     database_ready: bool = Field(description="True when read-only DuckDB query succeeded.")
     read_only: bool = Field(description="True when DuckDB connection is strictly read-only.")
-    db_path: str = Field(description="Resolved path to the DuckDB store.")
+    db_path: str = Field(description="Resolved path or filename to the DuckDB store.")
     dataset_version: str = Field(description="Deterministic dataset fingerprint.")
     supported_industries: list[str] = Field(description="Currently implemented industry adapter IDs.")
+    environment: Literal["development", "production"] = Field(
+        default="development",
+        description="Runtime environment profile.",
+    )
+    deployment_mode: Literal["local", "public"] = Field(
+        default="local",
+        description="Operating mode (local research vs public demonstration).",
+    )
+    data_origin: Literal["local_research", "verified_public", "synthetic_demo", "empty"] = Field(
+        default="local_research",
+        description="Provenance classification of active warehouse data.",
+    )
+    is_synthetic_demo: bool = Field(
+        default=False,
+        description="True only when explicitly serving the synthetic demonstration dataset.",
+    )
+    rag_retrieval_mode: str = Field(
+        default="auto",
+        description="Active document retrieval configuration mode.",
+    )
+
+
+class ReadinessResponse(ApiBaseModel):
+    """Lightweight Kubernetes/Render readiness probe payload."""
+
+    status: Literal["ready"] = Field(default="ready")
+    database_ready: bool = Field(default=True)
+    read_only: bool = Field(default=True)
+    deployment_mode: Literal["local", "public"] = Field(default="local")
+    environment: Literal["development", "production"] = Field(default="development")
+    dataset_version: str = Field(description="Cached DuckDB dataset fingerprint.")
 
 
 class DatasetCountsModel(ApiBaseModel):
@@ -169,6 +200,26 @@ class DatasetMetadataResponse(ApiBaseModel):
     latest_validation_run: str | None = Field(default=None, description="Most recent validation run timestamp.")
     period_span: PeriodSpanModel = Field(description="Chronological period span.")
     non_causal_disclaimer: str = Field(description="Standard descriptive non-causal reminder.")
+    environment: Literal["development", "production"] = Field(
+        default="development",
+        description="Runtime environment profile.",
+    )
+    deployment_mode: Literal["local", "public"] = Field(
+        default="local",
+        description="Operating mode (local research vs public demonstration).",
+    )
+    data_origin: Literal["local_research", "verified_public", "synthetic_demo", "empty"] = Field(
+        default="local_research",
+        description="Provenance classification of active warehouse data.",
+    )
+    is_synthetic_demo: bool = Field(
+        default=False,
+        description="True only when explicitly serving synthetic demonstration records.",
+    )
+    public_warning: str | None = Field(
+        default=None,
+        description="Optional demonstration or licensing banner note.",
+    )
 
 
 # ---------------------------------------------------------------------------

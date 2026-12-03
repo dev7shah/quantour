@@ -1,77 +1,34 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import * as echarts from "echarts";
-import type { ECElementEvent, EChartsOption, EChartsType } from "echarts";
+import dynamic from "next/dynamic";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import type { EChartProps } from "./EChartCanvas";
 
-export interface EChartProps {
-  option: EChartsOption;
-  height?: number | string;
-  className?: string;
-  ariaLabel?: string;
-  onChartClick?: (params: ECElementEvent) => void;
-}
+export type { EChartProps } from "./EChartCanvas";
 
-export function EChart({
-  option,
-  height = 300,
-  className,
-  ariaLabel = "Financial chart",
-  onChartClick,
-}: EChartProps) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const instanceRef = useRef<EChartsType | null>(null);
-  const clickHandlerRef = useRef(onChartClick);
-  clickHandlerRef.current = onChartClick;
+const DynamicEChartCanvas = dynamic<EChartProps>(
+  () => import("./EChartCanvas").then((mod) => mod.EChartCanvas),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full min-h-[180px] w-full items-center justify-center rounded border border-dashed border-[#E2E8F0] bg-slate-50/60 p-4">
+        <Skeleton className="h-full w-full rounded" />
+      </div>
+    ),
+  },
+);
 
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-
-    const chart = echarts.init(el, undefined, { renderer: "canvas" });
-    instanceRef.current = chart;
-
-    const handleClick = (params: ECElementEvent) => {
-      clickHandlerRef.current?.(params);
-    };
-    chart.on("click", handleClick);
-
-    let rafId: number | null = null;
-    const resizeObserver = new ResizeObserver(() => {
-      if (rafId !== null) cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(() => {
-        if (!chart.isDisposed()) {
-          chart.resize();
-        }
-      });
-    });
-    resizeObserver.observe(el);
-
-    return () => {
-      if (rafId !== null) cancelAnimationFrame(rafId);
-      resizeObserver.disconnect();
-      chart.off("click", handleClick);
-      if (!chart.isDisposed()) {
-        chart.dispose();
-      }
-      instanceRef.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    const chart = instanceRef.current;
-    if (!chart || chart.isDisposed()) return;
-    chart.setOption(option, { notMerge: true, lazyUpdate: false });
-  }, [option]);
+export function EChart(props: EChartProps) {
+  const heightStyle =
+    typeof props.height === "number" ? `${props.height}px` : (props.height ?? "300px");
 
   return (
     <div
-      ref={containerRef}
-      role="img"
-      aria-label={ariaLabel}
-      style={{ height: typeof height === "number" ? `${height}px` : height }}
-      className={cn("w-full min-w-0", className)}
-    />
+      style={{ minHeight: heightStyle }}
+      className={cn("w-full min-w-0", props.className)}
+    >
+      <DynamicEChartCanvas {...props} />
+    </div>
   );
 }

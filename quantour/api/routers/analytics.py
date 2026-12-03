@@ -16,6 +16,7 @@ from quantour.analytics.engine import (
     detect_metric_anomalies,
     get_coverage_diagnostics,
 )
+from quantour.api.cache import get_ro_cache
 from quantour.api.config import ApiSettings, get_settings
 from quantour.api.converters import (
     anomaly_to_model,
@@ -46,6 +47,7 @@ from quantour.api.dependencies import (
     validate_supported_industry,
 )
 from quantour.api.errors import InvalidParameterError, UnsupportedIndustryError
+from quantour.api.public_bundle import read_public_json
 from quantour.api.schemas import (
     BankingMetricBundleModel,
     BankingOverviewHistoricalSeriesModel,
@@ -83,6 +85,7 @@ from quantour.api.utils import (
     parse_quarter_seq,
 )
 from quantour.core.database import QuantourDatabase
+from quantour.core.public_bundle import PUBLIC_OVERVIEWS
 from quantour.core.sql_queries import (
     execute_readonly_sql,
     query_data_coverage_gaps,
@@ -393,6 +396,25 @@ def _compute_benchmark_bundle(
     )
 
 
+def _public_overview(
+    settings: ApiSettings,
+    industry: str,
+    period_id: str | None,
+    scope_group: str,
+) -> dict | None:
+    snapshot = read_public_json(settings, PUBLIC_OVERVIEWS)
+    if not snapshot:
+        return None
+    overview = (
+        snapshot["overview_by_period"].get(industry, {}).get(period_id)
+        if period_id
+        else snapshot.get(f"{industry}_overview")
+    )
+    if overview and overview["scope_group"] == scope_group:
+        return overview
+    return None
+
+
 @router.get(
     "/market-overview",
     response_model=MarketOverviewResponse,
@@ -407,6 +429,9 @@ def get_market_overview(
 ) -> MarketOverviewResponse:
     """Return covered peer aggregates, weighted margins, ARPU, historical series, TRAI HHI, and top insights."""
     norm_industry = _require_telecom(industry_id)
+    precomputed = _public_overview(settings, norm_industry, period_id, scope_group)
+    if precomputed is not None:
+        return MarketOverviewResponse.model_validate(precomputed)
     target_period = period_id or _resolve_latest_period_id(db)
     validate_catalog_ids(
         db,
@@ -415,6 +440,29 @@ def get_market_overview(
         scope_group=scope_group,
     )
     dataset_version = compute_dataset_version(db, settings.db_path)
+
+    return get_ro_cache().get_or_compute(
+        db_path=db.db_path,
+        namespace="analytics.telecom_overview",
+        key=(norm_industry, target_period, scope_group, dataset_version),
+        builder=lambda: _build_market_overview_response(
+            norm_industry=norm_industry,
+            target_period=target_period,
+            scope_group=scope_group,
+            dataset_version=dataset_version,
+            db=db,
+        ),
+    )
+
+
+def _build_market_overview_response(
+    *,
+    norm_industry: str,
+    target_period: str,
+    scope_group: str,
+    dataset_version: str,
+    db: QuantourDatabase,
+) -> MarketOverviewResponse:
 
     rev_ranks = [
         peer_rank_to_model(r)
@@ -1538,6 +1586,9 @@ def get_banking_overview(
 ) -> BankingOverviewResponse:
     """Return covered private-bank KPIs, RBI SCB sector context, historical trajectories, and banking insights."""
     norm_industry = _require_banking(industry_id)
+    precomputed = _public_overview(settings, norm_industry, period_id, scope_group)
+    if precomputed is not None:
+        return BankingOverviewResponse.model_validate(precomputed)
     target_period = period_id or _resolve_latest_period_id(db, norm_industry)
     validate_catalog_ids(
         db,
@@ -1546,6 +1597,31 @@ def get_banking_overview(
         scope_group=scope_group,
     )
     dataset_version = compute_dataset_version(db, settings.db_path)
+
+    return get_ro_cache().get_or_compute(
+        db_path=db.db_path,
+        namespace="analytics.banking_overview",
+        key=(norm_industry, target_period, scope_group, dataset_version, settings.deployment_mode),
+        builder=lambda: _build_banking_overview_response(
+            norm_industry=norm_industry,
+            target_period=target_period,
+            scope_group=scope_group,
+            dataset_version=dataset_version,
+            settings=settings,
+            db=db,
+        ),
+    )
+
+
+def _build_banking_overview_response(
+    *,
+    norm_industry: str,
+    target_period: str,
+    scope_group: str,
+    dataset_version: str,
+    settings: ApiSettings,
+    db: QuantourDatabase,
+) -> BankingOverviewResponse:
     seq_map = _get_period_seq_map(db)
     target_seq = seq_map.get(target_period, 10**6)
 
@@ -1623,7 +1699,15 @@ def get_banking_overview(
         sector_items[-1] if sector_items else None,
     )
 
-    all_insights = [insight_to_model(ins) for ins in generate_banking_insights(db=db)]
+    if settings.deployment_mode == "public":
+        all_insights = get_ro_cache().get_or_compute(
+            db_path=db.db_path,
+            namespace="analytics.public_banking_insights",
+            key=(),
+            builder=lambda: [insight_to_model(ins) for ins in generate_banking_insights(db=db)],
+        )
+    else:
+        all_insights = [insight_to_model(ins) for ins in generate_banking_insights(db=db)]
     snapshot_insights = [
         item for item in all_insights
         if item.period_range.replace("->", "..").split("..")[-1] == target_period

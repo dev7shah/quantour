@@ -75,6 +75,7 @@ def get_cached_retriever(
             db_path=settings.db_path,
             expected_embedding_model_id=expected_model,
             strict_compatibility=False,
+            load_vectors=settings.rag_retrieval_mode != "bm25_only",
         )
     except IndexCompatibilityError as exc:
         return None, str(exc)

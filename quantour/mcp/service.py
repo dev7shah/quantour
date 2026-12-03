@@ -503,6 +503,7 @@ class QuantourMCPService:
                 db_path=self.config.db_path,
                 expected_embedding_model_id=expected_model,
                 strict_compatibility=False,
+                load_vectors=mode != "bm25_only",
             )
         except (IndexCompatibilityError, IndexIntegrityError) as exc:
             return None, str(exc)

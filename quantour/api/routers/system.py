@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from typing import Literal
 
 from fastapi import APIRouter, Depends
 
+from quantour.api.cache import get_ro_cache
 from quantour.api.config import ApiSettings, get_settings
 from quantour.api.dependencies import compute_dataset_version, get_ro_db
 from quantour.api.schemas import (
@@ -13,6 +15,7 @@ from quantour.api.schemas import (
     DatasetMetadataResponse,
     HealthResponse,
     PeriodSpanModel,
+    ReadinessResponse,
 )
 from quantour.api.utils import clean_int, clean_iso_datetime, clean_str
 from quantour.core.database import QuantourDatabase
@@ -21,6 +24,52 @@ from quantour.industries.registry import list_supported_industries
 from quantour.intelligence.insights import NON_CAUSAL_DISCLAIMER
 
 router = APIRouter(tags=["System & Metadata"])
+
+
+def _safe_db_label(settings: ApiSettings) -> str:
+    if settings.deployment_mode == "public" or settings.environment == "production":
+        return settings.db_path.name
+    return settings.db_path.as_posix()
+
+
+def _detect_data_origin(
+    db: QuantourDatabase,
+    settings: ApiSettings,
+) -> tuple[Literal["local_research", "verified_public", "synthetic_demo", "empty"], bool, str | None]:
+    def _inspect() -> tuple[Literal["local_research", "verified_public", "synthetic_demo", "empty"], bool, str | None]:
+        df = execute_readonly_sql(
+            """
+            SELECT
+                COUNT(*) AS total_sources,
+                COUNT(*) FILTER (WHERE source_type = 'synthetic_demo') AS synthetic_sources,
+                COUNT(*) FILTER (WHERE source_type = 'edgar_filing') AS edgar_sources
+            FROM sources
+            """,
+            db=db,
+        )
+        total_src = int(df["total_sources"].iloc[0]) if not df.empty else 0
+        syn_src = int(df["synthetic_sources"].iloc[0]) if not df.empty else 0
+        edgar_src = int(df["edgar_sources"].iloc[0]) if not df.empty else 0
+
+        if syn_src > 0 and syn_src == total_src:
+            return (
+                "synthetic_demo",
+                True,
+                "SYNTHETIC DEMONSTRATION DATA — Placeholder figures for architecture preview only; not reported financials.",
+            )
+        if settings.deployment_mode == "public":
+            if total_src == 0:
+                return ("empty", False, "Public snapshot contains zero redistribution-cleared records.")
+            if edgar_src == total_src:
+                return ("verified_public", False, "Serving public-domain SEC EDGAR demonstration snapshot.")
+        return ("local_research", False, None)
+
+    return get_ro_cache().get_or_compute(
+        db_path=settings.db_path,
+        namespace="data_origin",
+        key=(settings.deployment_mode, settings.environment),
+        builder=_inspect,
+    )
 
 
 @router.get(
@@ -35,15 +84,42 @@ def get_health(
     """Verify read-only DuckDB availability and return dataset fingerprint."""
     execute_readonly_sql("SELECT 1 AS ok", db=db)
     dataset_version = compute_dataset_version(db, settings.db_path)
+    data_origin, is_synthetic, _ = _detect_data_origin(db, settings)
     return HealthResponse(
         status="ok",
         api_title=settings.api_title,
         api_version=settings.api_version,
         database_ready=True,
         read_only=db.read_only,
-        db_path=settings.db_path.as_posix(),
+        db_path=_safe_db_label(settings),
         dataset_version=dataset_version,
         supported_industries=list_supported_industries(),
+        environment=settings.environment,
+        deployment_mode=settings.deployment_mode,
+        data_origin=data_origin,
+        is_synthetic_demo=is_synthetic,
+        rag_retrieval_mode=settings.rag_retrieval_mode,
+    )
+
+
+@router.get(
+    "/ready",
+    response_model=ReadinessResponse,
+    summary="Lightweight platform readiness probe",
+)
+def get_readiness(
+    settings: ApiSettings = Depends(get_settings),
+    db: QuantourDatabase = Depends(get_ro_db),
+) -> ReadinessResponse:
+    """Verify DuckDB readability for hosting health checks with minimal latency."""
+    execute_readonly_sql("SELECT 1 AS ok", db=db)
+    return ReadinessResponse(
+        status="ready",
+        database_ready=True,
+        read_only=db.read_only,
+        deployment_mode=settings.deployment_mode,
+        environment=settings.environment,
+        dataset_version=compute_dataset_version(db, settings.db_path),
     )
 
 
@@ -57,87 +133,88 @@ def get_dataset_metadata(
     db: QuantourDatabase = Depends(get_ro_db),
 ) -> DatasetMetadataResponse:
     """Return read-only DuckDB inventory counts, span, and deterministic version fingerprint."""
-    stat = settings.db_path.stat()
-    modified_at = datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat()
-    dataset_version = compute_dataset_version(db, settings.db_path)
-    supported = list_supported_industries()
 
-    placeholders = ", ".join("?" for _ in supported)
-    ind_cnt = (
-        int(
-            execute_readonly_sql(
-                f"SELECT COUNT(*) AS cnt FROM industries WHERE industry_id IN ({placeholders})",
-                supported,
-                db=db,
-            )["cnt"].iloc[0]
+    def _build() -> DatasetMetadataResponse:
+        stat = settings.db_path.stat()
+        modified_at = datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat()
+        dataset_version = compute_dataset_version(db, settings.db_path)
+        supported = list_supported_industries()
+        data_origin, is_synthetic, public_warning = _detect_data_origin(db, settings)
+
+        placeholders = ", ".join("?" for _ in supported)
+        ind_expr = (
+            f"(SELECT COUNT(*) FROM industries WHERE industry_id IN ({placeholders}))"
+            if supported
+            else "0"
         )
-        if supported
-        else 0
-    )
-    comp_cnt = int(execute_readonly_sql("SELECT COUNT(*) AS cnt FROM companies", db=db)["cnt"].iloc[0])
-    period_cnt = int(
-        execute_readonly_sql("SELECT COUNT(*) AS cnt FROM reporting_periods", db=db)["cnt"].iloc[0]
-    )
-    metric_cnt = int(execute_readonly_sql("SELECT COUNT(*) AS cnt FROM metrics", db=db)["cnt"].iloc[0])
-    source_cnt = int(execute_readonly_sql("SELECT COUNT(*) AS cnt FROM sources", db=db)["cnt"].iloc[0])
+        counts_df = execute_readonly_sql(
+            f"""
+            SELECT
+                {ind_expr} AS industry_cnt,
+                (SELECT COUNT(*) FROM companies) AS company_cnt,
+                (SELECT COUNT(*) FROM reporting_periods) AS period_cnt,
+                (SELECT COUNT(*) FROM metrics) AS metric_cnt,
+                (SELECT COUNT(*) FROM sources) AS source_cnt,
+                (SELECT COUNT(*) FROM observations) AS obs_total,
+                (SELECT COUNT(*) FROM observations WHERE validation_status = 'valid' AND canonical_value IS NOT NULL) AS obs_valid,
+                (SELECT COUNT(*) FROM observations WHERE validation_status = 'quarantined') AS obs_quarantined,
+                (SELECT COUNT(*) FROM observations WHERE validation_status = 'missing') AS obs_missing,
+                (SELECT MAX(ingested_at) FROM observations) AS latest_ingested_at,
+                (SELECT COUNT(*) FROM validation_issues) AS issue_cnt,
+                (SELECT MAX(run_timestamp) FROM validation_issues) AS latest_validation_run
+            """,
+            supported if supported else None,
+            db=db,
+        )
+        span_df = execute_readonly_sql(
+            """
+            SELECT
+                ARG_MIN(period_id, period_start_date) AS min_period_id,
+                ARG_MAX(period_id, period_start_date) AS max_period_id,
+                COUNT(*) AS period_count
+            FROM reporting_periods
+            """,
+            db=db,
+        )
+        row = counts_df.iloc[0]
 
-    obs_df = execute_readonly_sql(
-        """
-        SELECT
-            COUNT(*) AS total,
-            COUNT(*) FILTER (WHERE validation_status = 'valid' AND canonical_value IS NOT NULL) AS valid_cnt,
-            COUNT(*) FILTER (WHERE validation_status = 'quarantined') AS quarantined_cnt,
-            COUNT(*) FILTER (WHERE validation_status = 'missing') AS missing_cnt,
-            MAX(ingested_at) AS latest_ingested_at
-        FROM observations
-        """,
-        db=db,
-    )
-    val_df = execute_readonly_sql(
-        """
-        SELECT
-            COUNT(*) AS issue_cnt,
-            MAX(run_timestamp) AS latest_validation_run
-        FROM validation_issues
-        """,
-        db=db,
-    )
-    span_df = execute_readonly_sql(
-        """
-        SELECT
-            ARG_MIN(period_id, period_start_date) AS min_period_id,
-            ARG_MAX(period_id, period_start_date) AS max_period_id,
-            COUNT(*) AS period_count
-        FROM reporting_periods
-        """,
-        db=db,
-    )
+        return DatasetMetadataResponse(
+            dataset_version=dataset_version,
+            db_path=_safe_db_label(settings),
+            db_size_bytes=int(stat.st_size),
+            db_modified_at=modified_at,
+            read_only=db.read_only,
+            supported_industries=supported,
+            counts=DatasetCountsModel(
+                industries=clean_int(row.get("industry_cnt")) or 0,
+                companies=clean_int(row.get("company_cnt")) or 0,
+                periods=clean_int(row.get("period_cnt")) or 0,
+                metrics=clean_int(row.get("metric_cnt")) or 0,
+                sources=clean_int(row.get("source_cnt")) or 0,
+                observations_total=clean_int(row.get("obs_total")) or 0,
+                observations_valid=clean_int(row.get("obs_valid")) or 0,
+                observations_quarantined=clean_int(row.get("obs_quarantined")) or 0,
+                observations_missing=clean_int(row.get("obs_missing")) or 0,
+                validation_issues=clean_int(row.get("issue_cnt")) or 0,
+            ),
+            latest_ingested_at=clean_iso_datetime(row.get("latest_ingested_at")),
+            latest_validation_run=clean_iso_datetime(row.get("latest_validation_run")),
+            period_span=PeriodSpanModel(
+                min_period_id=clean_str(span_df["min_period_id"].iloc[0]),
+                max_period_id=clean_str(span_df["max_period_id"].iloc[0]),
+                period_count=clean_int(span_df["period_count"].iloc[0]) or 0,
+            ),
+            non_causal_disclaimer=NON_CAUSAL_DISCLAIMER,
+            environment=settings.environment,
+            deployment_mode=settings.deployment_mode,
+            data_origin=data_origin,
+            is_synthetic_demo=is_synthetic,
+            public_warning=public_warning,
+        )
 
-    return DatasetMetadataResponse(
-        dataset_version=dataset_version,
-        db_path=settings.db_path.as_posix(),
-        db_size_bytes=int(stat.st_size),
-        db_modified_at=modified_at,
-        read_only=db.read_only,
-        supported_industries=supported,
-        counts=DatasetCountsModel(
-            industries=ind_cnt,
-            companies=comp_cnt,
-            periods=period_cnt,
-            metrics=metric_cnt,
-            sources=source_cnt,
-            observations_total=clean_int(obs_df["total"].iloc[0]) or 0,
-            observations_valid=clean_int(obs_df["valid_cnt"].iloc[0]) or 0,
-            observations_quarantined=clean_int(obs_df["quarantined_cnt"].iloc[0]) or 0,
-            observations_missing=clean_int(obs_df["missing_cnt"].iloc[0]) or 0,
-            validation_issues=clean_int(val_df["issue_cnt"].iloc[0]) or 0,
-        ),
-        latest_ingested_at=clean_iso_datetime(obs_df["latest_ingested_at"].iloc[0]),
-        latest_validation_run=clean_iso_datetime(val_df["latest_validation_run"].iloc[0]),
-        period_span=PeriodSpanModel(
-            min_period_id=clean_str(span_df["min_period_id"].iloc[0]),
-            max_period_id=clean_str(span_df["max_period_id"].iloc[0]),
-            period_count=clean_int(span_df["period_count"].iloc[0]) or 0,
-        ),
-        non_causal_disclaimer=NON_CAUSAL_DISCLAIMER,
+    return get_ro_cache().get_or_compute(
+        db_path=settings.db_path,
+        namespace="dataset_metadata",
+        key=(settings.deployment_mode, settings.environment),
+        builder=_build,
     )
