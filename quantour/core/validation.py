@@ -188,6 +188,19 @@ def _check_duplicates(observations: Sequence[ObservationRecord]) -> list[Validat
     return issues
 
 
+STRUCTURED_EXTRACTION_PREFIXES: tuple[str, ...] = (
+    "automated_edgar",
+    "automated_nse_xbrl",
+    "automated_yfinance",
+    "automated_rbi",
+)
+
+
+def _is_structured_extraction(extraction_method: str | None) -> bool:
+    method = (extraction_method or "").strip().lower()
+    return method.startswith(STRUCTURED_EXTRACTION_PREFIXES)
+
+
 def _check_missing_and_provenance(
     observations: Sequence[ObservationRecord],
     *,
@@ -237,7 +250,19 @@ def _check_missing_and_provenance(
                 )
             continue
 
-        if not obs.source_id or obs.source_page_number is None or obs.source_page_number < 1:
+        is_structured = _is_structured_extraction(obs.extraction_method)
+        if not obs.source_id:
+            issues.append(
+                ValidationIssue(
+                    rule_id="VAL_MISSING_PAGE_PROVENANCE",
+                    severity="ERROR",
+                    category="provenance",
+                    entity_ref=obs.observation_id,
+                    message="Non-null observation lacks source_id.",
+                    details={"source_id": obs.source_id, "page": obs.source_page_number},
+                )
+            )
+        elif not is_structured and (obs.source_page_number is None or obs.source_page_number < 1):
             issues.append(
                 ValidationIssue(
                     rule_id="VAL_MISSING_PAGE_PROVENANCE",
@@ -321,7 +346,18 @@ def _check_units_types_and_bounds(
                     )
                 )
 
-        if not (0.0 <= obs.confidence_score <= 1.0):
+        if obs.confidence_score is None:
+            if not _is_structured_extraction(obs.extraction_method):
+                issues.append(
+                    ValidationIssue(
+                        rule_id="VAL_INVALID_CONFIDENCE",
+                        severity="ERROR",
+                        category="type",
+                        entity_ref=obs.observation_id,
+                        message="confidence_score is required for non-structured observations.",
+                    )
+                )
+        elif not (0.0 <= obs.confidence_score <= 1.0):
             issues.append(
                 ValidationIssue(
                     rule_id="VAL_INVALID_CONFIDENCE",
@@ -437,7 +473,10 @@ def _check_manual_review_flags(
     for obs in observations:
         if obs.canonical_value is None:
             continue
-        if obs.review_status == "needs_review" or obs.confidence_score < confidence_review_threshold:
+        if obs.review_status == "needs_review" or (
+            obs.confidence_score is not None and obs.confidence_score < confidence_review_threshold
+        ):
+            conf_label = f"{obs.confidence_score:.2f}" if obs.confidence_score is not None else "n/a"
             issues.append(
                 ValidationIssue(
                     rule_id="VAL_NEEDS_MANUAL_REVIEW",
@@ -446,7 +485,7 @@ def _check_manual_review_flags(
                     entity_ref=obs.observation_id,
                     message=(
                         f"Observation flagged for review (status={obs.review_status}, "
-                        f"confidence={obs.confidence_score:.2f}): {obs.review_reason}"
+                        f"confidence={conf_label}): {obs.review_reason}"
                     ),
                 )
             )

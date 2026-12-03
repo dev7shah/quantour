@@ -210,6 +210,23 @@ class IngestionLedger:
                     summary_json TEXT NOT NULL,
                     created_at TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS promotion_intents (
+                    audit_id TEXT PRIMARY KEY,
+                    target_db_path TEXT NOT NULL,
+                    operator TEXT NOT NULL,
+                    pre_dataset_version TEXT,
+                    post_dataset_version TEXT,
+                    insert_staged_ids_json TEXT NOT NULL,
+                    restatement_pairs_json TEXT NOT NULL,
+                    identical_staged_ids_json TEXT NOT NULL,
+                    blocked_count INTEGER NOT NULL,
+                    proposed_actions_json TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    recovery_notes TEXT,
+                    created_at TEXT NOT NULL,
+                    completed_at TEXT
+                );
                 """
             )
             snapshot_columns = {row[1] for row in conn.execute("PRAGMA table_info(source_snapshots)")}
@@ -697,9 +714,9 @@ def validate_staged_batch(
             scope_group=row["scope_group"],
             accounting_standard=row["accounting_standard"] or company_cfg.accounting_standard,
             extraction_method=row["extraction_method"],
-            source_page_number=1,
+            source_page_number=None,
             evidence_snippet=row["evidence_snippet"],
-            confidence_score=0.98,
+            confidence_score=None,
             review_status="verified",
             review_reason=None,
             null_reason_type=None if row["canonical_value"] is not None else "unknown",

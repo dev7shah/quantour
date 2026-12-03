@@ -2,7 +2,9 @@
 
 **Quantour** is an open-source, extensible industry intelligence platform designed for competitive benchmarking, auditable data analytics, and evidence-backed research.
 
-Currently implemented: **Phase 1 (Project foundation & data ingestion)**, **Phase 2 (Data profiling, cleaning, validation & exploratory data analysis)**, **Phase 3 (SQL analytics and deterministic insights)**, **Phase 4 (interactive research terminal and read-only API)**, **Phase 5 (Hybrid Text-to-SQL and Verified AI Research Analyst)**, **Phase 6 (Retrieval-Augmented Generation & Financial Document Intelligence)**, **Phase 7 (AI Evaluation, Benchmarking & Reliability Engineering)**, and **Phase 8 (Automated Research Briefings & Verified Report Generation)** for Indian Telecommunications (**Reliance Jio**, **Bharti Airtel**, **Vodafone Idea**, and **TRAI**, across `2025-Q2` / `Q1_FY26` through `2026-Q3` / `Q2_FY27`).
+Currently implemented: **Phase 1 (Project foundation & data ingestion)**, **Phase 2 (Data profiling, cleaning, validation & exploratory data analysis)**, **Phase 3 (SQL analytics and deterministic insights)**, **Phase 4 (interactive research terminal and read-only API)**, **Phase 5 (Hybrid Text-to-SQL and Verified AI Research Analyst)**, **Phase 6 (Retrieval-Augmented Generation & Financial Document Intelligence)**, **Phase 7 (AI Evaluation, Benchmarking & Reliability Engineering)**, **Phase 8 (Automated Research Briefings & Verified Report Generation)**, **Phase 9 (Multi-Industry Architecture & Indian Banking Intelligence)**, **Phase 9.5 (Staging-Only Financial Data Providers)**, and **Phase 9.6 (Universal Financial Ingestion, Reconciliation & Shared Warehouse Hardening)**.
+
+Registered UI & analytical verticals cover Indian Telecommunications (**Reliance Jio**, **Bharti Airtel**, **Vodafone Idea**, **TRAI**; `186` valid observations) and Indian Banking (**HDFC Bank**, **ICICI Bank**, **Axis Bank**, **RBI**; `561` valid observations across `20` metrics) over `2025-Q2` / `Q1_FY26` through `2026-Q3` / `Q2_FY27`, plus config-onboarded US-GAAP SEC EDGAR workflows in the universal ingestion layer (`aapl`).
 
 ---
 
@@ -12,7 +14,9 @@ Quantour uses a **simple modular monolith** separating an industry-agnostic core
 
 - **Core Engine (`quantour/core/`)**: Handles HTTP acquisition with SHA-256 caching (`ingestion.py`), PyMuPDF page-level text/table staging (`ingestion.py`), identifier/unit normalization & conflict reconciliation (`normalization.py`), reusable dataset profiling (`profiling.py`), comprehensive schema/FK/provenance/scope validation & quarantine partitioning (`validation.py`), relational DuckDB persistence with read-only analytical views (`database.py`), and parameterized read-only SQL helpers (`sql_queries.py`).
 - **Analytics Layer (`quantour/analytics/`)**: Typed result schemas preserving lineage (`schemas.py`), comparability/additivity/denominator guards (`guards.py`), industry-independent QoQ/YoY/CAGR/MA/index/peer-ranking/weighted-aggregate engine (`engine.py`), Phase 2 EDA helpers (`benchmarks.py`), and reproducible Data Quality reporting (`quality_report.py`).
-- **Industry Adapters (`quantour/industries/`)**: Declarative configuration, aliases, metric contracts, official source manifests, PDF parsers (`telecom/`), and telecom-specific financial models (`telecom/analytics.py`: ARPU, EBITDA/Ind AS 116 wedge, CAPEX intensity, gated HHI, revenue growth decomposition).
+- **Industry Adapters (`quantour/industries/`)**: Declarative configuration, aliases, metric contracts, official source manifests, extractors, and domain analytics for both `telecom/` (ARPU, EBITDA/Ind AS 116 wedge, CAPEX intensity, gated HHI, revenue decomposition) and `banking/` (NII, NIM, CASA, CD ratio, GNPA/NNPA/PCR, CRAR/CET1, Cost-to-Income, annualised ROA vs HDFC non-annualised XBRL quarantine, and RBI SCB macro deposit/credit share).
+- **Staging-Only Financial Data Providers (`quantour/providers/`)**: Reusable cache-backed adapters for SEC EDGAR (`companyfacts` & `submissions`), optional `yfinance` market/statement data (`[market]` extra, strictly marked `restricted=True`), and permitted NSE XBRL catalogs/instances (`quantour acquire`).
+- **Universal Ingestion & Reconciliation (`quantour/ingestion/`)**: Versioned concept-to-metric mappings (`metric_mappings.yaml`) & company onboarding (`company_registry.yaml`), SQLite staging & content-hash incremental ledger (`staging.py`), tolerance/precedence/scope/restatement reconciliation (`reconciler.py`), crash-safe promotion recovery via `promotion_intents`, transactional idempotent DuckDB promotion preserving entity-specific fiscal calendars (`entity_fiscal_periods`) and composite `(industry_id, metric_id)` schemas (`promotion.py`), and fail-closed public snapshot & licensing audits (`licensing.py`).
 - **Intelligence & AI Analyst (`quantour/intelligence/`)**: Deterministic rule-based insights (`insights.py`), provider-independent LLM client (`llm.py`: Gemini, Groq, Mock, Disabled), versioned schema-grounding catalog (`semantic_catalog.py`), SQLGlot AST validator (`sql_validator.py`), isolated read-only DuckDB Text-to-SQL runner (`text_to_sql.py`), typed Phase 3 analytical tools (`tools.py`), anti-hallucination numeric verifier (`verifier.py`), document injection shield (`rag_grounding.py`), orchestrator (`analyst.py`), and preliminary 28-question benchmark (`benchmark.py`).
 - **Evaluation & Reliability Engineering (`quantour/evaluation/`)**: Reproducible Phase 7 golden benchmark builder (`68` verified cases across `14` categories with disjoint `dev` / `heldout` `leakage_group` splits), retrieval/numerical/SQL/citation/security/confusion-matrix metrics (`metrics.py`), 6-system ablation adapters (`adapters.py`), failure taxonomy (`failure_analysis.py`), optional supplementary LLM-as-a-Judge (`judge.py`), and CLI runner (`runner.py`).
 - **Automated Research Briefings (`quantour/reports/`)**: Typed report configuration and stable artifact contracts (`schemas.py`), four configurable templates & 13 structured sections (`templates.py`), configurable 16-rule materiality detection (`materiality.py`), multi-stage SQL + RAG orchestrator (`orchestrator.py`), deterministic & fallback-safe AI synthesis (`synthesis.py`), company-scoped numeric/sign/scope/formula/citation claim verification + separate human review gating (`verifier.py`), and Jinja2 Markdown / self-contained HTML + inline SVG charts + print CSS / CSV / JSON renderers (`renderer.py`).
@@ -21,22 +25,32 @@ Quantour uses a **simple modular monolith** separating an industry-agnostic core
 ```
 quantour/
 ├── data/
-│   ├── raw/                     # Unmodified downloaded PDFs + source_manifest.json/.csv
-│   ├── staging/                 # Page-level PyMuPDF JSON extracts + telecom_manual_verified.csv
-│   ├── processed/               # quantour.duckdb + cleaned & quarantined CSV exports
+│   ├── raw/                     # Official manifests & RBI XLSX releases (PDFs & NSE XBRL XMLs git-ignored locally)
+│   ├── staging/                 # Page-level PyMuPDF JSON extracts + manual verified CSVs
+│   ├── provider_cache/          # Git-ignored Phase 9.5/9.6 cache & SQLite staging ledger (`ingestion_ledger.db`)
+│   ├── processed/               # quantour.duckdb + cleaned & quarantined CSV exports (`telecom_*`, `banking_*`)
 │   ├── rag/                     # Offline processed docs, .npz vector cache & FAISS/BM25 index
-│   ├── evaluation/              # Sanitized persisted Phase 7 benchmark comparison artifacts
-│   └── reports/                 # Verified Phase 8 JSON report artifacts (with content SHA-256)
+│   ├── evaluation/              # Persisted Phase 7 Telecom & Phase 9 Banking benchmark artifacts
+│   └── reports/                 # Verified JSON report artifacts (Telecom & Banking)
 ├── quantour/
-│   ├── cli.py                   # CLI entrypoint (`ingest`, `analyze`, `insights`, `build-rag-index`, `rag-status`, `rag-eval`, `build-benchmark`, `evaluate`, `generate-report`, `validate-report`)
+│   ├── cli.py                   # CLI entrypoint (`acquire`, `stage-provider`, `reconcile-staged`, `approve-observations`, `promote-observations`, `recover-promotions`, `build-public-snapshot`, `audit-licensing`, `ingest`, `analyze`, `insights`, `build-rag-index`, `rag-status`, `rag-eval`, `build-benchmark`, `evaluate`, `generate-report`, `validate-report`)
 │   ├── core/
 │   │   ├── models.py            # Shared dataclasses across core and adapters
 │   │   ├── ingestion.py         # Downloader, caching, SHA-256 checksums, PyMuPDF staging
-│   │   ├── normalization.py     # Canonicalization, unit scaling, null states, reconciliation
+│   │   ├── normalization.py     # Canonicalization, INR/USD unit scaling, null states, reconciliation
 │   │   ├── profiling.py         # Reusable profiling functions (missingness, distributions, lineage)
-│   │   ├── validation.py        # Schema/FK/range/scope validation & quarantine partitioning
-│   │   ├── database.py          # DuckDB DDL, FK-safe upserts, read-only guard, Phase 2 & 3 views
+│   │   ├── validation.py        # Schema/FK/provenance/scope validation & quarantine partitioning
+│   │   ├── database.py          # DuckDB DDL, composite `(industry_id, metric_id)` schema, `entity_fiscal_periods`, FK-safe upserts & analytical views
 │   │   └── sql_queries.py       # Parameterized read-only SQL views & query helpers
+│   ├── providers/               # Phase 9.5 staging-only adapters (`edgar.py`, `nse.py`, `yahoo.py`, `cache.py`, `cli.py`)
+│   ├── ingestion/               # Phase 9.6 universal mapping, staging, reconciliation, recovery, licensing & promotion
+│   │   ├── config/              # Declarative `company_registry.yaml` and versioned `metric_mappings.yaml`
+│   │   ├── registry.py          # Registry loader, fiscal quarter alignment & mapping resolver
+│   │   ├── staging.py           # SQLite ledger (`promotion_intents`, `source_snapshots`), incremental skip & validation
+│   │   ├── reconciler.py        # Cross-source tolerances, precedence, restatement & conflict quarantine
+│   │   ├── licensing.py         # Fail-closed `build_public_snapshot` & git/derived-artifact licensing audit
+│   │   ├── promotion.py         # Two-phase approval, crash recovery & transactional DuckDB promotion
+│   │   └── cli.py               # Phase 9.6 CLI subcommands
 │   ├── analytics/
 │   │   ├── schemas.py           # Structured JSON-safe analytical dataclasses & source refs
 │   │   ├── guards.py            # Comparability, additivity, zero/negative base & period guards
@@ -45,13 +59,9 @@ quantour/
 │   │   └── quality_report.py    # Read-only Markdown Data Quality Report generator
 │   ├── industries/
 │   │   ├── base.py              # IndustryAdapter protocol
-│   │   ├── registry.py          # Vertical adapter lookup
-│   │   └── telecom/
-│   │       ├── config.yaml      # Telecom companies, quarters, scope groups & aliases
-│   │       ├── metrics.py       # Canonical metrics, units, bounds, scope & alias loaders
-│   │       ├── sources.py       # Verified official IR, BSE, and TRAI manifest
-│   │       ├── extractor.py     # Automated PDF text parsers + manual CSV merger
-│   │       └── analytics.py     # ARPU, margin/Ind AS 116 wedge, CAPEX intensity, HHI, decomp
+│   │   ├── registry.py          # Vertical adapter lookup (`telecom`, `banking`)
+│   │   ├── telecom/             # Telecom config, metrics, manifest, parsers & analytics
+│   │   └── banking/             # Banking config, metrics, XBRL/PDF/RBI extractors, analytics, insights, benchmarks & reports
 │   ├── api/                     # Versioned FastAPI read-only endpoints + OpenAPI spec
 │   ├── intelligence/
 │   │   ├── insights.py          # Deterministic non-LLM evidence-backed business insight rules
@@ -167,8 +177,21 @@ uv pip install -e ".[dev,rag]" --extra-index-url https://download.pytorch.org/wh
 # Phase 8: Generate & verify institutional research briefings and exports:
 QUANTOUR_RAG_RETRIEVAL_MODE=bm25_only .venv/bin/quantour generate-report --type quarterly_industry_benchmark --period 2026-Q3 --json-out data/reports/quarterly_telecom_benchmark_2026_q3.json --markdown-out docs/reports/quarterly_telecom_benchmark_2026_q3.md --html-out docs/reports/quarterly_telecom_benchmark_2026_q3.html --csv-dir docs/reports/tables
 .venv/bin/quantour validate-report data/reports/quarterly_telecom_benchmark_2026_q3.json
+# Banking vertical analytics & offline ingestion (HDFC, ICICI, Axis + RBI SCB context):
+.venv/bin/quantour ingest --industry banking --offline --verbose
+.venv/bin/quantour analyze --industry banking --period 2026-Q3
+.venv/bin/quantour insights --industry banking
+
+# Phase 9.5 & 9.6: Staging-only acquisition & universal controlled ingestion (SEC EDGAR example on isolated DB copy):
+.venv/bin/quantour stage-provider --provider edgar --company aapl --offline --since 2025-06-01
+.venv/bin/quantour reconcile-staged --company aapl
+.venv/bin/quantour approve-observations --company aapl --approver analyst
+.venv/bin/quantour promote-observations --company aapl --target-db data/provider_cache/demo_warehouse.duckdb --dry-run
+.venv/bin/quantour promote-observations --company aapl --target-db data/provider_cache/demo_warehouse.duckdb
+.venv/bin/quantour build-public-snapshot --source-db data/provider_cache/demo_warehouse.duckdb --output-db data/provider_cache/public_snapshot.duckdb
+.venv/bin/quantour audit-licensing
 ```
-*(Omit `--offline` on `ingest` to fetch uncached official PDFs live.)*
+*(Omit `--offline` on `ingest` / `stage-provider` to fetch uncached official files live; SEC EDGAR requires `QUANTOUR_SEC_USER_AGENT`.)*
 
 ### Launch the Phase 4 terminal
 
@@ -192,7 +215,11 @@ The [Phase 4 walkthrough](docs/phase4_walkthrough.md) explains the dashboard pag
 
 ### 3. Run Automated Tests
 ```bash
+# Backend regression suite (231 tests covering Phases 1-9.6)
 .venv/bin/pytest -v
+
+# Frontend lint, typecheck, unit tests (6/6), production build, and Playwright E2E
+cd web && npm run lint && npm run typecheck && npm run test:unit && npm run build
 ```
 
 ### 4. Re-Execute or Open Educational Notebooks
@@ -224,4 +251,6 @@ The [Phase 4 walkthrough](docs/phase4_walkthrough.md) explains the dashboard pag
 - **[API Reference](docs/api_reference.md)**: Complete REST contract for all 43 FastAPI endpoints including `/api/v1/analyst/*`, `/api/v1/rag/*`, read-only `/api/v1/evaluation/*`, and `/api/v1/reports/*`.
 - **[Source Coverage Report](docs/source_coverage_report.md)**: Verified manifest inventory (`28` sources: `27` downloaded & cached, `1` genuinely `not_published`), manual extraction rationale, and unresolved source gaps.
 - **[Data Quality Report](docs/data_quality_report.md)**: Live profiling & validation output (`212` observations: `186` valid, `10` quarantined, `16` preserved `NULL`s split into `10` unknown vs. `6` N/A, `0` schema/FK errors).
-- **Cleaned & Quarantined Exports**: `data/processed/telecom_cleaned_observations.csv` and `data/processed/telecom_quarantined_observations.csv`.
+- **[Banking Guide](docs/banking_guide.md)** & **[Banking Data Quality Report](docs/banking_data_quality_report.md)**: Indian Banking vertical architecture (`561` valid, `6` quarantined, `24` preserved `NULL`s across `20` metrics & `101` sources), scope/annualisation guards, and RBI SCB benchmarks.
+- **[Financial Data Providers Guide](docs/financial_data_providers.md)** & **[Universal Ingestion & Reconciliation Guide](docs/universal_ingestion_guide.md)**: Phase 9.5 staging-only acquisition adapters (`edgar`, `nse`, `yahoo`), Phase 9.6 mapping/reconciliation/recovery/shared-warehouse pipeline, fail-closed `build-public-snapshot`, and repository licensing/redistribution findings.
+- **Cleaned & Quarantined Exports**: `data/processed/telecom_cleaned_observations.csv`, `data/processed/telecom_quarantined_observations.csv`, `data/processed/banking_cleaned_observations.csv`, and `data/processed/banking_quarantined_observations.csv`.

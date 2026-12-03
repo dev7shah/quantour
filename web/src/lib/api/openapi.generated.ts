@@ -3729,7 +3729,7 @@ export interface components {
             /** Extraction Method */
             extraction_method: string;
             /** Confidence Score */
-            confidence_score: number;
+            confidence_score?: number | null;
             /** Review Status */
             review_status: string;
             /** Validation Status */

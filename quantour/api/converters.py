@@ -355,7 +355,7 @@ def observation_evidence_from_frames(
                 scope_group=clean_req_str(row.get("scope_group")),
                 accounting_standard=clean_req_str(row.get("accounting_standard")),
                 extraction_method=clean_req_str(row.get("extraction_method")),
-                confidence_score=clean_float(row.get("confidence_score")) or 0.0,
+                confidence_score=clean_float(row.get("confidence_score")),
                 review_status=clean_req_str(row.get("review_status")),
                 validation_status=clean_req_str(row.get("validation_status")),
                 review_reason=clean_str(row.get("review_reason")),

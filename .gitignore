@@ -15,8 +15,9 @@ build/
 *.log
 
 # Large downloaded binary artifacts & generated DB (reproducible via pipeline)
-# Keep manifest & manually verified staging CSV tracked; ignore raw PDFs & binary DB if desired.
+# Keep manifest & manually verified staging CSV tracked; ignore raw PDFs, restricted exchange XMLs & binary DB.
 data/raw/**/*.pdf
+data/raw/banking/xbrl/*.xml
 data/staging/**/*.json
 data/staging/**/*.jsonl
 data/processed/*.duckdb

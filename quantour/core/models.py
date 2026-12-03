@@ -132,7 +132,7 @@ class ObservationRecord:
     extraction_method: str
     source_page_number: int | None
     evidence_snippet: str | None
-    confidence_score: float
+    confidence_score: float | None
     review_status: str  # "verified" | "needs_review" | "missing"
     review_reason: str = ""
     ingested_at: datetime | None = None

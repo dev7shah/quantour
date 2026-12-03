@@ -10284,7 +10284,14 @@
             "title": "Extraction Method"
           },
           "confidence_score": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Confidence Score"
           },
           "review_status": {
@@ -10444,7 +10451,6 @@
           "scope_group",
           "accounting_standard",
           "extraction_method",
-          "confidence_score",
           "review_status",
           "validation_status",
           "source_id",

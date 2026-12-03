@@ -1,9 +1,10 @@
-"""Controlled approval and transactional, idempotent warehouse promotion."""
+"""Controlled approval, crash-safe recovery, and transactional warehouse promotion."""
 
 from __future__ import annotations
 
 import hashlib
 import json
+import sqlite3
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
@@ -23,9 +24,14 @@ WAREHOUSE_AUDIT_DDLS = (
     """
     CREATE TABLE IF NOT EXISTS ingestion_observation_context (
         observation_id VARCHAR PRIMARY KEY,
+        accession VARCHAR,
+        taxonomy VARCHAR,
+        concept VARCHAR,
         source_period_start DATE,
         source_period_end DATE NOT NULL,
-        source_currency VARCHAR
+        source_currency VARCHAR,
+        source_url VARCHAR,
+        source_sha256 VARCHAR
     )
     """,
     """
@@ -61,6 +67,45 @@ WAREHOUSE_AUDIT_DDLS = (
     )
     """,
 )
+
+_CONTEXT_EXTRA_COLUMNS = (
+    ("accession", "accession VARCHAR"),
+    ("taxonomy", "taxonomy VARCHAR"),
+    ("concept", "concept VARCHAR"),
+    ("source_url", "source_url VARCHAR"),
+    ("source_sha256", "source_sha256 VARCHAR"),
+)
+
+
+def _ensure_warehouse_audit_schema(conn: duckdb.DuckDBPyConnection) -> None:
+    for ddl in WAREHOUSE_AUDIT_DDLS:
+        conn.execute(ddl)
+    existing_cols = {
+        row[1] for row in conn.execute("PRAGMA table_info('ingestion_observation_context')").fetchall()
+    }
+    for col_name, col_def in _CONTEXT_EXTRA_COLUMNS:
+        if col_name not in existing_cols:
+            conn.execute(f"ALTER TABLE ingestion_observation_context ADD COLUMN {col_def}")
+
+
+def _canonical_db_path(path: Path | str) -> str:
+    return str(Path(path).expanduser().resolve())
+
+
+def _begin_promotion_transaction(conn: sqlite3.Connection) -> None:
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+    except sqlite3.OperationalError as exc:
+        if getattr(exc, "sqlite_errorcode", None) in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED}:
+            raise ValueError("The staging ledger is busy. Retry after the competing operation finishes.") from exc
+        raise
+
+
+def _claim_pending_intent(conn: sqlite3.Connection, audit_id: str) -> None:
+    _begin_promotion_transaction(conn)
+    intent = conn.execute("SELECT status FROM promotion_intents WHERE audit_id = ?", [audit_id]).fetchone()
+    if intent is None or intent["status"] != "pending_commit":
+        raise ValueError("Another recovery closed this promotion before it started. Retry promotion.")
 
 
 def _utc_now() -> datetime:
@@ -110,6 +155,7 @@ class PromotionResult:
     blocked_conflict_count: int
     blocked_overwrite_count: int
     proposed_actions: tuple[dict[str, Any], ...]
+    recovered_promotions: tuple[dict[str, Any], ...] = ()
 
 
 def approve_observations(
@@ -236,31 +282,76 @@ def _slot(row: dict[str, Any]) -> tuple[str, str, str, str]:
     return row["company_id"], row["period_id"], row["metric_id"], row["reporting_scope"]
 
 
-def _warehouse_dimensions(conn: duckdb.DuckDBPyConnection) -> dict[str, dict[str, tuple]]:
+def _warehouse_dimensions(conn: duckdb.DuckDBPyConnection) -> dict[str, dict[Any, tuple]]:
     tables = {row[0] for row in conn.execute("SHOW TABLES").fetchall()}
-    queries = {
-        "industries": "SELECT industry_id FROM industries",
-        "companies": "SELECT company_id, industry_id FROM companies",
-        "reporting_periods": "SELECT period_id, fiscal_period_code, fiscal_year, CAST(period_start_date AS VARCHAR), "
-                             "CAST(period_end_date AS VARCHAR) FROM reporting_periods",
-        "metrics": "SELECT metric_id, industry_id, canonical_unit FROM metrics",
-        "sources": "SELECT source_id, industry_id, company_id, source_type, document_url FROM sources",
+    out: dict[str, dict[Any, tuple]] = {
+        "industries": {},
+        "companies": {},
+        "reporting_periods": {},
+        "entity_fiscal_periods": {},
+        "metrics": {},
+        "sources": {},
     }
-    return {table: {row[0]: row[1:] for row in conn.execute(query).fetchall()} if table in tables else {}
-            for table, query in queries.items()}
+    if "industries" in tables:
+        out["industries"] = {r[0]: r[1:] for r in conn.execute("SELECT industry_id, default_currency FROM industries").fetchall()}
+    if "companies" in tables:
+        out["companies"] = {r[0]: r[1:] for r in conn.execute("SELECT company_id, industry_id FROM companies").fetchall()}
+    if "reporting_periods" in tables:
+        out["reporting_periods"] = {
+            r[0]: r[1:]
+            for r in conn.execute(
+                "SELECT period_id, CAST(period_start_date AS VARCHAR), CAST(period_end_date AS VARCHAR) FROM reporting_periods"
+            ).fetchall()
+        }
+    if "entity_fiscal_periods" in tables:
+        out["entity_fiscal_periods"] = {
+            (r[0], r[1]): r[2:]
+            for r in conn.execute(
+                "SELECT company_id, period_id, fiscal_period_code, fiscal_year FROM entity_fiscal_periods"
+            ).fetchall()
+        }
+    if "metrics" in tables:
+        out["metrics"] = {
+            (r[0], r[1]): r[2:]
+            for r in conn.execute("SELECT industry_id, metric_id, canonical_unit FROM metrics").fetchall()
+        }
+    if "sources" in tables:
+        out["sources"] = {
+            r[0]: r[1:]
+            for r in conn.execute("SELECT source_id, industry_id, company_id, source_type, document_url FROM sources").fetchall()
+        }
+    return out
 
 
-def _dimension_keys(row: dict[str, Any]) -> dict[str, tuple[str, tuple]]:
+def _dimension_keys(row: dict[str, Any], reg: IngestionRegistry) -> dict[str, tuple[Any, tuple]]:
     industry = row["industry_id"]
     company = row["company_id"]
+    currency = reg.get_industry_spec(industry).default_currency
     return {
-        "industries": (industry, ()),
+        "industries": (industry, (currency,)),
         "companies": (company, (industry,)),
-        "reporting_periods": (row["period_id"], (row["fiscal_period_code"], row["fiscal_year"],
-                                                 row["period_start_date"], row["period_end_date"])),
-        "metrics": (row["metric_id"], (industry, row["canonical_unit"])),
+        "reporting_periods": (row["period_id"], (row["period_start_date"], row["period_end_date"])),
+        "entity_fiscal_periods": (
+            (company, row["period_id"]),
+            (row["fiscal_period_code"], row["fiscal_year"]),
+        ),
+        "metrics": ((industry, row["metric_id"]), (row["canonical_unit"],)),
         "sources": (row["source_id"], (industry, company, row["source_type"], row["source_url"])),
     }
+
+
+def _currency_matches_metric(row: dict[str, Any], registry: IngestionRegistry) -> tuple[bool, str]:
+    """Ensure source currency matches canonical unit prefix / industry default currency cleanly."""
+    unit = str(row.get("canonical_unit") or "").upper()
+    src_curr = str(row.get("source_currency") or "").upper()
+    ind_curr = registry.get_industry_spec(row["industry_id"]).default_currency.upper()
+    if "_" in unit and unit.split("_", 1)[0] in {"USD", "INR", "EUR", "GBP"}:
+        unit_curr = unit.split("_", 1)[0]
+        if src_curr and src_curr != unit_curr:
+            return False, f"Currency mismatch: source_currency={src_curr} vs canonical_unit={unit}."
+        if unit_curr != ind_curr:
+            return False, f"Industry currency mismatch: metric unit={unit} vs industry default_currency={ind_curr}."
+    return True, ""
 
 
 def _parse_date_safe(val: str | None, fallback: date) -> date:
@@ -308,7 +399,7 @@ def _build_models_for_row(
         local_path=None,
         sha256_checksum=row["source_sha256"],
         file_size_bytes=None,
-        page_count=1,
+        page_count=None,
         downloaded_at=now_ts,
         error_message=None,
     )
@@ -327,18 +418,149 @@ def _build_models_for_row(
         scope_group=row["scope_group"],
         accounting_standard=row["accounting_standard"] or company_cfg.accounting_standard,
         extraction_method=row["extraction_method"],
-        source_page_number=1,
+        source_page_number=None,
         evidence_snippet=row["evidence_snippet"],
-        confidence_score=0.98,
+        confidence_score=None,
         review_status="verified",
-        review_reason=row.get("reconciliation_notes") or row.get("approval_note"),
+        review_reason=row.get("reconciliation_notes") or row.get("approval_note") or "",
         ingested_at=now_ts,
         null_reason_type=None,
         transformation_factor=row.get("transformation_factor"),
-        transformation_note=row.get("transformation_note"),
+        transformation_note=row.get("transformation_note") or "",
         validation_status="valid",
     )
     return period_spec, source_spec, download_rec, obs_rec, metric_spec
+
+
+def recover_pending_promotions(
+    ledger: IngestionLedger | None = None,
+    *,
+    target_db_path: Path | None = None,
+) -> list[dict[str, Any]]:
+    """Reconcile any interrupted promotions between DuckDB COMMIT and SQLite ledger finalize."""
+    ledger = ledger or IngestionLedger(DEFAULT_LEDGER_PATH)
+    with ledger.connect() as conn:
+        # Take the same write lock as promotion before inspecting DuckDB.
+        _begin_promotion_transaction(conn)
+        intents = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT * FROM promotion_intents WHERE status IN ('pending_commit', 'committed_reconciling', 'rolled_back') "
+                "ORDER BY created_at ASC"
+            ).fetchall()
+        ]
+
+        if target_db_path is not None:
+            wanted_path = _canonical_db_path(target_db_path)
+            intents = [
+                intent
+                for intent in intents
+                if _canonical_db_path(intent["target_db_path"]) == wanted_path
+            ]
+
+        if not intents:
+            return []
+
+        outcomes: list[dict[str, Any]] = []
+        now_iso = _utc_now_iso()
+
+        for intent in intents:
+            audit_id = intent["audit_id"]
+            db_path = Path(intent["target_db_path"])
+            committed_row = None
+
+            if db_path.exists():
+                rconn = duckdb.connect(str(db_path), read_only=True)
+                try:
+                    tables = {r[0] for r in rconn.execute("SHOW TABLES").fetchall()}
+                    if "promotion_audit_log" in tables:
+                        committed_row = rconn.execute(
+                            "SELECT post_dataset_version, inserted_count, updated_restatement_count, "
+                            "skipped_identical_count, blocked_count FROM promotion_audit_log WHERE audit_id = ?",
+                            [audit_id],
+                        ).fetchone()
+                finally:
+                    rconn.close()
+
+            if committed_row is not None:
+                post_ver, ins_cnt, upd_cnt, skip_cnt, blk_cnt = committed_row
+                insert_ids = json.loads(intent["insert_staged_ids_json"])
+                restatement_pairs = json.loads(intent["restatement_pairs_json"])
+                identical_ids = json.loads(intent["identical_staged_ids_json"])
+                promoted_ids = insert_ids + [p["staged_id"] for p in restatement_pairs] + identical_ids
+                prior_obs_ids = [p["prior_observation_id"] for p in restatement_pairs]
+
+                if promoted_ids:
+                    conn.executemany(
+                        "UPDATE staged_observations SET promotion_status = 'promoted', promoted_at = ? WHERE staged_id = ?",
+                        [(now_iso, sid) for sid in promoted_ids],
+                    )
+                if prior_obs_ids:
+                    conn.executemany(
+                        "UPDATE staged_observations SET promotion_status = 'superseded' WHERE observation_id = ? AND promotion_status = 'promoted'",
+                        [(oid,) for oid in prior_obs_ids],
+                    )
+                conn.execute(
+                    """
+                    INSERT OR IGNORE INTO promotion_audit_log (
+                        audit_id, target_db_path, dry_run, pre_dataset_version, post_dataset_version,
+                        inserted_count, updated_restatement_count, skipped_identical_count,
+                        blocked_count, operator, summary_json, created_at
+                    ) VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    [
+                        audit_id,
+                        intent["target_db_path"],
+                        intent["pre_dataset_version"],
+                        post_ver,
+                        int(ins_cnt),
+                        int(upd_cnt),
+                        int(skip_cnt),
+                        int(blk_cnt),
+                        f"{intent['operator']}[recovered]",
+                        intent["proposed_actions_json"],
+                        now_iso,
+                    ],
+                )
+                conn.execute(
+                    """
+                    UPDATE promotion_intents
+                    SET status = 'recovered',
+                        post_dataset_version = ?,
+                        recovery_notes = 'Recovered committed DuckDB batch into SQLite ledger cleanly.',
+                        completed_at = ?
+                    WHERE audit_id = ?
+                    """,
+                    [post_ver, now_iso, audit_id],
+                )
+                outcomes.append(
+                    {
+                        "audit_id": audit_id,
+                        "recovery_status": "recovered",
+                        "post_dataset_version": post_ver,
+                        "finalized_staged_count": len(promoted_ids),
+                    }
+                )
+            elif intent["status"] != "rolled_back":
+                conn.execute(
+                    """
+                    UPDATE promotion_intents
+                    SET status = 'rolled_back',
+                        recovery_notes = 'No matching DuckDB audit_id found; staged rows remain unpromoted.',
+                        completed_at = ?
+                    WHERE audit_id = ?
+                    """,
+                    [now_iso, audit_id],
+                )
+                outcomes.append(
+                    {
+                        "audit_id": audit_id,
+                        "recovery_status": "rolled_back",
+                        "post_dataset_version": intent["pre_dataset_version"],
+                        "finalized_staged_count": 0,
+                    }
+                )
+        return outcomes
 
 
 def promote_observations(
@@ -350,15 +572,21 @@ def promote_observations(
     dry_run: bool = False,
     operator: str = "system",
     allow_restatement: bool = False,
+    simulate_failure_after_drop: bool = False,
     simulate_failure_before_commit: bool = False,
+    simulate_failure_after_commit: bool = False,
 ) -> PromotionResult:
     """Validate authorization and transactionally, idempotently promote approved rows into DuckDB."""
     ledger = ledger or IngestionLedger(DEFAULT_LEDGER_PATH)
     reg = registry or load_ingestion_registry()
-    target_path = Path(target_db_path)
+    target_path = Path(_canonical_db_path(target_db_path))
+
+    # First reconcile any prior interrupted commit BEFORE reading pending unpromoted rows.
+    recovered = () if dry_run else tuple(recover_pending_promotions(ledger, target_db_path=target_path))
+
     pre_version = "empty"
-    warehouse_rows = []
-    dimensions: dict[str, dict[str, tuple]] = {}
+    warehouse_rows: list[dict[str, Any]] = []
+    dimensions: dict[str, dict[Any, tuple]] = {}
     if target_path.exists():
         conn = duckdb.connect(str(target_path), read_only=True)
         try:
@@ -398,8 +626,13 @@ def promote_observations(
         if not row["deployment_eligible"] or row["restricted"]:
             if row["restricted"] or row["approval_status"] == "approved":
                 blocked_restricted += 1
-                proposed_actions.append({"action": "BLOCKED_RESTRICTED", "staged_id": row["staged_id"],
-                                         "reason": f"Source ({row['license_class']}) stays in local staging."})
+                proposed_actions.append(
+                    {
+                        "action": "BLOCKED_RESTRICTED",
+                        "staged_id": row["staged_id"],
+                        "reason": f"Source ({row['license_class']}) stays in local staging.",
+                    }
+                )
                 continue
         if row["reconciliation_status"] in {"quarantined_conflict", "agreement_without_authority_blocked"}:
             blocked_conflict += 1
@@ -441,6 +674,18 @@ def promote_observations(
             )
             continue
 
+        curr_ok, curr_reason = _currency_matches_metric(row, reg)
+        if not curr_ok:
+            blocked_overwrite += 1
+            proposed_actions.append(
+                {
+                    "action": "BLOCKED_CURRENCY",
+                    "staged_id": row["staged_id"],
+                    "reason": curr_reason,
+                }
+            )
+            continue
+
         key = _slot(row)
         if key in seen_batch:
             first = seen_batch[key]
@@ -448,26 +693,47 @@ def promote_observations(
                 identical_skips.append(row)
             else:
                 blocked_conflict += 1
-                proposed_actions.append({"action": "BLOCKED_CONFLICT", "staged_id": row["staged_id"],
-                                         "reason": "Another approved fact for this slot has a different value or context."})
+                proposed_actions.append(
+                    {
+                        "action": "BLOCKED_CONFLICT",
+                        "staged_id": row["staged_id"],
+                        "reason": "Another approved fact for this slot has a different value or context.",
+                    }
+                )
             continue
         existing_rows = verified_by_slot.get(key, [])
         id_match = existing_by_id.get(row["observation_id"])
         existing_row = id_match or (existing_rows[0] if existing_rows else None)
         if len(existing_rows) > 1 or (id_match and existing_rows and id_match != existing_rows[0]):
             blocked_overwrite += 1
-            proposed_actions.append({"action": "BLOCKED_OVERWRITE", "staged_id": row["staged_id"],
-                                     "reason": "Multiple existing observations share this warehouse slot."})
+            proposed_actions.append(
+                {
+                    "action": "BLOCKED_OVERWRITE",
+                    "staged_id": row["staged_id"],
+                    "reason": "Multiple existing observations share this warehouse slot.",
+                }
+            )
             continue
 
-        dimension_keys = _dimension_keys(row)
-        incompatible = [table for table, (key_id, spec) in dimension_keys.items()
-                        if reserved_dimensions.get(table, {}).get(key_id, spec) != spec]
+        dimension_keys = _dimension_keys(row, reg)
+        incompatible = [
+            table
+            for table, (key_id, spec) in dimension_keys.items()
+            if reserved_dimensions.get(table, {}).get(key_id, spec) != spec
+        ]
         if incompatible or (existing_row and not compatible_baseline(row, existing_row)):
             blocked_overwrite += 1
-            proposed_actions.append({"action": "BLOCKED_OVERWRITE", "staged_id": row["staged_id"],
-                                     "reason": (f"Incompatible shared definitions: {', '.join(incompatible)}."
-                                                if incompatible else "The existing observation has a different reporting context.")})
+            proposed_actions.append(
+                {
+                    "action": "BLOCKED_OVERWRITE",
+                    "staged_id": row["staged_id"],
+                    "reason": (
+                        f"Incompatible shared definitions: {', '.join(incompatible)}."
+                        if incompatible
+                        else "The existing observation has a different reporting context."
+                    ),
+                }
+            )
             continue
 
         if existing_row is None:
@@ -511,8 +777,11 @@ def promote_observations(
             continue
 
         # Different value for same verified slot: refuse silent overwrite unless explicit restatement!
-        is_restatement = (allow_restatement and row["reconciliation_status"] == "restatement_pending"
-                          and row.get("supersedes_observation_id") == existing_row["observation_id"])
+        is_restatement = (
+            allow_restatement
+            and row["reconciliation_status"] == "restatement_pending"
+            and row.get("supersedes_observation_id") == existing_row["observation_id"]
+        )
         if not is_restatement:
             blocked_overwrite += 1
             proposed_actions.append(
@@ -559,6 +828,7 @@ def promote_observations(
             blocked_conflict_count=blocked_conflict,
             blocked_overwrite_count=blocked_overwrite,
             proposed_actions=tuple(proposed_actions),
+            recovered_promotions=recovered,
         )
 
     now_ts = _utc_now()
@@ -566,145 +836,235 @@ def promote_observations(
     post_version = pre_version
 
     if insert_candidates or restatement_candidates:
-        target_path.parent.mkdir(parents=True, exist_ok=True)
-        with QuantourDatabase(target_path, read_only=False) as db:
-            existing_tables = {r[0] for r in db.conn.execute("SHOW TABLES").fetchall()}
-            initialized = "observations" in existing_tables
-            if not initialized:
-                db.initialize_schema()
-
-            industries: dict[str, Any] = {}
-            companies: dict[str, Any] = {}
-            periods: dict[str, PeriodSpec] = {}
-            metrics: dict[str, MetricSpec] = {}
-            sources: dict[str, SourceSpec] = {}
-            download_records: dict[str, DownloadRecord] = {}
-            obs_to_upsert: list[ObservationRecord] = []
-            revisions_to_insert: list[tuple[Any, ...]] = []
-            superseded_obs_ids: list[str] = []
-
-            for row in insert_candidates:
-                ind_id = row["industry_id"]
-                industries.setdefault(ind_id, reg.get_industry_spec(ind_id))
-                companies.setdefault(row["company_id"], reg.get_company(row["company_id"]).to_company_spec())
-                pspec, sspec, drec, obs_rec, mspec = _build_models_for_row(row, reg, now_ts)
-                periods[pspec.period_id] = pspec
-                metrics[mspec.metric_id] = mspec
-                sources[sspec.source_id] = sspec
-                download_records[drec.source_id] = drec
-                obs_to_upsert.append(obs_rec)
-
-            for row, prior_row in restatement_candidates:
-                ind_id = row["industry_id"]
-                industries.setdefault(ind_id, reg.get_industry_spec(ind_id))
-                companies.setdefault(row["company_id"], reg.get_company(row["company_id"]).to_company_spec())
-                pspec, sspec, drec, obs_rec, mspec = _build_models_for_row(row, reg, now_ts)
-                periods[pspec.period_id] = pspec
-                metrics[mspec.metric_id] = mspec
-                sources[sspec.source_id] = sspec
-                download_records[drec.source_id] = drec
-                obs_to_upsert.append(obs_rec)
-                superseded_obs_ids.append(prior_row["observation_id"])
-                revisions_to_insert.append(
-                    (
-                        f"rev_{uuid.uuid4().hex[:12]}",
-                        prior_row["observation_id"],
-                        prior_row["company_id"],
-                        prior_row["period_id"],
-                        prior_row["metric_id"],
-                        prior_row["reporting_scope"],
-                        prior_row["source_id"],
-                        prior_row["canonical_value"],
-                        prior_row["canonical_unit"],
-                        prior_row["evidence_snippet"],
-                        prior_row["ingested_at"],
-                        obs_rec.observation_id,
-                        now_ts,
-                        row.get("reconciliation_notes") or "Restatement supersession",
-                    )
-                )
-
-            db.conn.execute("BEGIN TRANSACTION")
-            try:
-                current_dimensions = _warehouse_dimensions(db.conn)
-                if (initialized and pre_version != _warehouse_version(db.conn)) or any(
-                    entries != dimensions.get(table, {}) for table, entries in current_dimensions.items()
-                ):
-                    raise ValueError("The target warehouse changed during promotion. Reconcile against it and retry.")
-
-                for ddl in WAREHOUSE_AUDIT_DDLS:
-                    db.conn.execute(ddl)
-                # Existing dimension rows belong to observations already in the warehouse.
-                # Only insert missing definitions, even when an existing definition is compatible.
-                db.upsert_industries([value for key, value in industries.items() if key not in current_dimensions["industries"]])
-                db.upsert_companies([value for key, value in companies.items() if key not in current_dimensions["companies"]])
-                db.upsert_periods([value for key, value in periods.items() if key not in current_dimensions["reporting_periods"]])
-                db.upsert_metrics([value for key, value in metrics.items() if key not in current_dimensions["metrics"]])
-                db.upsert_sources([value for key, value in sources.items() if key not in current_dimensions["sources"]],
-                                  download_records)
-
-                if revisions_to_insert:
-                    db.conn.executemany(
-                        """
-                        INSERT INTO observation_revisions (
-                            revision_id, observation_id, company_id, period_id, metric_id,
-                            reporting_scope, prior_source_id, prior_canonical_value,
-                            prior_canonical_unit, prior_evidence_snippet, prior_ingested_at,
-                            superseded_by_observation_id, superseded_at, reason
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        """,
-                        revisions_to_insert,
-                    )
-                for old_id in superseded_obs_ids:
-                    db.conn.execute("DELETE FROM observations WHERE observation_id = ?", [old_id])
-
-                if obs_to_upsert:
-                    db.upsert_observations(obs_to_upsert)
-                    new_rows = insert_candidates + [row for row, _ in restatement_candidates]
-                    db.conn.executemany(
-                        "INSERT OR REPLACE INTO ingestion_observation_context VALUES (?, ?, ?, ?)",
-                        [(row["observation_id"], row["source_period_start"], row["source_period_end"], row["source_currency"])
-                         for row in new_rows],
-                    )
-
-                if simulate_failure_before_commit:
-                    raise RuntimeError("Simulated mid-transaction failure before DuckDB COMMIT.")
-
-                post_version = _warehouse_version(db.conn)
-                db.conn.execute(
-                    """
-                    INSERT INTO promotion_audit_log (
-                        audit_id, run_timestamp, operator, pre_dataset_version,
-                        post_dataset_version, inserted_count, updated_restatement_count,
-                        skipped_identical_count, blocked_count, summary_json
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    [
-                        audit_id,
-                        now_ts,
-                        operator,
-                        pre_version,
-                        post_version,
-                        len(insert_candidates),
-                        len(restatement_candidates),
-                        len(identical_skips),
-                        blocked_unapproved + blocked_restricted + blocked_conflict + blocked_overwrite,
-                        json.dumps(proposed_actions[:50], default=str),
-                    ],
-                )
-                db.conn.execute("COMMIT")
-            except Exception:
-                db.conn.execute("ROLLBACK")
-                raise
-
-    promoted_ids = (
-        [r["staged_id"] for r in insert_candidates]
-        + [r["staged_id"] for r, _ in restatement_candidates]
-        + [r["staged_id"] for r in identical_skips]
-    )
-    prior_ledger_superseded = [p["observation_id"] for _, p in restatement_candidates]
+        # Step 1 (Outbox Intent): persist durable SQLite intent BEFORE touching DuckDB.
+        restatement_pairs_meta = [
+            {
+                "staged_id": row["staged_id"],
+                "prior_observation_id": prior["observation_id"],
+                "new_observation_id": row["observation_id"],
+            }
+            for row, prior in restatement_candidates
+        ]
+        with ledger.connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO promotion_intents (
+                    audit_id, target_db_path, operator, pre_dataset_version,
+                    post_dataset_version, insert_staged_ids_json, restatement_pairs_json,
+                    identical_staged_ids_json, blocked_count, proposed_actions_json,
+                    status, recovery_notes, created_at, completed_at
+                ) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, 'pending_commit', NULL, ?, NULL)
+                """,
+                [
+                    audit_id,
+                    str(target_path),
+                    operator,
+                    pre_version,
+                    json.dumps([r["staged_id"] for r in insert_candidates]),
+                    json.dumps(restatement_pairs_meta),
+                    json.dumps([r["staged_id"] for r in identical_skips]),
+                    blocked_unapproved + blocked_restricted + blocked_conflict + blocked_overwrite,
+                    json.dumps(proposed_actions[:50], default=str),
+                    now_iso,
+                ],
+            )
 
     with ledger.connect() as conn:
+        if insert_candidates or restatement_candidates:
+            # Hold the ledger write lock through the DuckDB commit and the ledger update.
+            _claim_pending_intent(conn, audit_id)
+            target_path.parent.mkdir(parents=True, exist_ok=True)
+            with QuantourDatabase(target_path, read_only=False) as db:
+                existing_tables = {r[0] for r in db.conn.execute("SHOW TABLES").fetchall()}
+                initialized = "observations" in existing_tables
+                if not initialized:
+                    db.initialize_schema()
+
+                industries: dict[str, Any] = {}
+                companies: dict[str, Any] = {}
+                periods: dict[str, PeriodSpec] = {}
+                entity_period_rows: dict[tuple[str, str], list[dict[str, Any]]] = {}
+                entity_base_periods: dict[tuple[str, str], PeriodSpec] = {}
+                metrics: dict[tuple[str, str], MetricSpec] = {}
+                sources: dict[str, SourceSpec] = {}
+                download_records: dict[str, DownloadRecord] = {}
+                obs_to_upsert: list[ObservationRecord] = []
+                revisions_to_insert: list[tuple[Any, ...]] = []
+                superseded_obs_ids: list[str] = []
+
+                for row in insert_candidates:
+                    ind_id = row["industry_id"]
+                    industries.setdefault(ind_id, reg.get_industry_spec(ind_id))
+                    companies.setdefault(row["company_id"], reg.get_company(row["company_id"]).to_company_spec())
+                    pspec, sspec, drec, obs_rec, mspec = _build_models_for_row(row, reg, now_ts)
+                    periods[pspec.period_id] = pspec
+                    ekey = (row["company_id"], pspec.period_id)
+                    entity_base_periods[ekey] = pspec
+                    entity_period_rows.setdefault(ekey, []).append(row)
+                    metrics[(mspec.industry_id, mspec.metric_id)] = mspec
+                    sources[sspec.source_id] = sspec
+                    download_records[drec.source_id] = drec
+                    obs_to_upsert.append(obs_rec)
+
+                for row, prior_row in restatement_candidates:
+                    ind_id = row["industry_id"]
+                    industries.setdefault(ind_id, reg.get_industry_spec(ind_id))
+                    companies.setdefault(row["company_id"], reg.get_company(row["company_id"]).to_company_spec())
+                    pspec, sspec, drec, obs_rec, mspec = _build_models_for_row(row, reg, now_ts)
+                    periods[pspec.period_id] = pspec
+                    ekey = (row["company_id"], pspec.period_id)
+                    entity_base_periods[ekey] = pspec
+                    entity_period_rows.setdefault(ekey, []).append(row)
+                    metrics[(mspec.industry_id, mspec.metric_id)] = mspec
+                    sources[sspec.source_id] = sspec
+                    download_records[drec.source_id] = drec
+                    obs_to_upsert.append(obs_rec)
+                    superseded_obs_ids.append(prior_row["observation_id"])
+                    revisions_to_insert.append(
+                        (
+                            f"rev_{uuid.uuid4().hex[:12]}",
+                            prior_row["observation_id"],
+                            prior_row["company_id"],
+                            prior_row["period_id"],
+                            prior_row["metric_id"],
+                            prior_row["reporting_scope"],
+                            prior_row["source_id"],
+                            prior_row["canonical_value"],
+                            prior_row["canonical_unit"],
+                            prior_row["evidence_snippet"],
+                            prior_row["ingested_at"],
+                            obs_rec.observation_id,
+                            now_ts,
+                            row.get("reconciliation_notes") or "Restatement supersession",
+                        )
+                    )
+
+                entity_periods: dict[tuple[str, str], tuple[str, PeriodSpec]] = {}
+                for ekey, erows in entity_period_rows.items():
+                    base_pspec = entity_base_periods[ekey]
+                    end_candidates = [r["source_period_end"] for r in erows if r.get("source_period_end")]
+                    start_candidates = [r["source_period_start"] for r in erows if r.get("source_period_start")]
+                    actual_end = _parse_date_safe(max(end_candidates) if end_candidates else None, base_pspec.period_end_date)
+                    actual_start = _parse_date_safe(min(start_candidates) if start_candidates else None, base_pspec.period_start_date)
+                    entity_periods[ekey] = (
+                        ekey[0],
+                        PeriodSpec(
+                            period_id=base_pspec.period_id,
+                            fiscal_period_code=base_pspec.fiscal_period_code,
+                            fiscal_year=base_pspec.fiscal_year,
+                            period_label=base_pspec.period_label,
+                            period_start_date=actual_start,
+                            period_end_date=actual_end,
+                            duration_days=max(1, (actual_end - actual_start).days + 1),
+                        ),
+                    )
+
+                db.conn.execute("BEGIN TRANSACTION")
+                try:
+                    current_dimensions = _warehouse_dimensions(db.conn)
+                    if (initialized and pre_version != _warehouse_version(db.conn)) or any(
+                        entries != dimensions.get(table, {}) for table, entries in current_dimensions.items()
+                    ):
+                        raise ValueError("The target warehouse changed during promotion. Reconcile against it and retry.")
+
+                    if initialized:
+                        db.migrate_shared_warehouse_dimensions(
+                            manage_transaction=False,
+                            simulate_failure_after_drop=simulate_failure_after_drop,
+                        )
+                    _ensure_warehouse_audit_schema(db.conn)
+                    db.upsert_industries([value for key, value in industries.items() if key not in current_dimensions["industries"]])
+                    db.upsert_companies([value for key, value in companies.items() if key not in current_dimensions["companies"]])
+                    db.upsert_periods([value for key, value in periods.items() if key not in current_dimensions["reporting_periods"]])
+                    db.upsert_entity_fiscal_periods(list(entity_periods.values()))
+                    db.upsert_metrics([value for key, value in metrics.items() if key not in current_dimensions["metrics"]])
+                    db.upsert_sources(
+                        [value for key, value in sources.items() if key not in current_dimensions["sources"]],
+                        download_records,
+                    )
+
+                    if revisions_to_insert:
+                        db.conn.executemany(
+                            """
+                            INSERT INTO observation_revisions (
+                                revision_id, observation_id, company_id, period_id, metric_id,
+                                reporting_scope, prior_source_id, prior_canonical_value,
+                                prior_canonical_unit, prior_evidence_snippet, prior_ingested_at,
+                                superseded_by_observation_id, superseded_at, reason
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            """,
+                            revisions_to_insert,
+                        )
+                    for old_id in superseded_obs_ids:
+                        db.conn.execute("DELETE FROM observations WHERE observation_id = ?", [old_id])
+
+                    if obs_to_upsert:
+                        db.upsert_observations(obs_to_upsert)
+                        new_rows = insert_candidates + [row for row, _ in restatement_candidates]
+                        db.conn.executemany(
+                            """
+                            INSERT OR REPLACE INTO ingestion_observation_context (
+                                observation_id, accession, taxonomy, concept,
+                                source_period_start, source_period_end, source_currency,
+                                source_url, source_sha256
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            """,
+                            [
+                                (
+                                    row["observation_id"],
+                                    row.get("accession"),
+                                    row.get("taxonomy"),
+                                    row.get("raw_concept"),
+                                    row["source_period_start"],
+                                    row["source_period_end"],
+                                    row["source_currency"],
+                                    row.get("source_url"),
+                                    row.get("source_sha256"),
+                                )
+                                for row in new_rows
+                            ],
+                        )
+
+                    if simulate_failure_before_commit:
+                        raise RuntimeError("Simulated mid-transaction failure before DuckDB COMMIT.")
+
+                    post_version = _warehouse_version(db.conn)
+                    db.conn.execute(
+                        """
+                        INSERT INTO promotion_audit_log (
+                            audit_id, run_timestamp, operator, pre_dataset_version,
+                            post_dataset_version, inserted_count, updated_restatement_count,
+                            skipped_identical_count, blocked_count, summary_json
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        [
+                            audit_id,
+                            now_ts,
+                            operator,
+                            pre_version,
+                            post_version,
+                            len(insert_candidates),
+                            len(restatement_candidates),
+                            len(identical_skips),
+                            blocked_unapproved + blocked_restricted + blocked_conflict + blocked_overwrite,
+                            json.dumps(proposed_actions[:50], default=str),
+                        ],
+                    )
+                    db.conn.execute("COMMIT")
+                except Exception:
+                    db.conn.execute("ROLLBACK")
+                    raise
+
+            if simulate_failure_after_commit:
+                raise RuntimeError("Simulated failure after DuckDB COMMIT before SQLite ledger update.")
+
+        promoted_ids = (
+            [r["staged_id"] for r in insert_candidates]
+            + [r["staged_id"] for r, _ in restatement_candidates]
+            + [r["staged_id"] for r in identical_skips]
+        )
+        prior_ledger_superseded = [p["observation_id"] for _, p in restatement_candidates]
+
         if promoted_ids:
             conn.executemany(
                 "UPDATE staged_observations SET promotion_status = 'promoted', promoted_at = ? WHERE staged_id = ?",
@@ -737,6 +1097,17 @@ def promote_observations(
                 now_iso,
             ],
         )
+        if insert_candidates or restatement_candidates:
+            conn.execute(
+                """
+                UPDATE promotion_intents
+                SET status = 'completed',
+                    post_dataset_version = ?,
+                    completed_at = ?
+                WHERE audit_id = ?
+                """,
+                [post_version, now_iso, audit_id],
+            )
 
     return PromotionResult(
         audit_id=audit_id,
@@ -752,4 +1123,5 @@ def promote_observations(
         blocked_conflict_count=blocked_conflict,
         blocked_overwrite_count=blocked_overwrite,
         proposed_actions=tuple(proposed_actions),
+        recovered_promotions=recovered,
     )

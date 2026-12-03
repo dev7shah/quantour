@@ -998,7 +998,7 @@ class ObservationEvidenceModel(ApiBaseModel):
     scope_group: str
     accounting_standard: str
     extraction_method: str
-    confidence_score: float
+    confidence_score: float | None = None
     review_status: str
     validation_status: str
     review_reason: str | None = None

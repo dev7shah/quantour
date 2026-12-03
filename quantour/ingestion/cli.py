@@ -11,8 +11,13 @@ from pathlib import Path
 import sys
 from typing import Any
 
-from quantour.ingestion.licensing import audit_repository_licensing, serialize_audit_report
-from quantour.ingestion.promotion import approve_observations, promote_observations, reject_observations
+from quantour.ingestion.licensing import audit_repository_licensing, build_public_snapshot, serialize_audit_report
+from quantour.ingestion.promotion import (
+    approve_observations,
+    promote_observations,
+    recover_pending_promotions,
+    reject_observations,
+)
 from quantour.ingestion.reconciler import reconcile_staged_observations
 from quantour.ingestion.registry import load_ingestion_registry
 from quantour.ingestion.staging import DEFAULT_LEDGER_PATH, IngestionLedger, stage_provider_acquisition
@@ -28,6 +33,8 @@ INGESTION_COMMANDS = {
     "approve-observations",
     "reject-observations",
     "promote-observations",
+    "recover-promotions",
+    "build-public-snapshot",
     "ingestion-status",
     "audit-licensing",
 }
@@ -138,6 +145,21 @@ def add_ingestion_commands(subparsers: argparse._SubParsersAction) -> None:
     lic = subparsers.add_parser("audit-licensing", help="Audit repository data artifacts and cache exclusion rules")
     lic.add_argument("--repo-root", default=".")
     lic.add_argument("--format", choices=["table", "json"], default="table")
+
+    recov = subparsers.add_parser("recover-promotions", help="Recover interrupted post-commit warehouse promotions into SQLite ledger")
+    recov.add_argument("--target-db", default=None)
+    recov.add_argument("--ledger-db", default=str(DEFAULT_LEDGER_PATH))
+    recov.add_argument("--format", choices=["table", "json"], default="table")
+
+    pub = subparsers.add_parser(
+        "build-public-snapshot",
+        help="Build fail-closed public DuckDB snapshot containing only rows with verified redistribution rights",
+    )
+    pub.add_argument("--source-db", required=True)
+    pub.add_argument("--output-db", required=True)
+    pub.add_argument("--manifest", default=None)
+    pub.add_argument("--fail-if-empty", action="store_true")
+    pub.add_argument("--format", choices=["table", "json"], default="table")
 
 
 def _load_reg(args: argparse.Namespace):
@@ -306,6 +328,24 @@ def _run_ingestion_command(args: argparse.Namespace) -> int:
     if cmd == "audit-licensing":
         report = audit_repository_licensing(Path(args.repo_root))
         _emit(serialize_audit_report(report), args.format)
+        return 0
+
+    if cmd == "recover-promotions":
+        ledger = IngestionLedger(Path(args.ledger_db))
+        res = recover_pending_promotions(
+            ledger, target_db_path=Path(args.target_db) if args.target_db else None
+        )
+        _emit({"recovered": res, "count": len(res)}, args.format)
+        return 0
+
+    if cmd == "build-public-snapshot":
+        res = build_public_snapshot(
+            Path(args.source_db),
+            Path(args.output_db),
+            manifest_path=Path(args.manifest) if args.manifest else None,
+            fail_if_empty=args.fail_if_empty,
+        )
+        _emit(dataclasses.asdict(res), args.format)
         return 0
 
     raise ValueError(f"Unknown ingestion command: {cmd}")

@@ -349,7 +349,9 @@ export function ObservationAuditCard({
             <dd className="mt-0.5 font-mono text-[11px] text-[#0F172A]">
               {observation.extraction_method} ·{" "}
               <span className="font-semibold">
-                {(observation.confidence_score * 100).toFixed(0)}%
+                {observation.confidence_score != null
+                  ? `${(observation.confidence_score * 100).toFixed(0)}%`
+                  : "Structured / N/A"}
               </span>
             </dd>
           </div>

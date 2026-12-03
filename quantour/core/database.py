@@ -65,8 +65,20 @@ CREATE TABLE IF NOT EXISTS reporting_periods (
     duration_days INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS entity_fiscal_periods (
+    company_id VARCHAR NOT NULL REFERENCES companies(company_id),
+    period_id VARCHAR NOT NULL REFERENCES reporting_periods(period_id),
+    fiscal_period_code VARCHAR NOT NULL,
+    fiscal_year VARCHAR NOT NULL,
+    period_label VARCHAR NOT NULL,
+    fiscal_start_date DATE NOT NULL,
+    fiscal_end_date DATE NOT NULL,
+    duration_days INTEGER NOT NULL,
+    PRIMARY KEY (company_id, period_id)
+);
+
 CREATE TABLE IF NOT EXISTS metrics (
-    metric_id VARCHAR PRIMARY KEY,
+    metric_id VARCHAR NOT NULL,
     industry_id VARCHAR NOT NULL REFERENCES industries(industry_id),
     metric_name VARCHAR NOT NULL,
     category VARCHAR NOT NULL,
@@ -74,7 +86,8 @@ CREATE TABLE IF NOT EXISTS metrics (
     aggregation_method VARCHAR NOT NULL,
     comparability_notes VARCHAR NOT NULL,
     expected_min DOUBLE,
-    expected_max DOUBLE
+    expected_max DOUBLE,
+    PRIMARY KEY (industry_id, metric_id)
 );
 
 CREATE TABLE IF NOT EXISTS sources (
@@ -104,7 +117,7 @@ CREATE TABLE IF NOT EXISTS observations (
     industry_id VARCHAR NOT NULL REFERENCES industries(industry_id),
     company_id VARCHAR NOT NULL REFERENCES companies(company_id),
     period_id VARCHAR NOT NULL REFERENCES reporting_periods(period_id),
-    metric_id VARCHAR NOT NULL REFERENCES metrics(metric_id),
+    metric_id VARCHAR NOT NULL,
     source_id VARCHAR NOT NULL REFERENCES sources(source_id),
     raw_value VARCHAR,
     raw_unit VARCHAR,
@@ -116,14 +129,15 @@ CREATE TABLE IF NOT EXISTS observations (
     extraction_method VARCHAR NOT NULL,
     source_page_number INTEGER,
     evidence_snippet VARCHAR,
-    confidence_score DOUBLE NOT NULL,
+    confidence_score DOUBLE,
     review_status VARCHAR NOT NULL,
     review_reason VARCHAR,
     ingested_at TIMESTAMP NOT NULL,
     null_reason_type VARCHAR,
     transformation_factor DOUBLE,
     transformation_note VARCHAR,
-    validation_status VARCHAR NOT NULL DEFAULT 'pending'
+    validation_status VARCHAR NOT NULL DEFAULT 'pending',
+    FOREIGN KEY (industry_id, metric_id) REFERENCES metrics(industry_id, metric_id)
 );
 
 CREATE TABLE IF NOT EXISTS validation_issues (
@@ -136,6 +150,18 @@ CREATE TABLE IF NOT EXISTS validation_issues (
     entity_ref VARCHAR NOT NULL,
     message VARCHAR NOT NULL,
     details_json VARCHAR NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ingestion_observation_context (
+    observation_id VARCHAR PRIMARY KEY,
+    accession VARCHAR,
+    taxonomy VARCHAR,
+    concept VARCHAR,
+    source_period_start DATE,
+    source_period_end DATE NOT NULL,
+    source_currency VARCHAR,
+    source_url VARCHAR,
+    source_sha256 VARCHAR
 );
 """
 
@@ -150,8 +176,8 @@ SELECT
     c.company_name,
     o.company_id,
     o.period_id,
-    p.fiscal_period_code,
-    p.period_end_date,
+    COALESCE(efp.fiscal_period_code, p.fiscal_period_code) AS fiscal_period_code,
+    COALESCE(ioc.source_period_end, efp.fiscal_end_date, p.period_end_date) AS period_end_date,
     m.metric_name,
     o.metric_id,
     o.canonical_value,
@@ -179,7 +205,9 @@ SELECT
 FROM observations o
 JOIN companies c ON o.company_id = c.company_id
 JOIN reporting_periods p ON o.period_id = p.period_id
-JOIN metrics m ON o.metric_id = m.metric_id
+LEFT JOIN entity_fiscal_periods efp ON o.company_id = efp.company_id AND o.period_id = efp.period_id
+LEFT JOIN ingestion_observation_context ioc ON o.observation_id = ioc.observation_id
+JOIN metrics m ON o.industry_id = m.industry_id AND o.metric_id = m.metric_id
 JOIN sources s ON o.source_id = s.source_id
 """.strip(),
     ),
@@ -254,9 +282,9 @@ SELECT
     i.default_currency,
     m.aggregation_method,
     m.category AS metric_category,
-    pc.period_start_date,
-    pc.fiscal_year,
-    pc.duration_days,
+    COALESCE(efp.fiscal_start_date, pc.period_start_date) AS period_start_date,
+    COALESCE(efp.fiscal_year, pc.fiscal_year) AS fiscal_year,
+    COALESCE(efp.duration_days, pc.duration_days) AS duration_days,
     pc.period_seq,
     c.default_reporting_scope,
     c.parent_company,
@@ -266,8 +294,9 @@ SELECT
     s.landing_page_url
 FROM v_valid_observations v
 JOIN industries i ON v.industry_id = i.industry_id
-JOIN metrics m ON v.metric_id = m.metric_id
+JOIN metrics m ON v.industry_id = m.industry_id AND v.metric_id = m.metric_id
 JOIN period_calendar pc ON v.period_id = pc.period_id
+LEFT JOIN entity_fiscal_periods efp ON v.company_id = efp.company_id AND v.period_id = efp.period_id
 JOIN companies c ON v.company_id = c.company_id
 JOIN sources s ON v.source_id = s.source_id
 """.strip(),
@@ -698,7 +727,8 @@ CROSS JOIN period_calendar pc
 JOIN companies c
   ON a.company_id = c.company_id
 JOIN metrics m
-  ON sm.metric_id = m.metric_id
+  ON sm.industry_id = m.industry_id
+ AND sm.metric_id = m.metric_id
 LEFT JOIN observed_series os
   ON a.industry_id = os.industry_id
  AND a.company_id = os.company_id
@@ -1026,29 +1056,138 @@ class QuantourDatabase:
     def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
         self.close()
 
+    def migrate_shared_warehouse_dimensions(
+        self,
+        *,
+        manage_transaction: bool = True,
+        simulate_failure_after_drop: bool = False,
+    ) -> bool:
+        """Upgrade legacy single-keyed metrics and non-null confidence constraints atomically."""
+        self._require_writable("migrate_shared_warehouse_dimensions")
+        tables = {row[0] for row in self.conn.execute("SHOW TABLES").fetchall()}
+        if "metrics" not in tables or "observations" not in tables:
+            self.conn.execute(TABLES_DDL)
+            return False
+
+        pk_rows = self.conn.execute(
+            "SELECT constraint_column_names FROM duckdb_constraints() "
+            "WHERE table_name = 'metrics' AND constraint_type = 'PRIMARY KEY'"
+        ).fetchall()
+        has_single_metric_pk = bool(pk_rows and tuple(pk_rows[0][0]) == ("metric_id",))
+        conf_not_null = self.conn.execute(
+            "SELECT COUNT(*) FROM duckdb_constraints() "
+            "WHERE table_name = 'observations' AND constraint_type = 'NOT NULL' "
+            "AND list_contains(constraint_column_names, 'confidence_score')"
+        ).fetchone()[0]
+        needs_entity_periods = "entity_fiscal_periods" not in tables
+        needs_context = "ingestion_observation_context" not in tables
+        missing_ctx_cols: list[tuple[str, str]] = []
+        if not needs_context:
+            existing_ctx = {row[1] for row in self.conn.execute("PRAGMA table_info('ingestion_observation_context')").fetchall()}
+            for cname, cdef in (
+                ("accession", "accession VARCHAR"),
+                ("taxonomy", "taxonomy VARCHAR"),
+                ("concept", "concept VARCHAR"),
+                ("source_url", "source_url VARCHAR"),
+                ("source_sha256", "source_sha256 VARCHAR"),
+            ):
+                if cname not in existing_ctx:
+                    missing_ctx_cols.append((cname, cdef))
+
+        if not (has_single_metric_pk or conf_not_null > 0 or needs_entity_periods or needs_context or missing_ctx_cols):
+            return False
+
+        if manage_transaction:
+            self.conn.execute("BEGIN TRANSACTION")
+        try:
+            for view_name, _ in reversed(VIEW_DDLS):
+                self.conn.execute(f"DROP VIEW IF EXISTS {view_name}")
+
+            if has_single_metric_pk or conf_not_null > 0:
+                self.conn.execute("CREATE TEMP TABLE _mig_metrics AS SELECT * FROM metrics")
+                self.conn.execute("CREATE TEMP TABLE _mig_observations AS SELECT * FROM observations")
+                self.conn.execute("DROP TABLE observations")
+                self.conn.execute("DROP TABLE metrics")
+                if simulate_failure_after_drop:
+                    raise RuntimeError("Simulated interruption after dropping legacy tables during migration.")
+                self.conn.execute(TABLES_DDL)
+                self.conn.execute(
+                    """
+                    INSERT INTO metrics (
+                        metric_id, industry_id, metric_name, category, canonical_unit,
+                        aggregation_method, comparability_notes, expected_min, expected_max
+                    )
+                    SELECT
+                        metric_id, industry_id, metric_name, category, canonical_unit,
+                        aggregation_method, comparability_notes, expected_min, expected_max
+                    FROM _mig_metrics
+                    """
+                )
+                self.conn.execute(
+                    """
+                    INSERT INTO observations (
+                        observation_id, industry_id, company_id, period_id, metric_id, source_id,
+                        raw_value, raw_unit, canonical_value, canonical_unit, reporting_scope,
+                        scope_group, accounting_standard, extraction_method, source_page_number,
+                        evidence_snippet, confidence_score, review_status, review_reason, ingested_at,
+                        null_reason_type, transformation_factor, transformation_note, validation_status
+                    )
+                    SELECT
+                        observation_id, industry_id, company_id, period_id, metric_id, source_id,
+                        raw_value, raw_unit, canonical_value, canonical_unit, reporting_scope,
+                        scope_group, accounting_standard, extraction_method, source_page_number,
+                        evidence_snippet, confidence_score, review_status, review_reason, ingested_at,
+                        null_reason_type, transformation_factor, transformation_note, validation_status
+                    FROM _mig_observations
+                    """
+                )
+                self.conn.execute("DROP TABLE _mig_observations")
+                self.conn.execute("DROP TABLE _mig_metrics")
+            else:
+                self.conn.execute(TABLES_DDL)
+
+            for _, cdef in missing_ctx_cols:
+                self.conn.execute(f"ALTER TABLE ingestion_observation_context ADD COLUMN {cdef}")
+
+            for _, view_sql in VIEW_DDLS:
+                self.conn.execute(view_sql)
+
+            if manage_transaction:
+                self.conn.execute("COMMIT")
+            return True
+        except Exception:
+            if manage_transaction:
+                self.conn.execute("ROLLBACK")
+            raise
+
     def initialize_schema(self) -> None:
         """Create core tables and ordered Phase 1-3 views, upgrading legacy schemas safely."""
         self._require_writable("initialize_schema")
+        existing_tables = {row[0] for row in self.conn.execute("SHOW TABLES").fetchall()}
+        if "observations" in existing_tables:
+            existing_obs_cols = {
+                row[1] for row in self.conn.execute("PRAGMA table_info('observations')").fetchall()
+            }
+            phase2_obs_columns = (
+                ("null_reason_type", "null_reason_type VARCHAR"),
+                ("transformation_factor", "transformation_factor DOUBLE"),
+                ("transformation_note", "transformation_note VARCHAR"),
+                ("validation_status", "validation_status VARCHAR DEFAULT 'pending'"),
+            )
+            missing_cols = [
+                col_def
+                for col_name, col_def in phase2_obs_columns
+                if col_name not in existing_obs_cols
+            ]
+            if missing_cols:
+                for view_name, _ in reversed(VIEW_DDLS):
+                    self.conn.execute(f"DROP VIEW IF EXISTS {view_name}")
+                for col_def in missing_cols:
+                    self.conn.execute(f"ALTER TABLE observations ADD COLUMN IF NOT EXISTS {col_def}")
+            if "metrics" in existing_tables:
+                self.migrate_shared_warehouse_dimensions()
+
         self.conn.execute(TABLES_DDL)
-        existing_obs_cols = {
-            row[1] for row in self.conn.execute("PRAGMA table_info('observations')").fetchall()
-        }
-        phase2_obs_columns = (
-            ("null_reason_type", "null_reason_type VARCHAR"),
-            ("transformation_factor", "transformation_factor DOUBLE"),
-            ("transformation_note", "transformation_note VARCHAR"),
-            ("validation_status", "validation_status VARCHAR DEFAULT 'pending'"),
-        )
-        missing_cols = [
-            col_def
-            for col_name, col_def in phase2_obs_columns
-            if col_name not in existing_obs_cols
-        ]
-        if missing_cols:
-            for view_name, _ in reversed(VIEW_DDLS):
-                self.conn.execute(f"DROP VIEW IF EXISTS {view_name}")
-            for col_def in missing_cols:
-                self.conn.execute(f"ALTER TABLE observations ADD COLUMN IF NOT EXISTS {col_def}")
         existing_vi_cols = {
             row[1] for row in self.conn.execute("PRAGMA table_info('validation_issues')").fetchall()
         }
@@ -1066,12 +1205,12 @@ class QuantourDatabase:
         self,
         table: str,
         columns: Sequence[str],
-        pk_column: str,
+        pk_column: str | Sequence[str],
         rows: Sequence[tuple[Any, ...]],
         *,
         fk_columns: Sequence[str] = (),
     ) -> int:
-        """Execute a FK-safe idempotent upsert for any single-PK table.
+        """Execute a FK-safe idempotent upsert for any single- or composite-PK table.
 
         DuckDB enforces foreign-key constraints by blocking updates that touch
         indexed FK columns on rows already referenced by child tables. By
@@ -1081,12 +1220,18 @@ class QuantourDatabase:
         self._require_writable(f"_upsert_many({table})")
         if not rows:
             return 0
-        pk_idx = columns.index(pk_column)
+        pk_cols = (pk_column,) if isinstance(pk_column, str) else tuple(pk_column)
+        pk_indices = [columns.index(col) for col in pk_cols]
         existing_pks = {
-            row[0] for row in self.conn.execute(f"SELECT {pk_column} FROM {table}").fetchall()
+            tuple(row)
+            for row in self.conn.execute(f"SELECT {', '.join(pk_cols)} FROM {table}").fetchall()
         }
-        to_insert = [r for r in rows if r[pk_idx] not in existing_pks]
-        to_update = [r for r in rows if r[pk_idx] in existing_pks]
+
+        def _row_key(row: tuple[Any, ...]) -> tuple[Any, ...]:
+            return tuple(row[idx] for idx in pk_indices)
+
+        to_insert = [r for r in rows if _row_key(r) not in existing_pks]
+        to_update = [r for r in rows if _row_key(r) in existing_pks]
 
         if to_insert:
             placeholders = ", ".join("?" for _ in columns)
@@ -1096,13 +1241,14 @@ class QuantourDatabase:
                 to_insert,
             )
 
-        protected = {pk_column, *fk_columns}
+        protected = {*pk_cols, *fk_columns}
         update_cols = [c for c in columns if c not in protected]
         if to_update and update_cols:
             set_clause = ", ".join(f"{c} = ?" for c in update_cols)
-            update_sql = f"UPDATE {table} SET {set_clause} WHERE {pk_column} = ?"
+            where_clause = " AND ".join(f"{col} = ?" for col in pk_cols)
+            update_sql = f"UPDATE {table} SET {set_clause} WHERE {where_clause}"
             reordered = [
-                tuple(r[i] for i, c in enumerate(columns) if c not in protected) + (r[pk_idx],)
+                tuple(r[i] for i, c in enumerate(columns) if c not in protected) + _row_key(r)
                 for r in to_update
             ]
             self.conn.executemany(update_sql, reordered)
@@ -1215,9 +1361,42 @@ class QuantourDatabase:
                 "expected_min",
                 "expected_max",
             ),
-            "metric_id",
+            ("industry_id", "metric_id"),
             rows,
             fk_columns=("industry_id",),
+        )
+
+    def upsert_entity_fiscal_periods(self, entity_periods: Sequence[tuple[str, PeriodSpec]]) -> int:
+        """Persist entity-specific fiscal period metadata without mutating shared calendar quarters."""
+        self._require_writable("upsert_entity_fiscal_periods")
+        rows = [
+            (
+                company_id,
+                p.period_id,
+                p.fiscal_period_code,
+                p.fiscal_year,
+                p.period_label,
+                p.period_start_date,
+                p.period_end_date,
+                p.duration_days,
+            )
+            for company_id, p in entity_periods
+        ]
+        return self._upsert_many(
+            "entity_fiscal_periods",
+            (
+                "company_id",
+                "period_id",
+                "fiscal_period_code",
+                "fiscal_year",
+                "period_label",
+                "fiscal_start_date",
+                "fiscal_end_date",
+                "duration_days",
+            ),
+            ("company_id", "period_id"),
+            rows,
+            fk_columns=("company_id", "period_id"),
         )
 
     def upsert_sources(
