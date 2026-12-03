@@ -120,6 +120,8 @@ def _build_grounding_pools(
 
     for obs in artifact.financial_observations:
         co = obs.company_id.casefold()
+        if co:
+            aliases.setdefault(co, co)
         aliases[obs.company_name.casefold()] = co
         if obs.value is not None and math.isfinite(obs.value):
             by_company.setdefault(co, set()).add(obs.value)

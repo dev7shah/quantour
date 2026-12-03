@@ -154,13 +154,13 @@ def _rule_loan_growth_exceeds_deposit_growth(
                     insight_id=f"ins_bank_loan_gt_dep_{cid}_{period_str}",
                     rule_id="BANK_LOAN_EXCEEDS_DEPOSIT_GROWTH",
                     headline=(
-                        f"{cid.upper()} Net Advances growth (+{adv_g:.2f}% YoY) outpaced Deposits (+{dep_g:.2f}% YoY) "
-                        f"by +{gap_pp:.2f} pp in {period_str}"
+                        f"{cid.upper()} Net Advances growth ({adv_g:+.2f}% YoY) outpaced Deposits ({dep_g:+.2f}% YoY) "
+                        f"by {gap_pp:+.2f} pp in {period_str}"
                     ),
                     business_observation=(
                         f"Under {target['reporting_scope']} ({scope_group}), {cid.upper()} expanded Net Advances "
-                        f"+{adv_g:.2f}% YoY to Rs {float(target['advances_inr_cr']):,.0f} Cr vs. Deposits growth of "
-                        f"+{dep_g:.2f}% YoY to Rs {float(target['deposits_inr_cr']):,.0f} Cr, lifting the Credit-to-Deposit "
+                        f"{adv_g:+.2f}% YoY to Rs {float(target['advances_inr_cr']):,.0f} Cr vs. Deposits growth of "
+                        f"{dep_g:+.2f}% YoY to Rs {float(target['deposits_inr_cr']):,.0f} Cr, lifting the Credit-to-Deposit "
                         f"Ratio to {float(cd_val):.2f}% ({cd_bps:+.0f} bps over {first['period']}..{latest['period']})."
                         if cd_val is not None and cd_bps is not None
                         else f"Under {target['reporting_scope']}, Net Advances grew {gap_pp:+.2f} pp faster YoY than Deposits."
@@ -207,7 +207,7 @@ def _rule_loan_growth_exceeds_deposit_growth(
                     rule_id="BANK_LOAN_EXCEEDS_DEPOSIT_GROWTH",
                     headline=(
                         f"{cid.upper()} Credit-to-Deposit ratio stood at {float(q_row['cd_ratio_pct']):.2f}% in {period_str}"
-                        + (f" (+{float(gap_q):.2f} pp QoQ loan-vs-deposit gap)" if gap_q is not None else "")
+                        + (f" ({float(gap_q):+.2f} pp QoQ loan-vs-deposit gap)" if gap_q is not None else "")
                     ),
                     business_observation=(
                         f"Under {q_row['reporting_scope']} ({scope_group}), {cid.upper()} posted QoQ Net Advances growth of "
@@ -299,13 +299,13 @@ def _rule_nii_growth_with_nim_compression(
                 insight_id=f"ins_bank_nii_up_nim_down_{cid}_{p_end}",
                 rule_id="BANK_NII_GROWTH_WITH_NIM_COMPRESSION",
                 headline=(
-                    f"{cid.upper()} grew NII +{nii_pct:.2f}% ({interval_label}) despite {abs(nim_bps):.0f} bps "
-                    f"NIM compression to {float(end_nim):.2f}%"
+                    f"{cid.upper()} grew NII {nii_pct:+.2f}% ({interval_label}) despite NIM compression ({nim_bps:+.0f} bps) "
+                    f"to {float(end_nim):.2f}%"
                 ),
                 business_observation=(
                     f"Under {latest['reporting_scope']} ({scope_group}), {cid.upper()} expanded quarterly Net Interest Income "
-                    f"to Rs {float(end_nii):,.1f} Cr (+{nii_pct:.2f}% over {interval_label}) while reported annualised NIM "
-                    f"compressed {abs(nim_bps):.0f} bps to {float(end_nim):.2f}%, showing earning-asset volume expansion coinciding "
+                    f"to Rs {float(end_nii):,.1f} Cr ({nii_pct:+.2f}% over {interval_label}) while reported annualised NIM "
+                    f"compressed ({nim_bps:+.0f} bps) to {float(end_nim):.2f}%, showing earning-asset volume expansion coinciding "
                     f"with narrower net interest spreads."
                 ),
                 company_id=cid,
@@ -526,7 +526,7 @@ def _rule_nim_and_profitability_shifts(
                 insight_id=f"ins_bank_nim_window_{cid}_{latest['period']}",
                 rule_id="BANK_NIM_TRAJECTORY",
                 headline=(
-                    f"{cid.upper()} reported NIM {direction} {abs(bps):.0f} bps from {float(v0):.2f}% to {float(v1):.2f}% "
+                    f"{cid.upper()} reported NIM {direction} ({bps:+.0f} bps) from {float(v0):.2f}% to {float(v1):.2f}% "
                     f"({first['period']}..{latest['period']})"
                 ),
                 business_observation=(
@@ -659,11 +659,11 @@ def _rule_capital_adequacy_buffers(
                 rule_id="BANK_CAPITAL_ADEQUACY_BUFFER",
                 headline=(
                     f"{cid.upper()} Basel III CRAR stood at {float(c1):.2f}% in {latest['period']} "
-                    f"({crar_bps:+.0f} bps vs {first['period']}, +{float(latest['headroom_above_11_5_crar_bps']):.0f} bps above 11.50% base)"
+                    f"({crar_bps:+.0f} bps vs {first['period']}, {float(latest['headroom_above_11_5_crar_bps']):+.0f} bps above 11.50% base)"
                 ),
                 business_observation=(
                     f"Under {latest['reporting_scope']} ({scope_group}), {cid.upper()}'s Total CRAR moved from {float(c0):.2f}% to "
-                    f"{float(c1):.2f}% ({crar_bps:+.0f} bps), with CET1 at {float(cet1):.2f}% (+{float(latest['headroom_above_8_0_cet1_bps']):.0f} bps "
+                    f"{float(c1):.2f}% ({crar_bps:+.0f} bps), with CET1 at {float(cet1):.2f}% ({float(latest['headroom_above_8_0_cet1_bps']):+.0f} bps "
                     f"above 8.00% baseline minimum incl. CCB)."
                     if cet1 is not None and latest.get("headroom_above_8_0_cet1_bps") is not None
                     else f"{cid.upper()} CRAR moved {crar_bps:+.0f} bps to {float(c1):.2f}%."

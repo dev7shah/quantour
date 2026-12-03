@@ -1065,6 +1065,11 @@ def _build_synthetic_report_presets(
                 rag_retrieval_mode="bm25_only",
                 rag_embedding_backend="disabled",
             )
+            if not artifact.validation.validation_passed:
+                findings = [f"{f.code}:{f.message}" for f in artifact.validation.findings[:5]]
+                raise RuntimeError(
+                    f"Synthetic preset report '{artifact.report_id}' failed automated verification: {findings}"
+                )
             artifact.report_title = f"Synthetic demonstration — {artifact.report_title}"
             artifact.limitations.insert(0, "SYNTHETIC DEMONSTRATION DATA. Financial results are illustrative.")
             artifact.content_sha256 = compute_report_content_sha256(artifact)

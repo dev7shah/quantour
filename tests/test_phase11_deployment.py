@@ -460,6 +460,25 @@ def test_timeout_504_preserves_cors_headers_and_caches_heavy_routes(tmp_path: Pa
         assert r_q.status_code == 200
         assert r_q.headers.get("access-control-allow-origin") == "https://quantour.vercel.app"
 
+        # Every bundled public report preset (telecom + banking) must pass automated verification cleanly.
+        for ind_id in ("telecom", "banking"):
+            art_list = client.get(f"/api/v1/reports/artifacts?industry_id={ind_id}")
+            assert art_list.status_code == 200
+            items = art_list.json()["items"]
+            assert items, f"Expected bundled report preset for {ind_id}"
+            art_resp = client.get(f"/api/v1/reports/artifacts/{items[0]['report_id']}")
+            assert art_resp.status_code == 200
+            art_body = art_resp.json()
+            assert art_body["validation"]["validation_passed"] is True
+            assert art_body["validation"]["findings"] == []
+            assert art_body["validation"]["verified_claims_count"] == art_body["validation"]["total_claims_checked"]
+            assert "+-" not in art_resp.text
+            reval = client.post("/api/v1/reports/validate", json={"artifact": art_body})
+            assert reval.status_code == 200
+            reval_body = reval.json()
+            assert reval_body["validation"]["validation_passed"] is True
+            assert reval_body["validation"]["findings"] == []
+
     # Simulate timeout in middleware directly -> 504 MUST still include Access-Control-Allow-Origin.
     slow_settings = ApiSettings(
         db_path=Path(res.output_db_path),

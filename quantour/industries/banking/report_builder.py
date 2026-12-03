@@ -1211,7 +1211,9 @@ def build_banking_report_sections(
                 for m_item in ins.supporting_metrics or []:
                     if isinstance(m_item, dict):
                         for mk, mv in m_item.items():
-                            if isinstance(mv, (int, float)) and ("_pp" in mk or "shift" in mk or "bps" in mk):
+                            if isinstance(mv, (int, float)) and not isinstance(mv, bool) and (
+                                "_pp" in mk or "_pct" in mk or "shift" in mk or "bps" in mk
+                            ):
                                 calculated_metrics.append(
                                     CalculatedMetricRecord(
                                         calc_id=f"ins_calc_{ins.insight_id}_{mk}",
