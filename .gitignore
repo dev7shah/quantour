@@ -24,6 +24,7 @@ data/processed/*.duckdb.wal
 data/rag/processed/
 data/rag/cache/
 data/rag/index/
+data/provider_cache/
 
 # Frontend (Next.js / Playwright)
 web/node_modules/

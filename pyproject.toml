@@ -28,6 +28,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+market = ["yfinance>=0.2.65"]
 rag = [
     "faiss-cpu>=1.10.0",
     "sentence-transformers>=4.0.0",
