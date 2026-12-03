@@ -429,6 +429,8 @@ def get_market_overview(
 ) -> MarketOverviewResponse:
     """Return covered peer aggregates, weighted margins, ARPU, historical series, TRAI HHI, and top insights."""
     norm_industry = _require_telecom(industry_id)
+    if not getattr(db, "read_only", False):
+        raise PermissionError("Operation requires a strictly read-only database handle.")
     precomputed = _public_overview(settings, norm_industry, period_id, scope_group)
     if precomputed is not None:
         return MarketOverviewResponse.model_validate(precomputed)
@@ -441,8 +443,8 @@ def get_market_overview(
     )
     dataset_version = compute_dataset_version(db, settings.db_path)
 
-    return get_ro_cache().get_or_compute(
-        db_path=db.db_path,
+    return get_ro_cache().get_or_compute_for_db(
+        db,
         namespace="analytics.telecom_overview",
         key=(norm_industry, target_period, scope_group, dataset_version),
         builder=lambda: _build_market_overview_response(
@@ -720,6 +722,48 @@ def get_timeseries_analytics(
     """Compute calendar-aligned QoQ/YoY growth, rolling MA, indexed trend, gated CAGR, and anomalies."""
     norm_industry = validate_supported_industry(industry_id)
     parsed_companies = parse_multi_value_param(company_ids)
+    return get_ro_cache().get_or_compute_for_db(
+        db,
+        namespace="analytics.timeseries",
+        key=(
+            norm_industry,
+            metric_id,
+            scope_group,
+            tuple(parsed_companies) if parsed_companies else None,
+            reporting_scope,
+            base_period_id,
+            ma_window,
+            min_cagr_periods,
+            min_cagr_years,
+        ),
+        builder=lambda: _compute_timeseries_analytics(
+            norm_industry=norm_industry,
+            metric_id=metric_id,
+            scope_group=scope_group,
+            parsed_companies=parsed_companies,
+            reporting_scope=reporting_scope,
+            base_period_id=base_period_id,
+            ma_window=ma_window,
+            min_cagr_periods=min_cagr_periods,
+            min_cagr_years=min_cagr_years,
+            db=db,
+        ),
+    )
+
+
+def _compute_timeseries_analytics(
+    *,
+    norm_industry: str,
+    metric_id: str,
+    scope_group: str | None,
+    parsed_companies: list[str] | None,
+    reporting_scope: str | None,
+    base_period_id: str | None,
+    ma_window: int,
+    min_cagr_periods: int,
+    min_cagr_years: float,
+    db: QuantourDatabase,
+) -> TimeseriesResponse:
     validate_catalog_ids(
         db,
         industry_id=norm_industry,
@@ -915,6 +959,48 @@ def get_growth_analytics(
 ) -> GrowthAnalyticsResponse:
     """Compute growth rates, endpoint period change, and coverage-gated CAGR."""
     norm_industry = validate_supported_industry(industry_id)
+    return get_ro_cache().get_or_compute_for_db(
+        db,
+        namespace="analytics.growth",
+        key=(
+            norm_industry,
+            metric_id,
+            scope_group,
+            company_id,
+            reporting_scope,
+            start_period_id,
+            end_period_id,
+            min_cagr_periods,
+            min_cagr_years,
+        ),
+        builder=lambda: _compute_growth_analytics(
+            norm_industry=norm_industry,
+            metric_id=metric_id,
+            scope_group=scope_group,
+            company_id=company_id,
+            reporting_scope=reporting_scope,
+            start_period_id=start_period_id,
+            end_period_id=end_period_id,
+            min_cagr_periods=min_cagr_periods,
+            min_cagr_years=min_cagr_years,
+            db=db,
+        ),
+    )
+
+
+def _compute_growth_analytics(
+    *,
+    norm_industry: str,
+    metric_id: str,
+    scope_group: str | None,
+    company_id: str | None,
+    reporting_scope: str | None,
+    start_period_id: str | None,
+    end_period_id: str | None,
+    min_cagr_periods: int,
+    min_cagr_years: float,
+    db: QuantourDatabase,
+) -> GrowthAnalyticsResponse:
     period_checks = [p for p in (start_period_id, end_period_id) if p is not None]
     validate_catalog_ids(
         db,
@@ -1075,31 +1161,52 @@ def get_competitive_benchmarks(
     """Rank peers and compute aggregates strictly inside compatible scopes/units/currencies."""
     norm_industry = validate_supported_industry(industry_id)
     parsed_companies = parse_multi_value_param(company_ids)
-    validate_catalog_ids(
-        db,
-        industry_id=norm_industry,
-        metric_id=metric_id,
-        period_ids=[period_id],
-        company_ids=parsed_companies,
-        scope_group=scope_group,
-        reporting_scope=reporting_scope,
-    )
-    if weight_metric_id is not None:
-        validate_catalog_ids(db, industry_id=norm_industry, metric_id=weight_metric_id)
 
-    return _compute_benchmark_bundle(
+    def _compute() -> CompetitiveBenchmarkResponse:
+        validate_catalog_ids(
+            db,
+            industry_id=norm_industry,
+            metric_id=metric_id,
+            period_ids=[period_id],
+            company_ids=parsed_companies,
+            scope_group=scope_group,
+            reporting_scope=reporting_scope,
+        )
+        if weight_metric_id is not None:
+            validate_catalog_ids(db, industry_id=norm_industry, metric_id=weight_metric_id)
+
+        return _compute_benchmark_bundle(
+            db,
+            industry_id=norm_industry,
+            metric_id=metric_id,
+            period_id=period_id,
+            scope_group=scope_group,
+            reporting_scope=reporting_scope,
+            company_ids=parsed_companies,
+            tie_method=tie_method,
+            higher_is_better=higher_is_better,
+            weight_metric_id=weight_metric_id,
+            include_sum=include_sum,
+            strict=strict,
+        )
+
+    return get_ro_cache().get_or_compute_for_db(
         db,
-        industry_id=norm_industry,
-        metric_id=metric_id,
-        period_id=period_id,
-        scope_group=scope_group,
-        reporting_scope=reporting_scope,
-        company_ids=parsed_companies,
-        tie_method=tie_method,
-        higher_is_better=higher_is_better,
-        weight_metric_id=weight_metric_id,
-        include_sum=include_sum,
-        strict=strict,
+        namespace="analytics.benchmarks",
+        key=(
+            norm_industry,
+            metric_id,
+            period_id,
+            scope_group,
+            tuple(parsed_companies) if parsed_companies else None,
+            reporting_scope,
+            tie_method,
+            higher_is_better,
+            weight_metric_id,
+            include_sum,
+            strict,
+        ),
+        builder=_compute,
     )
 
 
@@ -1122,6 +1229,36 @@ def get_benchmark_matrix(
     """Return chronological rankings, aggregates, and coverage status cells for heatmaps and trends."""
     norm_industry = validate_supported_industry(industry_id)
     parsed_companies = parse_multi_value_param(company_ids)
+    return get_ro_cache().get_or_compute_for_db(
+        db,
+        namespace="analytics.benchmarks_matrix",
+        key=(
+            norm_industry,
+            metric_id,
+            scope_group,
+            tuple(parsed_companies) if parsed_companies else None,
+            tie_method,
+        ),
+        builder=lambda: _compute_benchmark_matrix(
+            norm_industry=norm_industry,
+            metric_id=metric_id,
+            scope_group=scope_group,
+            parsed_companies=parsed_companies,
+            tie_method=tie_method,
+            db=db,
+        ),
+    )
+
+
+def _compute_benchmark_matrix(
+    *,
+    norm_industry: str,
+    metric_id: str,
+    scope_group: str,
+    parsed_companies: list[str] | None,
+    tie_method: TieMethodLiteral,
+    db: QuantourDatabase,
+) -> BenchmarkMatrixResponse:
     validate_catalog_ids(
         db,
         industry_id=norm_industry,
@@ -1261,46 +1398,55 @@ def compare_two_entities(
 ) -> HistoricalComparisonModel:
     """Compare two comparable entities in the exact same period, unit, currency, and scope_group."""
     norm_industry = validate_supported_industry(industry_id)
-    validate_catalog_ids(
-        db,
-        industry_id=norm_industry,
-        metric_id=metric_id,
-        period_ids=[period_id],
-        company_ids=[company_a, company_b],
-        scope_group=scope_group,
-        reporting_scope=reporting_scope,
-    )
 
-    res = compare_entities(
-        company_a=company_a,
-        company_b=company_b,
-        metric_id=metric_id,
-        period_id=period_id,
-        scope_group=scope_group,
-        reporting_scope=reporting_scope,
-        db=db,
-        industry_id=norm_industry,
-        raise_on_incompatible=True,
-    )
-    model = comparison_to_model(res)
-
-    if model.status != "ok":
-        extra_diags, extra_sources = collect_unavailable_peer_diagnostics(
+    def _compute() -> HistoricalComparisonModel:
+        validate_catalog_ids(
             db,
             industry_id=norm_industry,
+            metric_id=metric_id,
+            period_ids=[period_id],
+            company_ids=[company_a, company_b],
+            scope_group=scope_group,
+            reporting_scope=reporting_scope,
+        )
+
+        res = compare_entities(
+            company_a=company_a,
+            company_b=company_b,
             metric_id=metric_id,
             period_id=period_id,
             scope_group=scope_group,
             reporting_scope=reporting_scope,
-            company_ids=[company_a, company_b],
+            db=db,
+            industry_id=norm_industry,
+            raise_on_incompatible=True,
         )
-        model = model.model_copy(
-            update={
-                "diagnostics": dedup_diagnostic_models([*model.diagnostics, *extra_diags]),
-                "sources": dedup_source_models([*model.sources, *extra_sources]),
-            }
-        )
-    return model
+        model = comparison_to_model(res)
+
+        if model.status != "ok":
+            extra_diags, extra_sources = collect_unavailable_peer_diagnostics(
+                db,
+                industry_id=norm_industry,
+                metric_id=metric_id,
+                period_id=period_id,
+                scope_group=scope_group,
+                reporting_scope=reporting_scope,
+                company_ids=[company_a, company_b],
+            )
+            model = model.model_copy(
+                update={
+                    "diagnostics": dedup_diagnostic_models([*model.diagnostics, *extra_diags]),
+                    "sources": dedup_source_models([*model.sources, *extra_sources]),
+                }
+            )
+        return model
+
+    return get_ro_cache().get_or_compute_for_db(
+        db,
+        namespace="analytics.compare_entities",
+        key=(norm_industry, company_a, company_b, metric_id, period_id, scope_group, reporting_scope),
+        builder=_compute,
+    )
 
 
 @router.get(
@@ -1316,17 +1462,26 @@ def get_telecom_market_share(
 ) -> MarketShareHHIResponse:
     """Return TRAI wireless shares, HHI lower/upper bounds, structural break caveats, and quarantined quarters."""
     norm_industry = _require_telecom(industry_id)
-    if period_id is not None:
-        validate_catalog_ids(db, industry_id=norm_industry, period_ids=[period_id])
-    ms_raw = analyze_market_share(
-        period_id=period_id,
-        min_covered_share=min_covered_share,
-        db=db,
-    )
-    return _build_market_share_response(
-        industry_id=norm_industry,
-        min_covered_share=min_covered_share,
-        ms_raw=ms_raw,
+
+    def _compute() -> MarketShareHHIResponse:
+        if period_id is not None:
+            validate_catalog_ids(db, industry_id=norm_industry, period_ids=[period_id])
+        ms_raw = analyze_market_share(
+            period_id=period_id,
+            min_covered_share=min_covered_share,
+            db=db,
+        )
+        return _build_market_share_response(
+            industry_id=norm_industry,
+            min_covered_share=min_covered_share,
+            ms_raw=ms_raw,
+        )
+
+    return get_ro_cache().get_or_compute_for_db(
+        db,
+        namespace="analytics.telecom_market_share",
+        key=(norm_industry, period_id, min_covered_share),
+        builder=_compute,
     )
 
 
@@ -1346,6 +1501,32 @@ def get_telecom_revenue_decomposition(
 ) -> TelecomDecompositionResponse:
     """Decompose quarterly subscriber revenue change strictly within matching company reporting scopes."""
     norm_industry = _require_telecom(industry_id)
+    return get_ro_cache().get_or_compute_for_db(
+        db,
+        namespace="analytics.telecom_decomposition",
+        key=(norm_industry, company_id, reporting_scope, scope_group, start_period_id, end_period_id),
+        builder=lambda: _compute_telecom_decomposition(
+            norm_industry=norm_industry,
+            company_id=company_id,
+            reporting_scope=reporting_scope,
+            scope_group=scope_group,
+            start_period_id=start_period_id,
+            end_period_id=end_period_id,
+            db=db,
+        ),
+    )
+
+
+def _compute_telecom_decomposition(
+    *,
+    norm_industry: str,
+    company_id: str | None,
+    reporting_scope: str | None,
+    scope_group: str | None,
+    start_period_id: str,
+    end_period_id: str,
+    db: QuantourDatabase,
+) -> TelecomDecompositionResponse:
     validate_catalog_ids(
         db,
         industry_id=norm_industry,
@@ -1420,22 +1601,31 @@ def get_indas116_reconciliation(
 ) -> IndAs116ReconciliationResponse:
     """Quantify lease-capitalization accounting margin wedge without mixing reporting scopes."""
     norm_industry = _require_telecom(industry_id)
-    validate_catalog_ids(db, industry_id=norm_industry, company_ids=[company_id])
-    raw = compare_indas116_vs_cash_ebitda(company_id=company_id, db=db)
-    items = [indas116_result_to_model(r) for r in raw]
-    status = (
-        "blocked"
-        if any(i.status == "blocked" for i in items)
-        else ("ok" if any(i.status == "ok" for i in items) else "insufficient_data")
-    )
-    return IndAs116ReconciliationResponse(
-        industry_id=norm_industry,
-        company_id=company_id,
-        status=status,
-        items=items,
-        sources=dedup_source_models(s for i in items for s in i.sources),
-        diagnostics=dedup_diagnostic_models(d for i in items for d in i.diagnostics),
-        limitations=dedup_strings(l for i in items for l in i.limitations),
+
+    def _compute() -> IndAs116ReconciliationResponse:
+        validate_catalog_ids(db, industry_id=norm_industry, company_ids=[company_id])
+        raw = compare_indas116_vs_cash_ebitda(company_id=company_id, db=db)
+        items = [indas116_result_to_model(r) for r in raw]
+        status = (
+            "blocked"
+            if any(i.status == "blocked" for i in items)
+            else ("ok" if any(i.status == "ok" for i in items) else "insufficient_data")
+        )
+        return IndAs116ReconciliationResponse(
+            industry_id=norm_industry,
+            company_id=company_id,
+            status=status,
+            items=items,
+            sources=dedup_source_models(s for i in items for s in i.sources),
+            diagnostics=dedup_diagnostic_models(d for i in items for d in i.diagnostics),
+            limitations=dedup_strings(l for i in items for l in i.limitations),
+        )
+
+    return get_ro_cache().get_or_compute_for_db(
+        db,
+        namespace="analytics.telecom_indas116",
+        key=(norm_industry, company_id),
+        builder=_compute,
     )
 
 
@@ -1453,29 +1643,38 @@ def get_capex_intensity(
 ) -> CapexIntensityResponse:
     """Compute quarterly CAPEX intensity while keeping unreported CAPEX disclosures explicit NULL."""
     norm_industry = _require_telecom(industry_id)
-    validate_catalog_ids(
+
+    def _compute() -> CapexIntensityResponse:
+        validate_catalog_ids(
+            db,
+            industry_id=norm_industry,
+            scope_group=scope_group,
+            company_ids=[company_id] if company_id else None,
+            period_ids=[period_id] if period_id else None,
+        )
+        raw = analyze_capex_intensity(
+            scope_group=scope_group,
+            company_id=company_id,
+            period_id=period_id,
+            db=db,
+        )
+        items = [capex_result_to_model(r) for r in raw]
+        return CapexIntensityResponse(
+            industry_id=norm_industry,
+            scope_group=scope_group,
+            items=items,
+            ok_count=sum(1 for i in items if i.status == "ok"),
+            insufficient_data_count=sum(1 for i in items if i.status == "insufficient_data"),
+            sources=dedup_source_models(s for i in items for s in i.sources),
+            diagnostics=dedup_diagnostic_models(d for i in items for d in i.diagnostics),
+            limitations=dedup_strings(l for i in items for l in i.limitations),
+        )
+
+    return get_ro_cache().get_or_compute_for_db(
         db,
-        industry_id=norm_industry,
-        scope_group=scope_group,
-        company_ids=[company_id] if company_id else None,
-        period_ids=[period_id] if period_id else None,
-    )
-    raw = analyze_capex_intensity(
-        scope_group=scope_group,
-        company_id=company_id,
-        period_id=period_id,
-        db=db,
-    )
-    items = [capex_result_to_model(r) for r in raw]
-    return CapexIntensityResponse(
-        industry_id=norm_industry,
-        scope_group=scope_group,
-        items=items,
-        ok_count=sum(1 for i in items if i.status == "ok"),
-        insufficient_data_count=sum(1 for i in items if i.status == "insufficient_data"),
-        sources=dedup_source_models(s for i in items for s in i.sources),
-        diagnostics=dedup_diagnostic_models(d for i in items for d in i.diagnostics),
-        limitations=dedup_strings(l for i in items for l in i.limitations),
+        namespace="analytics.telecom_capex",
+        key=(norm_industry, scope_group, company_id, period_id),
+        builder=_compute,
     )
 
 
@@ -1586,6 +1785,8 @@ def get_banking_overview(
 ) -> BankingOverviewResponse:
     """Return covered private-bank KPIs, RBI SCB sector context, historical trajectories, and banking insights."""
     norm_industry = _require_banking(industry_id)
+    if not getattr(db, "read_only", False):
+        raise PermissionError("Operation requires a strictly read-only database handle.")
     precomputed = _public_overview(settings, norm_industry, period_id, scope_group)
     if precomputed is not None:
         return BankingOverviewResponse.model_validate(precomputed)
@@ -1598,8 +1799,8 @@ def get_banking_overview(
     )
     dataset_version = compute_dataset_version(db, settings.db_path)
 
-    return get_ro_cache().get_or_compute(
-        db_path=db.db_path,
+    return get_ro_cache().get_or_compute_for_db(
+        db,
         namespace="analytics.banking_overview",
         key=(norm_industry, target_period, scope_group, dataset_version, settings.deployment_mode),
         builder=lambda: _build_banking_overview_response(
@@ -1700,8 +1901,8 @@ def _build_banking_overview_response(
     )
 
     if settings.deployment_mode == "public":
-        all_insights = get_ro_cache().get_or_compute(
-            db_path=db.db_path,
+        all_insights = get_ro_cache().get_or_compute_for_db(
+            db,
             namespace="analytics.public_banking_insights",
             key=(),
             builder=lambda: [insight_to_model(ins) for ins in generate_banking_insights(db=db)],
@@ -1851,17 +2052,25 @@ def get_banking_nii_nim(
     company_ids: list[str] | None = Query(default=None, description="Optional company filter."),
     db: QuantourDatabase = Depends(get_ro_db),
 ) -> BankingPillarAnalyticsResponse:
-    _, company_filter = _run_banking_pillar(
-        db, industry_id=industry_id, scope_group=scope_group, period_id=period_id, company_ids=company_ids
-    )
-    raw = analyze_nii_and_nim(
-        period_id=period_id, scope_group=scope_group, company_id=company_filter, db=db
-    )
-    return _banking_pillar_to_response(
-        "nii_nim",
-        raw,
-        metric_keys=("net_interest_income", "net_interest_margin", "interest_income", "interest_expense"),
-        comparison_key="margin_volume_divergence",
+    def _compute() -> BankingPillarAnalyticsResponse:
+        _, company_filter = _run_banking_pillar(
+            db, industry_id=industry_id, scope_group=scope_group, period_id=period_id, company_ids=company_ids
+        )
+        raw = analyze_nii_and_nim(
+            period_id=period_id, scope_group=scope_group, company_id=company_filter, db=db
+        )
+        return _banking_pillar_to_response(
+            "nii_nim",
+            raw,
+            metric_keys=("net_interest_income", "net_interest_margin", "interest_income", "interest_expense"),
+            comparison_key="margin_volume_divergence",
+        )
+
+    return get_ro_cache().get_or_compute_for_db(
+        db,
+        namespace="analytics.banking_pillar",
+        key=("nii_nim", industry_id.strip().lower(), period_id, scope_group, tuple(company_ids) if company_ids else None),
+        builder=_compute,
     )
 
 
@@ -1877,17 +2086,25 @@ def get_banking_deposits_advances(
     company_ids: list[str] | None = Query(default=None, description="Optional company filter."),
     db: QuantourDatabase = Depends(get_ro_db),
 ) -> BankingPillarAnalyticsResponse:
-    _, company_filter = _run_banking_pillar(
-        db, industry_id=industry_id, scope_group=scope_group, period_id=period_id, company_ids=company_ids
-    )
-    raw = analyze_deposits_and_advances(
-        period_id=period_id, scope_group=scope_group, company_id=company_filter, db=db
-    )
-    return _banking_pillar_to_response(
-        "deposits_advances",
-        raw,
-        metric_keys=("deposits", "advances", "credit_to_deposit_ratio"),
-        comparison_key="loan_vs_deposit_comparison",
+    def _compute() -> BankingPillarAnalyticsResponse:
+        _, company_filter = _run_banking_pillar(
+            db, industry_id=industry_id, scope_group=scope_group, period_id=period_id, company_ids=company_ids
+        )
+        raw = analyze_deposits_and_advances(
+            period_id=period_id, scope_group=scope_group, company_id=company_filter, db=db
+        )
+        return _banking_pillar_to_response(
+            "deposits_advances",
+            raw,
+            metric_keys=("deposits", "advances", "credit_to_deposit_ratio"),
+            comparison_key="loan_vs_deposit_comparison",
+        )
+
+    return get_ro_cache().get_or_compute_for_db(
+        db,
+        namespace="analytics.banking_pillar",
+        key=("deposits_advances", industry_id.strip().lower(), period_id, scope_group, tuple(company_ids) if company_ids else None),
+        builder=_compute,
     )
 
 
@@ -1903,17 +2120,25 @@ def get_banking_funding_casa(
     company_ids: list[str] | None = Query(default=None, description="Optional company filter."),
     db: QuantourDatabase = Depends(get_ro_db),
 ) -> BankingPillarAnalyticsResponse:
-    _, company_filter = _run_banking_pillar(
-        db, industry_id=industry_id, scope_group=scope_group, period_id=period_id, company_ids=company_ids
-    )
-    raw = analyze_funding_and_casa(
-        period_id=period_id, scope_group=scope_group, company_id=company_filter, db=db
-    )
-    return _banking_pillar_to_response(
-        "funding_casa",
-        raw,
-        metric_keys=("casa_ratio", "credit_to_deposit_ratio", "deposits"),
-        comparison_key="funding_composition",
+    def _compute() -> BankingPillarAnalyticsResponse:
+        _, company_filter = _run_banking_pillar(
+            db, industry_id=industry_id, scope_group=scope_group, period_id=period_id, company_ids=company_ids
+        )
+        raw = analyze_funding_and_casa(
+            period_id=period_id, scope_group=scope_group, company_id=company_filter, db=db
+        )
+        return _banking_pillar_to_response(
+            "funding_casa",
+            raw,
+            metric_keys=("casa_ratio", "credit_to_deposit_ratio", "deposits"),
+            comparison_key="funding_composition",
+        )
+
+    return get_ro_cache().get_or_compute_for_db(
+        db,
+        namespace="analytics.banking_pillar",
+        key=("funding_casa", industry_id.strip().lower(), period_id, scope_group, tuple(company_ids) if company_ids else None),
+        builder=_compute,
     )
 
 
@@ -1929,16 +2154,24 @@ def get_banking_asset_quality(
     company_ids: list[str] | None = Query(default=None, description="Optional company filter."),
     db: QuantourDatabase = Depends(get_ro_db),
 ) -> BankingPillarAnalyticsResponse:
-    _, company_filter = _run_banking_pillar(
-        db, industry_id=industry_id, scope_group=scope_group, period_id=period_id, company_ids=company_ids
-    )
-    raw = analyze_asset_quality_trend(
-        period_id=period_id, scope_group=scope_group, company_id=company_filter, db=db
-    )
-    return _banking_pillar_to_response(
-        "asset_quality",
-        raw,
-        metric_keys=("gross_npa_ratio", "net_npa_ratio", "gross_npa", "provision_coverage_ratio"),
+    def _compute() -> BankingPillarAnalyticsResponse:
+        _, company_filter = _run_banking_pillar(
+            db, industry_id=industry_id, scope_group=scope_group, period_id=period_id, company_ids=company_ids
+        )
+        raw = analyze_asset_quality_trend(
+            period_id=period_id, scope_group=scope_group, company_id=company_filter, db=db
+        )
+        return _banking_pillar_to_response(
+            "asset_quality",
+            raw,
+            metric_keys=("gross_npa_ratio", "net_npa_ratio", "gross_npa", "provision_coverage_ratio"),
+        )
+
+    return get_ro_cache().get_or_compute_for_db(
+        db,
+        namespace="analytics.banking_pillar",
+        key=("asset_quality", industry_id.strip().lower(), period_id, scope_group, tuple(company_ids) if company_ids else None),
+        builder=_compute,
     )
 
 
@@ -1954,16 +2187,24 @@ def get_banking_profitability(
     company_ids: list[str] | None = Query(default=None, description="Optional company filter."),
     db: QuantourDatabase = Depends(get_ro_db),
 ) -> BankingPillarAnalyticsResponse:
-    _, company_filter = _run_banking_pillar(
-        db, industry_id=industry_id, scope_group=scope_group, period_id=period_id, company_ids=company_ids
-    )
-    raw = analyze_profitability_and_efficiency(
-        period_id=period_id, scope_group=scope_group, company_id=company_filter, db=db
-    )
-    return _banking_pillar_to_response(
-        "profitability",
-        raw,
-        metric_keys=("profit_after_tax", "operating_profit", "operating_income", "cost_to_income_ratio", "roa"),
+    def _compute() -> BankingPillarAnalyticsResponse:
+        _, company_filter = _run_banking_pillar(
+            db, industry_id=industry_id, scope_group=scope_group, period_id=period_id, company_ids=company_ids
+        )
+        raw = analyze_profitability_and_efficiency(
+            period_id=period_id, scope_group=scope_group, company_id=company_filter, db=db
+        )
+        return _banking_pillar_to_response(
+            "profitability",
+            raw,
+            metric_keys=("profit_after_tax", "operating_profit", "operating_income", "cost_to_income_ratio", "roa"),
+        )
+
+    return get_ro_cache().get_or_compute_for_db(
+        db,
+        namespace="analytics.banking_pillar",
+        key=("profitability", industry_id.strip().lower(), period_id, scope_group, tuple(company_ids) if company_ids else None),
+        builder=_compute,
     )
 
 
@@ -1979,17 +2220,25 @@ def get_banking_capital_adequacy(
     company_ids: list[str] | None = Query(default=None, description="Optional company filter."),
     db: QuantourDatabase = Depends(get_ro_db),
 ) -> BankingPillarAnalyticsResponse:
-    _, company_filter = _run_banking_pillar(
-        db, industry_id=industry_id, scope_group=scope_group, period_id=period_id, company_ids=company_ids
-    )
-    raw = analyze_capital_adequacy(
-        period_id=period_id, scope_group=scope_group, company_id=company_filter, db=db
-    )
-    return _banking_pillar_to_response(
-        "capital_adequacy",
-        raw,
-        metric_keys=("crar", "cet1_ratio"),
-        comparison_key="regulatory_headroom",
+    def _compute() -> BankingPillarAnalyticsResponse:
+        _, company_filter = _run_banking_pillar(
+            db, industry_id=industry_id, scope_group=scope_group, period_id=period_id, company_ids=company_ids
+        )
+        raw = analyze_capital_adequacy(
+            period_id=period_id, scope_group=scope_group, company_id=company_filter, db=db
+        )
+        return _banking_pillar_to_response(
+            "capital_adequacy",
+            raw,
+            metric_keys=("crar", "cet1_ratio"),
+            comparison_key="regulatory_headroom",
+        )
+
+    return get_ro_cache().get_or_compute_for_db(
+        db,
+        namespace="analytics.banking_pillar",
+        key=("capital_adequacy", industry_id.strip().lower(), period_id, scope_group, tuple(company_ids) if company_ids else None),
+        builder=_compute,
     )
 
 
@@ -2006,30 +2255,43 @@ def get_banking_sector_context(
     db: QuantourDatabase = Depends(get_ro_db),
 ) -> BankingSectorContextResponse:
     norm_industry = _require_banking(industry_id)
-    validate_catalog_ids(
+
+    def _compute() -> BankingSectorContextResponse:
+        validate_catalog_ids(
+            db,
+            industry_id=norm_industry,
+            scope_group=scope_group,
+            period_ids=[period_id] if period_id else None,
+        )
+        raw_dir = (
+            settings.db_path.parent / "_public_no_raw"
+            if settings.deployment_mode == "public"
+            else settings.db_path.parent.parent / "raw"
+        )
+        raw = compute_banking_sector_context(
+            period_id=period_id,
+            scope_group=scope_group,
+            raw_dir=raw_dir,
+            db=db,
+        )
+        return BankingSectorContextResponse(
+            industry_id="banking",
+            scope_group=str(raw.get("scope_group") or scope_group),
+            period_id=None if raw.get("period_id") is None else str(raw["period_id"]),
+            status=str(raw.get("status") or "ok"),  # type: ignore[arg-type]
+            is_full_market_total=False,
+            sector_context=[
+                BankingSectorContextItemModel.model_validate(item)
+                for item in raw.get("sector_context", [])
+            ],
+            sources=[source_ref_to_model(s) for s in raw.get("sources", [])],
+            diagnostics=[diagnostic_to_model(d) for d in raw.get("diagnostics", [])],
+            limitations=dedup_strings(str(x) for x in raw.get("limitations", [])),
+        )
+
+    return get_ro_cache().get_or_compute_for_db(
         db,
-        industry_id=norm_industry,
-        scope_group=scope_group,
-        period_ids=[period_id] if period_id else None,
-    )
-    raw_dir = settings.db_path.parent.parent / "raw"
-    raw = compute_banking_sector_context(
-        period_id=period_id,
-        scope_group=scope_group,
-        raw_dir=raw_dir,
-        db=db,
-    )
-    return BankingSectorContextResponse(
-        industry_id="banking",
-        scope_group=str(raw.get("scope_group") or scope_group),
-        period_id=None if raw.get("period_id") is None else str(raw["period_id"]),
-        status=str(raw.get("status") or "ok"),  # type: ignore[arg-type]
-        is_full_market_total=False,
-        sector_context=[
-            BankingSectorContextItemModel.model_validate(item)
-            for item in raw.get("sector_context", [])
-        ],
-        sources=[source_ref_to_model(s) for s in raw.get("sources", [])],
-        diagnostics=[diagnostic_to_model(d) for d in raw.get("diagnostics", [])],
-        limitations=dedup_strings(str(x) for x in raw.get("limitations", [])),
+        namespace="analytics.banking_sector_context",
+        key=(norm_industry, period_id, scope_group, settings.deployment_mode),
+        builder=_compute,
     )

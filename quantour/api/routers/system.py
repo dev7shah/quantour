@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import time
 from typing import Literal
 
 from fastapi import APIRouter, Depends
@@ -64,8 +65,8 @@ def _detect_data_origin(
                 return ("verified_public", False, "Serving public-domain SEC EDGAR demonstration snapshot.")
         return ("local_research", False, None)
 
-    return get_ro_cache().get_or_compute(
-        db_path=settings.db_path,
+    return get_ro_cache().get_or_compute_for_db(
+        db,
         namespace="data_origin",
         key=(settings.deployment_mode, settings.environment),
         builder=_inspect,
@@ -111,15 +112,27 @@ def get_readiness(
     settings: ApiSettings = Depends(get_settings),
     db: QuantourDatabase = Depends(get_ro_db),
 ) -> ReadinessResponse:
-    """Verify DuckDB readability for hosting health checks with minimal latency."""
-    execute_readonly_sql("SELECT 1 AS ok", db=db)
-    return ReadinessResponse(
-        status="ready",
-        database_ready=True,
-        read_only=db.read_only,
-        deployment_mode=settings.deployment_mode,
-        environment=settings.environment,
-        dataset_version=compute_dataset_version(db, settings.db_path),
+    """Verify DuckDB readability cleanly, caching probe checks in 15s windows to protect low-CPU hosts."""
+    if not settings.db_path.exists():
+        raise FileNotFoundError(f"DuckDB database does not exist: {settings.db_path}")
+
+    def _check() -> ReadinessResponse:
+        execute_readonly_sql("SELECT 1 AS ok", db=db)
+        return ReadinessResponse(
+            status="ready",
+            database_ready=True,
+            read_only=db.read_only,
+            deployment_mode=settings.deployment_mode,
+            environment=settings.environment,
+            dataset_version=compute_dataset_version(db, settings.db_path),
+        )
+
+    probe_bucket = int(time.monotonic() // 15)
+    return get_ro_cache().get_or_compute_for_db(
+        db,
+        namespace="system.ready",
+        key=(settings.deployment_mode, settings.environment, probe_bucket),
+        builder=_check,
     )
 
 
@@ -212,8 +225,8 @@ def get_dataset_metadata(
             public_warning=public_warning,
         )
 
-    return get_ro_cache().get_or_compute(
-        db_path=settings.db_path,
+    return get_ro_cache().get_or_compute_for_db(
+        db,
         namespace="dataset_metadata",
         key=(settings.deployment_mode, settings.environment),
         builder=_build,

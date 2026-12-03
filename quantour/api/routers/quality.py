@@ -7,6 +7,7 @@ import json
 from fastapi import APIRouter, Depends, Query
 
 from quantour.analytics.engine import get_comparable_scopes, get_coverage_diagnostics
+from quantour.api.cache import get_ro_cache
 from quantour.api.converters import (
     comparable_series_from_df,
     coverage_cells_from_df,
@@ -305,6 +306,24 @@ def get_quality_overview(
 ) -> DataQualityOverviewResponse:
     """Run Phase 2/3 profiling and coverage diagnostics over read-only DuckDB."""
     norm_industry = validate_supported_industry(industry_id)
+    return get_ro_cache().get_or_compute_for_db(
+        db,
+        namespace="quality.overview",
+        key=(norm_industry, bool(only_gaps), getattr(db, "allow_local_sources", True)),
+        builder=lambda: _build_quality_overview_response(
+            norm_industry=norm_industry,
+            only_gaps=only_gaps,
+            db=db,
+        ),
+    )
+
+
+def _build_quality_overview_response(
+    *,
+    norm_industry: str,
+    only_gaps: bool,
+    db: QuantourDatabase,
+) -> DataQualityOverviewResponse:
 
     obs_df = execute_readonly_sql(
         "SELECT * FROM observations WHERE industry_id = ? ORDER BY company_id, period_id, metric_id",

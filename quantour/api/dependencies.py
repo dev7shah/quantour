@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Iterator, Sequence
 import hashlib
 from pathlib import Path
+from threading import BoundedSemaphore
+from typing import Any
 
 from fastapi import Depends
 
@@ -16,12 +18,76 @@ from quantour.core.database import QuantourDatabase
 from quantour.core.sql_queries import execute_readonly_sql, open_analytics_db
 from quantour.industries.registry import get_adapter, list_supported_industries
 
+_PUBLIC_DB_SEMAPHORE = BoundedSemaphore(2)
+
+
+class _LazyReadOnlyDatabase(QuantourDatabase):
+    """Defer opening DuckDB until a cache miss actually runs SQL, capping concurrency in public mode."""
+
+    def __init__(self, db_path: Path, *, allow_local_sources: bool = True) -> None:
+        resolved = Path(db_path)
+        if not resolved.exists():
+            raise FileNotFoundError(
+                f"DuckDB database does not exist for read-only access: {resolved}"
+            )
+        if resolved.is_dir():
+            raise IsADirectoryError(
+                f"Expected a DuckDB database file, got directory: {resolved}"
+            )
+        self.db_path = resolved
+        self.read_only = True
+        self.allow_local_sources = allow_local_sources
+        self._inner: QuantourDatabase | None = None
+        self._sem_acquired = False
+
+    def _ensure_open(self) -> QuantourDatabase:
+        if self._inner is None:
+            if not self.allow_local_sources:
+                _PUBLIC_DB_SEMAPHORE.acquire()
+                self._sem_acquired = True
+            try:
+                self._inner = open_analytics_db(
+                    self.db_path, allow_local_sources=self.allow_local_sources
+                )
+            except BaseException:
+                if self._sem_acquired:
+                    _PUBLIC_DB_SEMAPHORE.release()
+                    self._sem_acquired = False
+                raise
+        return self._inner
+
+    @property
+    def conn(self) -> Any:
+        return self._ensure_open().conn
+
+    @conn.setter
+    def conn(self, value: Any) -> None:
+        pass
+
+    def close(self) -> None:
+        try:
+            if self._inner is not None:
+                self._inner.close()
+                self._inner = None
+        finally:
+            if self._sem_acquired:
+                _PUBLIC_DB_SEMAPHORE.release()
+                self._sem_acquired = False
+
+    def __enter__(self) -> _LazyReadOnlyDatabase:
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        self.close()
+
 
 def get_ro_db(
     settings: ApiSettings = Depends(get_settings),
 ) -> Iterator[QuantourDatabase]:
-    """Open a strictly read-only DuckDB handle and guarantee deterministic teardown."""
-    db = open_analytics_db(settings.db_path, allow_local_sources=settings.deployment_mode != "public")
+    """Open a lazy strictly read-only DuckDB handle and guarantee deterministic teardown."""
+    db: Any = _LazyReadOnlyDatabase(
+        settings.db_path, allow_local_sources=settings.deployment_mode != "public"
+    )
     try:
         yield db
     finally:
@@ -70,8 +136,8 @@ def compute_dataset_version(db: QuantourDatabase, db_path: Path) -> str:
         )
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
-    return get_ro_cache().get_or_compute(
-        db_path=db_path,
+    return get_ro_cache().get_or_compute_for_db(
+        db,
         namespace="dataset_version",
         key=str(Path(db_path).resolve()),
         builder=_compute,

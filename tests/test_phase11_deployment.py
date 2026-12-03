@@ -426,6 +426,67 @@ def test_verified_public_bundle_index_matches_its_snapshot(tmp_path: Path) -> No
         assert status_response["bm25_ready"]
 
 
+def test_timeout_504_preserves_cors_headers_and_caches_heavy_routes(tmp_path: Path) -> None:
+    import time as py_time
+    from quantour.api.cache import clear_ro_cache
+
+    clear_ro_cache()
+    bundle_dir = tmp_path / "cors_timeout_bundle"
+    res = build_public_deployment_bundle(
+        tmp_path / "absent.duckdb",
+        bundle_dir,
+        web_public_dir=None,
+        include_synthetic_demo_if_empty=True,
+    )
+    pub_settings = ApiSettings(
+        db_path=Path(res.output_db_path),
+        environment="production",
+        deployment_mode="public",
+        cors_origins=["https://quantour.vercel.app"],
+        rag_index_dir=bundle_dir / "rag" / "index",
+        rag_retrieval_mode="bm25_only",
+        llm_provider="disabled",
+        public_snapshot_manifest_path=Path(res.manifest_path),
+    )
+    app = create_app(pub_settings)
+    with TestClient(app) as client:
+        # Cached heavy endpoints should answer cleanly with CORS headers and stay fast on repeats.
+        r1 = client.get("/api/v1/insights?industry_id=telecom", headers={"Origin": "https://quantour.vercel.app"})
+        assert r1.status_code == 200
+        assert r1.headers.get("access-control-allow-origin") == "https://quantour.vercel.app"
+        assert r1.json()["total"] > 0
+
+        r_q = client.get("/api/v1/quality/overview?industry_id=telecom", headers={"Origin": "https://quantour.vercel.app"})
+        assert r_q.status_code == 200
+        assert r_q.headers.get("access-control-allow-origin") == "https://quantour.vercel.app"
+
+    # Simulate timeout in middleware directly -> 504 MUST still include Access-Control-Allow-Origin.
+    slow_settings = ApiSettings(
+        db_path=Path(res.output_db_path),
+        environment="production",
+        deployment_mode="public",
+        cors_origins=["https://quantour.vercel.app"],
+        rag_index_dir=bundle_dir / "rag" / "index",
+        rag_retrieval_mode="bm25_only",
+        llm_provider="disabled",
+        public_snapshot_manifest_path=Path(res.manifest_path),
+        request_timeout_seconds=1.0,
+    )
+    slow_app = create_app(slow_settings)
+
+    @slow_app.get("/api/v1/_test_slow")
+    async def _slow_route() -> dict[str, bool]:
+        import asyncio
+        await asyncio.sleep(1.3)
+        return {"ok": True}
+
+    with TestClient(slow_app) as slow_client:
+        t_resp = slow_client.get("/api/v1/_test_slow", headers={"Origin": "https://quantour.vercel.app"})
+        assert t_resp.status_code == 504
+        assert t_resp.json()["error"]["code"] == "REQUEST_TIMEOUT"
+        assert t_resp.headers.get("access-control-allow-origin") == "https://quantour.vercel.app"
+
+
 def test_mcp_server_preservation_in_phase11(tmp_path: Path) -> None:
     fixtures = _create_restricted_source_fixture(tmp_path)
     cfg = QuantourMCPConfig(

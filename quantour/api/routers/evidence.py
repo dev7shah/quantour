@@ -6,6 +6,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Path, Query
 
+from quantour.api.cache import get_ro_cache
 from quantour.api.config import ApiSettings, get_settings
 from quantour.api.converters import observation_evidence_from_frames, source_provenance_from_df
 from quantour.api.dependencies import get_ro_db, validate_supported_industry
@@ -91,35 +92,59 @@ def list_observation_evidence(
 ) -> ObservationEvidenceListResponse:
     """Return audited observations enriched with `v_source_provenance` metadata."""
     norm_industry = validate_supported_industry(industry_id)
-    audit_df = query_observation_audit(
-        db=db,
-        industry_id=norm_industry,
-        company_id=company_id,
-        period_id=period_id,
-        metric_id=metric_id,
-        reporting_scope=reporting_scope,
-        scope_group=scope_group,
-        validation_status=validation_status,
-    )
-    if not audit_df.empty and source_id is not None:
-        audit_df = audit_df[audit_df["source_id"] == source_id]
-    if not audit_df.empty and extraction_method is not None:
-        audit_df = audit_df[audit_df["extraction_method"] == extraction_method]
+    is_pub = _is_public_mode(settings)
 
-    prov_df = query_source_provenance(db=db, industry_id=norm_industry)
-    all_items = _redact_local_path_if_public(observation_evidence_from_frames(audit_df, prov_df), settings)
+    def _compute() -> ObservationEvidenceListResponse:
+        audit_df = query_observation_audit(
+            db=db,
+            industry_id=norm_industry,
+            company_id=company_id,
+            period_id=period_id,
+            metric_id=metric_id,
+            reporting_scope=reporting_scope,
+            scope_group=scope_group,
+            validation_status=validation_status,
+        )
+        if not audit_df.empty and source_id is not None:
+            audit_df = audit_df[audit_df["source_id"] == source_id]
+        if not audit_df.empty and extraction_method is not None:
+            audit_df = audit_df[audit_df["extraction_method"] == extraction_method]
 
-    if search is not None and search.strip():
-        all_items = [item for item in all_items if _matches_search(item, search)]
+        prov_df = query_source_provenance(db=db, industry_id=norm_industry)
+        all_items = _redact_local_path_if_public(observation_evidence_from_frames(audit_df, prov_df), settings)
 
-    total = len(all_items)
-    sliced = all_items[offset : offset + limit]
-    return ObservationEvidenceListResponse(
-        industry_id=norm_industry,
-        total=total,
-        limit=limit,
-        offset=offset,
-        items=sliced,
+        if search is not None and search.strip():
+            all_items = [item for item in all_items if _matches_search(item, search)]
+
+        total = len(all_items)
+        sliced = all_items[offset : offset + limit]
+        return ObservationEvidenceListResponse(
+            industry_id=norm_industry,
+            total=total,
+            limit=limit,
+            offset=offset,
+            items=sliced,
+        )
+
+    return get_ro_cache().get_or_compute_for_db(
+        db,
+        namespace="evidence.observations",
+        key=(
+            norm_industry,
+            company_id,
+            period_id,
+            metric_id,
+            reporting_scope,
+            scope_group,
+            validation_status,
+            source_id,
+            extraction_method,
+            search.strip().lower() if search else None,
+            limit,
+            offset,
+            is_pub,
+        ),
+        builder=_compute,
     )
 
 
@@ -168,20 +193,30 @@ def list_sources(
 ) -> SourceProvenanceListResponse:
     """Query `v_source_provenance` read-only with optional metadata filters."""
     norm_industry = validate_supported_industry(industry_id)
-    prov_df = query_source_provenance(
-        db=db,
-        industry_id=norm_industry,
-        company_id=company_id,
-        period_id=period_id,
-        source_id=source_id,
-        source_type=source_type,
-        download_status=download_status,
-    )
-    items = _redact_local_path_if_public(source_provenance_from_df(prov_df), settings)
-    return SourceProvenanceListResponse(
-        industry_id=norm_industry,
-        total=len(items),
-        items=items,
+    is_pub = _is_public_mode(settings)
+
+    def _compute() -> SourceProvenanceListResponse:
+        prov_df = query_source_provenance(
+            db=db,
+            industry_id=norm_industry,
+            company_id=company_id,
+            period_id=period_id,
+            source_id=source_id,
+            source_type=source_type,
+            download_status=download_status,
+        )
+        items = _redact_local_path_if_public(source_provenance_from_df(prov_df), settings)
+        return SourceProvenanceListResponse(
+            industry_id=norm_industry,
+            total=len(items),
+            items=items,
+        )
+
+    return get_ro_cache().get_or_compute_for_db(
+        db,
+        namespace="evidence.sources",
+        key=(norm_industry, company_id, period_id, source_type, download_status, source_id, is_pub),
+        builder=_compute,
     )
 
 
@@ -196,28 +231,38 @@ def get_source_detail(
     db: QuantourDatabase = Depends(get_ro_db),
 ) -> SourceDetailResponse:
     """Return primary source provenance and every audited observation derived from it."""
-    prov_df = query_source_provenance(db=db, source_id=source_id)
-    if prov_df.empty:
-        raise ResourceNotFoundError(
-            f"Source '{source_id}' was not found.",
-            code="SOURCE_NOT_FOUND",
-            details={"source_id": source_id},
+    is_pub = _is_public_mode(settings)
+
+    def _compute() -> SourceDetailResponse:
+        prov_df = query_source_provenance(db=db, source_id=source_id)
+        if prov_df.empty:
+            raise ResourceNotFoundError(
+                f"Source '{source_id}' was not found.",
+                code="SOURCE_NOT_FOUND",
+                details={"source_id": source_id},
+            )
+        source_model = _redact_local_path_if_public(source_provenance_from_df(prov_df), settings)[0]
+        audit_df = execute_readonly_sql(
+            """
+            SELECT * FROM v_observation_audit
+            WHERE source_id = ?
+            ORDER BY company_id, metric_id, reporting_scope, period_id, observation_id
+            """,
+            [source_id],
+            db=db,
         )
-    source_model = _redact_local_path_if_public(source_provenance_from_df(prov_df), settings)[0]
-    audit_df = execute_readonly_sql(
-        """
-        SELECT * FROM v_observation_audit
-        WHERE source_id = ?
-        ORDER BY company_id, metric_id, reporting_scope, period_id, observation_id
-        """,
-        [source_id],
-        db=db,
-    )
-    observations = _redact_local_path_if_public(
-        observation_evidence_from_frames(audit_df, prov_df), settings
-    )
-    return SourceDetailResponse(
-        source=source_model,
-        observation_count=len(observations),
-        observations=observations,
+        observations = _redact_local_path_if_public(
+            observation_evidence_from_frames(audit_df, prov_df), settings
+        )
+        return SourceDetailResponse(
+            source=source_model,
+            observation_count=len(observations),
+            observations=observations,
+        )
+
+    return get_ro_cache().get_or_compute_for_db(
+        db,
+        namespace="evidence.source_detail",
+        key=(source_id, is_pub),
+        builder=_compute,
     )

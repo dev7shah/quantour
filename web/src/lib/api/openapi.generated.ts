@@ -33,7 +33,7 @@ export interface paths {
         };
         /**
          * Lightweight platform readiness probe
-         * @description Verify DuckDB readability for hosting health checks with minimal latency.
+         * @description Verify DuckDB readability cleanly, caching probe checks in 15s windows to protect low-CPU hosts.
          */
         get: operations["get_readiness_api_v1_ready_get"];
         put?: never;

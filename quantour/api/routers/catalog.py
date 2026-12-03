@@ -79,8 +79,8 @@ def list_industries(
         ]
         return IndustryListResponse(items=items, total=len(items))
 
-    return get_ro_cache().get_or_compute(
-        db_path=db.db_path,
+    return get_ro_cache().get_or_compute_for_db(
+        db,
         namespace="catalog.industries",
         key=tuple(supported),
         builder=_compute,
@@ -156,8 +156,8 @@ def list_industry_companies(
         ]
         return CompanyListResponse(industry_id=norm_industry, items=items, total=len(items))
 
-    return get_ro_cache().get_or_compute(
-        db_path=db.db_path,
+    return get_ro_cache().get_or_compute_for_db(
+        db,
         namespace="catalog.companies",
         key=norm_industry,
         builder=_compute,
@@ -221,8 +221,8 @@ def list_industry_periods(
         ]
         return PeriodListResponse(industry_id=norm_industry, items=items, total=len(items))
 
-    return get_ro_cache().get_or_compute(
-        db_path=db.db_path,
+    return get_ro_cache().get_or_compute_for_db(
+        db,
         namespace="catalog.periods",
         key=norm_industry,
         builder=_compute,
@@ -319,8 +319,8 @@ def list_industry_metrics(
             )
         return MetricListResponse(industry_id=norm_industry, items=items, total=len(items))
 
-    return get_ro_cache().get_or_compute(
-        db_path=db.db_path,
+    return get_ro_cache().get_or_compute_for_db(
+        db,
         namespace="catalog.metrics",
         key=norm_industry,
         builder=_compute,
@@ -433,8 +433,8 @@ def list_industry_scopes(
             ],
         )
 
-    return get_ro_cache().get_or_compute(
-        db_path=db.db_path,
+    return get_ro_cache().get_or_compute_for_db(
+        db,
         namespace="catalog.scopes",
         key=norm_industry,
         builder=_compute,

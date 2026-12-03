@@ -1015,9 +1015,14 @@ def validate_readonly_sql(sql: str) -> str:
 
 
 def connect_readonly(db_path: str | Path) -> duckdb.DuckDBPyConnection:
-    """Apply the deployment thread limit before DuckDB allocates workers."""
+    """Apply deployment thread and memory limits before DuckDB allocates workers."""
+    config: dict[str, Any] = {}
     threads = os.environ.get("QUANTOUR_DUCKDB_THREADS")
-    config = {"threads": int(threads)} if threads else {}
+    if threads:
+        config["threads"] = int(threads)
+    memory_limit = os.environ.get("QUANTOUR_DUCKDB_MEMORY_LIMIT")
+    if memory_limit:
+        config["memory_limit"] = memory_limit.strip()
     return duckdb.connect(str(db_path), read_only=True, config=config)
 
 

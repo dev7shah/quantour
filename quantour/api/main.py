@@ -6,6 +6,8 @@ import asyncio
 from datetime import datetime, timezone
 import json
 import logging
+import os
+import threading
 import time
 
 from fastapi import Depends, FastAPI, Request
@@ -109,14 +111,8 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     application.state.settings = active_settings
     application.dependency_overrides[get_settings] = lambda: active_settings
 
-    application.add_middleware(
-        CORSMiddleware,
-        allow_origins=active_settings.cors_origins,
-        allow_credentials=True,
-        allow_methods=["GET", "POST", "HEAD", "OPTIONS"],
-        allow_headers=["*"],
-    )
-
+    # Register HTTP observability/timeout BEFORE CORSMiddleware so Starlette executes CORSMiddleware outermost,
+    # guaranteeing CORS headers are preserved even on 504 timeout or 500 error responses.
     @application.middleware("http")
     async def _observability_and_timeout_middleware(request: Request, call_next):
         started = time.perf_counter()
@@ -157,6 +153,45 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
                 f"{request.method} {request.url.path} status={response.status_code} ms={elapsed_ms}"
             )
         return response
+
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=active_settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "HEAD", "OPTIONS"],
+        allow_headers=["*"],
+        expose_headers=["X-Process-Time-Ms", "X-Quantour-Mode"],
+    )
+
+    if (
+        active_settings.deployment_mode == "public"
+        and active_settings.environment == "production"
+        and not os.environ.get("PYTEST_CURRENT_TEST")
+    ):
+        def _warm_public_caches() -> None:
+            time.sleep(1.0)
+            from quantour.api.dependencies import _LazyReadOnlyDatabase
+            from quantour.api.routers import analytics as r_an, catalog as r_cat, evidence as r_ev, intelligence as r_int, quality as r_q, system as r_sys
+
+            try:
+                with _LazyReadOnlyDatabase(active_settings.db_path, allow_local_sources=False) as wdb:
+                    r_sys.get_dataset_metadata(settings=active_settings, db=wdb)
+                    r_cat.list_industries(db=wdb)
+                    for ind_id in ("telecom", "banking"):
+                        r_cat.list_industry_periods(industry_id=ind_id, db=wdb)
+                        r_cat.list_industry_companies(industry_id=ind_id, db=wdb)
+                        r_cat.list_industry_metrics(industry_id=ind_id, db=wdb)
+                        r_cat.list_industry_scopes(industry_id=ind_id, db=wdb)
+                    r_an.get_market_overview(industry_id="telecom", period_id=None, scope_group="india_operator_reported", settings=active_settings, db=wdb)
+                    r_an.get_banking_overview(industry_id="banking", period_id=None, scope_group="banking_standalone", settings=active_settings, db=wdb)
+                    for ind_id in ("telecom", "banking"):
+                        r_int.list_insights(industry_id=ind_id, db=wdb)
+                        r_ev.list_sources(industry_id=ind_id, settings=active_settings, db=wdb)
+                        r_q.get_quality_overview(industry_id=ind_id, only_gaps=False, db=wdb)
+            except Exception as exc:
+                api_logger.warning("Background public cache warm-up skipped/partial: %s", exc)
+
+        threading.Thread(target=_warm_public_caches, name="quantour-cache-warmup", daemon=True).start()
 
     register_exception_handlers(application)
 

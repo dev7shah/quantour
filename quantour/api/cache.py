@@ -59,6 +59,26 @@ class ReadonlyApiCache:
                 self._entries.popitem(last=False)
         return value
 
+    def get_or_compute_for_db(
+        self,
+        db: Any,
+        *,
+        namespace: str,
+        key: Any,
+        builder: Callable[[], T],
+    ) -> T:
+        """Cache result only for read-only DB handles, enforcing PermissionError otherwise."""
+        if not getattr(db, "read_only", False):
+            raise PermissionError(
+                "Operation requires a strictly read-only database handle."
+            )
+        return self.get_or_compute(
+            db_path=getattr(db, "db_path", None),
+            namespace=namespace,
+            key=key,
+            builder=builder,
+        )
+
     def clear(self) -> None:
         """Clear all cached read-only entries (intended for tests and resets)."""
         with self._lock:

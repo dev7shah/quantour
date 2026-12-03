@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query
 
+from quantour.api.cache import get_ro_cache
 from quantour.api.converters import insight_to_model
 from quantour.api.dependencies import get_ro_db, validate_supported_industry
 from quantour.api.schemas import InsightCategoryLiteral, InsightItemModel, InsightsListResponse
@@ -69,8 +70,14 @@ def list_insights(
 ) -> InsightsListResponse:
     """Return deterministic, zero-LLM insights backed by validated filings and official sources."""
     norm_industry = validate_supported_industry(industry_id)
-    raw_insights = generate_insights(norm_industry, db=db)
-    all_models = [insight_to_model(ins) for ins in raw_insights]
+    all_models = get_ro_cache().get_or_compute_for_db(
+        db,
+        namespace="intelligence.insights",
+        key=(norm_industry, getattr(db, "allow_local_sources", True)),
+        builder=lambda: [
+            insight_to_model(ins) for ins in generate_insights(norm_industry, db=db)
+        ],
+    )
 
     categories_available = list(dict.fromkeys(m.category for m in all_models))
     filtered = all_models

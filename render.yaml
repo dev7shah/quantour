@@ -29,7 +29,11 @@ services:
       - key: QUANTOUR_REPORTS_ALLOW_DISK_SAVE
         value: "false"
       - key: QUANTOUR_REQUEST_TIMEOUT_SECONDS
-        value: "25.0"
+        value: "60.0"
+      - key: QUANTOUR_DUCKDB_THREADS
+        value: "1"
+      - key: QUANTOUR_DUCKDB_MEMORY_LIMIT
+        value: 64MB
       - key: QUANTOUR_ANALYST_SQL_MEMORY_LIMIT
         value: 96MB
       - key: QUANTOUR_ANALYST_SQL_MAX_CONCURRENCY
