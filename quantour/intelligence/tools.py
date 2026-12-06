@@ -653,6 +653,7 @@ def run_growth_analytics(
         db=db,
         industry_id=eff_ind,
         metric_id=args.metric_id,
+        period_id=args.start_period_id if args.start_period_id == args.end_period_id else None,
         company_ids=args.company_ids,
         scope_group=eff_scope,
         allow_cross_scope_fallback=(len(rows) == 0),
@@ -1679,6 +1680,8 @@ def run_capex_intensity(
 
     period_seq_map = {p.period_id: p.period_seq for p in catalog.reporting_periods}
     periods = sorted(periods, key=lambda p: period_seq_map.get(p, 0))
+    if nv_diags:
+        lims.append("Coverage is partial. CAPEX intensity is shown only where both CAPEX and revenue are available in the same scope.")
     return ToolExecutionResult(
         tool_invocation=ToolInvocationRecord(
             tool_name="analyze_capex_intensity",

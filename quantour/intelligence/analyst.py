@@ -15,6 +15,8 @@ Implements the 10-step evidence-backed workflow:
 
 from __future__ import annotations
 
+from dataclasses import replace
+from datetime import date
 from pathlib import Path
 import re
 import time
@@ -218,20 +220,35 @@ _BANKING_UNSUPPORTED_METRIC_TERMS: tuple[str, ...] = (
     "fcf",
 )
 
-_FORECAST_OR_ADVICE_TERMS: tuple[str, ...] = (
-    "forecast",
-    "predict",
-    "projection",
-    "will it reach",
-    "next year",
-    "2027",
-    "2028",
-    "2029",
-    "2030",
-    "buy or sell",
-    "investment advice",
-    "target price",
-    "should i invest",
+_INVESTMENT_ADVICE_RE = re.compile(
+    r"\b(?:buy or sell|investment advice|target prices?|should (?:i|we) (?:buy|sell|hold|invest))\b",
+    re.IGNORECASE,
+)
+_FORECAST_COMMAND_RE = re.compile(
+    r"(?:^|[?!.;]\s*|\b(?:and|then)\s+)(?:(?:can|could|would|will) you\s+)?"
+    r"(?:please\s+)?(?:forecast|predict|project)\b",
+    re.IGNORECASE,
+)
+_DISCLOSED_OUTLOOK_RE = re.compile(
+    r"^\s*(?:what|how|when|where)\b[^?!.;]*\b(?:did|does|has|have|had)\b[^?!.;]*"
+    r"\b(?:say|stated?|report(?:ed)?|disclose[ds]?|guide[ds]?|expect(?:ed)?|forecast|predict(?:ed)?|project(?:ed)?)\b"
+    r"|\b(?:published|disclosed|reported|management['’]s)\s+(?:guidance|outlook|forecasts?|projections?)\b"
+    r"|\baccording to\b[^?!.;]*\b(?:filings?|report|release|presentation|management|transcript)\b",
+    re.IGNORECASE,
+)
+_FORWARD_LOOKING_QUESTION_RE = re.compile(
+    r"^\s*(?:(?:what|how|when|where|which|who)\b[^?!.;]*\s+)?will\b"
+    r"|\b(?:next|coming|upcoming)\s+(?:(?:\d+|few|several|one|two|three|four)\s+)?"
+    r"(?:(?:calendar|fiscal|financial)\s+)?(?:quarters?|years?|months?|periods?)\b"
+    r"|\b(?:days?|weeks?|months?|quarters?|years?)\s+from\s+(?:now|today)\b"
+    r"|\b(?:forecasts?|predictions?|projections?|forecasted|predicted|projected)\b",
+    re.IGNORECASE,
+)
+_REQUESTED_YEAR_RE = re.compile(
+    r"\b(?:in|for|by|during|through)\s+(?:the\s+)?"
+    r"(?:(?:FY|fiscal\s+year)\s*(?P<fiscal>20\d{2}|\d{2})|"
+    r"(?P<calendar>20\d{2})(?!\s*(?:%|crore\b|lakh\b|million\b|billion\b|bps\b)))\b",
+    re.IGNORECASE,
 )
 
 _PURE_CAUSAL_RE = re.compile(
@@ -365,6 +382,7 @@ _EXPLICIT_RAG_CUES: tuple[str, ...] = (
     "management said",
     "management commentary",
     "management discussion",
+    "management guidance",
     "md&a",
     "strategic priorit",
     "strategy",
@@ -387,6 +405,7 @@ _EXPLICIT_RAG_CUES: tuple[str, ...] = (
     "fwa",
     "5g rollout",
     "5g network",
+    "5g services",
     "true5g",
     "vi protect",
     "anti-spam",
@@ -401,6 +420,7 @@ _EXPLICIT_RAG_CUES: tuple[str, ...] = (
     "turnaround momentum",
     "tariff revision",
     "network expansion",
+    "tower expansion",
     "operational highlights",
     "a2p",
     "termination charge",
@@ -457,6 +477,29 @@ def _has_qualitative_rag_cues(question: str) -> bool:
     )
 
 
+def _requests_forecast(question: str, catalog: SemanticCatalog) -> bool:
+    if _FORECAST_COMMAND_RE.search(question):
+        return True
+    if _DISCLOSED_OUTLOOK_RE.search(question):
+        return False
+    if _FORWARD_LOOKING_QUESTION_RE.search(question):
+        return True
+    requested_years = list(_REQUESTED_YEAR_RE.finditer(question))
+    if not requested_years or not catalog.reporting_periods:
+        return False
+
+    latest_end = date.fromisoformat(catalog.reporting_periods[-1].period_end_date)
+    latest_fiscal = latest_end.year + int(latest_end.month >= 4)
+    for match in requested_years:
+        if fiscal := match.group("fiscal"):
+            year = int(fiscal) + (2000 if len(fiscal) == 2 else 0)
+            if year > latest_fiscal:
+                return True
+        elif int(match.group("calendar")) > latest_end.year:
+            return True
+    return False
+
+
 def _detect_unsupported_request(
     question: str,
     catalog: SemanticCatalog,
@@ -487,12 +530,11 @@ def _detect_unsupported_request(
                     f"Quantour currently covers Indian Telecom operators (Reliance Jio, Bharti Airtel, Vodafone Idea) "
                     f"and TRAI regulatory disclosures; validated filings for '{term.upper()}' are not implemented."
                 )
-    for term in _FORECAST_OR_ADVICE_TERMS:
-        if term in q_low:
-            return (
-                "Quantour provides evidence-backed historical financial analytics across 2025-Q2 to 2026-Q3; "
-                "forward forecasts, target prices, and investment recommendations are outside platform scope."
-            )
+    if _INVESTMENT_ADVICE_RE.search(question) or _requests_forecast(question, catalog):
+        return (
+            "Quantour answers questions about historical financials and published company guidance. "
+            "Forecasts, price targets, and investment recommendations are outside its coverage."
+        )
     unsup_metrics = (
         _BANKING_UNSUPPORTED_METRIC_TERMS if industry_id == "banking" else _UNSUPPORTED_METRIC_TERMS
     )
@@ -608,6 +650,8 @@ def _infer_explicit_scope(
         return "pre_indas116_cash"
     if companies == ["airtel"] and ("global" in q_low or ("consolidated" in q_low and "india" not in q_low)):
         return "airtel_consolidated_group"
+    if companies == ["vi"] and re.search(r"\breported\s+(?:india\s+)?ebitda\b", q_low):
+        return "india_operator_reported"
     if companies == ["jio"] and any(w in q_low for w in ("standalone", "rjil", "india mobile", "india only")):
         return "india_operator_reported"
     if companies == ["jio"] and any(w in q_low for w in ("jpl", "platforms", "digital services")):
@@ -665,6 +709,10 @@ _HYBRID_JOIN_CUES: tuple[str, ...] = (
     "and what does",
     "and strategic",
     "as well as",
+)
+_HYBRID_TOPIC_BOUNDARY_RE = re.compile(
+    r"\s+(?:alongside|along with|combined with|together with|as well as)\s+",
+    re.IGNORECASE,
 )
 
 _QUANT_COMPUTATION_VERBS: tuple[str, ...] = (
@@ -1183,12 +1231,18 @@ def _rule_classify_intent_core(
         else:
             l_start = None
             l_end = None
+        reported_revenue_with_cash_ebitda = (
+            companies == ["vi"]
+            and eff_scope == "pre_indas116_cash"
+            and set(metrics) == {"revenue", "ebitda"}
+        )
         return "historical_lookup", {
-            "metric_id": metric_id,
+            "metric_id": "ebitda" if reported_revenue_with_cash_ebitda else metric_id,
             "company_ids": companies,
             "scope_group": eff_scope,
             "start_period_id": l_start,
             "end_period_id": l_end,
+            "include_reported_revenue": reported_revenue_with_cash_ebitda,
         }
 
     return "ambiguous", {}
@@ -1254,11 +1308,19 @@ def _rule_classify_intent(
                 "period_ids": explicit_periods,
             }
 
+        topics = _HYBRID_TOPIC_BOUNDARY_RE.split(question, maxsplit=1)
+        financial_question = question
+        document_question = None
+        if len(topics) == 2 and resolve_metrics_from_text(topics[0], catalog, industry_id=industry_id):
+            financial_question, document_question = topics
+        financial_period = default_period_id
+        if document_question and len(explicit_periods) == 1:
+            financial_period = explicit_periods[0]
         sql_intent, sql_params = _rule_classify_intent_core(
-            question,
+            financial_question,
             catalog,
             industry_id=industry_id,
-            default_period_id=default_period_id,
+            default_period_id=financial_period,
             default_scope_group=default_scope_group,
         )
         if sql_intent not in {"ambiguous", "unsupported"}:
@@ -1267,6 +1329,7 @@ def _rule_classify_intent(
                 "sql_params": sql_params,
                 "company_ids": rag_companies,
                 "period_ids": explicit_periods,
+                "document_question": document_question,
             }
         return "qualitative_document", {
             "company_ids": rag_companies,
@@ -1290,17 +1353,50 @@ def _execute_tool_for_intent(
     db: QuantourDatabase,
 ) -> ToolExecutionResult:
     if intent == "historical_lookup":
-        return run_lookup_metric_timeseries(
-            LookupTimeseriesArgs(
-                metric_id=params["metric_id"],
-                company_ids=params.get("company_ids", []),
-                scope_group=params.get("scope_group"),
-                reporting_scope=params.get("reporting_scope"),
-                start_period_id=params.get("start_period_id"),
-                end_period_id=params.get("end_period_id"),
-            ),
-            catalog,
-            db=db,
+        args = LookupTimeseriesArgs(
+            metric_id=params["metric_id"],
+            company_ids=params.get("company_ids", []),
+            scope_group=params.get("scope_group"),
+            reporting_scope=params.get("reporting_scope"),
+            start_period_id=params.get("start_period_id"),
+            end_period_id=params.get("end_period_id"),
+        )
+        result = run_lookup_metric_timeseries(args, catalog, db=db)
+        if not params.get("include_reported_revenue"):
+            return result
+        reported_args = args.model_copy(
+            update={"metric_id": "revenue", "scope_group": "india_operator_reported", "reporting_scope": None}
+        )
+        reported = run_lookup_metric_timeseries(reported_args, catalog, db=db)
+        combined = [*result.rows, *reported.rows]
+        status = "insufficient_data"
+        if combined:
+            status = "ok" if result.status == reported.status == "ok" else "partial"
+        return replace(
+            result,
+            tool_invocation=replace(result.tool_invocation, arguments={
+                "cash_ebitda": result.tool_invocation.arguments,
+                "reported_revenue": reported.tool_invocation.arguments,
+            }),
+            status=status,
+            rows=combined,
+            columns=list(combined[0]) if combined else [],
+            summary_metrics={"observation_count": len(combined)},
+            units=sorted(set(result.units + reported.units)),
+            periods=sorted(set(result.periods + reported.periods)),
+            reporting_scopes=sorted(set(result.reporting_scopes + reported.reporting_scopes)),
+            scope_groups=sorted(set(result.scope_groups + reported.scope_groups)),
+            methodology="Cash EBITDA and reported revenue are looked up independently in their respective accounting scopes.",
+            sources=merge_source_refs([*result.sources, *reported.sources]),
+            diagnostics=[*result.diagnostics, *reported.diagnostics],
+            limitations=list(dict.fromkeys([
+                *result.limitations,
+                *reported.limitations,
+                *(part.abstention_reason for part in (result, reported) if part.abstention_reason),
+            ])),
+            chart=None,
+            execution_ms=result.execution_ms + reported.execution_ms,
+            abstention_reason=None if combined else result.abstention_reason or reported.abstention_reason,
         )
     if intent == "growth_qoq_yoy":
         return run_growth_analytics(
@@ -1877,6 +1973,7 @@ class AnalystOrchestrator:
         self,
         *,
         clean_q: str,
+        document_question: str | None,
         catalog: SemanticCatalog,
         db_path: Path | None,
         industry_id: str,
@@ -1915,11 +2012,15 @@ class AnalystOrchestrator:
         )
         filters = RetrievalFilters(
             industry_id=industry_id,
+            company_ids=(
+                resolve_companies_from_text(clean_q, catalog, industry_id=industry_id)
+                if document_question else []
+            ),
             period_ids=filter_periods,
             document_types=list(document_types or []),
         )
         retrieval: RetrievalResult = retriever.retrieve(
-            clean_q,
+            document_question or clean_q,
             filters=filters,
             mode=rag_mode or self.rag_retrieval_mode,
             top_k=rag_top_k or self.rag_top_k,
@@ -2359,6 +2460,7 @@ class AnalystOrchestrator:
             # Document Retrieval branch
             rag_out = self._execute_rag_step(
                 clean_q=clean_q,
+                document_question=chosen_params.get("document_question"),
                 catalog=catalog,
                 db_path=db.db_path,
                 industry_id=active_industry_id,

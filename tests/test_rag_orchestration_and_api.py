@@ -192,6 +192,32 @@ def test_hybrid_orchestrator_qualitative_and_hybrid_sql_rag_routes() -> None:
     assert len(hybrid_resp.answer_sections["verified_numerical_facts"]) >= 1
     assert len(hybrid_resp.answer_sections["qualitative_disclosures"]) >= 1
 
+    separated_topics = orch.answer(
+        "What was Vodafone Idea India revenue in 2026-Q1 alongside management highlights on tower expansion?",
+        allow_llm_synthesis=False,
+    )
+    assert separated_topics.status == "answered"
+    assert separated_topics.resolved_intent == "hybrid_sql_rag"
+    assert separated_topics.results[0]["canonical_value"] == pytest.approx(11332.0)
+    assert separated_topics.citations
+    assert all(
+        item["company_id"] == "vi" and item["reporting_period"] == "2026-Q1"
+        for item in separated_topics.retrieved_evidence
+    )
+
+    mixed_scope = orch.answer(
+        "Explain Vodafone Idea's 2026-Q3 revenue and Cash EBITDA performance together with operational "
+        "highlights on 4G/5G subscribers and broadband towers.",
+        allow_llm_synthesis=False,
+    )
+    assert mixed_scope.status == "answered"
+    assert mixed_scope.citations
+    assert {(row["metric_id"], row["scope_group"], row["canonical_value"]) for row in mixed_scope.results} == {
+        ("ebitda", "pre_indas116_cash", 2498.0),
+        ("revenue", "india_operator_reported", 11884.0),
+    }
+    assert "2,498.00" in mixed_scope.interpretation and "11,884.00" in mixed_scope.interpretation
+
 
 def test_rag_fastapi_endpoints_contracts_errors_and_rate_limits() -> None:
     """FastAPI RAG status, coverage, search, and analyst endpoints uphold read-only contracts & error codes."""

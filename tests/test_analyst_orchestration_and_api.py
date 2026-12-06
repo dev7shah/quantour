@@ -250,6 +250,54 @@ def test_orchestrator_clarification_abstention_and_prompt_injection() -> None:
     assert rank_2025_q3.results[0]["canonical_value"] == pytest.approx(31857.0, abs=0.01)
 
 
+def test_analyst_distinguishes_forecasts_from_historical_questions() -> None:
+    settings = ApiSettings(db_path=REPO_DB, llm_provider="disabled", rag_retrieval_mode="disabled")
+    with TestClient(create_app(settings)) as client:
+        def ask(industry: str, question: str) -> dict:
+            response = client.post("/api/v1/analyst/ask", json={"industry_id": industry, "question": question})
+            assert response.status_code == 200
+            return response.json()
+
+        for industry, question in (
+            ("banking", "What will HDFC Bank's standalone NIM be next quarter?"),
+            ("telecom", "How many subscribers will Jio have six months from now?"),
+            ("telecom", "Can you project Airtel's India Mobile ARPU for the coming quarter?"),
+            ("banking", "Forecast HDFC Bank net interest margin for FY2028."),
+            ("telecom", "What is Jio's standalone EBITDA in 2028?"),
+            ("banking", "Give me HDFC's standalone deposit estimates for the next two quarters."),
+        ):
+            answer = ask(industry, question)
+            assert answer["status"] == "abstained", question
+            assert answer["resolved_intent"] == "unsupported", question
+            assert answer["results"] == []
+            assert answer["executed_sql"] is None
+            assert answer["diagnostics"][0]["code"] == "UNSUPPORTED_QUESTION"
+
+        for industry, question, value in (
+            ("telecom", "What was Bharti Airtel India Mobile revenue in Q2 FY2027?", 30943.10),
+            ("telecom", "What was Bharti Airtel India Mobile revenue in FY 2027 Q2?", 30943.10),
+            (
+                "telecom",
+                "How much did Airtel's India mobile business bring in during the September 2026 quarter?",
+                30943.10,
+            ),
+            ("banking", "What were HDFC Bank's standalone net interest earnings in 2026-Q3?", 34619.18),
+        ):
+            answer = ask(industry, question)
+            assert answer["status"] == "answered", question
+            assert answer["reporting_periods"] == ["2026-Q3"]
+            assert answer["results"][0]["canonical_value"] == pytest.approx(value)
+
+        # Asking what management published still routes to document retrieval.
+        disclosure = ask("banking", "What did HDFC Bank management say about its outlook for next quarter?")
+        assert disclosure["resolved_intent"] == "qualitative_document"
+
+        reported_growth = ask("telecom", "Show Vodafone Idea reported India EBITDA YoY growth in 2026-Q3.")
+        assert reported_growth["status"] == "answered"
+        assert reported_growth["scope_groups"] == ["india_operator_reported"]
+        assert reported_growth["results"][0]["yoy_pct"] == pytest.approx(6.32)
+
+
 def test_analyst_fastapi_contracts_security_and_rate_limit(tmp_path: Path) -> None:
     before_sha = hashlib.sha256(REPO_DB.read_bytes()).hexdigest()
     client = TestClient(app)

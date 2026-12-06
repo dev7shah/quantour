@@ -50,6 +50,7 @@ _QUALITATIVE_QUERY_EXPANSIONS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\btariff\s+(?:hike|increase|revision|repair)\b", re.IGNORECASE), "tariff revision ARPU realization mix"),
     (re.compile(r"\bagr\b|\badjusted\s+gross\s+revenue\b", re.IGNORECASE), "Adjusted Gross Revenue AGR license fee dues"),
     (re.compile(r"\b5g\b", re.IGNORECASE), "5G rollout True5G BTS sites data traffic"),
+    (re.compile(r"\b5g\s+users?\b", re.IGNORECASE), "5G subscribers user base subscriber count"),
     (re.compile(r"\bfund\s*rais(?:ing|e)\b|\bequity\s+infusion\b|\bdebt\b", re.IGNORECASE), "equity infusion bank funding capex balance sheet"),
     (re.compile(r"\bhomes?\s+broadband\b|\bftth\b", re.IGNORECASE), "Homes FTTH fixed broadband AirFiber"),
     (re.compile(r"\bvi\s+protect\b|\banti[- ]?spam\b", re.IGNORECASE), "Vi Protect AI spam detection"),
@@ -58,6 +59,7 @@ _QUALITATIVE_QUERY_EXPANSIONS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bgnpa\b|\bgross\s+npa\b|\basset\s+quality\b", re.IGNORECASE), "Gross NPA NNPA slippages asset quality provisions"),
     (re.compile(r"\bcasa\b", re.IGNORECASE), "CASA current savings account deposits granular retail"),
     (re.compile(r"\bcrar\b|\bcet1\b|\bbasel\s*(?:iii|3)\b", re.IGNORECASE), "Basel III Capital Adequacy CRAR CET1 Tier 1 buffer"),
+    (re.compile(r"\bcapital\s+adequacy\b", re.IGNORECASE), "CRAR capital to risk weighted assets ratio"),
 )
 
 _REGULATOR_CUE_RE = re.compile(
@@ -370,6 +372,7 @@ def derive_retrieval_filters(
 
     # 1. Company filter merging + conflict check
     from quantour.intelligence.semantic_catalog import (
+        extract_out_of_coverage_periods,
         resolve_aliases_in_text,
         resolve_companies_from_text,
         resolve_periods_from_text,
@@ -379,10 +382,12 @@ def derive_retrieval_filters(
     if catalog is not None:
         inferred_companies = resolve_companies_from_text(clean_q, catalog, industry_id=ind_norm)
         inferred_periods = resolve_periods_from_text(clean_q, catalog)
+        uncovered_periods = extract_out_of_coverage_periods(clean_q, catalog)
     else:
         alias_map = BANKING_COMPANY_ALIASES if ind_norm == "banking" else TELECOM_COMPANY_ALIASES
         inferred_companies = resolve_aliases_in_text(clean_q, alias_map)
         inferred_periods = resolve_aliases_in_text(clean_q, _DEFAULT_PERIOD_ALIASES)
+        uncovered_periods = _explicit_quarters(clean_q)
 
     if _REGULATOR_CUE_RE.search(clean_q) and "industry_regulator" not in inferred_companies:
         inferred_companies.append("industry_regulator")
@@ -398,7 +403,7 @@ def derive_retrieval_filters(
         base.company_ids = inferred_companies
 
     # Preserve explicit quarters even when the catalog has no observations for them.
-    requested = list(dict.fromkeys([*inferred_periods, *_explicit_quarters(clean_q)]))
+    requested = list(dict.fromkeys([*inferred_periods, *uncovered_periods]))
     if base.period_ids:
         base.period_ids = [p.strip() for p in base.period_ids if p.strip()]
         if requested and not set(requested).issubset(base.period_ids):

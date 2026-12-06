@@ -612,6 +612,7 @@ def _build_catalog_from_ro_db(
             {
                 "nii": "net_interest_income",
                 "net interest income": "net_interest_income",
+                "net interest earnings": "net_interest_income",
                 "nim": "net_interest_margin",
                 "net interest margin": "net_interest_margin",
                 "gnpa": "gross_npa_ratio",
@@ -947,11 +948,16 @@ def resolve_metrics_from_text(
     industry_id: str | None = None,
 ) -> list[str]:
     """Deterministically resolve canonical metric IDs mentioned in natural language."""
+    aliases = catalog.metric_aliases
     if industry_id is not None:
         allowed = {m.metric_id for m in catalog.metrics if m.industry_id == industry_id}
-        filtered_aliases = {k: v for k, v in catalog.metric_aliases.items() if v in allowed}
-        return resolve_aliases_in_text(text, filtered_aliases)
-    return resolve_aliases_in_text(text, catalog.metric_aliases)
+        aliases = {k: v for k, v in aliases.items() if v in allowed}
+    matches = resolve_aliases_in_text(text, aliases)
+    if not matches and aliases.get("revenue") == "revenue" and re.search(
+        r"\bhow much\b[^?!.]*\b(?:bring|take) in\b", text, re.IGNORECASE
+    ):
+        return ["revenue"]
+    return matches
 
 
 def infer_industry_from_catalog(
@@ -1006,7 +1012,11 @@ _CALENDAR_QUARTER_RE = re.compile(
     r"|Q(?P<quarter_first>[1-4])\s*[-/\u2013\u2014]?\s*(?P<year_last>(?:19|20)\d{2}))\b",
     re.IGNORECASE,
 )
-_FY_QUARTER_RE = re.compile(r"\b(?:Q([1-4])|([1-4])Q)\s*[-/ ]?\s*FY\s*(\d{2,4})\b", re.IGNORECASE)
+_FY_QUARTER_RE = re.compile(
+    r"\b(?:(?:Q(?P<prefix_q>[1-4])|(?P<suffix_q>[1-4])Q)\s*[-/]?\s*FY\s*(?P<year_last>\d{4}|\d{2})"
+    r"|FY\s*(?P<year_first>\d{4}|\d{2})\s*[-/]?\s*Q(?P<quarter_last>[1-4]))\b",
+    re.IGNORECASE,
+)
 _MONTH_YEAR_RE = re.compile(
     r"\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+((?:19|20)\d{2})\b",
     re.IGNORECASE,
@@ -1023,6 +1033,15 @@ def _calendar_quarter_id(match: re.Match[str]) -> str:
     year = match.group("year_first") or match.group("year_last")
     quarter = match.group("quarter_last") or match.group("quarter_first")
     return f"{year}-Q{quarter}"
+
+
+def _fiscal_quarter_id(match: re.Match[str]) -> str:
+    quarter = int(match.group("prefix_q") or match.group("suffix_q") or match.group("quarter_last"))
+    year = int(match.group("year_first") or match.group("year_last"))
+    if year < 100:
+        year += 2000
+    # Indian fiscal years end in March. Q1 FY27 starts in April 2026.
+    return f"{year if quarter == 4 else year - 1}-Q{quarter % 4 + 1}"
 
 
 def extract_out_of_coverage_periods(
@@ -1043,17 +1062,9 @@ def extract_out_of_coverage_periods(
         if cal_period not in known_periods and cal_period not in out:
             out.append(cal_period)
 
-    for match in _CALENDAR_QUARTER_RE.finditer(text):
+    normalized = _FY_QUARTER_RE.sub(_fiscal_quarter_id, text)
+    for match in _CALENDAR_QUARTER_RE.finditer(normalized):
         _add_if_missing(_calendar_quarter_id(match))
-
-    for m in _FY_QUARTER_RE.finditer(text):
-        q_num = int(m.group(1) or m.group(2))
-        fy_raw = int(m.group(3))
-        fy_full = 2000 + fy_raw if fy_raw < 100 else fy_raw
-        # Indian April-March fiscal year: Q1 FY26 -> 2025-Q2, Q4 FY26 -> 2026-Q1
-        cal_q = ((q_num) % 4) + 1
-        cal_year = fy_full if q_num == 4 else fy_full - 1
-        _add_if_missing(f"{cal_year}-Q{cal_q}")
 
     if include_month_year:
         for m in _MONTH_YEAR_RE.finditer(text):
@@ -1067,7 +1078,8 @@ def extract_out_of_coverage_periods(
 
 def resolve_periods_from_text(text: str, catalog: SemanticCatalog) -> list[str]:
     """Deterministically resolve canonical period IDs mentioned in natural language."""
-    normalized = _CALENDAR_QUARTER_RE.sub(_calendar_quarter_id, text)
+    normalized = _FY_QUARTER_RE.sub(_fiscal_quarter_id, text)
+    normalized = _CALENDAR_QUARTER_RE.sub(_calendar_quarter_id, normalized)
     return resolve_aliases_in_text(normalized, catalog.period_aliases)
 
 

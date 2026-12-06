@@ -324,6 +324,23 @@ def render_deterministic_interpretation(
             f"Key findings include: {'; '.join(headlines)}."
         )
 
+    if intent == "historical_lookup" and len({row.get("metric_id") for row in rows if row.get("metric_id")}) > 1:
+        latest_by_metric = {
+            (row.get("company_id"), row["metric_id"], row.get("scope_group")): row
+            for row in sorted(rows, key=lambda item: str(item.get("period_id") or ""))
+            if row.get("metric_id") and row.get("canonical_value") is not None
+        }
+        facts = []
+        for (_, metric_id, scope_group), row in latest_by_metric.items():
+            metric = catalog.get_metric(metric_id) if catalog else None
+            name = metric.metric_name if metric else metric_id
+            if metric_id == "ebitda" and scope_group == "pre_indas116_cash":
+                name = "Cash EBITDA"
+            value = _fmt_val(row["canonical_value"], str(row.get("unit") or primary_unit))
+            company = row.get("company_name") or row.get("company_id") or "the selected entity"
+            facts.append(f"In {row['period_id']}, {company} recorded {name} of {value} (`{scope_group}`).")
+        return " ".join(facts)
+
     # Generic grounded summary for historical_lookup, growth_qoq_yoy, capex_intensity, exploratory_sql
     sample = rows[-1] if intent in {"historical_lookup", "growth_qoq_yoy"} and len(rows) > 1 else rows[0]
     co_label = sample.get("company_name") or sample.get("company_id") or "selected entity"
