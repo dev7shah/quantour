@@ -25,8 +25,8 @@ export const metadata: Metadata = {
 
 function ShellFallback() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F6F8FA] text-xs text-[#475569]">
-      Loading Quantour research workspace…
+    <div className="flex min-h-screen items-center justify-center bg-workspace text-xs text-ink-secondary">
+      Loading Quantour…
     </div>
   );
 }
@@ -41,7 +41,7 @@ export default function RootLayout({
       lang="en"
       className={`${inter.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen bg-[#F6F8FA] font-sans text-[#0F172A] antialiased">
+      <body className="min-h-screen bg-workspace font-sans text-ink-primary antialiased">
         <Suspense fallback={<ShellFallback />}>
           <Providers>
             <AppShell>{children}</AppShell>

@@ -24,6 +24,7 @@ export interface KpiCardProps {
   sourcesCount?: number;
   onInspectEvidence?: () => void;
   className?: string;
+  overview?: boolean;
 }
 
 const DELTA_TONE_CLASSES: Record<KpiDeltaTone, string> = {
@@ -47,10 +48,54 @@ export function KpiCard({
   sourcesCount,
   onInspectEvidence,
   className,
+  overview = false,
 }: KpiCardProps) {
   const hasMethodInfo = Boolean(
     methodology || formula || (limitations && limitations.length > 0),
   );
+
+  if (overview) {
+    return (
+      <div className={cn("flex min-w-0 flex-col gap-2 bg-white px-3.5 py-3.5 sm:px-4", className)}>
+        <div className="flex min-h-6 items-start justify-between gap-1">
+          <p className="py-0.5 text-xs leading-tight font-semibold text-slate-600">{label}</p>
+          <div className="flex shrink-0 items-center">
+            {hasMethodInfo && (
+              <MethodologyPopover
+                title={label}
+                formula={formula}
+                methodology={methodology}
+                scopeLabel={scopeLabel}
+                limitations={limitations}
+                sourcesCount={sourcesCount}
+                onInspectSources={onInspectEvidence}
+                triggerLabel=""
+              />
+            )}
+            {onInspectEvidence && !hasMethodInfo && (
+              <Button variant="ghost" size="icon" className="size-6 text-slate-500" aria-label={`Sources for ${label}`} onClick={onInspectEvidence}>
+                <FileSearch aria-hidden="true" className="size-3.5" />
+              </Button>
+            )}
+          </div>
+        </div>
+        <div className="text-[21px] leading-tight font-semibold tracking-[-0.04em] text-[#13213a] tabular-nums sm:text-[23px]">{value}</div>
+        {(delta || subtext || badge) && (
+          <div className="space-y-1 text-[11px] leading-snug text-slate-600">
+            {delta && (
+              <div className={cn(
+                "font-medium tabular-nums",
+                deltaTone === "positive" && "text-emerald-700",
+                deltaTone === "negative" && "text-rose-700",
+              )}>{delta}</div>
+            )}
+            {subtext && <div>{subtext}</div>}
+            {badge && !subtext && <div>{badge}</div>}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div

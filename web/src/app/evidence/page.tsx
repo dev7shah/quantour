@@ -912,7 +912,7 @@ function EvidenceExplorerContent() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <h1 className="text-lg font-semibold tracking-tight text-[#0F172A]">
+            <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.035em] text-[#111d31] sm:text-[30px]">
               Evidence Explorer
             </h1>
             <Badge variant="primary" className="gap-1 font-mono text-[10px]">

@@ -15,7 +15,7 @@ import {
   Terminal,
   Trash2,
 } from "lucide-react";
-import { LoadingBlock, StateBanner } from "@/components/common/StateBanner";
+import { LoadingBlock } from "@/components/common/StateBanner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -39,7 +39,7 @@ import {
   useRagStatus,
 } from "@/lib/api/queries";
 import type { AnalystAskRequest, AnalystAskResponse } from "@/lib/api/types";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatPeriodShort } from "@/lib/format";
 import { useGlobalFilters } from "@/lib/filters";
 
 interface ConversationTurn {
@@ -158,25 +158,25 @@ function AnalystWorkspaceInner() {
 
   return (
     <div className="space-y-4">
-      {/* Header & Dataset Freshness / Provider Telemetry */}
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E2E8F0] pb-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Terminal className="size-4 text-[#1D4ED8]" />
-            <h1 className="text-lg font-semibold tracking-tight text-[#0F172A]">
-              AI Research Analyst, Constrained SQL & Document Intelligence
-            </h1>
-            <Badge variant="outline" className="font-mono text-[10px]">
-              Phases 5–6
-            </Badge>
-          </div>
-          <p className="text-xs text-[#475569]">
-            Ask quantitative or qualitative questions routed across audited Phase 3 tools, AST-validated
-            DuckDB SQL views, and Hybrid BM25 + FAISS document retrieval with page citations.
+          <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.035em] text-[#111d31] sm:text-[32px]">
+            AI Research Analyst
+          </h1>
+          <p className="mt-1.5 text-[13px] text-slate-600">
+            Ask about reported results, compare peers, or look up a company filing.
           </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+        {statusData && (
+          <Badge variant="outline" className="gap-1.5 bg-white text-[11px]" data-testid="analyst-provider-badge">
+            <Cpu className="size-3" />
+            {isDeterministicFallback ? "Verified data mode" : statusData.active_provider}
+          </Badge>
+        )}
+      </div>
+      <details className="rounded-lg border border-[#e2e8f0] bg-white px-4 py-2.5 text-xs text-slate-700">
+        <summary className="cursor-pointer font-medium">Data and model details</summary>
+        <div className="mt-2.5 flex flex-wrap items-center gap-2">
           {datasetMeta ? (
             <Badge variant="outline" className="gap-1.5 bg-white font-mono text-[11px]">
               <Database className="size-3 text-[#0F766E]" />
@@ -215,13 +215,12 @@ function AnalystWorkspaceInner() {
             <Badge
               variant={statusData.llm_enabled ? "primary" : "secondary"}
               className="gap-1.5 font-mono text-[11px]"
-              data-testid="analyst-provider-badge"
             >
               <Cpu className="size-3" />
               <span>
                 {statusData.llm_enabled
                   ? `${statusData.active_provider} (${statusData.active_model})`
-                  : "Deterministic Non-LLM Fallback Active"}
+                  : "External model disabled"}
               </span>
             </Badge>
           ) : null}
@@ -236,26 +235,22 @@ function AnalystWorkspaceInner() {
             </Badge>
           ) : null}
         </div>
-      </div>
-
-      {/* Provider Unavailable / Fallback Transparency Notice */}
-      {isDeterministicFallback ? (
-        <StateBanner
-          variant="empty"
-          title="Deterministic Research Mode Active (No External LLM Key Configured)"
-          message="All verified Phase 3 analytical tools, scope-comparability guards, clarification flows, AST-validated DuckDB SQL queries, and Hybrid BM25+FAISS document citations remain 100% operational with zero API charges."
-        />
-      ) : null}
+        {isDeterministicFallback && (
+          <p className="mt-2 text-slate-600">
+            Answers use reported data, verified calculations, and the available filing search.
+          </p>
+        )}
+      </details>
 
       <Tabs defaultValue="analyst">
         <TabsList>
           <TabsTrigger value="analyst" data-testid="tab-analyst-research">
             <Terminal className="size-3.5" />
-            Research Analyst (SQL + Hybrid RAG)
+            Ask a question
           </TabsTrigger>
           <TabsTrigger value="documents" data-testid="tab-document-search">
             <FileSearch className="size-3.5" />
-            Document Passage Search & Coverage
+            Search filings
           </TabsTrigger>
         </TabsList>
 
@@ -264,62 +259,23 @@ function AnalystWorkspaceInner() {
       <Card className="border-[#E2E8F0] bg-white shadow-none">
         <CardHeader className="pb-2 pt-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-[#475569]">
-              Ask a Financial Research Question
-            </CardTitle>
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[11px] text-[#475569]">RAG:</span>
-                <Select
-                  value={ragMode}
-                  onValueChange={(val) =>
-                    setRagMode(val as NonNullable<AnalystAskRequest["rag_mode"]>)
-                  }
-                >
-                  <SelectTrigger size="sm" aria-label="Analyst RAG mode">
-                    <SelectValue placeholder="Auto" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="auto">Auto (Hybrid)</SelectItem>
-                    <SelectItem value="bm25_only">BM25 Only</SelectItem>
-                    <SelectItem value="vector_only">Vector Only</SelectItem>
-                    <SelectItem value="disabled">Disabled</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <label className="flex cursor-pointer items-center gap-1.5 text-xs text-[#475569]">
-                <input
-                  type="checkbox"
-                  checked={applyContextHint}
-                  onChange={(e) => setApplyContextHint(e.target.checked)}
-                  className="size-3.5 rounded border-[#CBD5E1] accent-[#1D4ED8]"
-                />
-                <span>
-                  Use TopBar filter hint ({periodId}, {scopeGroup})
-                </span>
-              </label>
-
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-7 text-xs"
-                onClick={() => setShowCatalogPanel((prev) => !prev)}
-              >
-                <BookOpen className="mr-1.5 size-3.5 text-[#1D4ED8]" />
-                Semantic Catalog ({catalogData?.approved_views.length ?? 7} Views)
-                {showCatalogPanel ? (
-                  <ChevronUp className="ml-1 size-3.5" />
-                ) : (
-                  <ChevronDown className="ml-1 size-3.5" />
-                )}
-              </Button>
-            </div>
+            <CardTitle className="text-[15px]">What do you want to analyze?</CardTitle>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 gap-1.5 text-xs"
+              onClick={() => setShowCatalogPanel((prev) => !prev)}
+              aria-expanded={showCatalogPanel}
+            >
+              <BookOpen className="size-3.5 text-cobalt" />
+              Semantic Catalog
+              {showCatalogPanel ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+            </Button>
           </div>
         </CardHeader>
 
-        <CardContent className="space-y-3 pb-4">
+        <CardContent className="space-y-3">
           <form onSubmit={handleSubmit} className="flex flex-col gap-2 sm:flex-row">
             <Input
               value={questionInput}
@@ -327,7 +283,7 @@ function AnalystWorkspaceInner() {
               placeholder="e.g., Compare India operating revenue of Jio, Airtel, and Vi in Q2 FY27"
               aria-label="Financial research question"
               disabled={isSubmitting}
-              className="h-10 flex-1 border-[#CBD5E1] bg-[#F8FAFC] text-sm focus-visible:bg-white"
+              className="h-10 min-w-0 flex-1 border-[#CBD5E1] bg-[#F8FAFC] text-sm focus-visible:bg-white"
               data-testid="analyst-question-input"
             />
             <div className="flex items-center gap-2">
@@ -344,7 +300,7 @@ function AnalystWorkspaceInner() {
               <Button
                 type="submit"
                 disabled={isSubmitting || questionInput.trim().length === 0}
-                className="h-10 bg-[#0F172A] px-5 text-xs font-medium text-white hover:bg-[#1E293B]"
+                className="h-10 px-4 text-xs font-medium shadow-none"
                 data-testid="analyst-submit-btn"
               >
                 <Send className="mr-1.5 size-3.5" />
@@ -364,6 +320,43 @@ function AnalystWorkspaceInner() {
               ) : null}
             </div>
           </form>
+          <details className="text-xs text-slate-600">
+            <summary className="cursor-pointer font-medium">Question settings</summary>
+            <div className="mt-2 flex flex-wrap items-center gap-3 rounded-md border border-[#e2e8f0] bg-[#f8fafc] p-2.5">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] text-[#475569]">Filing search</span>
+                <Select
+                  value={ragMode}
+                  onValueChange={(val) =>
+                    setRagMode(val as NonNullable<AnalystAskRequest["rag_mode"]>)
+                  }
+                >
+                  <SelectTrigger size="sm" aria-label="Analyst RAG mode">
+                    <SelectValue placeholder="Auto" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">Automatic</SelectItem>
+                    <SelectItem value="bm25_only">Keyword only</SelectItem>
+                    <SelectItem value="vector_only">Semantic only</SelectItem>
+                    <SelectItem value="disabled">Disabled</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-1.5 text-xs text-[#475569]">
+                <input
+                  type="checkbox"
+                  checked={applyContextHint}
+                  onChange={(e) => setApplyContextHint(e.target.checked)}
+                  className="size-3.5 rounded border-[#CBD5E1] accent-[#1D4ED8]"
+                />
+                <span>
+                  Use the selected quarter and scope ({formatPeriodShort(periodId)})
+                </span>
+              </label>
+
+            </div>
+          </details>
 
           {/* Compact Collapsible Semantic Catalog Viewer */}
           {showCatalogPanel && catalogData ? (
@@ -410,14 +403,12 @@ function AnalystWorkspaceInner() {
           ) : null}
 
           {/* Suggested Analytical Questions */}
-          <div className="space-y-1.5">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
-              Suggested Verified Prompts
-            </div>
+          <details className="space-y-2 border-t border-[#e2e8f0] pt-2.5 text-xs">
+            <summary className="cursor-pointer font-medium text-slate-700">Example questions</summary>
             {suggestionsLoading ? (
               <LoadingBlock title="Loading analytical prompt library…" rows={2} />
             ) : (
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 {(suggestionsData?.items ?? []).map((item) => (
                   <button
                     key={item.id}
@@ -442,26 +433,14 @@ function AnalystWorkspaceInner() {
                 ))}
               </div>
             )}
-          </div>
+          </details>
         </CardContent>
       </Card>
 
       {/* Session Conversation Thread */}
       <div className="space-y-4">
         {turns.length === 0 ? (
-          <Card className="border-dashed border-[#CBD5E1] bg-white/70 shadow-none">
-            <CardContent className="flex flex-col items-center justify-center py-10 text-center">
-              <Terminal className="mb-2 size-6 text-[#64748B]" />
-              <p className="text-sm font-medium text-[#0F172A]">
-                Ready for evidence-backed industry research
-              </p>
-              <p className="mt-1 max-w-xl text-xs text-[#64748B]">
-                Select any suggested prompt above or ask about Indian Telecom KPIs, peer rankings,
-                ARPU-subscriber revenue decomposition, Ind AS 116 vs Cash EBITDA, TRAI market share,
-                or quarantined coverage observations.
-              </p>
-            </CardContent>
-          </Card>
+          <p className="px-1 py-2 text-xs text-slate-500">Answers and source citations will appear here.</p>
         ) : (
           turns.map((turn) => (
             <div key={turn.id}>

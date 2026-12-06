@@ -324,7 +324,7 @@ export default function EvaluationLabPage() {
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <FlaskConical className="size-4 text-[#1D4ED8]" />
-            <h1 className="text-base font-semibold tracking-tight text-[#0F172A]">
+            <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.035em] text-[#111d31] sm:text-[30px]">
               AI Evaluation Lab & Reliability Benchmarks
             </h1>
             <Badge variant="primary" className="text-[10px]">

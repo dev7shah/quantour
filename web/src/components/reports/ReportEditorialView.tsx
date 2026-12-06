@@ -260,7 +260,7 @@ export function ReportEditorialView({
                 <ul className="space-y-1.5">
                   {sec.analytical_interpretation!.map((cl) => (
                     <li
-                      key={cl.claim_id}
+                      key={`${cl.claim_id}-${cl.scope_group ?? ""}`}
                       className="flex items-start justify-between gap-2 rounded border border-blue-100 bg-blue-50/40 px-3 py-2 text-xs text-[#1E3A8A]"
                     >
                       <span>{cl.statement}</span>

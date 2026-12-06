@@ -104,16 +104,16 @@ test("1. Market Overview renders live KPIs, period switching, charts, and Eviden
   await expect(
     page.getByRole("heading", { name: "Indian Telecom Market Overview" }),
   ).toBeVisible();
-  await expect(page.getByText("API Live")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Data connected" })).toBeVisible();
 
   // Verify partial covered market disclosure and exact 2026-Q3 KPI figures
-  await expect(page.getByText("is_full_market_total = false")).toBeVisible();
+  await expect(page.getByText(/Totals cover the selected peers/)).toBeVisible();
   await expect(page.getByText("₹78,134 Cr")).toBeVisible();
   await expect(page.getByText("56.78% Margin")).toBeVisible();
-  await expect(page.getByText("Jio JPL Isolated Reference")).toBeVisible();
+  await expect(page.getByText(/Jio Platforms reference/)).toBeVisible();
   await expect(page.getByText("₹218.8").first()).toBeVisible();
-  await expect(page.getByText("Gated / Quarantined")).toBeVisible();
-  await expect(page.getByText("Blocked", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Provisional TRAI data withheld")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Executive Market KPIs" }).getByText("Unavailable", { exact: true })).toBeVisible();
 
   // Confirm ECharts canvases rendered
   await assertCanvasesRendered(page.locator("canvas"), 2);
@@ -134,8 +134,8 @@ test("1. Market Overview renders live KPIs, period switching, charts, and Eviden
   await expect(page.getByText("[3,242.2 – 3,293.6]")).toBeVisible();
 
   // Open EvidenceDrawer from Peer Snapshot table row
-  const snapshotCard = page.locator('[data-slot="card"]').filter({ has: page.getByText(/^Peer Snapshot ·/) });
-  await snapshotCard.getByRole("button", { name: "Evidence" }).first().click();
+  const snapshotCard = page.locator('[data-slot="card"]').filter({ has: page.getByRole("heading", { name: "Peer rankings" }) });
+  await snapshotCard.getByRole("button", { name: /Sources for/ }).first().click();
 
   const drawer = page.getByRole("dialog");
   await expect(drawer).toBeVisible();
@@ -448,13 +448,9 @@ test("7. Mobile viewport (390x844) renders cleanly without horizontal overflow a
   );
   expect(overflow).toBeLessThanOrEqual(4);
 
-  // Open EvidenceDrawer from Covered Peer Operating Revenue card
-  const revenueCard = page
-    .locator("div")
-    .filter({ hasText: "Covered Peer Operating Revenue" })
-    .filter({ has: page.getByRole("button", { name: "Evidence" }) })
-    .last();
-  await revenueCard.getByRole("button", { name: "Evidence" }).click();
+  // Open source evidence through the revenue card's methodology.
+  await page.getByRole("button", { name: "Methodology and formula for Operating revenue" }).click();
+  await page.getByRole("button", { name: "Inspect Sources", exact: true }).click();
 
   const drawer = page.getByRole("dialog");
   await expect(drawer).toBeVisible();
@@ -474,13 +470,12 @@ test("7. Mobile viewport (390x844) renders cleanly without horizontal overflow a
 
 test("Historical overview and missing company quarters stay aligned with the selection", async ({ page }) => {
   await page.goto("/?period=2025-Q4&scope=airtel_consolidated_group");
-  await expect(page.getByText("1 covered operator", { exact: true })).toBeVisible();
-  await expect(page.getByText(/Clean \(Q2 FY26\)/)).toBeVisible();
+  await expect(page.getByText(/^1 covered operator/)).toBeVisible();
+  await expect(page.getByText(/Last verified · Q2 FY26/)).toBeVisible();
   await expect(page.getByText("No insights generated")).toBeVisible();
 
   await page.goto("/companies?company=vi&reporting_scope=consolidated_india");
-  await page.getByRole("button", { name: "CAPEX", exact: true }).click();
-  const chart = page.getByRole("img", { name: "Historical time-series chart" }).first();
+  const chart = page.getByRole("img", { name: "Historical CAPEX intensity chart" });
   await expect(chart.locator("canvas")).toBeVisible();
   const box = await chart.boundingBox();
   if (!box) throw new Error("Company trajectory has no plot area");
@@ -511,6 +506,7 @@ test("8. AI Analyst supports semantic catalog, verified tools, constrained SQL, 
   await page.getByRole("button", { name: /Semantic Catalog/ }).click();
 
   // 1. Trigger suggested India Revenue peer benchmark tool
+  await page.getByText("Example questions", { exact: true }).click();
   await page.getByTestId("suggestion-india_revenue_rank").click();
   await expect(page.getByText(/Reliance Jio ranked #1/).first()).toBeVisible();
   await assertCanvasesRendered(page.locator("canvas"), 1);
@@ -578,6 +574,7 @@ test("9. Phase 6 AI Analyst executes qualitative RAG, Hybrid SQL+RAG, Passage Se
   await page.goto("/analyst");
 
   // 1. Verify RAG readiness badge shows live hybrid index + 3080 chunks
+  await page.getByText("Data and model details", { exact: true }).click();
   const ragBadge = page.getByTestId("rag-status-badge");
   await expect(ragBadge).toBeVisible();
   await expect(ragBadge).toContainText(/RAG.*3080 chunks/i);
@@ -589,7 +586,7 @@ test("9. Phase 6 AI Analyst executes qualitative RAG, Hybrid SQL+RAG, Passage Se
   );
   await page.getByTestId("analyst-submit-btn").click();
   await expect(page.getByTestId("analyst-answer-card").first()).toBeVisible();
-  await expect(page.getByText("qualitative_document").first()).toBeVisible();
+  await expect(page.getByTestId("analyst-answer-card").getByText("qualitative_document")).toBeVisible();
   await expect(page.getByTestId("rag-evidence-panel").first()).toBeVisible();
   await expect(page.getByTestId("rag-chunk-DOC-1").first()).toBeVisible();
 
@@ -603,7 +600,7 @@ test("9. Phase 6 AI Analyst executes qualitative RAG, Hybrid SQL+RAG, Passage Se
     "Compare Jio Platforms revenue growth in 2026-Q3 with RIL leadership commentary on Jio's listing.",
   );
   await page.getByTestId("analyst-submit-btn").click();
-  await expect(page.getByText("hybrid_sql_rag").first()).toBeVisible();
+  await expect(page.getByTestId("analyst-answer-card").getByText("hybrid_sql_rag")).toBeVisible();
   await expect(
     page.getByText(/Verified Financials|Observed Financials/i).first(),
   ).toBeVisible();

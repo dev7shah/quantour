@@ -6,10 +6,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import {
   AlertCircle,
   ArrowUpRight,
-  Building2,
   FileSearch,
-  Landmark,
-  ShieldAlert,
 } from "lucide-react";
 import {
   buildTimeSeriesFromGrowth,
@@ -18,6 +15,7 @@ import {
 } from "@/components/charts/TimeSeriesChart";
 import { DiagnosticsPanel } from "@/components/common/DiagnosticsPanel";
 import { KpiCard } from "@/components/common/KpiCard";
+import { ComparePeersLink, IndexToggle, InspectPeerButton, MetricSelect, OverviewHeader, OverviewNotice, OverviewSections } from "@/components/common/MarketOverview";
 import { MethodologyPopover } from "@/components/common/MethodologyPopover";
 import { RecruiterDemoBar } from "@/components/common/RecruiterDemoBar";
 import { LoadingBlock, StateBanner } from "@/components/common/StateBanner";
@@ -36,7 +34,6 @@ import {
 import {
   useBankingOverview,
   useBenchmarks,
-  useCompanies,
   useDatasetMeta,
   useHealth,
   usePeriods,
@@ -140,7 +137,6 @@ export function BankingOverviewView({
   });
   const healthQuery = useHealth();
   const datasetMetaQuery = useDatasetMeta();
-  const companiesQuery = useCompanies(industryId);
   const periodsQuery = usePeriods(industryId);
   const [staticFallback, setStaticFallback] = useState<StaticOverviewSnapshot | null>(null);
 
@@ -210,38 +206,25 @@ export function BankingOverviewView({
   const snapshotColumns = useMemo<ColumnDef<PeerRankEntryModel>[]>(
     () => [
       {
-        accessorKey: "rank",
-        header: "Rank",
-        cell: ({ row }) => (
-          <span className="font-mono text-xs font-semibold text-[#0F172A]">
-            #{row.original.rank}
-          </span>
-        ),
-      },
-      {
         accessorKey: "company_name",
         header: "Bank",
         cell: ({ row }) => (
           <div className="flex items-center gap-2">
-            <span
-              className="h-2.5 w-2.5 shrink-0 rounded-full"
-              style={{ backgroundColor: getCompanyColor(row.original.company_id) }}
-            />
-            <Link
-              href={buildHref("/companies", {
-                company: row.original.company_id,
-                reporting_scope: row.original.reporting_scope,
-              })}
-              className="font-medium text-[#0F172A] hover:text-[#1D4ED8] hover:underline"
-            >
-              {row.original.company_name}
-            </Link>
+            <span aria-label={`Rank ${row.original.rank}`} className="w-3 shrink-0 text-[10px] text-slate-500 tabular-nums">{row.original.rank}</span>
+            <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: getCompanyColor(row.original.company_id) }} />
+            <div className="leading-tight">
+              <Link href={buildHref("/companies", { company: row.original.company_id, reporting_scope: row.original.reporting_scope })} className="text-xs font-semibold text-[#172840] hover:text-cobalt hover:underline">
+                {row.original.company_name}
+              </Link>
+              <div className="mt-1 text-[10px] text-slate-500">{row.original.reporting_scope.replaceAll("_", " ")}</div>
+            </div>
           </div>
         ),
       },
       {
         accessorKey: "value",
         header: "Value",
+        meta: { align: "right" },
         cell: ({ row }) => (
           <span className="font-mono text-xs font-semibold text-[#0F172A] tabular-nums">
             {formatMetricValue(row.original.value, row.original.unit)}
@@ -250,7 +233,8 @@ export function BankingOverviewView({
       },
       {
         accessorKey: "delta_vs_peer_mean",
-        header: "Vs. Peer Mean",
+        header: "vs. peers",
+        meta: { align: "right" },
         cell: ({ row }) => {
           const val = row.original.delta_vs_peer_mean;
           const isRate = row.original.unit === "PERCENT";
@@ -276,21 +260,11 @@ export function BankingOverviewView({
         },
       },
       {
-        accessorKey: "reporting_scope",
-        header: "Perimeter",
-        cell: ({ row }) => (
-          <Badge variant="outline" className="font-mono text-[10px]">
-            {row.original.reporting_scope}
-          </Badge>
-        ),
-      },
-      {
         id: "inspect",
         header: "",
         cell: ({ row }) => (
-          <Button
-            variant="ghost"
-            size="xs"
+          <InspectPeerButton
+            name={row.original.company_name}
             onClick={() =>
               openEvidence({
                 kind: "slice",
@@ -305,9 +279,7 @@ export function BankingOverviewView({
                 limitations: row.original.limitations,
               })
             }
-          >
-            <FileSearch className="size-3.5 text-[#1D4ED8]" />
-          </Button>
+          />
         ),
       },
     ],
@@ -418,121 +390,64 @@ export function BankingOverviewView({
 
   return (
     <div className="space-y-5">
-      <RecruiterDemoBar
-        industryId={industryId}
-        buildHref={buildHref}
-        deploymentMode={activeMeta?.deployment_mode}
-        dataOrigin={activeMeta?.data_origin}
-        isSyntheticDemo={Boolean(activeMeta?.is_synthetic_demo || isStaticFallbackActive)}
-        ragRetrievalMode={healthQuery.data?.rag_retrieval_mode ?? (isStaticFallbackActive ? "bm25_only" : undefined)}
-        periodCount={activeMeta?.period_span?.period_count ?? 6}
+      <OverviewHeader
+        title="Indian Banking Market Overview"
+        summary="Quarterly balance sheets and earnings for HDFC Bank, ICICI Bank and Axis Bank. Totals cover the selected peers."
+        period={formatPeriodShort(overview.period_id, isStaticFallbackActive ? null : selectedPeriodProfile?.fiscal_period_code)}
+        scope={getScopeGroupLabel(overview.scope_group)}
+        analystHref={buildHref("/analyst")}
+        actions={
+          <MethodologyPopover
+            title="Banking coverage"
+            triggerLabel="Coverage"
+            methodology={`${kpis.covered_market_label}. Deposits and net advances use period-end Schedule 9 values. Profitability, asset quality, capital and CASA ratios use bank-reported figures from NSE XBRL filings and investor releases. Sector totals come from the RBI Weekly Statistical Supplement.`}
+            scopeLabel={getScopeGroupLabel(overview.scope_group)}
+            limitations={[
+              ...(overview.limitations ?? []),
+              ...(kpis.hdfc_quarantined_roa_note ? [kpis.hdfc_quarantined_roa_note] : []),
+              "ICICI Bank reports quarterly average CASA balances. HDFC Bank and Axis Bank report period-end balances.",
+            ]}
+            sourcesCount={overview.sources?.length}
+            onInspectSources={() => openEvidence({
+              kind: "sources",
+              title: "Banking overview sources",
+              sources: overview.sources ?? [],
+              diagnostics: overview.diagnostics,
+              limitations: overview.limitations,
+            })}
+          />
+        }
       />
 
-      {isStaticFallbackActive || activeMeta?.is_synthetic_demo ? (
-        <StateBanner
-          variant="warning"
-          title={
-            isStaticFallbackActive
-              ? "Live Backend Offline / Waking Up — Showing Synthetic Demonstration Preview"
-              : "Synthetic Demonstration Dataset Active"
-          }
-          code="SYNTHETIC_DEMO"
-          message={
-            isStaticFallbackActive
-              ? "Could not reach the live FastAPI backend. Rendering bundled illustrative synthetic preview figures (NOT actual corporate disclosures)."
-              : (activeMeta?.public_warning ??
-                  "Displaying explicitly labelled SYNTHETIC DEMONSTRATION figures (no third-party restricted corporate disclosures exposed).")
-          }
-          actionLabel={isStaticFallbackActive ? "Retry Live API" : undefined}
-          onAction={isStaticFallbackActive ? () => void overviewQuery.refetch() : undefined}
-        />
-      ) : null}
+      {(isStaticFallbackActive || activeMeta?.is_synthetic_demo || healthQuery.data?.is_synthetic_demo) && (
+        <OverviewNotice onRetry={isStaticFallbackActive ? () => void overviewQuery.refetch() : undefined}>
+          <strong>Synthetic data.</strong>{" "}
+          {isStaticFallbackActive
+            ? `Showing the saved ${formatPeriodShort(overview.period_id)} preview while the data service reconnects.`
+            : "The figures in this demo are illustrative."}
+        </OverviewNotice>
+      )}
+      {isIsolatedScope && !isStaticFallbackActive && (
+        <OverviewNotice>The selected scope has limited coverage and may not support comparisons across banks.</OverviewNotice>
+      )}
 
-      {/* Header & Covered Private-Sector Boundary Disclosure */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Landmark className="size-4 text-[#0F4C81]" />
-            <h1 className="text-base font-semibold tracking-tight text-[#0F172A] sm:text-lg">
-              Indian Banking Market Overview
-            </h1>
-            <Badge variant="primary" className="font-mono text-[11px]">
-              {formatPeriodShort(overview.period_id, selectedPeriodProfile?.fiscal_period_code)}{" "}
-              · {overview.period_id}
-            </Badge>
-            <Badge
-              variant={isIsolatedScope ? "warning" : "secondary"}
-              className="text-[11px]"
-            >
-              {getScopeGroupShortLabel(overview.scope_group)}
-            </Badge>
-          </div>
-          <p className="mt-1 text-xs text-[#475569]">
-            Covered private-sector banking benchmark across{" "}
-            {((companiesQuery.data?.items ?? []).length > 0
-              ? (companiesQuery.data?.items ?? [])
-                  .filter((c) => c.company_id !== "industry_regulator")
-                  .map((c) => getCompanyShortName(c.company_id, c.company_name))
-                  .join(", ")
-              : "HDFC Bank, ICICI Bank, Axis Bank")}{" "}
-            backed by SEBI Reg 33 NSE XBRL filings, bank IR releases, and RBI WSS macro tables.
-          </p>
-        </div>
+      <OverviewSections sectorLabel="RBI sector context" />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge
-            variant="warning"
-            className="gap-1.5 px-2.5 py-1 text-[11px]"
-            title={kpis.covered_market_label}
-          >
-            <Building2 className="size-3" />
-            <span>
-              3-Bank Share: {formatPercent(latestSector?.covered_share_of_scb_deposits_pct, 2)} of SCB Deposits · Not All-India Total
-            </span>
-          </Badge>
-          <MethodologyPopover
-            title="Banking Coverage & Scope Architecture"
-            methodology={`${kpis.covered_market_label}. Deposits & Net Advances use Balance Sheet Schedule 9 period-end values; NIM, GNPA%, NNPA%, Specific PCR, CRAR, CET1, and CASA use bank-reported ratios.`}
-            scopeLabel={getScopeGroupLabel(overview.scope_group)}
-            limitations={overview.limitations}
-            sourcesCount={overview.sources?.length}
-            onInspectSources={() =>
-              openEvidence({
-                kind: "sources",
-                title: `Banking Overview Sources (${overview.period_id})`,
-                subtitle: getScopeGroupLabel(overview.scope_group),
-                sources: overview.sources ?? [],
-                diagnostics: overview.diagnostics,
-                limitations: overview.limitations,
-              })
-            }
-          />
-        </div>
-      </div>
-
-      {/* Explicit HDFC ROA & CASA Methodology Callouts */}
-      {kpis.hdfc_quarantined_roa_note ? (
-        <StateBanner
-          variant="warning"
-          title="Strict Accounting Hygiene: Standalone ROA & CASA Denominator Caveats"
-          message={`${kpis.hdfc_quarantined_roa_note} In addition, ICICI Bank discloses Quarterly Average Balance (QAB) CASA while HDFC Bank and Axis Bank disclose Period-End (MEB) CASA.`}
-        />
-      ) : null}
-
-      {/* 6 Headline Banking KPI Cards */}
       <section
+        id="financials"
         aria-label="Banking Headline KPI Summary Cards"
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
+        className="grid scroll-mt-24 grid-cols-2 gap-px overflow-hidden rounded-lg border border-[#dce3ed] bg-[#dce3ed] md:grid-cols-3 xl:grid-cols-6"
       >
         <KpiCard
-          label="3-Bank Covered Deposits"
+          overview
+          label="Deposits"
           value={formatInrCrore(kpis.deposits_aggregate.aggregate_sum)}
           delta={
             depositsLeader
-              ? `Leader: ${getCompanyShortName(depositsLeader.company_id)} (${formatInrCrore(depositsLeader.value)})`
+              ? `Largest · ${getCompanyShortName(depositsLeader.company_id)}`
               : undefined
           }
-          subtext={`${kpis.deposits_aggregate.company_count} banks · is_full_market_total=False`}
+          subtext={`${kpis.deposits_aggregate.company_count} covered banks`}
           badge="Peer Sum"
           scopeLabel={getScopeGroupShortLabel(overview.scope_group)}
           formula={kpis.deposits_aggregate.formula}
@@ -550,7 +465,8 @@ export function BankingOverviewView({
         />
 
         <KpiCard
-          label="3-Bank Net Advances (Sch. 9)"
+          overview
+          label="Net advances"
           value={formatInrCrore(kpis.advances_aggregate.aggregate_sum)}
           delta={
             latestSector?.covered_3bank_cd_ratio_pct !== null &&
@@ -558,7 +474,7 @@ export function BankingOverviewView({
               ? `CD Ratio: ${formatPercent(latestSector.covered_3bank_cd_ratio_pct, 1)}`
               : undefined
           }
-          subtext="Period-End Net Advances (excl. gross advances)"
+          subtext="Period-end · Schedule 9"
           badge="Schedule 9"
           scopeLabel={getScopeGroupShortLabel(overview.scope_group)}
           formula={kpis.advances_aggregate.formula}
@@ -574,7 +490,8 @@ export function BankingOverviewView({
         />
 
         <KpiCard
-          label="3-Bank Net Interest Income"
+          overview
+          label="Net interest income"
           value={formatInrCrore(kpis.nii_aggregate.aggregate_sum)}
           delta={
             nimWeighted.unweighted_mean !== null &&
@@ -582,7 +499,7 @@ export function BankingOverviewView({
               ? `Mean NIM: ${formatPercent(nimWeighted.unweighted_mean, 2)}`
               : undefined
           }
-          subtext="3-Month standalone quarterly NII"
+          subtext="Quarterly earnings"
           badge="Quarterly Flow"
           scopeLabel={getScopeGroupShortLabel(overview.scope_group)}
           formula={kpis.nii_aggregate.formula}
@@ -598,7 +515,8 @@ export function BankingOverviewView({
         />
 
         <KpiCard
-          label="3-Bank Profit After Tax"
+          overview
+          label="Profit after tax"
           value={formatInrCrore(kpis.pat_aggregate.aggregate_sum)}
           subtext={`${kpis.pat_aggregate.company_count} banks (${getScopeGroupShortLabel(overview.scope_group)})`}
           badge="3M PAT"
@@ -616,7 +534,8 @@ export function BankingOverviewView({
         />
 
         <KpiCard
-          label="Share of Indian SCB Deposits"
+          overview
+          label="Share of SCB deposits"
           value={formatPercent(latestSector?.covered_share_of_scb_deposits_pct, 2)}
           delta={
             latestSector?.scb_aggregate_deposits_cr !== null &&
@@ -633,15 +552,16 @@ export function BankingOverviewView({
         />
 
         <KpiCard
-          label="Asset Quality Leader (GNPA)"
+          overview
+          label="Lowest gross NPA"
           value={gnpaLeader ? formatPercent(gnpaLeader.value, 2) : "—"}
           delta={
             gnpaLeader
-              ? `Rank #1: ${getCompanyShortName(gnpaLeader.company_id)} (Lowest GNPA%)`
+              ? `${getCompanyShortName(gnpaLeader.company_id)} · lowest ratio`
               : undefined
           }
           deltaTone="positive"
-          subtext="Higher asset quality = lower Gross NPA %"
+          subtext="Gross non-performing assets"
           badge="Inverse Rank"
           sourcesCount={gnpaLeader?.sources?.length}
           onInspectEvidence={
@@ -662,44 +582,17 @@ export function BankingOverviewView({
       </section>
 
       {/* Multi-Quarter Banking Trajectory + RBI SCB Macro Context */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <Card className="xl:col-span-7">
-          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+      <section aria-label="Trends and peer rankings" className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <Card className="min-w-0 xl:col-span-7">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-4 py-3.5 sm:px-5">
             <div>
-              <CardTitle>
-                Multi-Quarter Banking Trajectory · {activeTrendMeta.label}
-              </CardTitle>
-              <CardDescription>
-                Click any quarter marker to audit the verified filing &amp; XBRL/IR provenance
-              </CardDescription>
+              <CardTitle className="text-[15px]">Quarterly performance</CardTitle>
+              <CardDescription>Reported results by bank</CardDescription>
             </div>
-            <CardAction className="flex flex-wrap items-center gap-1.5">
-              <div className="flex flex-wrap rounded-md border border-[#E2E8F0] bg-[#F8FAFC] p-0.5">
-                {BANKING_TREND_OPTIONS.slice(0, 6).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setTrendMetric(opt.id)}
-                    className={cn(
-                      "rounded px-2 py-1 text-[11px] font-medium transition-colors",
-                      trendMetric === opt.id
-                        ? "bg-white text-[#0F172A] shadow-xs"
-                        : "text-[#475569] hover:text-[#0F172A]",
-                    )}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-              <Button
-                type="button"
-                variant={trendIndexed ? "secondary" : "outline"}
-                size="xs"
-                onClick={() => setTrendIndexed((v) => !v)}
-              >
-                {trendIndexed ? "Indexed (100)" : "Raw Units"}
-              </Button>
-            </CardAction>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <MetricSelect label="Trend metric" value={trendMetric} options={BANKING_TREND_OPTIONS} onChange={setTrendMetric} />
+              <IndexToggle indexed={trendIndexed} onChange={setTrendIndexed} />
+            </div>
           </CardHeader>
           <CardContent>
             {trendIndexed && indexedTimeseriesQuery.isLoading ? (
@@ -716,7 +609,8 @@ export function BankingOverviewView({
                 series={trendSeries}
                 unit={trendIndexed ? "INDEX_100" : activeTrendMeta.unit}
                 isIndexed={trendIndexed}
-                height={275}
+                height={300}
+                ariaLabel={`${activeTrendMeta.label} by quarter`}
                 onPointClick={(pt) => {
                   if (pt.companyId) {
                     openEvidence({
@@ -735,59 +629,15 @@ export function BankingOverviewView({
           </CardContent>
         </Card>
 
-        <Card className="xl:col-span-5">
-          <CardHeader>
-            <CardTitle>RBI SCB System vs. Covered 3-Bank Share</CardTitle>
-            <CardDescription>
-              Direct Excel ingestion of RBI Weekly Statistical Supplement Table 4 prevents equating covered banks with all-India totals
-            </CardDescription>
+        <Card className="flex min-w-0 flex-col xl:col-span-5">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-4 py-3.5 sm:px-5">
+            <div>
+              <CardTitle className="text-[15px]">Peer rankings</CardTitle>
+              <CardDescription>{formatPeriodShort(overview.period_id)} · {getScopeGroupShortLabel(overview.scope_group)}</CardDescription>
+            </div>
+            <MetricSelect label="Peer ranking metric" value={snapshotMetric} options={BANKING_SNAPSHOT_OPTIONS} onChange={setSnapshotMetric} />
           </CardHeader>
-          <CardContent className="p-0">
-            <DataTable
-              data={overview.sector_context ?? []}
-              columns={sectorContextColumns}
-              className="rounded-none border-0"
-              emptyMessage="RBI SCB macro context unavailable for selected scope."
-            />
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Cross-Metric Bank Scorecard Table */}
-      <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-          <div>
-            <CardTitle>
-              Peer Bank Scorecard · {formatPeriodShort(overview.period_id)}
-            </CardTitle>
-            <CardDescription>
-              Scope-isolated ranking within <code className="font-mono">{overview.scope_group}</code>{" "}
-              (
-              {LOWER_IS_BETTER_SNAPSHOTS.has(snapshotMetric)
-                ? "Rank #1 = lowest ratio"
-                : "Rank #1 = highest value"}
-              )
-            </CardDescription>
-          </div>
-          <CardAction className="flex flex-wrap gap-1">
-            {BANKING_SNAPSHOT_OPTIONS.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setSnapshotMetric(m.id)}
-                className={cn(
-                  "rounded border px-2 py-1 text-[11px] font-medium transition-colors",
-                  snapshotMetric === m.id
-                    ? "border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]"
-                    : "border-[#E2E8F0] bg-white text-[#475569] hover:text-[#0F172A]",
-                )}
-              >
-                {m.label}
-              </button>
-            ))}
-          </CardAction>
-        </CardHeader>
-        <CardContent className="p-0">
+          <CardContent className="flex-1 p-0">
           {snapshotBenchmarkQuery.isLoading ? (
             <div className="p-4">
               <LoadingBlock rows={3} />
@@ -815,20 +665,47 @@ export function BankingOverviewView({
               }
               columns={snapshotColumns}
               className="rounded-none border-0"
-              emptyMessage={`No valid observations in '${scopeGroup}' for ${snapshotMetric} at ${overview.period_id}.`}
+              emptyMessage="No comparable banks for this metric and quarter."
             />
           )}
+          </CardContent>
+          <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#e2e8f0] px-4 py-3 sm:px-5">
+            <span className="text-[11px] text-slate-600">
+              {LOWER_IS_BETTER_SNAPSHOTS.has(snapshotMetric) ? "Rank 1 is the lowest ratio" : "Rank 1 is the highest value"}
+            </span>
+            <ComparePeersLink href={buildHref("/benchmarking", { metric: snapshotMetric })} />
+          </div>
+        </Card>
+      </section>
+
+      <Card id="market-context" className="scroll-mt-24">
+        <CardHeader>
+          <CardTitle>Banking sector context</CardTitle>
+          <CardDescription>Covered bank deposits and lending against RBI totals for scheduled commercial banks</CardDescription>
+        </CardHeader>
+        <CardContent className="p-0">
+          <DataTable
+            data={overview.sector_context ?? []}
+            columns={sectorContextColumns}
+            className="rounded-none border-0"
+            emptyMessage="RBI sector totals are unavailable for this scope."
+          />
         </CardContent>
       </Card>
 
+      {kpis.hdfc_quarantined_roa_note && (
+        <details className="rounded-lg border border-[#e2e8f0] bg-white px-4 py-3 text-xs text-slate-700">
+          <summary className="cursor-pointer font-semibold">ROA and CASA reporting notes</summary>
+          <p className="mt-2 leading-relaxed">{kpis.hdfc_quarantined_roa_note} ICICI reports quarterly average balance for CASA. HDFC and Axis report period-end balance.</p>
+        </details>
+      )}
+
       {/* Top Deterministic Banking Insights */}
-      <Card>
+      <Card id="research-highlights" className="scroll-mt-24">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <div>
-            <CardTitle>Deterministic Banking Intelligence</CardTitle>
-            <CardDescription>
-              Rule-backed findings on loan vs deposit growth, NII vs NIM spread divergence, GNPA trends, CASA &amp; capital headroom
-            </CardDescription>
+            <CardTitle>Research highlights</CardTitle>
+            <CardDescription>Notable changes with links to the underlying filings</CardDescription>
           </div>
           <CardAction>
             <Button asChild variant="outline" size="xs">
@@ -905,7 +782,7 @@ export function BankingOverviewView({
       </Card>
 
       {/* Coverage & Diagnostics */}
-      <div className="rounded-md border border-[#E2E8F0] bg-white px-4 py-3">
+      <div id="data-coverage" className="scroll-mt-24 rounded-lg border border-[#E2E8F0] bg-white px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="font-semibold text-[#0F172A]">
@@ -934,19 +811,21 @@ export function BankingOverviewView({
         </div>
       </div>
 
-      {isIsolatedScope ? (
-        <div className="flex items-start gap-2 rounded border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-950">
-          <ShieldAlert className="mt-0.5 size-3.5 shrink-0 text-amber-700" />
-          <span>
-            Active scope <code className="font-mono">{scopeGroup}</code> is isolated from cross-bank peer comparability.
-          </span>
-        </div>
-      ) : null}
-
       <DiagnosticsPanel
         diagnostics={overview.diagnostics}
         limitations={overview.limitations}
       />
+      <section id="dashboard-guide" aria-label="Dashboard guide" className="scroll-mt-24">
+        <RecruiterDemoBar
+          industryId={industryId}
+          buildHref={buildHref}
+          deploymentMode={activeMeta?.deployment_mode}
+          dataOrigin={activeMeta?.data_origin}
+          isSyntheticDemo={Boolean(activeMeta?.is_synthetic_demo || isStaticFallbackActive)}
+          ragRetrievalMode={healthQuery.data?.rag_retrieval_mode}
+          periodCount={activeMeta?.period_span?.period_count ?? 6}
+        />
+      </section>
     </div>
   );
 }

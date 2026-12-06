@@ -296,7 +296,7 @@ export default function ResearchStudioPage() {
         <div>
           <div className="flex items-center gap-2">
             <BookOpenCheck className="size-5 text-[#1D4ED8]" />
-            <h1 className="text-lg font-semibold tracking-tight text-[#0F172A]">
+            <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.035em] text-[#111d31] sm:text-[30px]">
               Research Studio &amp; Automated Briefings
             </h1>
             <span className="rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#1D4ED8]">

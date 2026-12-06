@@ -95,7 +95,7 @@ Copy the service’s `https://…onrender.com` URL after deployment. Check that 
 
 ### 3. Connect the frontend to the API
 
-In Vercel **Settings → Environment Variables**, add `NEXT_PUBLIC_API_BASE_URL=https://your-service.onrender.com` to **Production**. Use the service origin by itself. Redeploy the Vercel production build so Next.js picks up the value. Open the deployed site and confirm the top bar shows **API Live** and **Synthetic Demo**. [Vercel environment variables](https://vercel.com/docs/environment-variables)
+In Vercel **Settings → Environment Variables**, add `NEXT_PUBLIC_API_BASE_URL=https://your-service.onrender.com` to **Production**. Use the service origin by itself. Redeploy the Vercel production build so Next.js picks up the value. Open the deployed site and confirm the top bar shows **Synthetic demo** and the overview displays the demo data notice. [Vercel environment variables](https://vercel.com/docs/environment-variables)
 
 The default demo needs no API keys or data uploads. If you opt into AI synthesis later, set the provider and its key in Render along with `QUANTOUR_ANALYST_DAILY_LLM_BUDGET`.
 

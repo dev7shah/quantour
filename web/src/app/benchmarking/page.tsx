@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   ArrowLeftRight,
@@ -91,15 +92,17 @@ export default function CompetitiveBenchmarkingPage() {
   const { industryId, periodId, scopeGroup, setScopeGroup } =
     useGlobalFilters();
   const { openEvidence } = useEvidenceDrawer();
+  const requestedMetric = useSearchParams().get("metric");
+  const initialMetric = requestedMetric || (industryId === "banking" ? "net_interest_income" : "revenue");
 
   const metricsQuery = useMetrics(industryId);
   const scopesQuery = useScopes(industryId);
   const companiesQuery = useCompanies(industryId);
 
-  const [metricId, setMetricId] = useState<string>("revenue");
+  const [metricId, setMetricId] = useState(initialMetric);
   const [selectedCompanies, setSelectedCompanies] = useState<string[]>([]);
   const [tieMethod, setTieMethod] = useState<TieMethod>("min");
-  const [higherIsBetter, setHigherIsBetter] = useState<boolean>(true);
+  const [higherIsBetter, setHigherIsBetter] = useState(!LOWER_IS_BETTER_METRICS.has(initialMetric));
   const [includeSum, setIncludeSum] = useState<boolean>(false);
   const [trendIndexed, setTrendIndexed] = useState<boolean>(false);
   const [companyA, setCompanyA] = useState<string>("airtel");
@@ -150,11 +153,11 @@ export default function CompetitiveBenchmarkingPage() {
   }, [companiesList, companyB, effectiveCompanyA, industryId]);
 
   useEffect(() => {
-    setMetricId(industryId === "banking" ? "net_interest_income" : "revenue");
-    setHigherIsBetter(true);
+    setMetricId(initialMetric);
+    setHigherIsBetter(!LOWER_IS_BETTER_METRICS.has(initialMetric));
     setIncludeSum(false);
     setSelectedCompanies([]);
-  }, [industryId]);
+  }, [industryId, initialMetric]);
 
   const activeMetric = useMemo(
     () => metricsList.find((m) => m.metric_id === effectiveMetricId),
@@ -497,7 +500,7 @@ export default function CompetitiveBenchmarkingPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-base font-semibold tracking-tight text-[#0F172A] sm:text-lg">
+            <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.035em] text-[#111d31] sm:text-[30px]">
               Competitive Benchmarking
             </h1>
             <Badge variant="primary" className="font-mono text-[11px]">
@@ -511,8 +514,7 @@ export default function CompetitiveBenchmarkingPage() {
             </Badge>
           </div>
           <p className="mt-1 text-xs text-[#475569]">
-            Scope-isolated peer rankings, additive &amp; weighted aggregates,
-            multi-period heatmaps, and head-to-head entity deltas.
+            Compare company results in the same reporting scope across quarters.
           </p>
         </div>
 

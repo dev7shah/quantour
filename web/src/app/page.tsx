@@ -7,8 +7,6 @@ import {
   AlertCircle,
   ArrowUpRight,
   FileSearch,
-  Layers,
-  ShieldAlert,
 } from "lucide-react";
 import {
   buildTimeSeriesFromGrowth,
@@ -19,6 +17,7 @@ import { MarketShareChart } from "@/components/charts/MarketShareChart";
 import { BankingOverviewView } from "@/components/banking/BankingOverviewView";
 import { DiagnosticsPanel } from "@/components/common/DiagnosticsPanel";
 import { KpiCard } from "@/components/common/KpiCard";
+import { ComparePeersLink, IndexToggle, InspectPeerButton, MetricSelect, OverviewHeader, OverviewNotice, OverviewSections } from "@/components/common/MarketOverview";
 import { MethodologyPopover } from "@/components/common/MethodologyPopover";
 import { RecruiterDemoBar } from "@/components/common/RecruiterDemoBar";
 import { LoadingBlock, StateBanner } from "@/components/common/StateBanner";
@@ -36,7 +35,6 @@ import {
 } from "@/components/ui/card";
 import {
   useBenchmarks,
-  useCompanies,
   useDatasetMeta,
   useHealth,
   useMarketOverview,
@@ -69,16 +67,12 @@ import { cn } from "@/lib/utils";
 
 type OverviewTrendMetric = "revenue" | "ebitda_margin" | "arpu" | "subscribers";
 
-const TREND_METRIC_OPTIONS: Array<{
-  id: OverviewTrendMetric;
-  label: string;
-  unit: string;
-}> = [
+const TREND_METRIC_OPTIONS = [
   { id: "revenue", label: "Operating Revenue", unit: "INR_CRORE" },
   { id: "ebitda_margin", label: "EBITDA Margin", unit: "PERCENT" },
   { id: "arpu", label: "Mobile ARPU", unit: "INR_PER_USER_MONTH" },
   { id: "subscribers", label: "Subscribers", unit: "MILLION_SUBSCRIBERS" },
-];
+] as const satisfies ReadonlyArray<{ id: OverviewTrendMetric; label: string; unit: string }>;
 
 const SNAPSHOT_METRIC_OPTIONS = [
   { id: "revenue", label: "Revenue" },
@@ -107,7 +101,6 @@ export default function MarketOverviewPage() {
   );
   const healthQuery = useHealth();
   const datasetMetaQuery = useDatasetMeta();
-  const companiesQuery = useCompanies(industryId);
   const periodsQuery = usePeriods(industryId);
   const [staticFallback, setStaticFallback] = useState<StaticOverviewSnapshot | null>(null);
 
@@ -185,36 +178,19 @@ export default function MarketOverviewPage() {
   const snapshotColumns = useMemo<ColumnDef<PeerRankEntryModel>[]>(
     () => [
       {
-        accessorKey: "rank",
-        header: "Rank",
-        cell: ({ row }) => (
-          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded border border-[#E2E8F0] bg-slate-50 px-1.5 font-mono text-[11px] font-semibold text-[#0F172A]">
-            #{row.original.rank}
-          </span>
-        ),
-      },
-      {
         accessorKey: "company_name",
-        header: "Operator",
+        header: "Company",
         cell: ({ row }) => (
           <div className="flex items-center gap-2">
-            <span
-              className="h-2.5 w-2.5 shrink-0 rounded-full"
-              style={{ backgroundColor: getCompanyColor(row.original.company_id) }}
-            />
-            <span className="font-medium text-[#0F172A]">
-              {getCompanyName(row.original.company_id, row.original.company_name)}
-            </span>
+            <span aria-label={`Rank ${row.original.rank}`} className="w-3 shrink-0 text-[10px] text-slate-500 tabular-nums">{row.original.rank}</span>
+            <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: getCompanyColor(row.original.company_id) }} />
+            <div className="leading-tight">
+              <Link href={buildHref("/companies", { company: row.original.company_id, reporting_scope: row.original.reporting_scope })} className="text-xs font-semibold text-[#172840] hover:text-cobalt hover:underline">
+                {getCompanyName(row.original.company_id, row.original.company_name)}
+              </Link>
+              <div className="mt-1 text-[10px] text-slate-500">{row.original.reporting_scope.replaceAll("_", " ")}</div>
+            </div>
           </div>
-        ),
-      },
-      {
-        accessorKey: "reporting_scope",
-        header: "Reporting Scope",
-        cell: ({ row }) => (
-          <Badge variant="outline" className="font-mono text-[10px]">
-            {row.original.reporting_scope}
-          </Badge>
         ),
       },
       {
@@ -229,7 +205,7 @@ export default function MarketOverviewPage() {
       },
       {
         accessorKey: "pct_vs_peer_mean",
-        header: "vs. Peer Mean",
+        header: "vs. peers",
         meta: { align: "right" },
         cell: ({ row }) => {
           const pct = row.original.pct_vs_peer_mean;
@@ -259,13 +235,12 @@ export default function MarketOverviewPage() {
       },
       {
         id: "evidence",
-        header: "Lineage",
+        header: "",
         enableSorting: false,
         meta: { align: "right" },
         cell: ({ row }) => (
-          <Button
-            variant="ghost"
-            size="xs"
+          <InspectPeerButton
+            name={getCompanyName(row.original.company_id)}
             onClick={() =>
               openEvidence({
                 kind: "slice",
@@ -280,15 +255,11 @@ export default function MarketOverviewPage() {
                 limitations: row.original.limitations,
               })
             }
-            className="h-6 gap-1 text-[11px] text-[#1D4ED8]"
-          >
-            <FileSearch className="size-3" />
-            <span>Evidence</span>
-          </Button>
+          />
         ),
       },
     ],
-    [openEvidence],
+    [buildHref, openEvidence],
   );
 
   if (industryId === "banking") {
@@ -380,121 +351,53 @@ export default function MarketOverviewPage() {
 
   return (
     <div className="space-y-5">
-      <RecruiterDemoBar
-        industryId={industryId}
-        buildHref={buildHref}
-        deploymentMode={activeMeta?.deployment_mode}
-        dataOrigin={activeMeta?.data_origin}
-        isSyntheticDemo={Boolean(activeMeta?.is_synthetic_demo || isStaticFallbackActive)}
-        ragRetrievalMode={healthQuery.data?.rag_retrieval_mode ?? (isStaticFallbackActive ? "bm25_only" : undefined)}
-        periodCount={activeMeta?.period_span?.period_count ?? 6}
+      <OverviewHeader
+        title="Indian Telecom Market Overview"
+        summary="Quarterly results for Jio, Airtel and Vodafone Idea. Totals cover the selected peers."
+        period={formatPeriodShort(overview.period_id, isStaticFallbackActive ? null : selectedPeriodProfile?.fiscal_period_code)}
+        scope={getScopeGroupLabel(overview.scope_group)}
+        analystHref={buildHref("/analyst")}
+        actions={
+          <MethodologyPopover
+            title="Telecom coverage"
+            triggerLabel="Coverage"
+            methodology={kpis.covered_market_label}
+            scopeLabel={getScopeGroupLabel(overview.scope_group)}
+            limitations={overview.limitations}
+            sourcesCount={overview.sources?.length}
+            onInspectSources={() => openEvidence({
+              kind: "sources",
+              title: "Telecom overview sources",
+              sources: overview.sources ?? [],
+              limitations: overview.limitations,
+            })}
+          />
+        }
       />
 
-      {isStaticFallbackActive || activeMeta?.is_synthetic_demo ? (
-        <StateBanner
-          variant="warning"
-          title={
-            isStaticFallbackActive
-              ? "Live Backend Offline / Waking Up — Showing Synthetic Demonstration Preview"
-              : "Synthetic Demonstration Dataset Active"
-          }
-          code="SYNTHETIC_DEMO"
-          message={
-            isStaticFallbackActive
-              ? "Could not reach the live FastAPI backend. Rendering bundled illustrative synthetic preview figures (NOT actual corporate disclosures)."
-              : (activeMeta?.public_warning ??
-                  "Displaying explicitly labelled SYNTHETIC DEMONSTRATION figures (no third-party restricted corporate disclosures exposed).")
-          }
-          actionLabel={isStaticFallbackActive ? "Retry Live API" : undefined}
-          onAction={isStaticFallbackActive ? () => void overviewQuery.refetch() : undefined}
-        />
-      ) : null}
+      {(isStaticFallbackActive || activeMeta?.is_synthetic_demo || healthQuery.data?.is_synthetic_demo) && (
+        <OverviewNotice onRetry={isStaticFallbackActive ? () => void overviewQuery.refetch() : undefined}>
+          <strong>Synthetic data.</strong>{" "}
+          {isStaticFallbackActive
+            ? `Showing the saved ${formatPeriodShort(overview.period_id)} preview while the data service reconnects.`
+            : "The figures in this demo are illustrative."}
+        </OverviewNotice>
+      )}
+      {isIsolatedScope && !isStaticFallbackActive && (
+        <OverviewNotice>{scopeMeta?.description ?? "The selected scope has limited peer coverage."}</OverviewNotice>
+      )}
 
-      {/* Page Title & Metadata Strip */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-base font-semibold tracking-tight text-[#0F172A] sm:text-lg">
-              Indian Telecom Market Overview
-            </h1>
-            <Badge variant="primary" className="font-mono text-[11px]">
-              {formatPeriodShort(
-                periodId,
-                selectedPeriodProfile?.fiscal_period_code,
-              )}{" "}
-              · {periodId}
-            </Badge>
-            <Badge
-              variant={isIsolatedScope ? "warning" : "outline"}
-              className="text-[11px]"
-            >
-              {getScopeGroupLabel(scopeGroup)}
-            </Badge>
-          </div>
-          <p className="mt-1 text-xs text-[#475569]">
-            Scope-isolated sector KPIs, historical operator trajectories, TRAI
-            wireless concentration, and deterministic evidence-backed findings.
-          </p>
-        </div>
+      <OverviewSections sectorLabel="Market share" />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="secondary" className="font-mono text-[10px]">
-            Dataset {overview.dataset_version.slice(0, 10)}
-          </Badge>
-          <Badge variant="outline" className="font-mono text-[10px]">
-            {companiesQuery.data?.total ?? 3} Tracked Operators
-          </Badge>
-          <Button asChild variant="outline" size="xs">
-            <Link href={buildHref("/benchmarking")}>
-              <span>Open Benchmarking</span>
-              <ArrowUpRight className="size-3" />
-            </Link>
-          </Button>
-        </div>
-      </div>
-
-      {/* Explicit Scope & Coverage Boundary Disclosure Bar */}
-      <div className="rounded-md border border-[#E2E8F0] bg-white px-3.5 py-2.5 text-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="warning" className="gap-1 font-mono text-[10px]">
-              <Layers className="size-3" />
-              <span>is_full_market_total = false</span>
-            </Badge>
-            <span className="font-medium text-[#0F172A]">
-              Covered peers in the selected scope
-            </span>
-            <span className="text-[#475569]">
-              {kpis.covered_market_label}
-            </span>
-          </div>
-          <span className="font-mono text-[10px] text-[#475569]">
-            TRAI denominator: all wireless subscriptions
-          </span>
-        </div>
-        {isIsolatedScope ? (
-          <div className="mt-2 flex items-center gap-2 rounded border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-[11px] text-amber-950">
-            <ShieldAlert className="size-3.5 shrink-0 text-amber-700" />
-            <span>
-              Active global scope{" "}
-              <code className="font-mono font-semibold">{scopeGroup}</code> is
-              an isolated perimeter ({scopeMeta?.description}). Multi-peer
-              aggregates may show partial or single-company coverage.
-            </span>
-          </div>
-        ) : null}
-      </div>
-
-      {/* 4 Executive KPI Cards */}
       <section
+        id="financials"
         aria-label="Executive Market KPIs"
-        className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-4"
+        className="grid scroll-mt-24 grid-cols-2 gap-px overflow-hidden rounded-lg border border-[#dce3ed] bg-[#dce3ed] xl:grid-cols-4"
       >
         {/* 1. Covered Peer Operating Revenue */}
         <KpiCard
-          label="Covered Peer Operating Revenue"
-          badge={`${revAgg.company_count} covered ${revAgg.company_count === 1 ? "operator" : "operators"}`}
-          badgeVariant="primary"
+          overview
+          label="Operating revenue"
           value={
             revAgg.status === "ok"
               ? formatInrCrore(revAgg.aggregate_sum, 0)
@@ -511,8 +414,8 @@ export default function MarketOverviewPage() {
           deltaTone="neutral"
           subtext={
             revAgg.company_count > 0
-              ? `Sum of ${revAgg.company_count} covered ${revAgg.company_count === 1 ? "peer" : "peers"} (${revenueCompaniesList}); excludes BSNL/MTNL`
-              : "No peer-comparable revenue observations in active scope"
+              ? `${revAgg.company_count} covered ${revAgg.company_count === 1 ? "operator" : "operators"} · ${revenueCompaniesList}`
+              : "Unavailable for this scope"
           }
           scopeLabel={`scope_group: ${revAgg.scope_group || scopeGroup}`}
           formula={revAgg.formula}
@@ -536,9 +439,8 @@ export default function MarketOverviewPage() {
 
         {/* 2. Covered Peer EBITDA & Weighted Margin */}
         <KpiCard
-          label="Covered Peer EBITDA & Margin"
-          badge="Rev-Weighted"
-          badgeVariant="secondary"
+          overview
+          label="EBITDA"
           value={
             ebitdaAgg.status === "ok"
               ? formatInrCrore(ebitdaAgg.aggregate_sum, 0)
@@ -551,11 +453,7 @@ export default function MarketOverviewPage() {
               : undefined
           }
           deltaTone="neutral"
-          subtext={
-            ebitdaMarginWeightsText
-              ? `Weights (revenue): ${ebitdaMarginWeightsText}`
-              : "Revenue-weighted EBITDA margin across covered peers"
-          }
+          subtext="Margin weighted by revenue"
           scopeLabel={`scope_group: ${marginWeighted.scope_group || scopeGroup}`}
           formula={marginWeighted.formula}
           methodology="Covered EBITDA sum (INR Cr) paired with revenue-weighted EBITDA margin (%) rather than an unweighted mean."
@@ -585,109 +483,31 @@ export default function MarketOverviewPage() {
           }
         />
 
-        {/* 3. Comparable ARPU Benchmark + Isolated Jio JPL Callout */}
-        <div className="flex flex-col justify-between gap-2.5 rounded-md border border-[#E2E8F0] bg-white p-3.5">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-semibold tracking-wider text-[#475569] uppercase">
-                Comparable ARPU Benchmark
-              </span>
-              <Badge variant="outline" className="text-[10px]">
-                {arpuBench.aggregate.company_count} Peers
-              </Badge>
-            </div>
-            <MethodologyPopover
-              title="Comparable ARPU Benchmark"
-              formula={arpuBench.formula}
-              methodology="Subscriber-weighted ARPU across India-only mobile perimeters (Airtel India Mobile + Vi Consolidated India). Jio JPL Consolidated ARPU is intentionally isolated below."
-              scopeLabel={arpuBench.scope_group ?? scopeGroup}
-              limitations={arpuBench.limitations}
-              sourcesCount={arpuBench.sources?.length}
-              onInspectSources={() =>
-                openEvidence({
-                  kind: "sources",
-                  title: `ARPU Benchmark & JPL Isolation (${periodId})`,
-                  formula: arpuBench.formula,
-                  methodology:
-                    "Jio Platforms Ltd (jpl_digital_consolidated) ARPU includes digital platforms and FTTH; RJIL standalone does not disclose ARPU separately.",
-                  sources: [
-                    ...(arpuBench.sources ?? []),
-                    ...(jplRef?.sources ?? []),
-                  ],
-                  diagnostics: arpuBench.diagnostics,
-                  limitations: arpuBench.limitations,
-                })
-              }
-              triggerLabel=""
-            />
-          </div>
-
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div className="font-mono text-xl font-semibold tracking-tight text-[#0F172A] tabular-nums">
-              {formatArpu(
-                arpuBench.aggregate.weighted_mean ??
-                  arpuBench.aggregate.unweighted_mean,
-                1,
-              )}
-            </div>
-            <span className="rounded border border-[#E2E8F0] bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-[#475569] tabular-nums">
-              {(arpuBench.rankings ?? [])
-                .map(
-                  (r) =>
-                    `${COMPANY_SHORT_NAMES[r.company_id] ?? r.company_id} ${formatArpu(r.value, 0)}`,
-                )
-                .join(" · ") || "—"}
-            </span>
-          </div>
-
-          {/* Explicit isolated JPL ARPU callout — NEVER mixed into india_operator_reported */}
-          <div className="rounded border border-blue-200 bg-blue-50/60 px-2.5 py-1.5 text-[11px]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-medium text-blue-950">
-                Jio JPL Isolated Reference
-              </span>
-              <span className="font-mono font-semibold text-[#1D4ED8] tabular-nums">
-                {jplRef ? formatArpu(jplRef.value, 1) : "—"}
-              </span>
-            </div>
-            <div className="mt-0.5 text-[10px] text-blue-900/80">
-              Scope <code className="font-mono">jpl_digital_consolidated</code> —
-              never blended into{" "}
-              <code className="font-mono">india_operator_reported</code>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between gap-2 border-t border-[#E2E8F0]/80 pt-2">
-            <span className="truncate font-mono text-[10px] text-slate-500">
-              weight: {arpuBench.aggregate.weight_metric_id ?? "unweighted"}
-            </span>
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={() =>
-                openEvidence({
-                  kind: "sources",
-                  title: `ARPU Benchmark & JPL Isolation (${periodId})`,
-                  formula: arpuBench.formula,
-                  sources: [
-                    ...(arpuBench.sources ?? []),
-                    ...(jplRef?.sources ?? []),
-                  ],
-                  diagnostics: arpuBench.diagnostics,
-                  limitations: arpuBench.limitations,
-                })
-              }
-              className="h-6 gap-1 px-2 text-[11px] text-[#475569] hover:text-[#0F172A]"
-            >
-              <FileSearch className="size-3" />
-              <span>Evidence</span>
-            </Button>
-          </div>
-        </div>
+        <KpiCard
+          overview
+          label="Mobile ARPU"
+          value={formatArpu(arpuBench.aggregate.weighted_mean ?? arpuBench.aggregate.unweighted_mean, 1)}
+          delta={`${arpuBench.aggregate.company_count} comparable operators`}
+          subtext={jplRef ? `Jio Platforms reference · ${formatArpu(jplRef.value, 1)}` : "Average monthly revenue per user"}
+          formula={arpuBench.formula}
+          methodology="India mobile ARPU uses comparable operators only. Jio Platforms consolidated ARPU is a separate reference and is excluded from the comparison."
+          scopeLabel={arpuBench.scope_group ?? scopeGroup}
+          limitations={arpuBench.limitations}
+          sourcesCount={(arpuBench.sources?.length ?? 0) + (jplRef?.sources?.length ?? 0)}
+          onInspectEvidence={() => openEvidence({
+            kind: "sources",
+            title: `ARPU comparison and Jio Platforms reference (${overview.period_id})`,
+            formula: arpuBench.formula,
+            sources: [...(arpuBench.sources ?? []), ...(jplRef?.sources ?? [])],
+            diagnostics: arpuBench.diagnostics,
+            limitations: arpuBench.limitations,
+          })}
+        />
 
         {/* 4. TRAI HHI Concentration */}
         <KpiCard
-          label="TRAI HHI Concentration"
+          overview
+          label="Market concentration (HHI)"
           badge={
             selectedHhi?.status === "ok"
               ? selectedHhi.concentration_band
@@ -699,22 +519,16 @@ export default function MarketOverviewPage() {
           value={
             selectedHhi?.status === "ok"
               ? `[${formatHhi(selectedHhi.hhi_lower_bound, 1)} – ${formatHhi(selectedHhi.hhi_upper_bound, 1)}]`
-              : "Blocked"
+              : "Unavailable"
           }
           delta={
             selectedHhi?.status === "ok"
               ? `Cov ${formatPercent(selectedHhi.covered_share_sum, 1)}`
               : latestValidHhi
-                ? `Clean (${formatPeriodShort(latestValidHhi.period)}): ${formatHhi(latestValidHhi.hhi_lower_bound, 0)}–${formatHhi(latestValidHhi.hhi_upper_bound, 0)}`
+                ? `Last verified · ${formatPeriodShort(latestValidHhi.period)} · ${formatHhi(latestValidHhi.hhi_lower_bound, 0)}–${formatHhi(latestValidHhi.hhi_upper_bound, 0)}`
                 : "Coverage Gate"
           }
-          deltaTone={selectedHhi?.status === "ok" ? "neutral" : "negative"}
-          subtext={
-            selectedHhi?.status === "ok"
-              ? `Uncovered ~${formatPercent(selectedHhi.uncovered_share, 1)} bounded between atomistic & monopolistic extremes`
-              : (selectedHhi?.diagnostics?.[0]?.message ??
-                `${periodId} TRAI shares are quarantined; clean HHI shown from ${latestValidHhi?.period ?? "prior quarter"}.`)
-          }
+          subtext={selectedHhi?.status === "ok" ? selectedHhi.concentration_band : "Provisional TRAI data withheld"}
           scopeLabel="scope_group: trai_regulatory_wireless"
           formula={
             selectedHhi?.formula ??
@@ -745,74 +559,26 @@ export default function MarketOverviewPage() {
       </section>
 
       {/* Historical Industry Trends + Cross-Sectional Peer Snapshot */}
-      <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <Card className="xl:col-span-7">
-          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+      <section aria-label="Trends and peer rankings" className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <Card className="min-w-0 xl:col-span-7">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-4 py-3.5 sm:px-5">
             <div>
-              <CardTitle>Historical Operator Trajectories</CardTitle>
-              <CardDescription>
-                Null-preserving quarterly trends inside{" "}
-                <span className="font-mono">
-                  {getScopeGroupShortLabel(scopeGroup)}
-                </span>{" "}
-                (gaps never zero-filled)
-              </CardDescription>
+              <CardTitle className="text-[15px]">Quarterly performance</CardTitle>
+              <CardDescription>Reported results by operator</CardDescription>
             </div>
-            <CardAction className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-md border border-[#E2E8F0] bg-slate-50 p-0.5 text-[11px]">
-                <button
-                  type="button"
-                  onClick={() => setTrendIndexed(false)}
-                  className={cn(
-                    "cursor-pointer rounded-sm px-2 py-0.5 font-medium transition-colors",
-                    !trendIndexed
-                      ? "bg-white text-[#0F172A] shadow-xs"
-                      : "text-[#475569] hover:text-[#0F172A]",
-                  )}
-                >
-                  Raw
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTrendIndexed(true)}
-                  className={cn(
-                    "cursor-pointer rounded-sm px-2 py-0.5 font-medium transition-colors",
-                    trendIndexed
-                      ? "bg-white text-[#0F172A] shadow-xs"
-                      : "text-[#475569] hover:text-[#0F172A]",
-                  )}
-                >
-                  Base-100
-                </button>
-              </div>
-            </CardAction>
-          </CardHeader>
-          <CardContent className="space-y-3">
             <div className="flex flex-wrap items-center gap-1.5">
-              {TREND_METRIC_OPTIONS.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setTrendMetric(m.id)}
-                  className={cn(
-                    "cursor-pointer rounded border px-2.5 py-1 text-xs font-medium transition-colors",
-                    trendMetric === m.id
-                      ? "border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]"
-                      : "border-[#E2E8F0] bg-white text-[#475569] hover:text-[#0F172A]",
-                  )}
-                >
-                  {m.label}
-                </button>
-              ))}
+              <MetricSelect label="Trend metric" value={trendMetric} options={TREND_METRIC_OPTIONS} onChange={setTrendMetric} />
+              <IndexToggle indexed={trendIndexed} onChange={setTrendIndexed} />
             </div>
-
+          </CardHeader>
+          <CardContent>
             {trendIndexed && indexedTimeseriesQuery.isLoading ? (
               <LoadingBlock title="Computing Base-100 trajectories…" rows={4} />
             ) : trendSeries.length === 0 ? (
               <StateBanner
                 variant="insufficient_data"
                 title="No historical series in selected scope"
-                message={`No valid observations found for ${activeTrendOption?.label ?? trendMetric} under scope_group '${scopeGroup}'.`}
+                message={`There are no reported ${activeTrendOption.label.toLowerCase()} values for this scope.`}
               />
             ) : (
               <TimeSeriesChart
@@ -821,6 +587,7 @@ export default function MarketOverviewPage() {
                 unit={activeTrendOption?.unit ?? "UNKNOWN"}
                 isIndexed={trendIndexed}
                 height={300}
+                ariaLabel={`${activeTrendOption.label} by quarter`}
                 onPointClick={(pt) => {
                   if (pt.companyId) {
                     openEvidence({
@@ -839,45 +606,17 @@ export default function MarketOverviewPage() {
           </CardContent>
         </Card>
 
-        {/* Cross-Sectional Peer Snapshot Table */}
-        <Card className="xl:col-span-5">
-          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+        <Card className="flex min-w-0 flex-col xl:col-span-5">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-4 py-3.5 sm:px-5">
             <div>
-              <CardTitle>
-                Peer Snapshot · {formatPeriodShort(periodId)}
-              </CardTitle>
-              <CardDescription>
-                Cross-sectional rankings inside{" "}
-                <span className="font-mono">{scopeGroup}</span>
-              </CardDescription>
+              <CardTitle className="text-[15px]">Peer rankings</CardTitle>
+              <CardDescription>{formatPeriodShort(overview.period_id)} · {getScopeGroupShortLabel(overview.scope_group)}</CardDescription>
             </div>
-            <CardAction>
-              <Button asChild variant="outline" size="xs">
-                <Link href={buildHref("/benchmarking")}>Full Matrix</Link>
-              </Button>
-            </CardAction>
+            <MetricSelect label="Peer ranking metric" value={snapshotMetric} options={SNAPSHOT_METRIC_OPTIONS} onChange={setSnapshotMetric} />
           </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="flex flex-wrap items-center gap-1">
-              {SNAPSHOT_METRIC_OPTIONS.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setSnapshotMetric(m.id)}
-                  className={cn(
-                    "cursor-pointer rounded border px-2 py-0.5 text-[11px] font-medium transition-colors",
-                    snapshotMetric === m.id
-                      ? "border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]"
-                      : "border-[#E2E8F0] bg-white text-[#475569] hover:text-[#0F172A]",
-                  )}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-
+          <CardContent className="flex-1 space-y-3 px-0 py-0">
             {snapshotBenchmarkQuery.isLoading ? (
-              <LoadingBlock rows={3} />
+              <div className="p-4"><LoadingBlock rows={3} /></div>
             ) : snapshotBenchmarkQuery.isError && !isStaticFallbackActive ? (
               <StateBanner
                 variant="warning"
@@ -901,11 +640,11 @@ export default function MarketOverviewPage() {
                     })()
                   }
                   columns={snapshotColumns}
-                  compact
-                  emptyMessage={`No comparable peers for '${snapshotMetric}' in ${periodId} under '${scopeGroup}'.`}
+                  className="border-0 rounded-none"
+                  emptyMessage="No comparable companies for this metric and quarter."
                 />
                 {snapshotBenchmarkQuery.data?.aggregate ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#E2E8F0] bg-slate-50/70 px-3 py-2 text-[11px]">
+                  <div className="mx-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded border border-[#e4eaf3] bg-[#f7f9fd] px-3 py-2 text-[11px]">
                     <span className="text-[#475569]">
                       Peer Mean:{" "}
                       <strong className="font-mono text-[#0F172A]">
@@ -935,20 +674,21 @@ export default function MarketOverviewPage() {
               </>
             )}
           </CardContent>
+          <div className="mt-3 flex items-center justify-end border-t border-[#e2e8f0] px-4 py-3 sm:px-5">
+            <ComparePeersLink href={buildHref("/benchmarking", { metric: snapshotMetric })} />
+          </div>
         </Card>
       </section>
 
       {/* TRAI Market Share + Uncovered Residual + Bounded HHI */}
-      <Card>
+      <Card id="market-context" className="scroll-mt-24">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <div>
             <CardTitle>
-              TRAI Wireless Market Share &amp; Bounded HHI Concentration
+              Wireless market share
             </CardTitle>
             <CardDescription>
-              Full regulatory market shares (including the uncovered
-              rest of market) with quarantined quarters flagged and HHI bounds
-              gated
+              TRAI shares for tracked operators and the rest of the market
             </CardDescription>
           </div>
           <CardAction>
@@ -980,16 +720,14 @@ export default function MarketOverviewPage() {
       </Card>
 
       {/* Top Deterministic Research Insights */}
-      <Card>
+      <Card id="research-highlights" className="scroll-mt-24">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <div>
             <CardTitle>
-              Top Deterministic Research Insights ({overview.top_insights?.length ?? 0}{" "}
-              of {overview.total_insights_count})
+              Research highlights
             </CardTitle>
             <CardDescription>
-              Rule-based, non-causal analytical observations linked directly to
-              audited primary filings
+              Notable changes with links to the underlying filings
             </CardDescription>
           </div>
           <CardAction>
@@ -1067,7 +805,7 @@ export default function MarketOverviewPage() {
       </Card>
 
       {/* Data Coverage Summary & Diagnostics */}
-      <div className="rounded-md border border-[#E2E8F0] bg-white px-4 py-3">
+      <div id="data-coverage" className="scroll-mt-24 rounded-lg border border-[#E2E8F0] bg-white px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="font-semibold text-[#0F172A]">
@@ -1100,6 +838,17 @@ export default function MarketOverviewPage() {
         diagnostics={overview.diagnostics}
         limitations={overview.limitations}
       />
+      <section id="dashboard-guide" aria-label="Dashboard guide" className="scroll-mt-24">
+        <RecruiterDemoBar
+          industryId={industryId}
+          buildHref={buildHref}
+          deploymentMode={activeMeta?.deployment_mode}
+          dataOrigin={activeMeta?.data_origin}
+          isSyntheticDemo={Boolean(activeMeta?.is_synthetic_demo || isStaticFallbackActive)}
+          ragRetrievalMode={healthQuery.data?.rag_retrieval_mode}
+          periodCount={activeMeta?.period_span?.period_count ?? 6}
+        />
+      </section>
     </div>
   );
 }

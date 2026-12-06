@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --bg-workspace: #F6F8FA;
+  --bg-workspace: #F4F6FA;
   --bg-surface: #FFFFFF;
-  --bg-rail: #0B1120;
+  --bg-rail: #101A2C;
   --text-primary: #0F172A;
   --text-secondary: #475569;
   --border-hairline: #E2E8F0;
   --accent-cobalt: #1D4ED8;
 
-  --background: #F6F8FA;
+  --background: #F4F6FA;
   --foreground: #0F172A;
   --card: #FFFFFF;
   --card-foreground: #0F172A;

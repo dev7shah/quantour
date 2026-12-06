@@ -23,6 +23,17 @@ const COVERAGE_STATUS_COLORS: Record<string, string> = {
   unrecorded_gap: "#E2E8F0",
 };
 
+// ECharts requires a visual map. Cell colours and financial values are supplied
+// separately so unavailable observations can still render their status labels.
+const CELL_VISUAL_MAP: NonNullable<EChartsOption["visualMap"]> = {
+  type: "continuous",
+  show: false,
+  dimension: 2,
+  min: 0,
+  max: 1,
+  inRange: { opacity: 1 },
+};
+
 function escapeHtml(value: string): string {
   return value
     .replaceAll("&", "&amp;")
@@ -118,6 +129,7 @@ export function CoverageHeatmapChart({
 
     return {
       animation: false,
+      visualMap: CELL_VISUAL_MAP,
       grid: {
         top: 14,
         right: 14,
@@ -341,7 +353,7 @@ export function BenchmarkHeatmapChart({
     const span = maxVal > minVal ? maxVal - minVal : 1;
 
     interface CellDatum {
-      value: [number, number, number | string];
+      value: [number, number, number];
       companyId: string;
       periodId: string;
       reportingScope?: string;
@@ -399,7 +411,7 @@ export function BenchmarkHeatmapChart({
                 });
 
           dataPoints.push({
-            value: [xIdx, yIdx, mode === "rank" ? rankEntry.rank : rankEntry.value],
+            value: [xIdx, yIdx, 1],
             companyId: compId,
             periodId: pItem.period_id,
             reportingScope: rankEntry.reporting_scope,
@@ -439,7 +451,7 @@ export function BenchmarkHeatmapChart({
           }
 
           dataPoints.push({
-            value: [xIdx, yIdx, "-"],
+            value: [xIdx, yIdx, 1],
             companyId: compId,
             periodId: pItem.period_id,
             reportingScope: cov?.reporting_scope,
@@ -464,6 +476,7 @@ export function BenchmarkHeatmapChart({
 
     const builtOption: EChartsOption = {
       animation: false,
+      visualMap: CELL_VISUAL_MAP,
       grid: {
         top: 10,
         right: 12,

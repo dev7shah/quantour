@@ -731,7 +731,7 @@ export default function CompaniesPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-base font-semibold tracking-tight text-[#0F172A] sm:text-lg">
+            <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.035em] text-[#111d31] sm:text-[30px]">
               Company Intelligence Deep-Dive
             </h1>
             <Badge variant="primary" className="font-mono text-[11px]">
@@ -740,8 +740,8 @@ export default function CompaniesPage() {
           </div>
           <p className="mt-1 text-xs text-[#475569]">
             {isTelecom
-              ? "Scope-isolated company KPIs, CAPEX intensity gap tracking, gated CAGR, ARPU–Subscriber revenue decomposition, and Ind AS 116 cash reconciliation."
-              : "Scope-isolated bank KPIs, NII/NIM margin spread dynamics, Schedule 9 Net Advances vs Deposits CD%, and Basel III CRAR/CET1 regulatory headroom."}
+              ? "Explore company results, growth, capital spending, and the filings behind each figure."
+              : "Explore bank earnings, lending, deposits, credit quality, and capital ratios."}
           </p>
         </div>
 
@@ -1222,6 +1222,7 @@ export default function CompaniesPage() {
                     series={capexIntensityChartSeries}
                     unit="PERCENT"
                     height={215}
+                    ariaLabel="Historical CAPEX intensity chart"
                   />
                   {capexIntensityQuery.data.insufficient_data_count > 0 ? (
                     <div className="flex items-start gap-2 rounded border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-950">

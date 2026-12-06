@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Menu } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -24,7 +23,6 @@ import {
   useScopes,
 } from "@/lib/api/queries";
 import {
-  getScopeGroupLabel,
   getScopeGroupShortLabel,
   SCOPE_GROUP_METADATA,
 } from "@/lib/constants";
@@ -75,7 +73,7 @@ export function TopBar({ onOpenMobileNav }: TopBarProps) {
     setScopeGroup,
   } = useGlobalFilters();
 
-  const { data: health, isLoading: healthLoading, isError: healthError } = useHealth();
+  const { data: health, isError: healthError } = useHealth();
   const { data: datasetMeta } = useDatasetMeta();
   const { data: industriesData, isError: industriesError } = useIndustries();
   const { data: periodsData, isError: periodsError } = usePeriods(industryId);
@@ -136,7 +134,6 @@ export function TopBar({ onOpenMobileNav }: TopBarProps) {
       return groups.map((g) => ({
         scope_group: g.scope_group,
         label: getScopeGroupShortLabel(g.scope_group),
-        fullLabel: getScopeGroupLabel(g.scope_group),
         peerComparable:
           SCOPE_GROUP_METADATA[g.scope_group]?.peerComparable ??
           (g.observed_companies?.length ?? 0) > 1,
@@ -151,104 +148,72 @@ export function TopBar({ onOpenMobileNav }: TopBarProps) {
       return {
         scope_group: sg,
         label: meta?.shortLabel ?? sg,
-        fullLabel: meta?.label ?? sg,
         peerComparable: meta?.peerComparable ?? true,
       };
     });
   }, [scopesData, industryId, scopeGroup]);
 
-  const apiHealthy = Boolean(health?.status === "ok" && health.database_ready);
+  const connected = Boolean(health?.status === "ok" && health.database_ready);
+  const synthetic = Boolean(health?.is_synthetic_demo || datasetMeta?.is_synthetic_demo);
+  const filterClass = "h-8 w-full min-w-0 rounded-[5px] border-[#dbe2ec] bg-white px-2 text-xs shadow-none sm:px-2.5 [&_[data-filter-detail]]:hidden";
 
   return (
     <header
       data-slot="topbar"
-      className="no-print sticky top-0 z-30 flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white px-4 py-1.5"
+      className="no-print relative z-30 border-b border-[#dce3ed] bg-white px-4 py-2.5 sm:px-6 lg:sticky lg:top-0 lg:flex lg:min-h-[65px] lg:items-center lg:justify-between lg:gap-4 lg:px-7"
     >
-      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-        {/* Mobile navigation drawer trigger */}
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Open navigation menu"
-          className="lg:hidden"
-          onClick={onOpenMobileNav}
-        >
+      <div className="mb-2 flex h-9 items-center gap-2.5 lg:hidden">
+        <Button variant="outline" size="icon" aria-label="Open navigation menu" className="size-8" onClick={onOpenMobileNav}>
           <Menu className="size-4" />
         </Button>
+        <span className="text-base font-semibold tracking-tight">Quantour</span>
+      </div>
 
-        {/* Industry selector (strictly implemented verticals) */}
-        <div className="flex items-center gap-1.5">
-          <span className="hidden text-[11px] font-medium text-[#475569] sm:inline">
-            Industry
-          </span>
+      <div role="group" aria-label="Market filters" className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)] gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-4">
+        <div className="min-w-0 sm:flex sm:items-center sm:gap-2">
+          <span className="block pb-0.5 text-[10px] font-medium text-slate-500 sm:pb-0 sm:text-xs">Industry</span>
           <Select value={industryId} onValueChange={setIndustryId}>
-            <SelectTrigger
-              size="sm"
-              aria-label="Select industry vertical"
-              className="min-w-[140px] sm:min-w-[175px]"
-            >
+            <SelectTrigger size="sm" aria-label="Select industry vertical" className={filterClass + " sm:w-[116px]"}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {industryOptions.map((item) => (
                 <SelectItem key={item.industry_id} value={item.industry_id}>
-                  {item.industry_name}
+                  {item.industry_id === "banking" ? "Banking" : item.industry_id === "telecom" ? "Telecom" : item.industry_name}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
 
-        {/* Reporting Period selector */}
-        <div className="flex items-center gap-1.5">
-          <span className="hidden text-[11px] font-medium text-[#475569] sm:inline">
-            Period
-          </span>
+        <div className="min-w-0 sm:flex sm:items-center sm:gap-2">
+          <span className="block pb-0.5 text-[10px] font-medium text-slate-500 sm:pb-0 sm:text-xs">Quarter</span>
           <Select value={periodId} onValueChange={setPeriodId}>
-            <SelectTrigger
-              size="sm"
-              aria-label="Select reporting period"
-              className="min-w-[130px] font-mono tabular-nums"
-            >
+            <SelectTrigger size="sm" aria-label="Select reporting period" className={filterClass + " tabular-nums sm:w-[113px]"}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {periodOptions.map((p) => (
-                <SelectItem key={p.period_id} value={p.period_id}>
-                  <span className="font-mono tabular-nums">
-                    {formatPeriodShort(p.period_id, p.fiscal_period_code)} ·{" "}
-                    {p.period_id}
-                  </span>
+              {periodOptions.map((period) => (
+                <SelectItem key={period.period_id} value={period.period_id}>
+                  {formatPeriodShort(period.period_id, period.fiscal_period_code)}
+                  <span data-filter-detail=""> · {period.period_id}</span>
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
 
-        {/* Default Scope Group selector */}
-        <div className="flex items-center gap-1.5">
-          <span className="hidden text-[11px] font-medium text-[#475569] md:inline">
-            Scope
-          </span>
+        <div className="min-w-0 sm:flex sm:items-center sm:gap-2">
+          <span className="block pb-0.5 text-[10px] font-medium text-slate-500 sm:pb-0 sm:text-xs">Scope</span>
           <Select value={scopeGroup} onValueChange={setScopeGroup}>
-            <SelectTrigger
-              size="sm"
-              aria-label="Select default reporting scope group"
-              className="min-w-[155px] sm:min-w-[185px]"
-            >
+            <SelectTrigger size="sm" aria-label="Select default reporting scope group" className={filterClass + " sm:w-[153px]"}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {scopeOptions.map((scope) => (
                 <SelectItem key={scope.scope_group} value={scope.scope_group}>
-                  <span className="flex items-center gap-2">
-                    <span>{scope.label}</span>
-                    {!scope.peerComparable ? (
-                      <span className="rounded bg-amber-50 px-1 py-0.2 text-[10px] font-medium text-amber-800">
-                        Isolated
-                      </span>
-                    ) : null}
-                  </span>
+                  {scope.label}
+                  {!scope.peerComparable && <span data-filter-detail="" className="ml-2 text-[10px] text-amber-800">Isolated</span>}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -256,97 +221,30 @@ export function TopBar({ onOpenMobileNav }: TopBarProps) {
         </div>
       </div>
 
-      {/* Right side: Operating mode & API health / dataset freshness pill */}
-      <div className="flex items-center gap-2">
-        {apiHealthy && datasetMeta ? (
-          <Badge
-            variant={
-              datasetMeta.is_synthetic_demo
-                ? "warning"
-                : datasetMeta.deployment_mode === "public"
-                  ? "primary"
-                  : "outline"
-            }
-            className="hidden cursor-default px-2 py-0.5 font-mono text-[10px] sm:inline-flex"
-            title={
-              datasetMeta.public_warning ??
-              `Mode: ${datasetMeta.deployment_mode ?? "local"} | Origin: ${datasetMeta.data_origin ?? "local_research"} | RAG: ${health?.rag_retrieval_mode ?? "auto"}`
-            }
-          >
-            {datasetMeta.is_synthetic_demo
-              ? "Synthetic Demo"
-              : datasetMeta.deployment_mode === "public"
-                ? "Public Demo"
-                : "Local Research"}
-          </Badge>
-        ) : null}
+      <div className="absolute top-5 right-4 flex items-center gap-2.5 sm:right-6 lg:static">
         <Tooltip>
           <TooltipTrigger asChild>
-            <Badge
-              variant={
-                apiHealthy
-                  ? "success"
-                  : healthError
-                    ? "destructive"
-                    : "secondary"
-              }
-              className="cursor-default gap-1.5 px-2 py-1 font-mono text-[11px]"
+            <button
+              type="button"
+              className="inline-flex items-center gap-1.5 rounded text-[11px] font-medium whitespace-nowrap text-slate-600"
             >
-              <span
-                className={cn(
-                  "h-1.5 w-1.5 rounded-full",
-                  apiHealthy
-                    ? "bg-emerald-600"
-                    : healthError
-                      ? "bg-rose-600"
-                      : "bg-slate-400",
-                )}
-              />
-              <span>
-                {apiHealthy
-                  ? "API Live"
-                  : healthLoading
-                    ? "Connecting"
-                    : "API Offline"}
-              </span>
-              {health?.dataset_version ? (
-                <span className="hidden text-emerald-700/80 sm:inline">
-                  · {health.dataset_version.slice(0, 8)}
-                </span>
-              ) : null}
-            </Badge>
+              <span aria-hidden="true" className={cn(
+                "size-1.5 rounded-full",
+                synthetic ? "bg-amber-600" : connected ? "bg-emerald-600" : healthError ? "bg-rose-500" : "bg-slate-400",
+              )} />
+              {synthetic ? "Synthetic demo" : connected ? "Data connected" : healthError ? "Data offline" : "Connecting"}
+            </button>
           </TooltipTrigger>
           <TooltipContent align="end">
-            {apiHealthy ? (
+            {connected ? (
               <div className="space-y-1">
-                <div className="font-semibold text-white">
-                  Read-Only DuckDB Ready
-                </div>
-                <div className="font-mono text-[10px] text-slate-300">
-                  Mode: {datasetMeta?.deployment_mode ?? health?.deployment_mode ?? "local"} ·{" "}
-                  Origin: {datasetMeta?.data_origin ?? "local_research"}
-                </div>
-                <div className="font-mono text-[10px] text-slate-300">
-                  Version: {health?.dataset_version ?? "—"}
-                </div>
-                <div className="text-[10px] text-slate-300">
-                  DB modified:{" "}
-                  {formatDate(datasetMeta?.db_modified_at ?? null)}
-                </div>
-                {datasetMeta?.period_span ? (
-                  <div className="text-[10px] text-slate-300">
-                    Span: {datasetMeta.period_span.min_period_id ?? "—"} to{" "}
-                    {datasetMeta.period_span.max_period_id ?? "—"} (
-                    {datasetMeta.period_span.period_count} quarters)
-                  </div>
-                ) : null}
+                <div>{synthetic ? "Figures are illustrative." : "Historical financial data from reporting periods."}</div>
+                {datasetMeta?.db_modified_at && <div>Snapshot updated {formatDate(datasetMeta.db_modified_at)}</div>}
+                {datasetMeta?.counts && <div>{datasetMeta.counts.observations_valid} of {datasetMeta.counts.observations_total} observations valid</div>}
+                {health?.dataset_version && <div>Dataset {health.dataset_version.slice(0, 10)}</div>}
               </div>
             ) : (
-              <div>
-                {healthError
-                  ? "Unable to reach Quantour FastAPI backend. Free-tier hosted instances can take ~30–60s to wake on first request, or Overview will load the synthetic fallback preview."
-                  : "Checking FastAPI readiness (free-tier instances may take ~30–60s on cold start)..."}
-              </div>
+              <div>{healthError ? "Data service unavailable. Check the overview for a saved preview." : "Connecting to the financial data service."}</div>
             )}
           </TooltipContent>
         </Tooltip>

@@ -368,7 +368,7 @@ export function TimeSeriesChart({
       animation: false,
       grid: {
         top: 38,
-        right: 16,
+        right: 38,
         bottom: 30,
         left: 16,
         containLabel: true,
