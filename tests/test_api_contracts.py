@@ -101,13 +101,13 @@ def test_system_root_health_meta_docs_and_openapi(client: TestClient) -> None:
         "industries": 2,
         "companies": 6,
         "periods": 6,
-        "metrics": 27,
-        "sources": 129,
-        "observations_total": 803,
-        "observations_valid": 747,
-        "observations_quarantined": 16,
-        "observations_missing": 40,
-        "validation_issues": 77,
+        "metrics": 29,
+        "sources": 133,
+        "observations_total": 914,
+        "observations_valid": 857,
+        "observations_quarantined": 21,
+        "observations_missing": 36,
+        "validation_issues": 73,
     }
     assert m["period_span"] == {
         "min_period_id": "2025-Q2",
@@ -152,11 +152,11 @@ def test_catalog_endpoints_and_unsupported_industries(client: TestClient) -> Non
     by_ind = {item["industry_id"]: item for item in ind_data["items"]}
     assert set(by_ind.keys()) == {"telecom", "banking"}
     assert by_ind["telecom"]["company_count"] == 3
-    assert by_ind["telecom"]["metric_count"] == 7
-    assert by_ind["telecom"]["valid_observation_count"] == 186
+    assert by_ind["telecom"]["metric_count"] == 8
+    assert by_ind["telecom"]["valid_observation_count"] == 281
     assert by_ind["banking"]["company_count"] == 3
-    assert by_ind["banking"]["metric_count"] == 20
-    assert by_ind["banking"]["valid_observation_count"] == 561
+    assert by_ind["banking"]["metric_count"] == 21
+    assert by_ind["banking"]["valid_observation_count"] == 576
 
     for bad_path in (
         "/api/v1/industries/it_services/companies",
@@ -200,6 +200,7 @@ def test_catalog_endpoints_and_unsupported_industries(client: TestClient) -> Non
         "subscribers",
         "capex",
         "market_share",
+        "rural_wireless_mix",
     }
     assert metrics_by_id["revenue"]["is_peer_summable"] is True
     assert metrics_by_id["revenue"]["is_additive_over_time"] is True
@@ -209,8 +210,8 @@ def test_catalog_endpoints_and_unsupported_industries(client: TestClient) -> Non
     scopes_resp = client.get("/api/v1/industries/telecom/scopes")
     assert scopes_resp.status_code == 200
     scopes_data = scopes_resp.json()
-    assert scopes_data["total_series"] == 33
-    assert scopes_data["peer_comparable_series"] == 21
+    assert scopes_data["total_series"] == 48
+    assert scopes_data["peer_comparable_series"] == 36
     group_ids = {g["scope_group"] for g in scopes_data["scope_groups"]}
     assert {
         "india_operator_reported",
@@ -277,12 +278,12 @@ def test_market_overview_contracts_and_numeric_parity(client: TestClient) -> Non
     )
 
     hhi_by_period = {h["period"]: h for h in ov["trai_market_share"]["hhi_concentration"]}
-    assert hhi_by_period["2026-Q3"]["status"] == "insufficient_data"
+    assert hhi_by_period["2026-Q3"]["status"] == "ok"
     assert hhi_by_period["2025-Q4"]["status"] == "insufficient_data"
     assert hhi_by_period["2026-Q2"]["status"] == "ok"
     assert hhi_by_period["2026-Q2"]["hhi_lower_bound"] == pytest.approx(3242.17, abs=0.01)
     assert hhi_by_period["2026-Q2"]["hhi_upper_bound"] == pytest.approx(3293.58, abs=0.01)
-    assert ov["trai_market_share"]["latest_valid_hhi"]["period"] == "2026-Q2"
+    assert ov["trai_market_share"]["latest_valid_hhi"]["period"] == "2026-Q3"
 
     py_hhi_26q2 = next(h for h in py_ms["hhi_concentration"] if h["period"] == "2026-Q2")
     assert hhi_by_period["2026-Q2"]["hhi_lower_bound"] == pytest.approx(py_hhi_26q2["hhi_lower_bound"], abs=1e-6)
@@ -315,7 +316,7 @@ def test_historical_overview_excludes_future_and_other_scopes(client: TestClient
 
 
 def test_timeseries_growth_benchmarks_matrix_and_compare_parity(client: TestClient) -> None:
-    # 1. Timeseries with gap preservation & 1Y CAGR override
+    # 1. Timeseries includes the backfilled June-quarter capex and a 1Y CAGR override.
     ts_resp = client.get(
         "/api/v1/analytics/timeseries",
         params={
@@ -329,7 +330,7 @@ def test_timeseries_growth_benchmarks_matrix_and_compare_parity(client: TestClie
     assert ts_resp.status_code == 200
     ts = ts_resp.json()
     by_period = {g["period"]: g for g in ts["growth_series"]}
-    assert by_period["2026-Q3"]["qoq_pct"] is None
+    assert by_period["2026-Q3"]["qoq_pct"] == pytest.approx((3946 / 1930 - 1) * 100)
     assert by_period["2026-Q3"]["yoy_pct"] is not None
     assert ts["cagr_results"][0]["status"] == "ok"
 
@@ -443,7 +444,7 @@ def test_telecom_specialized_endpoints_and_parity(client: TestClient) -> None:
     ms_resp = client.get("/api/v1/analytics/telecom/market-share")
     assert ms_resp.status_code == 200
     ms = ms_resp.json()
-    assert ms["latest_valid_hhi"]["period"] == "2026-Q2"
+    assert ms["latest_valid_hhi"]["period"] == "2026-Q3"
     assert len(ms["quarantined_records"]) >= 4
 
     decomp_resp = client.get(
@@ -494,8 +495,8 @@ def test_telecom_specialized_endpoints_and_parity(client: TestClient) -> None:
     capex_resp = client.get("/api/v1/analytics/telecom/capex-intensity")
     assert capex_resp.status_code == 200
     capex = capex_resp.json()
-    assert capex["ok_count"] == 11
-    assert capex["insufficient_data_count"] == 7
+    assert capex["ok_count"] == 12
+    assert capex["insufficient_data_count"] == 6
     assert len(capex["items"]) == len(py_capex) == 18
 
 
@@ -536,7 +537,7 @@ def test_evidence_observations_and_sources_contracts(client: TestClient) -> None
     )
     assert obs_resp.status_code == 200
     obs_data = obs_resp.json()
-    assert obs_data["total"] == 10
+    assert obs_data["total"] == 15
     assert len(obs_data["items"]) == 5
 
     first_id = obs_data["items"][0]["observation_id"]
@@ -554,10 +555,10 @@ def test_evidence_observations_and_sources_contracts(client: TestClient) -> None
     sources_resp = client.get("/api/v1/evidence/sources")
     assert sources_resp.status_code == 200
     sources = sources_resp.json()
-    assert sources["total"] == 28
+    assert sources["total"] == 29
 
     cached_sources = [s for s in sources["items"] if s["download_status"] == "cached"]
-    assert len(cached_sources) == 27
+    assert len(cached_sources) == 29
     for src in cached_sources:
         assert src["document_url"]
         assert src["sha256_checksum"] and len(src["sha256_checksum"]) == 64
@@ -565,9 +566,9 @@ def test_evidence_observations_and_sources_contracts(client: TestClient) -> None
     qpir = client.get("/api/v1/evidence/sources/trai_qpir_2026_q3")
     assert qpir.status_code == 200
     qpir_data = qpir.json()
-    assert qpir_data["source"]["download_status"] == "not_published"
-    assert qpir_data["source"]["document_url"] is None
-    assert qpir_data["observation_count"] == 0
+    assert qpir_data["source"]["download_status"] == "cached"
+    assert qpir_data["source"]["document_url"].endswith("QPIR_01122026.pdf")
+    assert qpir_data["observation_count"] == 21
 
     pr_sub = client.get("/api/v1/evidence/sources/trai_sub_pr_2026_q3")
     assert pr_sub.status_code == 200
@@ -594,25 +595,25 @@ def test_quality_overview_counts_and_only_gaps(client: TestClient) -> None:
     q = resp.json()
 
     counts = q["counts"]
-    assert counts["total_observations"] == 212
-    assert counts["valid_count"] == 186
-    assert counts["quarantined_count"] == 10
-    assert counts["missing_count"] == 16
-    assert counts["coverage_cells_total"] == 228
+    assert counts["total_observations"] == 308
+    assert counts["valid_count"] == 281
+    assert counts["quarantined_count"] == 15
+    assert counts["missing_count"] == 12
+    assert counts["coverage_cells_total"] == 318
     assert (
         counts["validation_errors"] + counts["validation_warnings"] + counts["validation_info"]
-        == 32
+        == 28
     )
-    assert len(q["coverage_matrix"]) == 228
-    assert len(q["quarantined_records"]) == 10
-    assert len(q["missing_records"]) == 16
-    assert len(q["validation_issues"]) == 32
+    assert len(q["coverage_matrix"]) == 318
+    assert len(q["quarantined_records"]) == 15
+    assert len(q["missing_records"]) == 12
+    assert len(q["validation_issues"]) == 28
     assert len(q["unresolved_limitations"]) >= 5
 
     gaps_only = client.get("/api/v1/quality/overview", params={"only_gaps": True})
     assert gaps_only.status_code == 200
     gap_cells = gaps_only.json()["coverage_matrix"]
-    assert len(gap_cells) == 228 - counts["coverage_valid_count"]
+    assert len(gap_cells) == 318 - counts["coverage_valid_count"]
     assert all(cell["coverage_status"] != "valid" for cell in gap_cells)
 
 

@@ -557,6 +557,15 @@ def _extract_xbrl_filing(
                 )
             )
         elif company_id == "hdfc":
+            observations.append(_make_obs(
+                company_id=company_id, period_id=period_id, metric_id="quarterly_roa",
+                source_id=source.source_id, raw_value=raw_tags["ReturnOnAssets"], raw_unit="RATIO",
+                canonical_unit=metric_units["quarterly_roa"], reporting_scope=reporting_scope,
+                scope_group=scope_group, accounting_standard="Non-annualised quarterly return on average assets",
+                extraction_method="automated_nse_xbrl", source_page_number=1,
+                evidence_snippet=f"Standalone quarterly XBRL ReturnOnAssets: {raw_tags['ReturnOnAssets'] * 100:.2f}%.",
+                confidence_score=1.0, review_status="verified",
+            ))
             # Quarantine non-annualised quarterly ROA under dedicated scope so peers aren't distorted 4x
             observations.append(
                 _make_obs(
@@ -580,6 +589,54 @@ def _extract_xbrl_filing(
             )
 
     return observations
+
+
+def _extract_icici_consolidated_balance_sheet(
+    source: SourceSpec, pdf_path: Path, metric_units: dict[str, str],
+) -> list[ObservationRecord]:
+    """Recover off-cycle consolidated stocks from ICICI's statutory results."""
+    import pymupdf
+
+    _, end = PERIOD_BOUNDS[source.period_id]
+    date_label = datetime.fromisoformat(end).strftime("%B %d, %Y")
+    with pymupdf.open(pdf_path) as pdf:
+        for page in pdf:
+            text = page.get_text(sort=True)
+            header = " ".join(text.split()[:30])
+            if not re.search(r"CONSOLIDATED BALANCE SHEET.*in crore", header, re.I):
+                continue
+            dates = re.findall(r"(?:March|June|September|December) \d{1,2},(?: \d{4})?", header)
+            # The approved ICICI results put the current balance sheet in the leftmost value column.
+            # June 2025's rendered middle date wraps onto two lines.
+            short_date, year = date_label.rsplit(" ", 1)
+            if not dates or dates[0] not in (date_label, short_date) or year not in header:
+                continue
+            deposit = re.search(r"^[ \t]*Deposit[ \t]*s[ \t]+([\d,]+\.\d{2})[ \t]+[\d,.]+", text, re.M)
+            advances = re.search(r"^\s*Advances[ \t]+([\d,]+\.\d{2})[ \t]+[\d,.]+", text, re.M)
+            if not deposit or not advances:
+                continue
+            deposits_cr = float(deposit[1].replace(",", ""))
+            advances_cr = float(advances[1].replace(",", ""))
+            if deposits_cr <= 0 or advances_cr <= 0:
+                continue
+            evidence = f"Summarised consolidated balance sheet at {date_label}: deposits ₹{deposit[1]} crore; advances ₹{advances[1]} crore."
+            return [
+                _make_obs(
+                    company_id="icici", period_id=source.period_id, metric_id=metric, source_id=source.source_id,
+                    raw_value=value, raw_unit=unit, canonical_unit=metric_units[metric],
+                    reporting_scope="icici_consolidated", scope_group="banking_consolidated",
+                    accounting_standard="Indian GAAP consolidated balance sheet",
+                    extraction_method=method, source_page_number=page.number + 1, evidence_snippet=snippet,
+                    confidence_score=0.98, review_status="verified",
+                )
+                for metric, value, unit, method, snippet in (
+                    ("deposits", deposit[1], "INR_CRORE", "automated_pdf_text", evidence),
+                    ("advances", advances[1], "INR_CRORE", "automated_pdf_text", evidence),
+                    ("credit_to_deposit_ratio", round(100 * advances_cr / deposits_cr, 2), "PERCENT",
+                     "derived_from_reported_metrics", evidence + " CD ratio = advances / deposits × 100."),
+                )
+            ]
+    return []
 
 
 def _extract_hdfc_disclosures(
@@ -1404,5 +1461,13 @@ class BankingAdapter:
         all_obs.extend(_extract_hdfc_disclosures(sources_by_id, staging_dir, metric_units))
         all_obs.extend(_extract_icici_disclosures(sources_by_id, staging_dir, metric_units))
         all_obs.extend(_extract_axis_disclosures(sources_by_id, staging_dir, metric_units))
+        recorded = {(o.company_id, o.period_id, o.reporting_scope, o.metric_id) for o in all_obs
+                    if o.validation_status == "valid"}
+        for period in ("2025-Q2", "2025-Q4", "2026-Q2"):
+            sid = f"icici_fr_{period.lower().replace('-', '_')}"
+            dl = download_records.get(sid)
+            if dl and dl.download_status in {"downloaded", "cached"} and dl.local_path:
+                pdf_rows = _extract_icici_consolidated_balance_sheet(sources_by_id[sid], Path(dl.local_path), metric_units)
+                all_obs.extend(o for o in pdf_rows if (o.company_id, o.period_id, o.reporting_scope, o.metric_id) not in recorded)
         all_obs.extend(_build_explicit_missing_observations(metric_units))
         return all_obs

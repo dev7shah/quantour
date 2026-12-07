@@ -60,8 +60,11 @@ flowchart TB
 - Undisclosed metrics remain explicit `NULL` (`unknown_not_disclosed` or `not_applicable`) rather than coerced zeros; structural breaks (e.g., *HDFC Bank* non-annualized quarterly XBRL ROA or *Vodafone Idea* Ind AS 116 lease wedges) are isolated cleanly.
 
 ### 2. Supported Verticals & Coverage (`2025-Q2` – `2026-Q3`)
-- **Indian Telecommunications (`telecom`)**: *Reliance Jio*, *Bharti Airtel*, *Vodafone Idea*, and *TRAI* regulatory series (`186` valid observations, `10` quarantined, `16` explicit preserved nulls). Covered totals always carry `is_full_market_total = false`.
-- **Indian Private Banking (`banking`)**: *HDFC Bank*, *ICICI Bank*, *Axis Bank*, and *RBI* Scheduled Commercial Bank (SCB) macro share (`561` valid observations across `20` canonical metrics, `6` quarantined, `24` preserved nulls across `101` sources; covered peers represent ~`24–25%` of SCB deposits).
+- **Indian Telecommunications (`telecom`)**: *Reliance Jio*, *Bharti Airtel*, *Vodafone Idea*, and *TRAI* regulatory series (`281` valid observations, `15` quarantined, `12` explicit nulls). TRAI national wireless, mobile-only, and rural wireless series have separate accounting scopes.
+- **Indian Private Banking (`banking`)**: *HDFC Bank*, *ICICI Bank*, *Axis Bank*, and *RBI* Scheduled Commercial Bank (SCB) macro coverage (`576` valid observations across `21` metrics from `104` sources). The quarterly and annualised ROA series have separate metric IDs.
+
+The [verified source backfill](docs/source_coverage_report.md#december-2026-source-backfill) documents the new filings, extraction methods, and remaining gaps.
+In the web overview, choose **TRAI Mobile Only** or **TRAI Rural Wireless** from the scope filter, or select **HDFC quarterly ROA** in Banking’s **Quarterly performance** chart. MCP clients can discover the matching scopes and metric IDs through `discover_industries_and_companies`.
 - **US-GAAP Universal Ingestion (`sec_edgar`)**: Config-driven EDGAR workflows (`aapl` validated against shared warehouse schema compatibility).
 
 ### 3. Fail-Closed Public Licensing & Redistribution Discipline
@@ -119,7 +122,20 @@ Open [http://localhost:3000](http://localhost:3000) or the interactive API docs 
 ```
 See [`docs/mcp_server_guide.md`](docs/mcp_server_guide.md) and [`examples/mcp/`](examples/mcp/) for copy-paste Claude Desktop, Cursor, and MCP Inspector configurations.
 
-### 4. Public Bundle & Zero-Cost Deployment (Render Free + Vercel Hobby)
+### 4. Terminal Workstation
+
+```bash
+uv pip install -e ".[terminal]"
+.venv/bin/quantour terminal
+```
+
+The terminal opens the local DuckDB warehouse and renders interactive charts directly in your shell. To use the deployed warehouse, run `.venv/bin/quantour terminal --api-url https://quantour-api.onrender.com`. The top bar shows the connected data source.
+
+Use **F1–F7** to open Markets, Peers, Filings, Analyst, Reports, Quality, or Evaluation. Use **Tab** to reach the industry, quarter, accounting scope, and metric filters. Press **Enter** on a peer, filing, or report row to see its evidence or details. **Ctrl+R** reloads the data, and **Ctrl+Q** exits. A terminal at least 110 columns wide gives the charts and tables room side by side.
+
+Click a chart or use **Tab** to focus it, then press **←** or **→** to inspect the original values. Markers show reported values, and a missing quarter breaks the trend line.
+
+### 5. Public Bundle & Zero-Cost Deployment (Render Free + Vercel Hobby)
 - Build a verified fail-closed bundle or `SYNTHETIC_DEMO` preview:
   ```bash
   .venv/bin/quantour build-public-bundle \

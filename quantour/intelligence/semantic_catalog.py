@@ -846,7 +846,7 @@ def _build_catalog_from_ro_db(
             [
                 "Never mix scope_group='india_operator_reported' with 'airtel_consolidated_group' (includes Africa/Indus Towers) or 'jpl_digital_consolidated' (includes digital platforms/FTTH).",
                 "Never mix post-Ind AS 116 EBITDA (scope_group='india_operator_reported') with Cash EBITDA pre-Ind AS 116 (scope_group='pre_indas116_cash').",
-                "Authoritative market_share and regulatory subscribers live ONLY under scope_group='trai_regulatory_wireless' (2026-Q3 pending QPIR, 2025-Q4 Airtel quarantined for M2M consolidation).",
+                "Use scope_group='trai_regulatory_wireless' for national Mobile + FWA and HHI. TRAI mobile-only and rural wireless data use separate scopes. Airtel's 2025-Q4 M2M break remains quarantined.",
                 "Reliance Jio quarterly standalone capex is not broken out (validation_status='missing'); RJIL EBITDA margin is disclosed for 2025-Q2, 2025-Q3, and 2026-Q3 only.",
                 "Covered top-3 telecom totals (Jio + Airtel + Vi) are not full Indian telecom sector totals.",
             ]

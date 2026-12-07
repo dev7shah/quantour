@@ -1303,9 +1303,6 @@ function EvidenceExplorerContent() {
                 <div className="mt-1 font-mono text-lg font-semibold tabular-nums text-amber-700">
                   {manifestStats.notPublished}
                 </div>
-                <div className="text-[10px] text-[#475569]">
-                  e.g., pending TRAI QPIR
-                </div>
               </CardContent>
             </Card>
             <Card className="border-[#E2E8F0] bg-white">

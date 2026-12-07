@@ -353,8 +353,7 @@ def _detect_unsupported_or_unpublished_target(
         and "trai_qpir_2026_q3" in inaccessible
     ):
         return (
-            "TRAI QPIR for 2026-Q3 (`trai_qpir_2026_q3`) is explicitly marked `not_published` in Quantour's "
-            "source manifest (only TRAI Subscription Press Release No. 140/2026 `trai_sub_pr_2026_q3` is available for 2026-Q3)."
+            "TRAI QPIR for 2026-Q3 (`trai_qpir_2026_q3`) is unavailable in this document index."
         )
 
     return None
@@ -399,7 +398,9 @@ def derive_retrieval_filters(
             return base, "The company named in the question conflicts with the selected company filter."
         if inferred_companies:
             base.company_ids = [c for c in base.company_ids if c in inferred_companies]
-    elif inferred_companies:
+    elif inferred_companies and not base.source_ids:
+        # A named company can be the subject of an explicitly selected regulator
+        # or exchange filing without being its registered publisher.
         base.company_ids = inferred_companies
 
     # Preserve explicit quarters even when the catalog has no observations for them.

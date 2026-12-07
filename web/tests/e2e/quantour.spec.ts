@@ -112,8 +112,7 @@ test("1. Market Overview renders live KPIs, period switching, charts, and Eviden
   await expect(page.getByText("56.78% Margin")).toBeVisible();
   await expect(page.getByText(/Jio Platforms reference/)).toBeVisible();
   await expect(page.getByText("₹218.8").first()).toBeVisible();
-  await expect(page.getByText("Provisional TRAI data withheld")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Executive Market KPIs" }).getByText("Unavailable", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Executive Market KPIs" }).getByText("[3,248.7 – 3,299.9]")).toBeVisible();
 
   // Confirm ECharts canvases rendered
   await assertCanvasesRendered(page.locator("canvas"), 2);
@@ -123,7 +122,7 @@ test("1. Market Overview renders live KPIs, period switching, charts, and Eviden
     fullPage: true,
   });
 
-  // Switch TopBar reporting period from 2026-Q3 to 2026-Q2 and verify clean HHI unlocks
+  // Switch periods and check the previous quarter's HHI range.
   const periodTrigger = page.getByRole("combobox", {
     name: "Select reporting period",
   });
@@ -306,7 +305,7 @@ test("4. Research Intelligence loads deterministic insights, filters, methodolog
   assertNoUnexpectedErrors(tracker);
 });
 
-test("5. Evidence Explorer filters quarantined records, inspects audit details, and verifies unpublished QPIR", async ({
+test("5. Evidence Explorer filters quarantined records and verifies the published TRAI QPIR", async ({
   page,
 }) => {
   const tracker = attachErrorTracker(page);
@@ -315,23 +314,21 @@ test("5. Evidence Explorer filters quarantined records, inspects audit details, 
   await expect(
     page.getByRole("heading", { name: "Evidence Explorer" }),
   ).toBeVisible();
-  await expect(page.getByText("212 Observations")).toBeVisible();
-  await expect(page.getByText("27/28 Sources Cached")).toBeVisible();
+  await expect(page.getByText("308 Observations", { exact: true })).toBeVisible();
+  await expect(page.getByText("29/29 Sources Cached")).toBeVisible();
 
   // Filter Validation Status -> Quarantined
   await selectByLabel(page, "Validation Status", "Quarantined");
-  await expect(page.getByText("10 Observations")).toBeVisible();
+  await expect(page.getByText("15 Observations", { exact: true })).toBeVisible();
 
   // Search for M2M snippet / review reason
   const searchInput = page.getByRole("textbox", {
     name: "Search observation evidence",
   });
   await searchInput.fill("M2M");
-  await expect(page.getByText("2025-Q4").first()).toBeVisible();
-  await expect(page.getByText("Bharti Airtel").first()).toBeVisible();
 
   // Click observation row to inspect raw vs canonical and SHA-256
-  await page.locator("tbody tr").first().click();
+  await page.locator("tbody tr").filter({ hasText: "Bharti Airtel" }).filter({ hasText: "2025-Q4" }).first().click();
   const drawer = page.getByRole("dialog");
   await expect(drawer).toBeVisible();
   await expect(
@@ -342,26 +339,22 @@ test("5. Evidence Explorer filters quarantined records, inspects audit details, 
 
   // Reset filters and switch to Source Document Manifest tab
   await page.getByRole("button", { name: "Reset Filters" }).click();
-  await expect(page.getByText("212 Observations")).toBeVisible();
+  await expect(page.getByText("308 Observations", { exact: true })).toBeVisible();
 
   await page
     .getByRole("tab", { name: /Source Document Manifest/ })
     .click();
-  await expect(
-    page.getByText("Not Yet Published", { exact: true }),
-  ).toBeVisible();
-
-  // Inspect unpublished TRAI QPIR source
+  // Inspect the September report and its cached checksum.
   const manifestSearch = page.getByPlaceholder(
     "Filter manifest by document title…",
   );
-  await manifestSearch.fill("Pending Release");
+  await manifestSearch.fill("July - September 2026");
   await page
     .locator("tbody tr", { hasText: "trai_qpir_2026_q3" })
     .first()
     .click();
-  await expect(page.getByText("PDF not published")).toBeVisible();
-  await expect(page.getByText("Not published / no file")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Official PDF", exact: true })).toHaveAttribute("href", /QPIR_01122026\.pdf$/i);
+  await expect(page.getByRole("button", { name: "Copy SHA-256 checksum", exact: true })).toBeVisible();
 
   await page.screenshot({
     path: path.join(SCREENSHOT_DIR, "05_evidence_explorer.png"),
@@ -382,12 +375,12 @@ test("6. Data Integrity Centre verifies governance counts, coverage heatmap, and
   ).toBeVisible();
 
   await expect(
-    page.getByText("Across 228 coverage matrix cells"),
+    page.getByText("Across 318 coverage matrix cells"),
   ).toBeVisible();
-  await expect(page.getByText("186 active valid cells")).toBeVisible();
-  await expect(page.getByText("8 quarantined-only cells", { exact: true })).toBeVisible();
-  await expect(page.getByText("10 unknown + 6 N/A")).toBeVisible();
-  await expect(page.getByText("28 Primary Sources Verified")).toBeVisible();
+  await expect(page.getByText("281 active valid cells")).toBeVisible();
+  await expect(page.getByText("7 quarantined-only cells", { exact: true })).toBeVisible();
+  await expect(page.getByText("6 unknown + 6 N/A")).toBeVisible();
+  await expect(page.getByText("29 Primary Sources Verified")).toBeVisible();
 
   await assertCanvasesRendered(page.locator("canvas"), 1);
 
@@ -396,39 +389,40 @@ test("6. Data Integrity Centre verifies governance counts, coverage heatmap, and
     fullPage: true,
   });
 
-  // Tab 1: Quarantined Records (10)
+  // Tab 1: Quarantined Records
   await expect(
-    page.getByRole("tab", { name: "Quarantined Records (10)" }),
+    page.getByRole("tab", { name: "Quarantined Records (15)" }),
   ).toBeVisible();
   await expect(
     page.getByText("Quarantined Observations Policy"),
   ).toBeVisible();
 
-  // Tab 2: Explicit Missing & N/A (16)
-  await page.getByRole("tab", { name: "Explicit Missing & N/A (16)" }).click();
+  // Tab 2: Explicit Missing & N/A
+  await page.getByRole("tab", { name: "Explicit Missing & N/A (12)" }).click();
   await page
     .getByRole("button", { name: "Structurally Not Applicable (6)" })
     .click();
   await expect(page.getByText("not_applicable").first()).toBeVisible();
 
-  // Tab 3: Validation Issues (32)
-  await page.getByRole("tab", { name: "Validation Issues (32)" }).click();
+  // Tab 3: Validation Issues
+  await page.getByRole("tab", { name: "Validation Issues (28)" }).click();
   await expect(page.locator("tbody tr").first()).toBeVisible();
 
-  // Tab 4: Scope Compatibility Matrix (33)
+  // Tab 4: Scope Compatibility Matrix
   await page
-    .getByRole("tab", { name: "Scope Compatibility Matrix (33)" })
+    .getByRole("tab", { name: "Scope Compatibility Matrix (48)" })
     .click();
   await page
     .getByRole("button", { name: /Isolated Single-Company/ })
     .click();
   await expect(page.locator("tbody tr").first()).toBeVisible();
 
-  // Tab 5: Unresolved Limitations (7)
+  // Tab 5: Unresolved Limitations
   await page.getByRole("tab", { name: /Unresolved Limitations/ }).click();
   await expect(
     page.getByText("TRAI Dec-2025 (2025-Q4) M2M Structural Break"),
   ).toBeVisible();
+  await expect(page.getByText("TRAI Provisional Shares Pending Official QPIR")).toHaveCount(0);
 
   assertNoUnexpectedErrors(tracker);
 });

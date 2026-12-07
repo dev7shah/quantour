@@ -1,5 +1,20 @@
 # Quantour Phases 1–3 — Source Coverage Report & Unresolved Data Gaps
 
+## December 2026 Source Backfill
+
+The December 7 local refresh increased validated coverage from **747 to 857 observations** across the two industries. Existing validated observations retained their values, original source references, and ingestion history.
+
+| Primary source | Coverage added |
+| --- | --- |
+| [TRAI July–September 2026 Performance Indicators Report](https://www.trai.gov.in/sites/default/files/2026-12/QPIR_01122026.pdf) and [earlier quarterly reports](https://www.trai.gov.in/release-publication/reports/performance-indicators-reports) | 91 valid observations. Table 1.11 adds six September national wireless observations. Tables 1.17 and 1.19 add 85 valid rows for the rural wireless and mobile-only series over six quarters. The earlier September release remains in the audit trail, and the December 2025 Airtel M2M structural break stays excluded from comparisons. |
+| [BSE-filed Vodafone Idea August 2026 earnings call transcript](https://www.bseindia.com/xml-data/corpfiling/AttachLive/70ef6137-942c-4bf2-b275-5ecff44fe8c3.pdf) | The June 2026 quarter's reported network capex of ₹1,930 crore, PDF page 6. |
+| [NSE June 2025](https://nsearchives.nseindia.com/corporate/ICICI2022_19072025145326_NSEBSE_19072025_.pdf#page=11), [December 2025](https://nsearchives.nseindia.com/corporate/ICICI2022_17012026151053_NSEBSE_17012026.pdf#page=11) and [June 2026](https://nsearchives.nseindia.com/corporate/ICICI2022_18072026144633_NSEBSE_18072026_.pdf#page=12) ICICI filings | Nine consolidated figures. Deposits and advances come from the reported period-end balance sheet, with the credit-to-deposit ratio derived from those two values. |
+| NSE HDFC Bank standalone XBRL and the Reliance Jio September 2026 results presentation | Six explicitly non-annualised HDFC quarterly ROA observations and three RJIL EBITDA margins derived from same-quarter EBITDA and operating revenue on the same slide. |
+
+The **TRAI mobile only** and **TRAI rural wireless** scopes and HDFC’s as-filed quarterly ROA are available in the terminal, web dashboard, and MCP. Use national TRAI wireless for market concentration. Banking-system aggregates provide macro context. Group balance-sheet gaps require the corresponding bank's consolidated disclosure. [MCP metric and scope IDs](mcp_server_guide.md#verified-telecom-and-banking-series), [RBI statistical releases](https://www.rbi.org.in/Scripts/Pr_DataRelease.aspx?SectionID=354)
+
+The original assessment follows for historical reference.
+
 **Industry:** Indian Telecommunications (`telecom`)  
 **Scope Window:** 6 Quarterly Reporting Periods (`2025-Q2` / `Q1_FY26` through `2026-Q3` / `Q2_FY27`, ended June 30, 2025 to September 30, 2026)  
 **Assessment Date:** December 1, 2026  

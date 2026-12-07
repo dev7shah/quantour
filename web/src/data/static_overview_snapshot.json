@@ -1,17 +1,17 @@
 {
   "snapshot_version": "phase11-static-v2",
-  "generated_at": "2026-12-06T21:02:23.622007+00:00",
-  "dataset_version": "a9322754af094b81",
+  "generated_at": "2026-12-07T17:41:40.858538+00:00",
+  "dataset_version": "559ffe3d3d863821",
   "deployment_policy": "owner_full_data",
   "policy_selected_by": "project_owner",
   "data_origin": "owner_full_data",
   "is_synthetic_demo": false,
   "synthetic_demo_warning": null,
   "dataset_meta": {
-    "dataset_version": "a9322754af094b81",
+    "dataset_version": "559ffe3d3d863821",
     "db_path": "quantour_public.duckdb",
     "db_size_bytes": 6565888,
-    "db_modified_at": "2026-12-06T21:02:22.768482+00:00",
+    "db_modified_at": "2026-12-07T17:41:39.702639+00:00",
     "read_only": true,
     "supported_industries": [
       "telecom",
@@ -21,16 +21,16 @@
       "industries": 2,
       "companies": 6,
       "periods": 6,
-      "metrics": 27,
-      "sources": 129,
-      "observations_total": 803,
-      "observations_valid": 747,
-      "observations_quarantined": 16,
-      "observations_missing": 40,
-      "validation_issues": 77
+      "metrics": 29,
+      "sources": 133,
+      "observations_total": 914,
+      "observations_valid": 857,
+      "observations_quarantined": 21,
+      "observations_missing": 36,
+      "validation_issues": 73
     },
-    "latest_ingested_at": "2026-12-02T19:24:45.280875",
-    "latest_validation_run": "2026-12-02T19:24:46.630454",
+    "latest_ingested_at": "2026-12-07T13:59:45.489940",
+    "latest_validation_run": "2026-12-07T13:59:46.774469",
     "period_span": {
       "min_period_id": "2025-Q2",
       "max_period_id": "2026-Q3",
@@ -53,8 +53,8 @@
         "description": "Quarterly competitive, balance sheet, profitability, asset quality, funding, and capital adequacy intelligence across India's largest private-sector banks (HDFC Bank, ICICI Bank, Axis Bank) benchmarked alongside Reserve Bank of India (RBI) Scheduled Commercial Bank (SCB) macro statistics.",
         "default_currency": "INR",
         "company_count": 3,
-        "metric_count": 20,
-        "valid_observation_count": 561
+        "metric_count": 21,
+        "valid_observation_count": 576
       },
       {
         "industry_id": "telecom",
@@ -62,8 +62,8 @@
         "description": "Indian wireless and wireline telecommunications operators and sector regulatory disclosures (Reliance Jio, Bharti Airtel, Vodafone Idea, TRAI).",
         "default_currency": "INR",
         "company_count": 3,
-        "metric_count": 7,
-        "valid_observation_count": 186
+        "metric_count": 8,
+        "valid_observation_count": 281
       }
     ],
     "total": 2
@@ -81,8 +81,8 @@
           "period_start_date": "2025-04-01",
           "period_end_date": "2025-06-30",
           "duration_days": 91,
-          "observation_count": 35,
-          "valid_count": 33
+          "observation_count": 50,
+          "valid_count": 48
         },
         {
           "period_id": "2025-Q3",
@@ -93,8 +93,8 @@
           "period_start_date": "2025-07-01",
           "period_end_date": "2025-09-30",
           "duration_days": 92,
-          "observation_count": 35,
-          "valid_count": 33
+          "observation_count": 50,
+          "valid_count": 48
         },
         {
           "period_id": "2025-Q4",
@@ -105,8 +105,8 @@
           "period_start_date": "2025-10-01",
           "period_end_date": "2025-12-31",
           "duration_days": 92,
-          "observation_count": 37,
-          "valid_count": 30
+          "observation_count": 52,
+          "valid_count": 41
         },
         {
           "period_id": "2026-Q1",
@@ -117,8 +117,8 @@
           "period_start_date": "2026-01-01",
           "period_end_date": "2026-03-31",
           "duration_days": 90,
-          "observation_count": 35,
-          "valid_count": 32
+          "observation_count": 50,
+          "valid_count": 48
         },
         {
           "period_id": "2026-Q2",
@@ -129,8 +129,8 @@
           "period_start_date": "2026-04-01",
           "period_end_date": "2026-06-30",
           "duration_days": 91,
-          "observation_count": 35,
-          "valid_count": 31
+          "observation_count": 50,
+          "valid_count": 48
         },
         {
           "period_id": "2026-Q3",
@@ -141,8 +141,8 @@
           "period_start_date": "2026-07-01",
           "period_end_date": "2026-09-30",
           "duration_days": 92,
-          "observation_count": 35,
-          "valid_count": 27
+          "observation_count": 56,
+          "valid_count": 48
         }
       ],
       "total": 6
@@ -159,8 +159,8 @@
           "period_start_date": "2025-04-01",
           "period_end_date": "2025-06-30",
           "duration_days": 91,
-          "observation_count": 94,
-          "valid_count": 89
+          "observation_count": 98,
+          "valid_count": 93
         },
         {
           "period_id": "2025-Q3",
@@ -171,8 +171,8 @@
           "period_start_date": "2025-07-01",
           "period_end_date": "2025-09-30",
           "duration_days": 92,
-          "observation_count": 103,
-          "valid_count": 98
+          "observation_count": 104,
+          "valid_count": 99
         },
         {
           "period_id": "2025-Q4",
@@ -183,8 +183,8 @@
           "period_start_date": "2025-10-01",
           "period_end_date": "2025-12-31",
           "duration_days": 92,
-          "observation_count": 94,
-          "valid_count": 89
+          "observation_count": 98,
+          "valid_count": 93
         },
         {
           "period_id": "2026-Q1",
@@ -195,8 +195,8 @@
           "period_start_date": "2026-01-01",
           "period_end_date": "2026-03-31",
           "duration_days": 90,
-          "observation_count": 103,
-          "valid_count": 98
+          "observation_count": 104,
+          "valid_count": 99
         },
         {
           "period_id": "2026-Q2",
@@ -207,8 +207,8 @@
           "period_start_date": "2026-04-01",
           "period_end_date": "2026-06-30",
           "duration_days": 91,
-          "observation_count": 94,
-          "valid_count": 89
+          "observation_count": 98,
+          "valid_count": 93
         },
         {
           "period_id": "2026-Q3",
@@ -219,8 +219,8 @@
           "period_start_date": "2026-07-01",
           "period_end_date": "2026-09-30",
           "duration_days": 92,
-          "observation_count": 103,
-          "valid_count": 98
+          "observation_count": 104,
+          "valid_count": 99
         }
       ],
       "total": 6
@@ -230,7 +230,7 @@
     "industry_id": "telecom",
     "period_id": "2026-Q3",
     "scope_group": "india_operator_reported",
-    "dataset_version": "a9322754af094b81",
+    "dataset_version": "559ffe3d3d863821",
     "is_full_market_total": false,
     "headline_kpis": {
       "is_full_market_total": false,
@@ -2607,6 +2607,170 @@
         {
           "company_id": "jio",
           "metric_id": "ebitda_margin",
+          "period": "2025-Q4",
+          "period_seq": 8104,
+          "value": 56.21,
+          "unit": "PERCENT",
+          "currency": "INR",
+          "reporting_scope": "rjil_standalone",
+          "scope_group": "india_operator_reported",
+          "prev_1q_period": "2025-Q3",
+          "prev_1q_value": 56.1,
+          "qoq_abs_change": 0.11,
+          "qoq_pct": 0.196078,
+          "qoq_pp_change": 0.11,
+          "qoq_bps_change": 11.0,
+          "prev_4q_period": null,
+          "prev_4q_value": null,
+          "yoy_abs_change": null,
+          "yoy_pct": null,
+          "yoy_pp_change": null,
+          "yoy_bps_change": null,
+          "formula": "QoQ% = (V_t - V_{t-1}) / V_{t-1} * 100 (for V_{t-1} > 0 and seq_gap=1); YoY% = (V_t - V_{t-4}) / V_{t-4} * 100 (for V_{t-4} > 0 and seq_gap=4); pp_change = V_t - V_{t-k} (PERCENT/RATIO metrics)",
+          "status": "ok",
+          "sources": [
+            {
+              "source_id": "jio_presentation_2026_q3",
+              "title": "Jio Platforms Limited Financial Presentation - Q2 FY27 (Ended Sep 30, 2026)",
+              "publisher": "Jio Platforms Limited",
+              "publication_date": "2026-10-30",
+              "page_number": 17,
+              "document_url": "https://myjiostatic.cdn.jio.com/cms/assets/about/oct-26/Financial-Presentation-Q2-Results-October-%2030-2026.pdf",
+              "landing_page_url": "https://www.jio.com/about/investor-relations/financials/financials-results/",
+              "sha256_checksum": "b3414eaff4eb5f948ad1e9f42108347d0c93c031596124e4373bd2b166d4c1bb",
+              "evidence_snippet": "RJIL EBITDA 18,408 / operating revenue 32,751 (both INR crore) \u00d7 100."
+            },
+            {
+              "source_id": "jio_presentation_2026_q3",
+              "title": "Jio Platforms Limited Financial Presentation - Q2 FY27 (Ended Sep 30, 2026)",
+              "publisher": "Jio Platforms Limited",
+              "publication_date": "2026-10-30",
+              "page_number": 17,
+              "document_url": "https://myjiostatic.cdn.jio.com/cms/assets/about/oct-26/Financial-Presentation-Q2-Results-October-%2030-2026.pdf",
+              "landing_page_url": "https://www.jio.com/about/investor-relations/financials/financials-results/",
+              "sha256_checksum": "b3414eaff4eb5f948ad1e9f42108347d0c93c031596124e4373bd2b166d4c1bb",
+              "evidence_snippet": "Slide 16 (p.17): RJIL EBITDA Margin 56.1% (Sep-25)"
+            }
+          ],
+          "diagnostics": [],
+          "limitations": []
+        },
+        {
+          "company_id": "jio",
+          "metric_id": "ebitda_margin",
+          "period": "2026-Q1",
+          "period_seq": 8105,
+          "value": 56.23,
+          "unit": "PERCENT",
+          "currency": "INR",
+          "reporting_scope": "rjil_standalone",
+          "scope_group": "india_operator_reported",
+          "prev_1q_period": "2025-Q4",
+          "prev_1q_value": 56.21,
+          "qoq_abs_change": 0.02,
+          "qoq_pct": 0.035581,
+          "qoq_pp_change": 0.02,
+          "qoq_bps_change": 2.0,
+          "prev_4q_period": null,
+          "prev_4q_value": null,
+          "yoy_abs_change": null,
+          "yoy_pct": null,
+          "yoy_pp_change": null,
+          "yoy_bps_change": null,
+          "formula": "QoQ% = (V_t - V_{t-1}) / V_{t-1} * 100 (for V_{t-1} > 0 and seq_gap=1); YoY% = (V_t - V_{t-4}) / V_{t-4} * 100 (for V_{t-4} > 0 and seq_gap=4); pp_change = V_t - V_{t-k} (PERCENT/RATIO metrics)",
+          "status": "ok",
+          "sources": [
+            {
+              "source_id": "jio_presentation_2026_q3",
+              "title": "Jio Platforms Limited Financial Presentation - Q2 FY27 (Ended Sep 30, 2026)",
+              "publisher": "Jio Platforms Limited",
+              "publication_date": "2026-10-30",
+              "page_number": 17,
+              "document_url": "https://myjiostatic.cdn.jio.com/cms/assets/about/oct-26/Financial-Presentation-Q2-Results-October-%2030-2026.pdf",
+              "landing_page_url": "https://www.jio.com/about/investor-relations/financials/financials-results/",
+              "sha256_checksum": "b3414eaff4eb5f948ad1e9f42108347d0c93c031596124e4373bd2b166d4c1bb",
+              "evidence_snippet": "RJIL EBITDA 18,408 / operating revenue 32,751 (both INR crore) \u00d7 100."
+            },
+            {
+              "source_id": "jio_presentation_2026_q3",
+              "title": "Jio Platforms Limited Financial Presentation - Q2 FY27 (Ended Sep 30, 2026)",
+              "publisher": "Jio Platforms Limited",
+              "publication_date": "2026-10-30",
+              "page_number": 17,
+              "document_url": "https://myjiostatic.cdn.jio.com/cms/assets/about/oct-26/Financial-Presentation-Q2-Results-October-%2030-2026.pdf",
+              "landing_page_url": "https://www.jio.com/about/investor-relations/financials/financials-results/",
+              "sha256_checksum": "b3414eaff4eb5f948ad1e9f42108347d0c93c031596124e4373bd2b166d4c1bb",
+              "evidence_snippet": "RJIL EBITDA 18,771 / operating revenue 33,381 (both INR crore) \u00d7 100."
+            }
+          ],
+          "diagnostics": [],
+          "limitations": []
+        },
+        {
+          "company_id": "jio",
+          "metric_id": "ebitda_margin",
+          "period": "2026-Q2",
+          "period_seq": 8106,
+          "value": 57.26,
+          "unit": "PERCENT",
+          "currency": "INR",
+          "reporting_scope": "rjil_standalone",
+          "scope_group": "india_operator_reported",
+          "prev_1q_period": "2026-Q1",
+          "prev_1q_value": 56.23,
+          "qoq_abs_change": 1.03,
+          "qoq_pct": 1.831762,
+          "qoq_pp_change": 1.03,
+          "qoq_bps_change": 103.0,
+          "prev_4q_period": "2025-Q2",
+          "prev_4q_value": 56.0,
+          "yoy_abs_change": 1.26,
+          "yoy_pct": 2.25,
+          "yoy_pp_change": 1.26,
+          "yoy_bps_change": 126.0,
+          "formula": "QoQ% = (V_t - V_{t-1}) / V_{t-1} * 100 (for V_{t-1} > 0 and seq_gap=1); YoY% = (V_t - V_{t-4}) / V_{t-4} * 100 (for V_{t-4} > 0 and seq_gap=4); pp_change = V_t - V_{t-k} (PERCENT/RATIO metrics)",
+          "status": "ok",
+          "sources": [
+            {
+              "source_id": "jio_analyst_pres_2025_q2",
+              "title": "RIL Analyst Presentation - Q1 FY26 (Digital Services Section)",
+              "publisher": "Reliance Industries Limited",
+              "publication_date": "2025-07-18",
+              "page_number": 22,
+              "document_url": "https://rilstaticasset.akamaized.net/sites/default/files/2025-07/20250718_Presentation_for_RIL_Analyst_Meeting_vF.pdf",
+              "landing_page_url": "https://www.ril.com/investors/financial-reporting",
+              "sha256_checksum": "5b19e1b8bb9d068bac5a64d59243ede73b456ca5db87bd8de8df39f27d7a4b53",
+              "evidence_snippet": "RJIL Q1 FY26 Financials, Jun-25: EBITDA margin 56.0%"
+            },
+            {
+              "source_id": "jio_presentation_2026_q3",
+              "title": "Jio Platforms Limited Financial Presentation - Q2 FY27 (Ended Sep 30, 2026)",
+              "publisher": "Jio Platforms Limited",
+              "publication_date": "2026-10-30",
+              "page_number": 17,
+              "document_url": "https://myjiostatic.cdn.jio.com/cms/assets/about/oct-26/Financial-Presentation-Q2-Results-October-%2030-2026.pdf",
+              "landing_page_url": "https://www.jio.com/about/investor-relations/financials/financials-results/",
+              "sha256_checksum": "b3414eaff4eb5f948ad1e9f42108347d0c93c031596124e4373bd2b166d4c1bb",
+              "evidence_snippet": "RJIL EBITDA 18,771 / operating revenue 33,381 (both INR crore) \u00d7 100."
+            },
+            {
+              "source_id": "jio_presentation_2026_q3",
+              "title": "Jio Platforms Limited Financial Presentation - Q2 FY27 (Ended Sep 30, 2026)",
+              "publisher": "Jio Platforms Limited",
+              "publication_date": "2026-10-30",
+              "page_number": 17,
+              "document_url": "https://myjiostatic.cdn.jio.com/cms/assets/about/oct-26/Financial-Presentation-Q2-Results-October-%2030-2026.pdf",
+              "landing_page_url": "https://www.jio.com/about/investor-relations/financials/financials-results/",
+              "sha256_checksum": "b3414eaff4eb5f948ad1e9f42108347d0c93c031596124e4373bd2b166d4c1bb",
+              "evidence_snippet": "RJIL EBITDA 19,590 / operating revenue 34,212 (both INR crore) \u00d7 100."
+            }
+          ],
+          "diagnostics": [],
+          "limitations": []
+        },
+        {
+          "company_id": "jio",
+          "metric_id": "ebitda_margin",
           "period": "2026-Q3",
           "period_seq": 8107,
           "value": 58.1,
@@ -2614,12 +2778,12 @@
           "currency": "INR",
           "reporting_scope": "rjil_standalone",
           "scope_group": "india_operator_reported",
-          "prev_1q_period": null,
-          "prev_1q_value": null,
-          "qoq_abs_change": null,
-          "qoq_pct": null,
-          "qoq_pp_change": null,
-          "qoq_bps_change": null,
+          "prev_1q_period": "2026-Q2",
+          "prev_1q_value": 57.26,
+          "qoq_abs_change": 0.84,
+          "qoq_pct": 1.466993,
+          "qoq_pp_change": 0.84,
+          "qoq_bps_change": 84.0,
           "prev_4q_period": "2025-Q3",
           "prev_4q_value": 56.1,
           "yoy_abs_change": 2.0,
@@ -2629,6 +2793,17 @@
           "formula": "QoQ% = (V_t - V_{t-1}) / V_{t-1} * 100 (for V_{t-1} > 0 and seq_gap=1); YoY% = (V_t - V_{t-4}) / V_{t-4} * 100 (for V_{t-4} > 0 and seq_gap=4); pp_change = V_t - V_{t-k} (PERCENT/RATIO metrics)",
           "status": "ok",
           "sources": [
+            {
+              "source_id": "jio_presentation_2026_q3",
+              "title": "Jio Platforms Limited Financial Presentation - Q2 FY27 (Ended Sep 30, 2026)",
+              "publisher": "Jio Platforms Limited",
+              "publication_date": "2026-10-30",
+              "page_number": 17,
+              "document_url": "https://myjiostatic.cdn.jio.com/cms/assets/about/oct-26/Financial-Presentation-Q2-Results-October-%2030-2026.pdf",
+              "landing_page_url": "https://www.jio.com/about/investor-relations/financials/financials-results/",
+              "sha256_checksum": "b3414eaff4eb5f948ad1e9f42108347d0c93c031596124e4373bd2b166d4c1bb",
+              "evidence_snippet": "RJIL EBITDA 19,590 / operating revenue 34,212 (both INR crore) \u00d7 100."
+            },
             {
               "source_id": "jio_presentation_2026_q3",
               "title": "Jio Platforms Limited Financial Presentation - Q2 FY27 (Ended Sep 30, 2026)",
@@ -2652,18 +2827,7 @@
               "evidence_snippet": "Slide 16 (p.17): RJIL EBITDA Margin 58.1% (Sep-26)"
             }
           ],
-          "diagnostics": [
-            {
-              "code": "NON_ADJACENT_PERIOD",
-              "severity": "WARNING",
-              "message": "Expected prior period (lag=1, seq=8106) is missing before 2026-Q3 in jio QoQ; change is suppressed rather than bridged across missing quarters.",
-              "details": {
-                "current_period": "2026-Q3",
-                "expected_lag": 1,
-                "target_seq": 8106
-              }
-            }
-          ],
+          "diagnostics": [],
           "limitations": []
         },
         {
@@ -4495,6 +4659,82 @@
           ]
         },
         {
+          "company_id": "airtel",
+          "metric_id": "market_share",
+          "period": "2026-Q3",
+          "period_seq": 8107,
+          "value": 37.78,
+          "unit": "PERCENT",
+          "currency": "INR",
+          "reporting_scope": "trai_wireless_total",
+          "scope_group": "trai_regulatory_wireless",
+          "prev_1q_period": "2026-Q2",
+          "prev_1q_value": 37.73,
+          "qoq_abs_change": 0.05,
+          "qoq_pct": 0.132521,
+          "qoq_pp_change": 0.05,
+          "qoq_bps_change": 5.0,
+          "prev_4q_period": "2025-Q3",
+          "prev_4q_value": 33.39,
+          "yoy_abs_change": 4.39,
+          "yoy_pct": 13.147649,
+          "yoy_pp_change": 4.39,
+          "yoy_bps_change": 439.0,
+          "formula": "QoQ% = (V_t - V_{t-1}) / V_{t-1} * 100 (for V_{t-1} > 0 and seq_gap=1); YoY% = (V_t - V_{t-4}) / V_{t-4} * 100 (for V_{t-4} > 0 and seq_gap=4); pp_change = V_t - V_{t-k} (PERCENT/RATIO metrics)",
+          "status": "ok",
+          "sources": [
+            {
+              "source_id": "trai_qpir_2025_q3",
+              "title": "Indian Telecom Services Performance Indicators: July - September 2025",
+              "publisher": "Telecom Regulatory Authority of India (TRAI)",
+              "publication_date": "2025-12-03",
+              "page_number": 33,
+              "document_url": "https://www.trai.gov.in/sites/default/files/2025-12/QPIR_03122025.pdf",
+              "landing_page_url": "https://www.trai.gov.in/release-publication/reports/performance-indicators-reports",
+              "sha256_checksum": "1213bf904b7bff5d6c27c449cdd07ab0afc8b5c5b668d1e0031577515668ca0e",
+              "evidence_snippet": "TRAI Table 1.11 (airtel): Market Share=33.39%"
+            },
+            {
+              "source_id": "trai_qpir_2026_q2",
+              "title": "Indian Telecom Services Performance Indicators: April - June 2026",
+              "publisher": "Telecom Regulatory Authority of India (TRAI)",
+              "publication_date": "2026-10-12",
+              "page_number": 35,
+              "document_url": "https://www.trai.gov.in/sites/default/files/2026-10/QPIR_12102026.pdf",
+              "landing_page_url": "https://www.trai.gov.in/release-publication/reports/performance-indicators-reports",
+              "sha256_checksum": "fefa37efa1565848cea8609f05f06b2e78cd2157ae09f5993d3ae2bc2e19762a",
+              "evidence_snippet": "TRAI Table 1.11 (airtel): Market Share=37.73%"
+            },
+            {
+              "source_id": "trai_qpir_2026_q3",
+              "title": "Indian Telecom Services Performance Indicators: July - September 2026",
+              "publisher": "Telecom Regulatory Authority of India (TRAI)",
+              "publication_date": "2026-12-01",
+              "page_number": 34,
+              "document_url": "https://www.trai.gov.in/sites/default/files/2026-12/QPIR_01122026.pdf",
+              "landing_page_url": "https://www.trai.gov.in/release-publication/reports/performance-indicators-reports",
+              "sha256_checksum": "1ebd9eca852232e8a9260baf76e002209d24e451d908fd9183bb580fcab4cf42",
+              "evidence_snippet": "TRAI Table 1.11 (airtel): Market Share=37.78%"
+            }
+          ],
+          "diagnostics": [
+            {
+              "code": "STRUCTURAL_BREAK_CAVEAT",
+              "severity": "WARNING",
+              "message": "TRAI wireless series for airtel at 2026-Q3 (YoY 2025-Q3->2026-Q3 spans 2025-Q4 break) reflects/spans quarantined structural break in 2025-Q4: Structural break in Dec 2025: TRAI marked *Bharti Airtel (+71.72M) after M2M cellular connections consolidation.",
+              "details": {
+                "company_id": "airtel",
+                "period_id": "2026-Q3",
+                "break_period": "2025-Q4",
+                "review_reason": "Structural break in Dec 2025: TRAI marked *Bharti Airtel (+71.72M) after M2M cellular connections consolidation."
+              }
+            }
+          ],
+          "limitations": [
+            "Market share reflects airtel's post-2025-Q4 M2M consolidation shift."
+          ]
+        },
+        {
           "company_id": "jio",
           "metric_id": "market_share",
           "period": "2025-Q2",
@@ -4744,6 +4984,68 @@
               "landing_page_url": "https://www.trai.gov.in/release-publication/reports/performance-indicators-reports",
               "sha256_checksum": "fefa37efa1565848cea8609f05f06b2e78cd2157ae09f5993d3ae2bc2e19762a",
               "evidence_snippet": "TRAI Table 1.11 (jio): Market Share=39.81%"
+            }
+          ],
+          "diagnostics": [],
+          "limitations": []
+        },
+        {
+          "company_id": "jio",
+          "metric_id": "market_share",
+          "period": "2026-Q3",
+          "period_seq": 8107,
+          "value": 39.89,
+          "unit": "PERCENT",
+          "currency": "INR",
+          "reporting_scope": "trai_wireless_total",
+          "scope_group": "trai_regulatory_wireless",
+          "prev_1q_period": "2026-Q2",
+          "prev_1q_value": 39.81,
+          "qoq_abs_change": 0.08,
+          "qoq_pct": 0.200955,
+          "qoq_pp_change": 0.08,
+          "qoq_bps_change": 8.0,
+          "prev_4q_period": "2025-Q3",
+          "prev_4q_value": 41.64,
+          "yoy_abs_change": -1.75,
+          "yoy_pct": -4.20269,
+          "yoy_pp_change": -1.75,
+          "yoy_bps_change": -175.0,
+          "formula": "QoQ% = (V_t - V_{t-1}) / V_{t-1} * 100 (for V_{t-1} > 0 and seq_gap=1); YoY% = (V_t - V_{t-4}) / V_{t-4} * 100 (for V_{t-4} > 0 and seq_gap=4); pp_change = V_t - V_{t-k} (PERCENT/RATIO metrics)",
+          "status": "ok",
+          "sources": [
+            {
+              "source_id": "trai_qpir_2025_q3",
+              "title": "Indian Telecom Services Performance Indicators: July - September 2025",
+              "publisher": "Telecom Regulatory Authority of India (TRAI)",
+              "publication_date": "2025-12-03",
+              "page_number": 33,
+              "document_url": "https://www.trai.gov.in/sites/default/files/2025-12/QPIR_03122025.pdf",
+              "landing_page_url": "https://www.trai.gov.in/release-publication/reports/performance-indicators-reports",
+              "sha256_checksum": "1213bf904b7bff5d6c27c449cdd07ab0afc8b5c5b668d1e0031577515668ca0e",
+              "evidence_snippet": "TRAI Table 1.11 (jio): Market Share=41.64%"
+            },
+            {
+              "source_id": "trai_qpir_2026_q2",
+              "title": "Indian Telecom Services Performance Indicators: April - June 2026",
+              "publisher": "Telecom Regulatory Authority of India (TRAI)",
+              "publication_date": "2026-10-12",
+              "page_number": 35,
+              "document_url": "https://www.trai.gov.in/sites/default/files/2026-10/QPIR_12102026.pdf",
+              "landing_page_url": "https://www.trai.gov.in/release-publication/reports/performance-indicators-reports",
+              "sha256_checksum": "fefa37efa1565848cea8609f05f06b2e78cd2157ae09f5993d3ae2bc2e19762a",
+              "evidence_snippet": "TRAI Table 1.11 (jio): Market Share=39.81%"
+            },
+            {
+              "source_id": "trai_qpir_2026_q3",
+              "title": "Indian Telecom Services Performance Indicators: July - September 2026",
+              "publisher": "Telecom Regulatory Authority of India (TRAI)",
+              "publication_date": "2026-12-01",
+              "page_number": 34,
+              "document_url": "https://www.trai.gov.in/sites/default/files/2026-12/QPIR_01122026.pdf",
+              "landing_page_url": "https://www.trai.gov.in/release-publication/reports/performance-indicators-reports",
+              "sha256_checksum": "1ebd9eca852232e8a9260baf76e002209d24e451d908fd9183bb580fcab4cf42",
+              "evidence_snippet": "TRAI Table 1.11 (jio): Market Share=39.89%"
             }
           ],
           "diagnostics": [],
@@ -5003,6 +5305,68 @@
           ],
           "diagnostics": [],
           "limitations": []
+        },
+        {
+          "company_id": "vi",
+          "metric_id": "market_share",
+          "period": "2026-Q3",
+          "period_seq": 8107,
+          "value": 15.17,
+          "unit": "PERCENT",
+          "currency": "INR",
+          "reporting_scope": "trai_wireless_total",
+          "scope_group": "trai_regulatory_wireless",
+          "prev_1q_period": "2026-Q2",
+          "prev_1q_value": 15.29,
+          "qoq_abs_change": -0.12,
+          "qoq_pct": -0.784827,
+          "qoq_pp_change": -0.12,
+          "qoq_bps_change": -12.0,
+          "prev_4q_period": "2025-Q3",
+          "prev_4q_value": 17.15,
+          "yoy_abs_change": -1.98,
+          "yoy_pct": -11.54519,
+          "yoy_pp_change": -1.98,
+          "yoy_bps_change": -198.0,
+          "formula": "QoQ% = (V_t - V_{t-1}) / V_{t-1} * 100 (for V_{t-1} > 0 and seq_gap=1); YoY% = (V_t - V_{t-4}) / V_{t-4} * 100 (for V_{t-4} > 0 and seq_gap=4); pp_change = V_t - V_{t-k} (PERCENT/RATIO metrics)",
+          "status": "ok",
+          "sources": [
+            {
+              "source_id": "trai_qpir_2025_q3",
+              "title": "Indian Telecom Services Performance Indicators: July - September 2025",
+              "publisher": "Telecom Regulatory Authority of India (TRAI)",
+              "publication_date": "2025-12-03",
+              "page_number": 33,
+              "document_url": "https://www.trai.gov.in/sites/default/files/2025-12/QPIR_03122025.pdf",
+              "landing_page_url": "https://www.trai.gov.in/release-publication/reports/performance-indicators-reports",
+              "sha256_checksum": "1213bf904b7bff5d6c27c449cdd07ab0afc8b5c5b668d1e0031577515668ca0e",
+              "evidence_snippet": "TRAI Table 1.11 (vi): Market Share=17.15%"
+            },
+            {
+              "source_id": "trai_qpir_2026_q2",
+              "title": "Indian Telecom Services Performance Indicators: April - June 2026",
+              "publisher": "Telecom Regulatory Authority of India (TRAI)",
+              "publication_date": "2026-10-12",
+              "page_number": 35,
+              "document_url": "https://www.trai.gov.in/sites/default/files/2026-10/QPIR_12102026.pdf",
+              "landing_page_url": "https://www.trai.gov.in/release-publication/reports/performance-indicators-reports",
+              "sha256_checksum": "fefa37efa1565848cea8609f05f06b2e78cd2157ae09f5993d3ae2bc2e19762a",
+              "evidence_snippet": "TRAI Table 1.11 (vi): Market Share=15.29%"
+            },
+            {
+              "source_id": "trai_qpir_2026_q3",
+              "title": "Indian Telecom Services Performance Indicators: July - September 2026",
+              "publisher": "Telecom Regulatory Authority of India (TRAI)",
+              "publication_date": "2026-12-01",
+              "page_number": 34,
+              "document_url": "https://www.trai.gov.in/sites/default/files/2026-12/QPIR_01122026.pdf",
+              "landing_page_url": "https://www.trai.gov.in/release-publication/reports/performance-indicators-reports",
+              "sha256_checksum": "1ebd9eca852232e8a9260baf76e002209d24e451d908fd9183bb580fcab4cf42",
+              "evidence_snippet": "TRAI Table 1.11 (vi): Market Share=15.17%"
+            }
+          ],
+          "diagnostics": [],
+          "limitations": []
         }
       ],
       "hhi_concentration": [
@@ -5228,7 +5592,7 @@
             }
           ],
           "limitations": [
-            "Never re-normalizes covered top-3 shares to 100%; rejects quarters with unresolved TRAI breaks/pending QPIR or invalid shares."
+            "Uses published full-market shares and rejects unresolved TRAI breaks or invalid shares."
           ]
         },
         {
@@ -5405,97 +5769,101 @@
           "scope_group": "trai_regulatory_wireless",
           "unit": "HHI_POINTS_0_10000",
           "currency": "INR",
-          "hhi_lower_bound": null,
-          "hhi_upper_bound": null,
-          "covered_share_sum": 0.0,
-          "uncovered_share": 100.0,
-          "valid_operator_count": 0,
-          "quarantined_operator_count": 3,
-          "operator_shares": {},
-          "concentration_band": "Blocked / Insufficient Clean Coverage",
+          "hhi_lower_bound": 3248.67,
+          "hhi_upper_bound": 3299.94,
+          "covered_share_sum": 92.84,
+          "uncovered_share": 7.16,
+          "valid_operator_count": 3,
+          "quarantined_operator_count": 0,
+          "operator_shares": {
+            "jio": 39.89,
+            "airtel": 37.78,
+            "vi": 15.17
+          },
+          "concentration_band": "Highly Concentrated (> 2,500)",
           "is_partial_market": true,
           "formula": "HHI_lower = sum_{i in valid} (share_i^2); HHI_upper = HHI_lower + (100 - sum_valid_share)^2 (shares on 0-100 regulatory TRAI base)",
-          "status": "insufficient_data",
+          "status": "ok",
           "sources": [
             {
-              "source_id": "trai_sub_pr_2026_q3",
-              "title": "TRAI Press Release No. 140/2026: Telecom Subscription Data as on September 30, 2026",
+              "source_id": "trai_qpir_2026_q3",
+              "title": "Indian Telecom Services Performance Indicators: July - September 2026",
               "publisher": "Telecom Regulatory Authority of India (TRAI)",
-              "publication_date": "2026-10-29",
-              "page_number": 6,
-              "document_url": "https://www.trai.gov.in/sites/default/files/2026-10/PR_No140of2026_0.pdf",
-              "landing_page_url": "https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports",
-              "sha256_checksum": "c93754524a1f4c29078e651d196b77a06fccd210b4cc62a6e8907d8fdf1c2421",
-              "evidence_snippet": "PR140 September totals: p.20 200,119,470; p.6 national total 1319.19 million"
+              "publication_date": "2026-12-01",
+              "page_number": 34,
+              "document_url": "https://www.trai.gov.in/sites/default/files/2026-12/QPIR_01122026.pdf",
+              "landing_page_url": "https://www.trai.gov.in/release-publication/reports/performance-indicators-reports",
+              "sha256_checksum": "1ebd9eca852232e8a9260baf76e002209d24e451d908fd9183bb580fcab4cf42",
+              "evidence_snippet": "TRAI Table 1.11 (airtel): Market Share=37.78%"
             },
             {
-              "source_id": "trai_sub_pr_2026_q3",
-              "title": "TRAI Press Release No. 140/2026: Telecom Subscription Data as on September 30, 2026",
+              "source_id": "trai_qpir_2026_q3",
+              "title": "Indian Telecom Services Performance Indicators: July - September 2026",
               "publisher": "Telecom Regulatory Authority of India (TRAI)",
-              "publication_date": "2026-10-29",
-              "page_number": 6,
-              "document_url": "https://www.trai.gov.in/sites/default/files/2026-10/PR_No140of2026_0.pdf",
-              "landing_page_url": "https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports",
-              "sha256_checksum": "c93754524a1f4c29078e651d196b77a06fccd210b4cc62a6e8907d8fdf1c2421",
-              "evidence_snippet": "PR140 September totals: p.20 494,291,213 + p.24 4,087,679; p.6 national total 1319.19 million"
+              "publication_date": "2026-12-01",
+              "page_number": 34,
+              "document_url": "https://www.trai.gov.in/sites/default/files/2026-12/QPIR_01122026.pdf",
+              "landing_page_url": "https://www.trai.gov.in/release-publication/reports/performance-indicators-reports",
+              "sha256_checksum": "1ebd9eca852232e8a9260baf76e002209d24e451d908fd9183bb580fcab4cf42",
+              "evidence_snippet": "TRAI Table 1.11 (jio): Market Share=39.89%"
             },
             {
-              "source_id": "trai_sub_pr_2026_q3",
-              "title": "TRAI Press Release No. 140/2026: Telecom Subscription Data as on September 30, 2026",
+              "source_id": "trai_qpir_2026_q3",
+              "title": "Indian Telecom Services Performance Indicators: July - September 2026",
               "publisher": "Telecom Regulatory Authority of India (TRAI)",
-              "publication_date": "2026-10-29",
-              "page_number": 6,
-              "document_url": "https://www.trai.gov.in/sites/default/files/2026-10/PR_No140of2026_0.pdf",
-              "landing_page_url": "https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports",
-              "sha256_checksum": "c93754524a1f4c29078e651d196b77a06fccd210b4cc62a6e8907d8fdf1c2421",
-              "evidence_snippet": "PR140 September totals: p.20 511,144,537 + p.24 9,517,482 + p.25 5,583,453; p.6 national total 1319.19 million"
+              "publication_date": "2026-12-01",
+              "page_number": 34,
+              "document_url": "https://www.trai.gov.in/sites/default/files/2026-12/QPIR_01122026.pdf",
+              "landing_page_url": "https://www.trai.gov.in/release-publication/reports/performance-indicators-reports",
+              "sha256_checksum": "1ebd9eca852232e8a9260baf76e002209d24e451d908fd9183bb580fcab4cf42",
+              "evidence_snippet": "TRAI Table 1.11 (vi): Market Share=15.17%"
             }
           ],
           "diagnostics": [
             {
-              "code": "QUARANTINED_DATA_EXCLUDED",
+              "code": "PARTIAL_MARKET_COVERAGE",
               "severity": "WARNING",
-              "message": "HHI blocked for 2026-Q3: 3 quarantined operator share observation(s) (['airtel', 'jio', 'vi']); regulatory market share series requires resolution first.",
+              "message": "Covered operators account for 92.84% of the market (7.16% uncovered); never treat covered-company sum as 100% total market.",
               "details": {
-                "quarantined_companies": [
-                  "airtel",
-                  "jio",
-                  "vi"
-                ],
-                "quarantined_count": 3
+                "covered_share_sum": 92.84,
+                "uncovered_share": 7.16
               }
             },
             {
-              "code": "INSUFFICIENT_COVERAGE",
+              "code": "STRUCTURAL_BREAK_CAVEAT",
               "severity": "WARNING",
-              "message": "HHI blocked for 2026-Q3: valid covered share 0.00% is below required 80.0% threshold.",
+              "message": "TRAI wireless series for airtel at 2026-Q3 (post-2025-Q4 HHI level) reflects/spans quarantined structural break in 2025-Q4: Structural break in Dec 2025: TRAI marked *Bharti Airtel (+71.72M) after M2M cellular connections consolidation.",
               "details": {
-                "covered_share_sum": 0,
-                "min_covered_share": 80.0
+                "company_id": "airtel",
+                "period_id": "2026-Q3",
+                "break_period": "2025-Q4",
+                "review_reason": "Structural break in Dec 2025: TRAI marked *Bharti Airtel (+71.72M) after M2M cellular connections consolidation."
               }
             }
           ],
           "limitations": [
-            "Never re-normalizes covered top-3 shares to 100%; rejects quarters with unresolved TRAI breaks/pending QPIR or invalid shares."
+            "Partial market coverage (92.84% across Jio, Airtel, Vi; residual 7.16% mainly BSNL/MTNL). HHI lower bound excludes residual tail squares; upper bound places 100% of residual in a single hypothetical firm.",
+            "The concentration band classifies the lower bound using the historical 2010 U.S. DOJ/FTC Horizontal Merger Guidelines (\u00a75.3).",
+            "Post-2025-Q4 HHI reflects airtel's M2M consolidation shift in TRAI wireless definitions; not trend-comparable to pre-2025-Q4 quarters."
           ]
         }
       ],
       "latest_valid_hhi": {
-        "period": "2026-Q2",
+        "period": "2026-Q3",
         "reporting_scope": "trai_wireless_total",
         "scope_group": "trai_regulatory_wireless",
         "unit": "HHI_POINTS_0_10000",
         "currency": "INR",
-        "hhi_lower_bound": 3242.17,
-        "hhi_upper_bound": 3293.58,
-        "covered_share_sum": 92.83,
-        "uncovered_share": 7.17,
+        "hhi_lower_bound": 3248.67,
+        "hhi_upper_bound": 3299.94,
+        "covered_share_sum": 92.84,
+        "uncovered_share": 7.16,
         "valid_operator_count": 3,
         "quarantined_operator_count": 0,
         "operator_shares": {
-          "jio": 39.81,
-          "airtel": 37.73,
-          "vi": 15.29
+          "jio": 39.89,
+          "airtel": 37.78,
+          "vi": 15.17
         },
         "concentration_band": "Highly Concentrated (> 2,500)",
         "is_partial_market": true,
@@ -5503,63 +5871,63 @@
         "status": "ok",
         "sources": [
           {
-            "source_id": "trai_qpir_2026_q2",
-            "title": "Indian Telecom Services Performance Indicators: April - June 2026",
+            "source_id": "trai_qpir_2026_q3",
+            "title": "Indian Telecom Services Performance Indicators: July - September 2026",
             "publisher": "Telecom Regulatory Authority of India (TRAI)",
-            "publication_date": "2026-10-12",
-            "page_number": 35,
-            "document_url": "https://www.trai.gov.in/sites/default/files/2026-10/QPIR_12102026.pdf",
+            "publication_date": "2026-12-01",
+            "page_number": 34,
+            "document_url": "https://www.trai.gov.in/sites/default/files/2026-12/QPIR_01122026.pdf",
             "landing_page_url": "https://www.trai.gov.in/release-publication/reports/performance-indicators-reports",
-            "sha256_checksum": "fefa37efa1565848cea8609f05f06b2e78cd2157ae09f5993d3ae2bc2e19762a",
-            "evidence_snippet": "TRAI Table 1.11 (airtel): Market Share=37.73%"
+            "sha256_checksum": "1ebd9eca852232e8a9260baf76e002209d24e451d908fd9183bb580fcab4cf42",
+            "evidence_snippet": "TRAI Table 1.11 (airtel): Market Share=37.78%"
           },
           {
-            "source_id": "trai_qpir_2026_q2",
-            "title": "Indian Telecom Services Performance Indicators: April - June 2026",
+            "source_id": "trai_qpir_2026_q3",
+            "title": "Indian Telecom Services Performance Indicators: July - September 2026",
             "publisher": "Telecom Regulatory Authority of India (TRAI)",
-            "publication_date": "2026-10-12",
-            "page_number": 35,
-            "document_url": "https://www.trai.gov.in/sites/default/files/2026-10/QPIR_12102026.pdf",
+            "publication_date": "2026-12-01",
+            "page_number": 34,
+            "document_url": "https://www.trai.gov.in/sites/default/files/2026-12/QPIR_01122026.pdf",
             "landing_page_url": "https://www.trai.gov.in/release-publication/reports/performance-indicators-reports",
-            "sha256_checksum": "fefa37efa1565848cea8609f05f06b2e78cd2157ae09f5993d3ae2bc2e19762a",
-            "evidence_snippet": "TRAI Table 1.11 (jio): Market Share=39.81%"
+            "sha256_checksum": "1ebd9eca852232e8a9260baf76e002209d24e451d908fd9183bb580fcab4cf42",
+            "evidence_snippet": "TRAI Table 1.11 (jio): Market Share=39.89%"
           },
           {
-            "source_id": "trai_qpir_2026_q2",
-            "title": "Indian Telecom Services Performance Indicators: April - June 2026",
+            "source_id": "trai_qpir_2026_q3",
+            "title": "Indian Telecom Services Performance Indicators: July - September 2026",
             "publisher": "Telecom Regulatory Authority of India (TRAI)",
-            "publication_date": "2026-10-12",
-            "page_number": 35,
-            "document_url": "https://www.trai.gov.in/sites/default/files/2026-10/QPIR_12102026.pdf",
+            "publication_date": "2026-12-01",
+            "page_number": 34,
+            "document_url": "https://www.trai.gov.in/sites/default/files/2026-12/QPIR_01122026.pdf",
             "landing_page_url": "https://www.trai.gov.in/release-publication/reports/performance-indicators-reports",
-            "sha256_checksum": "fefa37efa1565848cea8609f05f06b2e78cd2157ae09f5993d3ae2bc2e19762a",
-            "evidence_snippet": "TRAI Table 1.11 (vi): Market Share=15.29%"
+            "sha256_checksum": "1ebd9eca852232e8a9260baf76e002209d24e451d908fd9183bb580fcab4cf42",
+            "evidence_snippet": "TRAI Table 1.11 (vi): Market Share=15.17%"
           }
         ],
         "diagnostics": [
           {
             "code": "PARTIAL_MARKET_COVERAGE",
             "severity": "WARNING",
-            "message": "Covered operators account for 92.83% of the market (7.17% uncovered); never treat covered-company sum as 100% total market.",
+            "message": "Covered operators account for 92.84% of the market (7.16% uncovered); never treat covered-company sum as 100% total market.",
             "details": {
-              "covered_share_sum": 92.83,
-              "uncovered_share": 7.17
+              "covered_share_sum": 92.84,
+              "uncovered_share": 7.16
             }
           },
           {
             "code": "STRUCTURAL_BREAK_CAVEAT",
             "severity": "WARNING",
-            "message": "TRAI wireless series for airtel at 2026-Q2 (post-2025-Q4 HHI level) reflects/spans quarantined structural break in 2025-Q4: Structural break in Dec 2025: TRAI marked *Bharti Airtel (+71.72M) after M2M cellular connections consolidation.",
+            "message": "TRAI wireless series for airtel at 2026-Q3 (post-2025-Q4 HHI level) reflects/spans quarantined structural break in 2025-Q4: Structural break in Dec 2025: TRAI marked *Bharti Airtel (+71.72M) after M2M cellular connections consolidation.",
             "details": {
               "company_id": "airtel",
-              "period_id": "2026-Q2",
+              "period_id": "2026-Q3",
               "break_period": "2025-Q4",
               "review_reason": "Structural break in Dec 2025: TRAI marked *Bharti Airtel (+71.72M) after M2M cellular connections consolidation."
             }
           }
         ],
         "limitations": [
-          "Partial market coverage (92.83% across Jio, Airtel, Vi; residual 7.17% mainly BSNL/MTNL). HHI lower bound excludes residual tail squares; upper bound places 100% of residual in a single hypothetical firm.",
+          "Partial market coverage (92.84% across Jio, Airtel, Vi; residual 7.16% mainly BSNL/MTNL). HHI lower bound excludes residual tail squares; upper bound places 100% of residual in a single hypothetical firm.",
           "The concentration band classifies the lower bound using the historical 2010 U.S. DOJ/FTC Horizontal Merger Guidelines (\u00a75.3).",
           "Post-2025-Q4 HHI reflects airtel's M2M consolidation shift in TRAI wireless definitions; not trend-comparable to pre-2025-Q4 quarters."
         ]
@@ -5761,37 +6129,37 @@
           "evidence_snippet": "TRAI Table 1.11 (vi): Market Share=15.29%"
         },
         {
-          "source_id": "trai_sub_pr_2026_q3",
-          "title": "TRAI Press Release No. 140/2026: Telecom Subscription Data as on September 30, 2026",
+          "source_id": "trai_qpir_2026_q3",
+          "title": "Indian Telecom Services Performance Indicators: July - September 2026",
           "publisher": "Telecom Regulatory Authority of India (TRAI)",
-          "publication_date": "2026-10-29",
-          "page_number": 6,
-          "document_url": "https://www.trai.gov.in/sites/default/files/2026-10/PR_No140of2026_0.pdf",
-          "landing_page_url": "https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports",
-          "sha256_checksum": "c93754524a1f4c29078e651d196b77a06fccd210b4cc62a6e8907d8fdf1c2421",
-          "evidence_snippet": "PR140 September totals: p.20 200,119,470; p.6 national total 1319.19 million"
+          "publication_date": "2026-12-01",
+          "page_number": 34,
+          "document_url": "https://www.trai.gov.in/sites/default/files/2026-12/QPIR_01122026.pdf",
+          "landing_page_url": "https://www.trai.gov.in/release-publication/reports/performance-indicators-reports",
+          "sha256_checksum": "1ebd9eca852232e8a9260baf76e002209d24e451d908fd9183bb580fcab4cf42",
+          "evidence_snippet": "TRAI Table 1.11 (airtel): Market Share=37.78%"
         },
         {
-          "source_id": "trai_sub_pr_2026_q3",
-          "title": "TRAI Press Release No. 140/2026: Telecom Subscription Data as on September 30, 2026",
+          "source_id": "trai_qpir_2026_q3",
+          "title": "Indian Telecom Services Performance Indicators: July - September 2026",
           "publisher": "Telecom Regulatory Authority of India (TRAI)",
-          "publication_date": "2026-10-29",
-          "page_number": 6,
-          "document_url": "https://www.trai.gov.in/sites/default/files/2026-10/PR_No140of2026_0.pdf",
-          "landing_page_url": "https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports",
-          "sha256_checksum": "c93754524a1f4c29078e651d196b77a06fccd210b4cc62a6e8907d8fdf1c2421",
-          "evidence_snippet": "PR140 September totals: p.20 494,291,213 + p.24 4,087,679; p.6 national total 1319.19 million"
+          "publication_date": "2026-12-01",
+          "page_number": 34,
+          "document_url": "https://www.trai.gov.in/sites/default/files/2026-12/QPIR_01122026.pdf",
+          "landing_page_url": "https://www.trai.gov.in/release-publication/reports/performance-indicators-reports",
+          "sha256_checksum": "1ebd9eca852232e8a9260baf76e002209d24e451d908fd9183bb580fcab4cf42",
+          "evidence_snippet": "TRAI Table 1.11 (jio): Market Share=39.89%"
         },
         {
-          "source_id": "trai_sub_pr_2026_q3",
-          "title": "TRAI Press Release No. 140/2026: Telecom Subscription Data as on September 30, 2026",
+          "source_id": "trai_qpir_2026_q3",
+          "title": "Indian Telecom Services Performance Indicators: July - September 2026",
           "publisher": "Telecom Regulatory Authority of India (TRAI)",
-          "publication_date": "2026-10-29",
-          "page_number": 6,
-          "document_url": "https://www.trai.gov.in/sites/default/files/2026-10/PR_No140of2026_0.pdf",
-          "landing_page_url": "https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports",
-          "sha256_checksum": "c93754524a1f4c29078e651d196b77a06fccd210b4cc62a6e8907d8fdf1c2421",
-          "evidence_snippet": "PR140 September totals: p.20 511,144,537 + p.24 9,517,482 + p.25 5,583,453; p.6 national total 1319.19 million"
+          "publication_date": "2026-12-01",
+          "page_number": 34,
+          "document_url": "https://www.trai.gov.in/sites/default/files/2026-12/QPIR_01122026.pdf",
+          "landing_page_url": "https://www.trai.gov.in/release-publication/reports/performance-indicators-reports",
+          "sha256_checksum": "1ebd9eca852232e8a9260baf76e002209d24e451d908fd9183bb580fcab4cf42",
+          "evidence_snippet": "TRAI Table 1.11 (vi): Market Share=15.17%"
         }
       ],
       "diagnostics": [
@@ -5823,6 +6191,17 @@
           "details": {
             "company_id": "airtel",
             "period_id": "2026-Q2",
+            "break_period": "2025-Q4",
+            "review_reason": "Structural break in Dec 2025: TRAI marked *Bharti Airtel (+71.72M) after M2M cellular connections consolidation."
+          }
+        },
+        {
+          "code": "STRUCTURAL_BREAK_CAVEAT",
+          "severity": "WARNING",
+          "message": "TRAI wireless series for airtel at 2026-Q3 (YoY 2025-Q3->2026-Q3 spans 2025-Q4 break) reflects/spans quarantined structural break in 2025-Q4: Structural break in Dec 2025: TRAI marked *Bharti Airtel (+71.72M) after M2M cellular connections consolidation.",
+          "details": {
+            "company_id": "airtel",
+            "period_id": "2026-Q3",
             "break_period": "2025-Q4",
             "review_reason": "Structural break in Dec 2025: TRAI marked *Bharti Airtel (+71.72M) after M2M cellular connections consolidation."
           }
@@ -5906,39 +6285,38 @@
           }
         },
         {
-          "code": "QUARANTINED_DATA_EXCLUDED",
+          "code": "PARTIAL_MARKET_COVERAGE",
           "severity": "WARNING",
-          "message": "HHI blocked for 2026-Q3: 3 quarantined operator share observation(s) (['airtel', 'jio', 'vi']); regulatory market share series requires resolution first.",
+          "message": "Covered operators account for 92.84% of the market (7.16% uncovered); never treat covered-company sum as 100% total market.",
           "details": {
-            "quarantined_companies": [
-              "airtel",
-              "jio",
-              "vi"
-            ],
-            "quarantined_count": 3
+            "covered_share_sum": 92.84,
+            "uncovered_share": 7.16
           }
         },
         {
-          "code": "INSUFFICIENT_COVERAGE",
+          "code": "STRUCTURAL_BREAK_CAVEAT",
           "severity": "WARNING",
-          "message": "HHI blocked for 2026-Q3: valid covered share 0.00% is below required 80.0% threshold.",
+          "message": "TRAI wireless series for airtel at 2026-Q3 (post-2025-Q4 HHI level) reflects/spans quarantined structural break in 2025-Q4: Structural break in Dec 2025: TRAI marked *Bharti Airtel (+71.72M) after M2M cellular connections consolidation.",
           "details": {
-            "covered_share_sum": 0,
-            "min_covered_share": 80.0
+            "company_id": "airtel",
+            "period_id": "2026-Q3",
+            "break_period": "2025-Q4",
+            "review_reason": "Structural break in Dec 2025: TRAI marked *Bharti Airtel (+71.72M) after M2M cellular connections consolidation."
           }
         }
       ],
       "limitations": [
         "TRAI market shares use full-market wireless subscriber totals (top-3 covered ~92.2%\u201392.8%); never re-normalized to 100%.",
         "Dec-2025 (2025-Q4) Airtel +71.72M M2M consolidation is quarantined; post-2025-Q4 share levels and YoY shifts carry STRUCTURAL_BREAK_CAVEAT.",
-        "2026-Q3 provisional Press Release 140 shares remain quarantined pending Q2 FY27 QPIR publication.",
+        "TRAI quarterly reports govern national market shares. Earlier subscription-release estimates are retained for audit.",
         "Partial market coverage (92.24% across Jio, Airtel, Vi; residual 7.76% mainly BSNL/MTNL). HHI lower bound excludes residual tail squares; upper bound places 100% of residual in a single hypothetical firm.",
         "The concentration band classifies the lower bound using the historical 2010 U.S. DOJ/FTC Horizontal Merger Guidelines (\u00a75.3).",
         "Partial market coverage (92.18% across Jio, Airtel, Vi; residual 7.82% mainly BSNL/MTNL). HHI lower bound excludes residual tail squares; upper bound places 100% of residual in a single hypothetical firm.",
-        "Never re-normalizes covered top-3 shares to 100%; rejects quarters with unresolved TRAI breaks/pending QPIR or invalid shares.",
+        "Uses published full-market shares and rejects unresolved TRAI breaks or invalid shares.",
         "Partial market coverage (92.74% across Jio, Airtel, Vi; residual 7.26% mainly BSNL/MTNL). HHI lower bound excludes residual tail squares; upper bound places 100% of residual in a single hypothetical firm.",
         "Post-2025-Q4 HHI reflects airtel's M2M consolidation shift in TRAI wireless definitions; not trend-comparable to pre-2025-Q4 quarters.",
-        "Partial market coverage (92.83% across Jio, Airtel, Vi; residual 7.17% mainly BSNL/MTNL). HHI lower bound excludes residual tail squares; upper bound places 100% of residual in a single hypothetical firm."
+        "Partial market coverage (92.83% across Jio, Airtel, Vi; residual 7.17% mainly BSNL/MTNL). HHI lower bound excludes residual tail squares; upper bound places 100% of residual in a single hypothetical firm.",
+        "Partial market coverage (92.84% across Jio, Airtel, Vi; residual 7.16% mainly BSNL/MTNL). HHI lower bound excludes residual tail squares; upper bound places 100% of residual in a single hypothetical firm."
       ]
     },
     "top_insights": [
@@ -6725,8 +7103,8 @@
         "period_range": "2026-Q3",
         "supporting_metrics": [
           {
-            "metric_id": null,
-            "period": null,
+            "metric_id": "arpu",
+            "period": "2026-Q3",
             "company_id": "airtel",
             "reporting_scope": "india_mobile",
             "value": 271.0,
@@ -6746,11 +7124,12 @@
             "implied_lease_adjustment_cr": null,
             "post_indas116_margin_pct": null,
             "pre_indas116_cash_margin_pct": null,
-            "accounting_margin_wedge_pp": null
+            "accounting_margin_wedge_pp": null,
+            "pct_vs_peer_mean": 15.565032
           },
           {
-            "metric_id": null,
-            "period": null,
+            "metric_id": "arpu",
+            "period": "2026-Q3",
             "company_id": "vi",
             "reporting_scope": "consolidated_india",
             "value": 198.0,
@@ -6770,7 +7149,8 @@
             "implied_lease_adjustment_cr": null,
             "post_indas116_margin_pct": null,
             "pre_indas116_cash_margin_pct": null,
-            "accounting_margin_wedge_pp": null
+            "accounting_margin_wedge_pp": null,
+            "pct_vs_peer_mean": -15.565032
           }
         ],
         "calculation_methodology": "Computed competition rankings (RANK) and peer arithmetic mean strictly within scope_group='india_operator_reported' for 2026-Q3.",
@@ -6807,22 +7187,22 @@
     ],
     "total_insights_count": 8,
     "coverage_summary": {
-      "total_cells": 228,
+      "total_cells": 318,
       "counts_by_status": {
-        "valid": 186,
+        "valid": 281,
         "unrecorded_gap": 18,
-        "missing_unknown_not_disclosed": 10,
-        "quarantined": 8,
-        "missing_not_applicable": 6
+        "quarantined": 7,
+        "missing_not_applicable": 6,
+        "missing_unknown_not_disclosed": 6
       },
-      "source_provenance_count": 28,
+      "source_provenance_count": 29,
       "diagnostics": [
         {
           "code": "INSUFFICIENT_COVERAGE",
           "severity": "WARNING",
-          "message": "8 quarantined cell(s) excluded from valid analytical views.",
+          "message": "7 quarantined cell(s) excluded from valid analytical views.",
           "details": {
-            "quarantined_count": 8
+            "quarantined_count": 7
           }
         },
         {
@@ -7211,37 +7591,37 @@
         "evidence_snippet": "TRAI Table 1.11 (vi): Market Share=15.29%"
       },
       {
-        "source_id": "trai_sub_pr_2026_q3",
-        "title": "TRAI Press Release No. 140/2026: Telecom Subscription Data as on September 30, 2026",
+        "source_id": "trai_qpir_2026_q3",
+        "title": "Indian Telecom Services Performance Indicators: July - September 2026",
         "publisher": "Telecom Regulatory Authority of India (TRAI)",
-        "publication_date": "2026-10-29",
-        "page_number": 6,
-        "document_url": "https://www.trai.gov.in/sites/default/files/2026-10/PR_No140of2026_0.pdf",
-        "landing_page_url": "https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports",
-        "sha256_checksum": "c93754524a1f4c29078e651d196b77a06fccd210b4cc62a6e8907d8fdf1c2421",
-        "evidence_snippet": "PR140 September totals: p.20 200,119,470; p.6 national total 1319.19 million"
+        "publication_date": "2026-12-01",
+        "page_number": 34,
+        "document_url": "https://www.trai.gov.in/sites/default/files/2026-12/QPIR_01122026.pdf",
+        "landing_page_url": "https://www.trai.gov.in/release-publication/reports/performance-indicators-reports",
+        "sha256_checksum": "1ebd9eca852232e8a9260baf76e002209d24e451d908fd9183bb580fcab4cf42",
+        "evidence_snippet": "TRAI Table 1.11 (airtel): Market Share=37.78%"
       },
       {
-        "source_id": "trai_sub_pr_2026_q3",
-        "title": "TRAI Press Release No. 140/2026: Telecom Subscription Data as on September 30, 2026",
+        "source_id": "trai_qpir_2026_q3",
+        "title": "Indian Telecom Services Performance Indicators: July - September 2026",
         "publisher": "Telecom Regulatory Authority of India (TRAI)",
-        "publication_date": "2026-10-29",
-        "page_number": 6,
-        "document_url": "https://www.trai.gov.in/sites/default/files/2026-10/PR_No140of2026_0.pdf",
-        "landing_page_url": "https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports",
-        "sha256_checksum": "c93754524a1f4c29078e651d196b77a06fccd210b4cc62a6e8907d8fdf1c2421",
-        "evidence_snippet": "PR140 September totals: p.20 494,291,213 + p.24 4,087,679; p.6 national total 1319.19 million"
+        "publication_date": "2026-12-01",
+        "page_number": 34,
+        "document_url": "https://www.trai.gov.in/sites/default/files/2026-12/QPIR_01122026.pdf",
+        "landing_page_url": "https://www.trai.gov.in/release-publication/reports/performance-indicators-reports",
+        "sha256_checksum": "1ebd9eca852232e8a9260baf76e002209d24e451d908fd9183bb580fcab4cf42",
+        "evidence_snippet": "TRAI Table 1.11 (jio): Market Share=39.89%"
       },
       {
-        "source_id": "trai_sub_pr_2026_q3",
-        "title": "TRAI Press Release No. 140/2026: Telecom Subscription Data as on September 30, 2026",
+        "source_id": "trai_qpir_2026_q3",
+        "title": "Indian Telecom Services Performance Indicators: July - September 2026",
         "publisher": "Telecom Regulatory Authority of India (TRAI)",
-        "publication_date": "2026-10-29",
-        "page_number": 6,
-        "document_url": "https://www.trai.gov.in/sites/default/files/2026-10/PR_No140of2026_0.pdf",
-        "landing_page_url": "https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports",
-        "sha256_checksum": "c93754524a1f4c29078e651d196b77a06fccd210b4cc62a6e8907d8fdf1c2421",
-        "evidence_snippet": "PR140 September totals: p.20 511,144,537 + p.24 9,517,482 + p.25 5,583,453; p.6 national total 1319.19 million"
+        "publication_date": "2026-12-01",
+        "page_number": 34,
+        "document_url": "https://www.trai.gov.in/sites/default/files/2026-12/QPIR_01122026.pdf",
+        "landing_page_url": "https://www.trai.gov.in/release-publication/reports/performance-indicators-reports",
+        "sha256_checksum": "1ebd9eca852232e8a9260baf76e002209d24e451d908fd9183bb580fcab4cf42",
+        "evidence_snippet": "TRAI Table 1.11 (vi): Market Share=15.17%"
       },
       {
         "source_id": "vi_bse_qr_2026_q3",
@@ -7367,9 +7747,9 @@
       {
         "code": "INSUFFICIENT_COVERAGE",
         "severity": "WARNING",
-        "message": "8 quarantined cell(s) excluded from valid analytical views.",
+        "message": "7 quarantined cell(s) excluded from valid analytical views.",
         "details": {
-          "quarantined_count": 8
+          "quarantined_count": 7
         }
       },
       {
@@ -7387,14 +7767,15 @@
       "Post-Ind AS 116 and Pre-Ind AS 116 Cash EBITDA margins are strictly isolated by scope_group.",
       "TRAI market shares use full-market wireless subscriber totals (top-3 covered ~92.2%\u201392.8%); never re-normalized to 100%.",
       "Dec-2025 (2025-Q4) Airtel +71.72M M2M consolidation is quarantined; post-2025-Q4 share levels and YoY shifts carry STRUCTURAL_BREAK_CAVEAT.",
-      "2026-Q3 provisional Press Release 140 shares remain quarantined pending Q2 FY27 QPIR publication.",
+      "TRAI quarterly reports govern national market shares. Earlier subscription-release estimates are retained for audit.",
       "Partial market coverage (92.24% across Jio, Airtel, Vi; residual 7.76% mainly BSNL/MTNL). HHI lower bound excludes residual tail squares; upper bound places 100% of residual in a single hypothetical firm.",
       "The concentration band classifies the lower bound using the historical 2010 U.S. DOJ/FTC Horizontal Merger Guidelines (\u00a75.3).",
       "Partial market coverage (92.18% across Jio, Airtel, Vi; residual 7.82% mainly BSNL/MTNL). HHI lower bound excludes residual tail squares; upper bound places 100% of residual in a single hypothetical firm.",
-      "Never re-normalizes covered top-3 shares to 100%; rejects quarters with unresolved TRAI breaks/pending QPIR or invalid shares.",
+      "Uses published full-market shares and rejects unresolved TRAI breaks or invalid shares.",
       "Partial market coverage (92.74% across Jio, Airtel, Vi; residual 7.26% mainly BSNL/MTNL). HHI lower bound excludes residual tail squares; upper bound places 100% of residual in a single hypothetical firm.",
       "Post-2025-Q4 HHI reflects airtel's M2M consolidation shift in TRAI wireless definitions; not trend-comparable to pre-2025-Q4 quarters.",
-      "Partial market coverage (92.83% across Jio, Airtel, Vi; residual 7.17% mainly BSNL/MTNL). HHI lower bound excludes residual tail squares; upper bound places 100% of residual in a single hypothetical firm."
+      "Partial market coverage (92.83% across Jio, Airtel, Vi; residual 7.17% mainly BSNL/MTNL). HHI lower bound excludes residual tail squares; upper bound places 100% of residual in a single hypothetical firm.",
+      "Partial market coverage (92.84% across Jio, Airtel, Vi; residual 7.16% mainly BSNL/MTNL). HHI lower bound excludes residual tail squares; upper bound places 100% of residual in a single hypothetical firm."
     ],
     "non_causal_disclaimer": "Descriptive, evidence-backed finding only; numerical co-movement or period deltas across financial disclosures do not establish causal proof."
   },
@@ -7402,7 +7783,7 @@
     "industry_id": "banking",
     "period_id": "2026-Q3",
     "scope_group": "banking_standalone",
-    "dataset_version": "a9322754af094b81",
+    "dataset_version": "559ffe3d3d863821",
     "is_full_market_total": false,
     "headline_kpis": {
       "is_full_market_total": false,
@@ -9568,7 +9949,7 @@
           "tied_count": 1
         }
       ],
-      "hdfc_quarantined_roa_note": "HDFC Bank SEBI Reg 33 XBRL non-annualised quarterly ROA (~0.45%-0.49%) is quarantined under hdfc_non_annualised_roa; standalone annualised ROA for HDFC Bank is explicitly retained as unknown_not_disclosed."
+      "hdfc_quarantined_roa_note": "HDFC Bank discloses quarterly ROA. Its standalone annualised ROA remains undisclosed in the filings covered here, so the annualised peer rankings exclude HDFC."
     },
     "historical_series": {
       "deposits": [
@@ -17839,15 +18220,15 @@
     ],
     "total_insights_count": 22,
     "coverage_summary": {
-      "total_cells": 618,
+      "total_cells": 636,
       "counts_by_status": {
-        "valid": 561,
-        "unrecorded_gap": 27,
+        "valid": 576,
+        "unrecorded_gap": 30,
         "missing_not_applicable": 18,
         "quarantined": 6,
         "missing_unknown_not_disclosed": 6
       },
-      "source_provenance_count": 101,
+      "source_provenance_count": 104,
       "diagnostics": [
         {
           "code": "INSUFFICIENT_COVERAGE",
@@ -17860,9 +18241,9 @@
         {
           "code": "MISSING_PERIOD",
           "severity": "INFO",
-          "message": "27 unrecorded period/metric cell(s) detected in v_data_coverage_gaps.",
+          "message": "30 unrecorded period/metric cell(s) detected in v_data_coverage_gaps.",
           "details": {
-            "unrecorded_gap_count": 27
+            "unrecorded_gap_count": 30
           }
         }
       ]
@@ -18749,6 +19130,39 @@
         "evidence_snippet": null
       },
       {
+        "source_id": "icici_fr_2025_q2",
+        "title": "ICICI Bank Exchange-filed Financial Results (Jun 2025)",
+        "publisher": "ICICI Bank Limited (via NSE)",
+        "publication_date": "2025-07-19",
+        "page_number": null,
+        "document_url": "https://nsearchives.nseindia.com/corporate/ICICI2022_19072025145326_NSEBSE_19072025_.pdf",
+        "landing_page_url": "https://www.icici.bank.in/about-us/qfr",
+        "sha256_checksum": "6821bc96602329dc389fa1caaf84a577b2a2534b5663447db7e10a128b6f8731",
+        "evidence_snippet": null
+      },
+      {
+        "source_id": "icici_fr_2025_q4",
+        "title": "ICICI Bank Exchange-filed Financial Results (Dec 2025)",
+        "publisher": "ICICI Bank Limited (via NSE)",
+        "publication_date": "2026-01-17",
+        "page_number": null,
+        "document_url": "https://nsearchives.nseindia.com/corporate/ICICI2022_17012026151053_NSEBSE_17012026.pdf",
+        "landing_page_url": "https://www.icici.bank.in/about-us/qfr",
+        "sha256_checksum": "a9d9f5ecb35ee92f24d58e51747f81d3d32efd62884060496d87cde57ba646f5",
+        "evidence_snippet": null
+      },
+      {
+        "source_id": "icici_fr_2026_q2",
+        "title": "ICICI Bank Exchange-filed Financial Results (Jun 2026)",
+        "publisher": "ICICI Bank Limited (via NSE)",
+        "publication_date": "2026-07-18",
+        "page_number": null,
+        "document_url": "https://nsearchives.nseindia.com/corporate/ICICI2022_18072026144633_NSEBSE_18072026_.pdf",
+        "landing_page_url": "https://www.icici.bank.in/about-us/qfr",
+        "sha256_checksum": "1b3599e2a01fc9b77f913fef7a3068bca6ec43c722010a1c1bc4c01c55033c03",
+        "evidence_snippet": null
+      },
+      {
         "source_id": "icici_ppt_2025_q2",
         "title": "ICICI Bank Q1 FY26 Investor Presentation (Jun 2025)",
         "publisher": "ICICI Bank Limited",
@@ -19322,9 +19736,9 @@
       {
         "code": "MISSING_PERIOD",
         "severity": "INFO",
-        "message": "27 unrecorded period/metric cell(s) detected in v_data_coverage_gaps.",
+        "message": "30 unrecorded period/metric cell(s) detected in v_data_coverage_gaps.",
         "details": {
-          "unrecorded_gap_count": 27
+          "unrecorded_gap_count": 30
         }
       }
     ],
@@ -19332,7 +19746,7 @@
       "Covered 3-bank peer aggregates (HDFC Bank, ICICI Bank, Axis Bank) equal ~24-25% of Indian Scheduled Commercial Bank deposits per RBI WSS Table 4 and must not be represented as total Indian banking-sector aggregates.",
       "Advances follow Balance Sheet Schedule 9 Period-End Net Advances; Gross NPA Ratio uses bank-reported Gross Advances as denominator.",
       "ICICI Bank reports quarterly average CASA (QAB) whereas HDFC Bank and Axis Bank report period-end CASA (MEB); CASA comparisons note this structural difference.",
-      "HDFC Bank non-annualised quarterly ROA (~0.45%-0.49%) is isolated and quarantined under hdfc_non_annualised_roa.",
+      "Compare HDFC Bank's quarterly ROA as a separate series from annualised peer ROA.",
       "Covered private-sector peer totals reflect HDFC Bank, ICICI Bank, and Axis Bank only (~24-25% of Indian Scheduled Commercial Bank deposits) and MUST NOT be presented as Indian banking-sector totals.",
       "RBI Weekly Statistical Supplement (WSS) Table 4 Scheduled Commercial Bank (SCB) figures reflect the final reporting Friday of each quarter-end month.",
       "SCB Bank Credit is gross of bank provisions while bank Balance Sheet Schedule 9 advances are net; shares indicate broad systemic scale rather than identical accounting bases."

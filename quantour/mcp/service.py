@@ -599,13 +599,19 @@ class QuantourMCPService:
             NON_CAUSAL_DISCLAIMER,
         ]
         if norm_ind == "telecom":
-            notes.append(
-                "HHI market concentration enforces min_covered_share >= 80% and zero quarantined rows under india_operator_reported scope."
-            )
+            notes.extend((
+                "National market concentration uses trai_regulatory_wireless (mobile plus fixed wireless access). "
+                "HHI requires at least 80% covered share and zero unresolved quarantines.",
+                "Use trai_regulatory_mobile for national mobile-only subscribers or market_share. "
+                "Use trai_regulatory_rural_wireless for rural wireless subscribers, rural market share, or rural_wireless_mix "
+                "(rural subscribers divided by the operator's own national wireless base).",
+            ))
         else:
-            notes.append(
-                "RBI Scheduled Commercial Bank (SCB) deposit and credit share comparisons restrict to banking_standalone entities."
-            )
+            notes.extend((
+                "RBI Scheduled Commercial Bank (SCB) deposit and credit share comparisons restrict to banking_standalone entities.",
+                "For HDFC Bank's as-filed non-annualised return on average assets, query quarterly_roa in hdfc_standalone. "
+                "Use roa for annualised peer comparisons and banking_consolidated for ICICI group balance sheet figures.",
+            ))
         return redact_sensitive_fields(
             {
                 "industry_id": norm_ind,
@@ -654,6 +660,7 @@ class QuantourMCPService:
                         "scope_group": str(sg),
                         "company_count": int(group["company_id"].nunique()),
                         "companies": sorted({str(c) for c in group["company_id"].tolist()}),
+                        "metric_ids": sorted({str(metric) for metric in group["metric_id"]}),
                         "is_peer_comparable": bool(group["is_peer_comparable"].any()),
                     }
                 )

@@ -115,6 +115,8 @@ const SCOPE_TO_GROUP_FALLBACK: Record<string, string> = {
   consolidated_group: "airtel_consolidated_group",
   cash_ebitda_pre_indas116: "pre_indas116_cash",
   trai_wireless_total: "trai_regulatory_wireless",
+  trai_mobile_only: "trai_regulatory_mobile",
+  trai_rural_wireless: "trai_regulatory_rural_wireless",
   hdfc_standalone: "banking_standalone",
   icici_standalone: "banking_standalone",
   axis_standalone: "banking_standalone",
@@ -169,6 +171,7 @@ export default function CompaniesPage() {
   // URL param sync for ?company=...&reporting_scope=...
   const urlCompany = searchParams.get("company");
   const urlScope = searchParams.get("reporting_scope");
+  const urlMetric = searchParams.get("metric");
 
   const defaultCompanyForIndustry = industryId === "banking" ? "hdfc" : "airtel";
   const selectedCompany = useMemo(() => {
@@ -244,19 +247,34 @@ export default function CompaniesPage() {
     () => (industryId === "banking" ? BANKING_CORE_METRICS : TELECOM_CORE_METRICS),
     [industryId],
   );
+  const chartMetrics = useMemo(() => {
+    const observed = (scopesQuery.data?.comparable_series ?? []).filter(
+      (series) => series.company_id === companyId && series.reporting_scope === activeReportingScope,
+    );
+    if (observed.length === 0) return coreMetrics;
+    const coreIds = new Set(coreMetrics.map(({ id }) => id));
+    return [
+      ...coreMetrics.filter(({ id }) => observed.some(({ metric_id }) => metric_id === id)),
+      ...observed
+        .filter(({ metric_id }) => !coreIds.has(metric_id))
+        .map(({ metric_id, metric_name, canonical_unit }) => ({
+          id: metric_id, label: metric_name, unit: canonical_unit,
+        })),
+    ];
+  }, [scopesQuery.data, companyId, activeReportingScope, coreMetrics]);
   const [selectedMetricState, setSelectedMetricState] = useState<string>("revenue");
   const activeMetric = useMemo(() => {
-    if (coreMetrics.some((m) => m.id === selectedMetricState)) {
+    if (chartMetrics.some((m) => m.id === selectedMetricState)) {
       return selectedMetricState;
     }
-    return coreMetrics[0]!.id;
-  }, [coreMetrics, selectedMetricState]);
+    return chartMetrics[0]!.id;
+  }, [chartMetrics, selectedMetricState]);
   const setActiveMetric = setSelectedMetricState;
 
   useEffect(() => {
-    setSelectedMetricState(industryId === "banking" ? "deposits" : "revenue");
+    setSelectedMetricState(urlMetric ?? (industryId === "banking" ? "deposits" : "revenue"));
     setCagrOverride(false);
-  }, [industryId]);
+  }, [industryId, urlMetric]);
 
   const [trendMode, setTrendMode] = useState<"raw" | "indexed">("raw");
   const [cagrOverride, setCagrOverride] = useState(false);
@@ -344,8 +362,21 @@ export default function CompaniesPage() {
     [coreMetrics, ts0.data, ts1.data, ts2.data, ts3.data, ts4.data, ts5.data],
   );
 
-  const activeTsResponse = tsByMetric[activeMetric];
+  const isCoreMetric = coreMetrics.some(({ id }) => id === activeMetric);
+  const additionalTimeseries = useTimeseries(
+    {
+      industry_id: industryId,
+      metric_id: activeMetric,
+      company_ids: [companyId],
+      reporting_scope: activeReportingScope,
+      min_cagr_periods: cagrOverride ? 5 : 8,
+      min_cagr_years: cagrOverride ? 1.0 : 2.0,
+    },
+    { enabled: tsReady && !isCoreMetric },
+  );
+  const activeTsResponse = isCoreMetric ? tsByMetric[activeMetric] : additionalTimeseries.data;
   const activeTsLoading =
+    (!isCoreMetric && additionalTimeseries.isLoading) ||
     (activeMetric === coreMetrics[0]!.id && ts0.isLoading) ||
     (activeMetric === coreMetrics[1]!.id && ts1.isLoading) ||
     (activeMetric === coreMetrics[2]!.id && ts2.isLoading) ||
@@ -399,7 +430,7 @@ export default function CompaniesPage() {
     : false;
 
   const activeMetricMeta =
-    coreMetrics.find((m) => m.id === activeMetric) ?? coreMetrics[0];
+    chartMetrics.find((m) => m.id === activeMetric) ?? chartMetrics[0];
 
   // Active trajectory chart series + moving average
   const activeTrendSeries = useMemo(() => {
@@ -990,7 +1021,7 @@ export default function CompaniesPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="flex flex-wrap items-center gap-1.5">
-              {coreMetrics.map((m) => (
+              {chartMetrics.map((m) => (
                 <button
                   key={m.id}
                   type="button"

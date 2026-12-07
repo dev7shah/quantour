@@ -10,7 +10,12 @@ from quantour.rag.chunker import ChunkerConfig
 from quantour.rag.embeddings import DeterministicHashingEmbeddingProvider, DisabledEmbeddingProvider
 from quantour.rag.evaluation import run_retrieval_evaluation
 from quantour.rag.index_store import build_and_save_index
-from quantour.rag.retriever import HybridRetriever, filter_candidate_positions, normalize_and_expand_query
+from quantour.rag.retriever import (
+    HybridRetriever,
+    derive_retrieval_filters,
+    filter_candidate_positions,
+    normalize_and_expand_query,
+)
 from quantour.rag.schemas import DocumentChunk, RetrievalFilters
 
 
@@ -151,6 +156,20 @@ def _build_fixture_chunks() -> list[DocumentChunk]:
             retrieval_text="Safe harbor cautionary statement forward-looking disclaimer",
         ),
     ]
+
+
+def test_selected_regulatory_filing_can_discuss_a_named_company() -> None:
+    source = "trai_qpir_2026_q3"
+    selected = RetrievalFilters(source_ids=[source])
+    resolved, conflict = derive_retrieval_filters("Reliance Jio wireless subscriber market share", explicit_filters=selected)
+    assert not conflict
+    assert resolved.source_ids == [source]
+    assert resolved.company_ids == []
+
+    explicit_company = RetrievalFilters(source_ids=[source], company_ids=["jio"])
+    resolved, conflict = derive_retrieval_filters("Reliance Jio wireless subscriber market share",
+                                                   explicit_filters=explicit_company)
+    assert not conflict and resolved.company_ids == ["jio"]
 
 
 def test_query_expansion_strict_metadata_filters_reranking_and_bm25_fallback(tmp_path: Path) -> None:

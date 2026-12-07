@@ -492,10 +492,14 @@ def collect_unavailable_peer_diagnostics(
                 code="INCOMPATIBLE_SCOPE",
                 severity="INFO",
                 message=(
-                    "HDFC Bank SEBI Reg 33 XBRL reports non-annualised quarterly ROA (~0.45%-0.49%), "
-                    "which is isolated under hdfc_non_annualised_roa and excluded from annualised ROA peer rankings."
+                    "HDFC Bank's covered filings report quarterly ROA. Annualised peer rankings exclude HDFC "
+                    "because its quarterly figure uses a different reporting basis."
                 ),
-                details={"company_id": "hdfc", "available_scope_group": "hdfc_non_annualised_roa"},
+                details={
+                    "company_id": "hdfc",
+                    "available_scope_group": "hdfc_non_annualised_roa",
+                    "quarterly_metric_id": "quarterly_roa",
+                },
             )
         )
 

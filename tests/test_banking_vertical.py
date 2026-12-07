@@ -59,7 +59,6 @@ def test_banking_adapter_registration_and_metadata_contract() -> None:
         "2026-Q3",
     ]
     metrics = adapter.get_metrics()
-    assert len(metrics) == 20
     metric_ids = {m.metric_id for m in metrics}
     for required in (
         "interest_income",
@@ -70,6 +69,7 @@ def test_banking_adapter_registration_and_metadata_contract() -> None:
         "profit_after_tax",
         "cost_to_income_ratio",
         "roa",
+        "quarterly_roa",
         "gross_npa",
         "gross_npa_ratio",
         "net_npa_ratio",

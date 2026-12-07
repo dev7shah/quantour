@@ -610,83 +610,104 @@ def _extract_trai_qpir(
     pages: list[StagedPage],
     metric_units: dict[str, str],
 ) -> list[ObservationRecord]:
+    """Read national, mobile-only and rural subscriber tables without mixing their denominators."""
     observations: list[ObservationRecord] = []
-    operator_patterns = [
-        ("jio", r"Reliance\s+Jio"),
-        ("airtel", r"\*?Bharti\s+Airtel"),
-        ("vi", r"Vodafone\s+Idea\s+Ltd"),
-    ]
-
-    for pg in pages[:50]:
-        if "table 1.11" not in pg.text.lower() or "wireless subscriber base" not in pg.text.lower():
-            continue
-        lines = _clean_lines(pg.text)
-        joined = "\n".join(lines)
-        for company_id, op_regex in operator_patterns:
-            # Table 1.11 row layout:
-            # Provider | Prev Sub | Curr Sub | Net Add | Growth% | Prev Share% | Curr Share%
-            m = re.search(
-                rf"{op_regex}\s*\n\s*([\d,.]+)\s*\n\s*([\d,.]+)\s*\n\s*[-+\d,.]+\s*\n\s*[-+\d,.%]+\s*\n\s*([\d.]+%)\s*\n\s*([\d.]+%)",
-                joined,
-                flags=re.I,
-            )
-            if not m:
+    operators = (
+        ("jio", r"Reliance\s+Jio(?:\s+Infocomm?\s+Ltd\.?)?"),
+        ("airtel", r"\*?Bharti\s+Airtel(?:\s+Ltd\.?)?"),
+        ("vi", r"Vodafone\s+Idea\s+Ltd\.?"),
+    )
+    tables = (
+        ("1.11", "growth in wireless subscriber base", "trai_wireless_total", "trai_regulatory_wireless",
+         "Mobile + FWA"),
+        ("1.17", "rural wireless subscriber base", "trai_rural_wireless", "trai_regulatory_rural_wireless",
+         "Rural Mobile + FWA"),
+        ("1.19", "growth in wireless (mobile) subscriber base", "trai_mobile_only", "trai_regulatory_mobile",
+         "Mobile only"),
+    )
+    count = r"([\d,.]+)"
+    percent = r"([\d.]+%)"
+    signed_number = r"[-+\d,.]+"
+    for table, title, scope, scope_group, perimeter in tables:
+        caption = f"table {table}: {title}"
+        for page in pages[:60]:
+            text = " ".join(page.text.casefold().split())
+            if caption not in text:
                 continue
-            curr_sub = m.group(2)
-            curr_share = m.group(4)
-
-            is_m2m_break = company_id == "airtel" and source.period_id == "2025-Q4"
-            review_status = "needs_review" if is_m2m_break else "verified"
-            confidence = 0.80 if is_m2m_break else 0.96
-            reason = (
-                "Structural break in Dec 2025: TRAI marked *Bharti Airtel (+71.72M) after M2M cellular connections consolidation."
-                if is_m2m_break
-                else ""
+            joined = "\n".join(_clean_lines(page.text))
+            # Growth tables show prior/current, additions, growth and prior/current share.
+            # The rural table shows national total, rural total, rural mix and rural share.
+            rural = table == "1.17"
+            columns = (count, count, percent, percent) if rural else (
+                count, count, signed_number, f"{signed_number}%", percent, percent,
             )
-
-            observations.append(
-                _make_obs(
-                    company_id=company_id,
-                    period_id=source.period_id,
-                    metric_id="subscribers",
-                    source_id=source.source_id,
-                    raw_value=curr_sub,
-                    raw_unit="MILLION_SUBSCRIBERS",
-                    canonical_unit=metric_units["subscribers"],
-                    reporting_scope="trai_wireless_total",
-                    scope_group="trai_regulatory_wireless",
-                    accounting_standard="TRAI Regulatory (Mobile + FWA)",
-                    extraction_method="automated_pdf_text",
-                    source_page_number=pg.page_number,
-                    evidence_snippet=f"TRAI Table 1.11 ({company_id}): Curr Sub={curr_sub} Mn, Market Share={curr_share}",
-                    confidence_score=confidence,
-                    review_status=review_status,
-                    review_reason=reason,
+            before_table = len(observations)
+            for company_id, operator in operators:
+                row = re.search(
+                    rf"^{operator}\s*\n\s*" + r"\s*\n\s*".join(columns) + r"\s*(?=\n|$)",
+                    joined,
+                    flags=re.I | re.M,
                 )
-            )
-            observations.append(
-                _make_obs(
-                    company_id=company_id,
-                    period_id=source.period_id,
-                    metric_id="market_share",
-                    source_id=source.source_id,
-                    raw_value=curr_share,
-                    raw_unit="PERCENT",
-                    canonical_unit=metric_units["market_share"],
-                    reporting_scope="trai_wireless_total",
-                    scope_group="trai_regulatory_wireless",
-                    accounting_standard="TRAI Regulatory (Mobile + FWA)",
-                    extraction_method="automated_pdf_text",
-                    source_page_number=pg.page_number,
-                    evidence_snippet=f"TRAI Table 1.11 ({company_id}): Market Share={curr_share}",
-                    confidence_score=confidence,
-                    review_status=review_status,
-                    review_reason=reason,
+                if not row:
+                    continue
+                values = [("subscribers", row[2]), ("market_share", row[4])]
+                if rural:
+                    values.append(("rural_wireless_mix", row[3]))
+                break_period = company_id == "airtel" and source.period_id == "2025-Q4"
+                reason = (
+                    "Structural break in Dec 2025: TRAI marked *Bharti Airtel (+71.72M) after M2M cellular connections consolidation."
+                    if break_period else ""
                 )
-            )
-        break
-
+                for metric, raw in values:
+                    raw_unit = "MILLION_SUBSCRIBERS" if metric == "subscribers" else "PERCENT"
+                    if table == "1.11" and metric == "subscribers":
+                        evidence = f"TRAI Table 1.11 ({company_id}): Curr Sub={row[2]} Mn, Market Share={row[4]}"
+                    elif table == "1.11":
+                        evidence = f"TRAI Table 1.11 ({company_id}): Market Share={raw}"
+                    else:
+                        evidence = f"TRAI Table {table} ({company_id}, {perimeter}): {metric}={raw}"
+                    observations.append(_make_obs(
+                        company_id=company_id,
+                        period_id=source.period_id,
+                        metric_id=metric,
+                        source_id=source.source_id,
+                        raw_value=raw,
+                        raw_unit=raw_unit,
+                        canonical_unit=metric_units[metric],
+                        reporting_scope=scope,
+                        scope_group=scope_group,
+                        accounting_standard=f"TRAI Regulatory ({perimeter})",
+                        extraction_method="automated_pdf_text",
+                        source_page_number=page.page_number,
+                        evidence_snippet=evidence,
+                        confidence_score=0.80 if break_period else 0.96,
+                        review_status="needs_review" if break_period else "verified",
+                        review_reason=reason,
+                    ))
+            if len(observations) > before_table:
+                break
     return observations
+
+
+def _extract_vi_bse_transcript_capex(
+    source: SourceSpec,
+    pages: list[StagedPage],
+    metric_units: dict[str, str],
+) -> list[ObservationRecord]:
+    """Use the realised quarterly spend in Vi's exchange-filed CFO remarks."""
+    for page in pages:
+        text = " ".join(page.text.split())
+        match = re.search(r"capex investment for the quarter was Rs\.\s*([\d,.]+)\s+Crore", text, re.I)
+        if match:
+            return [_make_obs(
+                company_id="vi", period_id=source.period_id, metric_id="capex",
+                source_id=source.source_id, raw_value=match[1], raw_unit="INR_CRORE",
+                canonical_unit=metric_units["capex"], reporting_scope="consolidated_india",
+                scope_group="india_operator_reported", accounting_standard="Ind AS 116",
+                extraction_method="automated_pdf_text", source_page_number=page.page_number,
+                evidence_snippet=match[0], confidence_score=0.96, review_status="verified",
+            )]
+    return []
 
 
 def _extract_trai_pr140(
@@ -924,6 +945,36 @@ def _build_explicit_missing_observations(
     ]
 
 
+def _derive_rjil_margins(manual: list[ObservationRecord], metric_units: dict[str, str]) -> list[ObservationRecord]:
+    """Use only same-page, same-quarter RJIL EBITDA and operating revenue."""
+    source_id = "jio_presentation_2026_q3"
+    rows = {(o.period_id, o.metric_id): o for o in manual if (
+        o.source_id == source_id and o.reporting_scope == "rjil_standalone" and o.review_status == "verified"
+    )}
+    margins = []
+    for period in ("2025-Q4", "2026-Q1", "2026-Q2"):
+        ebitda, revenue = rows.get((period, "ebitda")), rows.get((period, "revenue"))
+        if (
+            not ebitda or not revenue or ebitda.canonical_value is None or not revenue.canonical_value
+            or ebitda.source_page_number != revenue.source_page_number
+        ):
+            continue
+        margins.append(_make_obs(
+            company_id="jio", period_id=period, metric_id="ebitda_margin", source_id=source_id,
+            raw_value=f"{100 * ebitda.canonical_value / revenue.canonical_value:.2f}", raw_unit="PERCENT",
+            canonical_unit=metric_units["ebitda_margin"], reporting_scope=revenue.reporting_scope,
+            scope_group=revenue.scope_group, accounting_standard=revenue.accounting_standard,
+            extraction_method="derived_from_reported_metrics", source_page_number=revenue.source_page_number,
+            evidence_snippet=(
+                f"RJIL EBITDA {ebitda.canonical_value:,.0f} / operating revenue {revenue.canonical_value:,.0f}"
+                " (both INR crore) × 100."
+            ),
+            confidence_score=min(ebitda.confidence_score, revenue.confidence_score),
+            review_status="verified", review_reason="Calculated from the two reported figures on the same slide.",
+        ))
+    return margins
+
+
 @dataclass
 class TelecomAdapter:
     """Modular adapter for the Indian Telecommunications vertical."""
@@ -959,6 +1010,7 @@ class TelecomAdapter:
     def source_rank(self, obs: ObservationRecord) -> tuple[int, str]:
         """Rank later comparative restatements above older preliminary releases."""
         priority_overrides = {
+            "trai_qpir_2026_q3": 2,
             "vi_bse_qr_2026_q3": 3,
             "vi_qr_2026_q1": 2,
             "vi_qr_2025_q4": 1,
@@ -977,6 +1029,7 @@ class TelecomAdapter:
             (lambda s: s.source_id.startswith("airtel_ir_pack_"), _extract_airtel_ir_pack),
             (lambda s: s.source_id.startswith("ril_media_release_"), _extract_ril_jpl_release),
             (lambda s: s.source_id.startswith("vi_qr_") or s.source_id.startswith("vi_bse_qr_"), _extract_vi_quarterly_report),
+            (lambda s: s.source_id == "vi_bse_transcript_2026_q2", _extract_vi_bse_transcript_capex),
             (lambda s: s.source_id.startswith("trai_qpir_"), _extract_trai_qpir),
             (lambda s: s.source_id.startswith("trai_sub_pr_"), _extract_trai_pr140),
         ]
@@ -996,7 +1049,14 @@ class TelecomAdapter:
                     all_obs.extend(extracted)
                     break
 
-        all_obs.extend(_load_manual_verified_csv(self.manual_csv_path, metric_units))
-        all_obs.extend(_build_explicit_missing_observations(metric_units))
+        manual = _load_manual_verified_csv(self.manual_csv_path, metric_units)
+        all_obs.extend(manual)
+        verified_manual = [o for o in manual
+                           if o.source_id in download_records and download_records[o.source_id].sha256_checksum]
+        all_obs.extend(_derive_rjil_margins(verified_manual, metric_units))
+        verified_keys = {(o.company_id, o.period_id, o.metric_id, o.reporting_scope) for o in all_obs
+                         if o.canonical_value is not None and o.review_status == "verified"}
+        all_obs.extend(o for o in _build_explicit_missing_observations(metric_units)
+                       if (o.company_id, o.period_id, o.metric_id, o.reporting_scope) not in verified_keys)
 
         return all_obs

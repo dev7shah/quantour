@@ -14,7 +14,7 @@ All **11 tools** declare `ToolAnnotations(read_only_hint=True, destructive_hint=
 
 | Tool Name | Purpose | Key Parameters & Bounds |
 |---|---|---|
-| `discover_industries_and_companies` | List registered industries (`telecom`, `banking`), companies, reporting periods, `comparable_scope_groups`, and coverage summary. | `industry_id` (optional) |
+| `discover_industries_and_companies` | List registered industries, companies, reporting periods, scope groups with their available `metric_ids`, and coverage. | `industry_id` (optional) |
 | `get_metric_definitions` | Inspect canonical metric metadata (`canonical_unit`, `aggregation_method`, `expected_min`/`expected_max`, `comparability_notes`), formulas, and aggregation rules. | `industry_id` (`"telecom"` or `"banking"`, default `"telecom"`), `metric_id` (optional) |
 | `query_historical_observations` | Query validated time-series observations with unit, `reporting_scope`, `scope_group`, period range, source lineage, and coverage summary. | `industry_id`, `metric_id` (required); `company_ids`, `reporting_scope`, `scope_group`, `start_period_id`, `end_period_id`, `limit` (`1..250`, default `100`) |
 | `analyze_financial_growth` | Compute deterministic QoQ and YoY changes (separating `%` deltas on flows/stocks from `pp` deltas on ratios/shares), rolling trends, and gated CAGR (`>= 8` quarters). | `industry_id`, `metric_id` (required); `company_ids`, `reporting_scope`, `scope_group`, `start_period_id`, `end_period_id`, `include_cagr` (default `false`), `limit` (`1..250`, default `100`) |
@@ -212,6 +212,17 @@ Public network binding and authentication are intentionally **out of scope for P
 6. **Verified deterministic briefing**:
    Call `generate_deterministic_report(industry_id="banking", report_type="quarterly_banking_benchmark", reporting_period="2026-Q3", comparison_period="2026-Q2", research_depth="executive")`.
 
+### Verified Telecom and Banking Series
+
+Use these filters with `query_historical_observations`. Its results include the source and page for each observation. Restrict document search to the filing with `search_financial_documents(source_ids=[...])` when investigating the disclosure.
+
+| Series | Industry | Metric | Scope |
+| --- | --- | --- | --- |
+| TRAI national mobile subscribers | `telecom` | `subscribers` | `trai_regulatory_mobile` |
+| TRAI rural share of an operator’s national wireless subscribers | `telecom` | `rural_wireless_mix` | `trai_regulatory_rural_wireless` |
+| HDFC as-filed quarterly ROA | `banking` | `quarterly_roa` | `banking_standalone`, company `hdfc` |
+| ICICI consolidated deposits and advances | `banking` | `deposits` or `advances` | `banking_consolidated`, company `icici` |
+
 ### Workflow B: Indian Telecom (ARPU Growth, TRAI HHI & Ind AS 116 Wedge)
 
 1. **Inspect canonical contracts**:
@@ -219,7 +230,7 @@ Public network binding and authentication are intentionally **out of scope for P
 2. **ARPU growth trajectory**:
    Call `analyze_financial_growth(industry_id="telecom", metric_id="arpu", scope_group="india_operator_reported", start_period_id="2025-Q2", end_period_id="2026-Q3")` for QoQ/YoY deltas without mixing RJIL vs JPL scopes.
 3. **Market concentration & Ind AS 116 reconciliation**:
-   Call `analyze_industry_vertical(industry_id="telecom", analysis_type="telecom_market_share_hhi", period_id="2026-Q2", min_covered_share=80.0)` (latest published TRAI QPIR period) and `analyze_industry_vertical(industry_id="telecom", analysis_type="telecom_indas116_reconciliation", company_id="vi", period_id="2026-Q3")` to compare post-Ind AS 116 EBITDA vs pre-Ind AS 116 Cash EBITDA.
+   Call `analyze_industry_vertical(industry_id="telecom", analysis_type="telecom_market_share_hhi", period_id="2026-Q3", min_covered_share=80.0)` for the September 2026 QPIR and `analyze_industry_vertical(industry_id="telecom", analysis_type="telecom_indas116_reconciliation", company_id="vi", period_id="2026-Q3")` to compare post-Ind AS 116 EBITDA vs pre-Ind AS 116 Cash EBITDA.
 4. **Management commentary search**:
    Call `search_financial_documents(query="5G tariff upgrade ARPU expansion", industry_id="telecom", company_ids=["airtel", "jio"], period_ids=["2026-Q3"], retrieval_mode="bm25_only", only_management_commentary=True)`.
 5. **Verified briefing**:

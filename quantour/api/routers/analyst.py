@@ -48,7 +48,7 @@ _SUGGESTED_QUESTIONS: tuple[AnalystSuggestionItem, ...] = (
         category="Regulatory Disclosures (RAG)",
         question="What did TRAI disclose about 5G FWA, UBR, and M2M cellular connections in September 2026?",
         expected_path="qualitative_document (trai_sub_pr_2026_q3)",
-        note="Retrieves official TRAI Press Release No. 140/2026 passages while flagging pending QPIR 2026-Q3 separately.",
+        note="Retrieves official TRAI evidence, including the September subscription release and the later quarterly report.",
     ),
     AnalystSuggestionItem(
         id="india_revenue_rank",

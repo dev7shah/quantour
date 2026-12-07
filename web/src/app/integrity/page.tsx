@@ -659,11 +659,6 @@ export default function IntegrityPage() {
     );
   }
 
-  const supersededDelta = Math.max(
-    counts.quarantined_count - counts.coverage_quarantined_count,
-    0,
-  );
-
   return (
     <div className="space-y-5">
       {/* Page Header */}
@@ -771,17 +766,10 @@ export default function IntegrityPage() {
               Audit Reconciliation: Observation Rows ({counts.total_observations}) vs. Matrix Coverage Cells ({counts.coverage_cells_total})
             </div>
             <p className="text-[#0F172A]">
-              <strong>Why {counts.quarantined_count} quarantined observation rows reconcile to {counts.coverage_quarantined_count} quarantined-only cells:</strong>{" "}
-              The <code className="font-mono">observations</code> table preserves every filing version (including{" "}
-              <span className="font-mono font-semibold">{supersededDelta}</span>{" "}
-              superseded Vodafone Idea <span className="font-mono">2025-Q4</span> restatement rows that remain quarantined in audit history). Because{" "}
-              <code className="font-mono">v_data_coverage_gaps</code> aggregates by unique{" "}
-              <code className="font-mono">(company_id, reporting_scope, period_id, metric_id)</code>{" "}
-              cell, those {supersededDelta} cells already hold newer{" "}
-              <span className="font-mono font-semibold">valid</span> restatement observations and resolve to{" "}
-              <span className="font-mono font-semibold">valid</span> at the matrix cell level—leaving{" "}
-              <span className="font-mono font-semibold">{counts.coverage_quarantined_count}</span>{" "}
-              quarantined-only cells (structural M2M break & provisional TRAI shares).
+              The audit register preserves {counts.quarantined_count} quarantined filing rows.
+              When a verified filing covers the same company, reporting scope, quarter, and metric,
+              the matrix counts that cell as valid. The {counts.coverage_quarantined_count} cells
+              with only quarantined observations are excluded from analytical views.
             </p>
             <div className="flex flex-wrap gap-2 pt-0.5 font-mono text-[11px]">
               <Badge variant="success">

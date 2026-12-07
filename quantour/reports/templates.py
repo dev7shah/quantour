@@ -196,7 +196,7 @@ REPORT_TEMPLATES: dict[ReportType, ReportTemplateMetadata] = {
         ],
         notes=[
             "Isolates India Operator Reported, JPL Consolidated, Airtel Global Consolidated, Pre-Ind AS 116 Cash EBITDA, and TRAI Wireless scopes.",
-            "Preserves TRAI 2026-Q3 provisional share quarantine and HHI blocking explicitly until QPIR publication.",
+            "Uses quarterly TRAI reports for authoritative market shares and retains provisional estimates for audit.",
         ],
     ),
     "company_intelligence_briefing": ReportTemplateMetadata(

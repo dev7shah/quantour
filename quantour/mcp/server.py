@@ -34,7 +34,7 @@ READ_ONLY_ANNOTATIONS = ToolAnnotations(
 
 SERVER_INSTRUCTIONS = (
     "Quantour Financial Intelligence MCP Server (read-only analytical warehouse & evidence store). "
-    "Discover valid industries, companies, metrics, periods, and comparable scope_groups before querying. "
+    "Use discover_industries_and_companies to find available metric_ids for each scope_group before querying. "
     "Never mix incompatible reporting scopes or non-additive ratios/stocks, never invent unavailable quarters, "
     "and always preserve units, reporting_scope, period_id, source citations, and data-quality limitations."
 )

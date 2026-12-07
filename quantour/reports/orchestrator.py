@@ -3330,7 +3330,7 @@ def _build_risks_and_limitations_section(
     limitations = [
         f"Short historical window (n={period_count} quarters): default CAGR requires 8 quarters and 2.0 years; no statistical significance testing is claimed.",
         "TRAI Dec-2025 (2025-Q4) Airtel +71.72M M2M wireless shift is quarantined; post-break TRAI shares carry structural break warnings.",
-        "TRAI 2026-Q3 Press Release 140 provisional shares remain quarantined pending official Q2 FY27 QPIR publication.",
+        "Quarterly TRAI reports govern market shares. Earlier press-release estimates remain available for audit.",
         "Jio does not report standalone quarterly CAPEX, and Jio ARPU/subscribers belong strictly to consolidated jpl_digital_consolidated.",
         "Vodafone Idea Post-Ind AS 116 vs. Pre-Ind AS 116 Cash EBITDA (~20.9-22.0 pp wedge) must never be conflated.",
         *rag_notes,

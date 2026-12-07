@@ -1955,8 +1955,8 @@ def _build_banking_overview_response(
         crar_rankings=crar_ranks,
         roa_rankings=roa_ranks,
         hdfc_quarantined_roa_note=(
-            "HDFC Bank SEBI Reg 33 XBRL non-annualised quarterly ROA (~0.45%-0.49%) is quarantined under "
-            "hdfc_non_annualised_roa; standalone annualised ROA for HDFC Bank is explicitly retained as unknown_not_disclosed."
+            "HDFC Bank discloses quarterly ROA. Its standalone annualised ROA remains undisclosed in the filings "
+            "covered here, so the annualised peer rankings exclude HDFC."
         ),
     )
 
@@ -1989,7 +1989,7 @@ def _build_banking_overview_response(
             "Covered 3-bank peer aggregates (HDFC Bank, ICICI Bank, Axis Bank) equal ~24-25% of Indian Scheduled Commercial Bank deposits per RBI WSS Table 4 and must not be represented as total Indian banking-sector aggregates.",
             "Advances follow Balance Sheet Schedule 9 Period-End Net Advances; Gross NPA Ratio uses bank-reported Gross Advances as denominator.",
             "ICICI Bank reports quarterly average CASA (QAB) whereas HDFC Bank and Axis Bank report period-end CASA (MEB); CASA comparisons note this structural difference.",
-            "HDFC Bank non-annualised quarterly ROA (~0.45%-0.49%) is isolated and quarantined under hdfc_non_annualised_roa.",
+            "Compare HDFC Bank's quarterly ROA as a separate series from annualised peer ROA.",
             *[str(x) for x in sec_raw.get("limitations", [])],
         ]
     )

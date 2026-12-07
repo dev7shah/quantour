@@ -315,9 +315,23 @@ def main(argv: list[str] | None = None) -> int:
     mcp_cmd = subparsers.add_parser("mcp", help="Run Quantour Phase 10 read-only MCP financial intelligence server")
     add_mcp_arguments(mcp_cmd)
 
+    terminal_cmd = subparsers.add_parser("terminal", help="Open the interactive Quantour research terminal")
+    terminal_source = terminal_cmd.add_mutually_exclusive_group()
+    terminal_source.add_argument("--api-url", help="Use a running Quantour API instead of the local warehouse")
+    terminal_source.add_argument("--db-path", type=Path, help="Override the local DuckDB warehouse path")
+
     args = parser.parse_args(argv)
     if args.command == "mcp":
         return run_mcp_cli(args)
+    if args.command == "terminal":
+        try:
+            from quantour.terminal.app import run_terminal
+        except ModuleNotFoundError as exc:
+            if exc.name != "textual":
+                raise
+            print('Install the terminal extras with: uv pip install -e ".[terminal]"', file=sys.stderr)
+            return 2
+        return run_terminal(api_url=args.api_url, db_path=args.db_path)
     logging.basicConfig(
         level=logging.INFO if getattr(args, "verbose", False) else logging.WARNING,
         format="%(levelname)s %(name)s: %(message)s",

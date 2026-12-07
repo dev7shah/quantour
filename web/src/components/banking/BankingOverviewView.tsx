@@ -36,6 +36,7 @@ import {
   useBenchmarks,
   useDatasetMeta,
   useHealth,
+  useMetrics,
   usePeriods,
   useTimeseries,
 } from "@/lib/api/queries";
@@ -70,7 +71,8 @@ type BankingTrendMetric =
   | "profit_after_tax"
   | "gross_npa_ratio"
   | "casa_ratio"
-  | "crar";
+  | "crar"
+  | "quarterly_roa";
 
 const BANKING_TREND_OPTIONS: Array<{
   id: BankingTrendMetric;
@@ -85,6 +87,7 @@ const BANKING_TREND_OPTIONS: Array<{
   { id: "gross_npa_ratio", label: "Gross NPA (%)", unit: "PERCENT" },
   { id: "casa_ratio", label: "CASA Ratio (%)", unit: "PERCENT" },
   { id: "crar", label: "CRAR (%)", unit: "PERCENT" },
+  { id: "quarterly_roa", label: "HDFC quarterly ROA", unit: "PERCENT" },
 ];
 
 const BANKING_SNAPSHOT_OPTIONS = [
@@ -138,6 +141,15 @@ export function BankingOverviewView({
   const healthQuery = useHealth();
   const datasetMetaQuery = useDatasetMeta();
   const periodsQuery = usePeriods(industryId);
+  const metricsQuery = useMetrics(industryId);
+  const showQuarterlyRoa = Boolean(metricsQuery.data?.items.some(
+    (metric) => metric.metric_id === "quarterly_roa" && metric.observed_scope_groups?.includes(scopeGroup),
+  ));
+  const trendOptions = showQuarterlyRoa
+    ? BANKING_TREND_OPTIONS
+    : BANKING_TREND_OPTIONS.filter(({ id }) => id !== "quarterly_roa");
+  const activeTrendMeta = trendOptions.find(({ id }) => id === trendMetric) ?? BANKING_TREND_OPTIONS[0]!;
+  const effectiveTrendMetric = activeTrendMeta.id;
   const [staticFallback, setStaticFallback] = useState<StaticOverviewSnapshot | null>(null);
 
   useEffect(() => {
@@ -166,13 +178,13 @@ export function BankingOverviewView({
     { enabled: Boolean(periodId) },
   );
 
-  const indexedTimeseriesQuery = useTimeseries(
+  const trendTimeseriesQuery = useTimeseries(
     {
       industry_id: "banking",
-      metric_id: trendMetric,
+      metric_id: effectiveTrendMetric,
       scope_group: scopeGroup,
     },
-    { enabled: trendIndexed },
+    { enabled: trendIndexed || effectiveTrendMetric === "quarterly_roa" },
   );
 
   const fallbackOverview =
@@ -197,16 +209,16 @@ export function BankingOverviewView({
 
   const trendSeries = useMemo(() => {
     if (trendIndexed) {
-      return buildTimeSeriesFromIndexed(indexedTimeseriesQuery.data?.indexed_series ?? []);
+      return buildTimeSeriesFromIndexed(trendTimeseriesQuery.data?.indexed_series ?? []);
+    }
+    if (effectiveTrendMetric === "quarterly_roa") {
+      return buildTimeSeriesFromGrowth(trendTimeseriesQuery.data?.growth_series ?? []);
     }
     const hist = overview?.historical_series;
     if (!hist) return [];
-    const list = hist[trendMetric] ?? [];
+    const list = hist[effectiveTrendMetric] ?? [];
     return buildTimeSeriesFromGrowth(list);
-  }, [trendIndexed, indexedTimeseriesQuery.data, overview, trendMetric]);
-
-  const activeTrendMeta =
-    BANKING_TREND_OPTIONS.find((m) => m.id === trendMetric) ?? BANKING_TREND_OPTIONS[0]!;
+  }, [trendIndexed, trendTimeseriesQuery.data, overview, effectiveTrendMetric]);
 
   const snapshotColumns = useMemo<ColumnDef<PeerRankEntryModel>[]>(
     () => [
@@ -592,15 +604,19 @@ export function BankingOverviewView({
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 px-4 py-3.5 sm:px-5">
             <div>
               <CardTitle className="text-[15px]">Quarterly performance</CardTitle>
-              <CardDescription>Reported results by bank</CardDescription>
+              <CardDescription>
+                {effectiveTrendMetric === "quarterly_roa"
+                  ? "HDFC’s standalone quarterly return on average assets, as filed with NSE."
+                  : "Reported results by bank"}
+              </CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
-              <MetricSelect label="Trend metric" value={trendMetric} options={BANKING_TREND_OPTIONS} onChange={setTrendMetric} />
+              <MetricSelect label="Trend metric" value={effectiveTrendMetric} options={trendOptions} onChange={setTrendMetric} />
               <IndexToggle indexed={trendIndexed} onChange={setTrendIndexed} />
             </div>
           </CardHeader>
           <CardContent>
-            {trendIndexed && indexedTimeseriesQuery.isLoading ? (
+            {trendTimeseriesQuery.isLoading ? (
               <LoadingBlock rows={4} />
             ) : trendSeries.length === 0 ? (
               <StateBanner
@@ -623,7 +639,7 @@ export function BankingOverviewView({
                       title: `${getCompanyName(pt.companyId)} · ${activeTrendMeta.label} (${pt.period})`,
                       companyId: pt.companyId,
                       periodId: pt.period,
-                      metricId: trendMetric,
+                      metricId: effectiveTrendMetric,
                       reportingScope: pt.reportingScope,
                       scopeGroup,
                     });

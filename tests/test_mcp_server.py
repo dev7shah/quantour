@@ -718,19 +718,17 @@ def test_missing_data_quarantine_and_missing_rag_index(
     assert na_res["coverage_diagnostics"]["counts_by_status"]["missing_not_applicable"] == 6
     assert any(d["code"] == "SLICE_MISSING" for d in na_res["diagnostics"])
 
-    # Missing undisclosed cell: Vodafone Idea capex in 2026-Q2
-    vi_gap = mcp_service.query_historical_observations(
+    # Missing undisclosed cell: quarterly JPL capex
+    jpl_gap = mcp_service.query_historical_observations(
         industry_id="telecom",
         metric_id="capex",
-        company_ids=["vi"],
-        scope_group="india_operator_reported",
-        start_period_id="2026-Q2",
-        end_period_id="2026-Q2",
+        company_ids=["jio"],
+        scope_group="jpl_digital_consolidated",
     )
-    assert vi_gap["status"] == "insufficient_data"
-    assert vi_gap["rows"] == []
-    assert vi_gap["coverage_diagnostics"]["counts_by_status"]["missing_unknown_not_disclosed"] == 1
-    assert any(d["code"] == "SLICE_MISSING" for d in vi_gap["diagnostics"])
+    assert jpl_gap["status"] == "insufficient_data"
+    assert jpl_gap["rows"] == []
+    assert jpl_gap["coverage_diagnostics"]["counts_by_status"]["missing_unknown_not_disclosed"] == 6
+    assert any(d["code"] == "SLICE_MISSING" for d in jpl_gap["diagnostics"])
 
     # Quarantined series: HDFC non-annualised quarterly ROA
     hdfc_q = mcp_service.query_historical_observations(
@@ -1190,8 +1188,30 @@ def test_mcp_stdio_client_session_e2e() -> None:
                         },
                     )
                 )
-                assert hhi_q3["status"] == "insufficient_data"
-                assert any(d["code"] == "QUARANTINED_DATA_EXCLUDED" for d in hhi_q3["diagnostics"])
+                assert hhi_q3["status"] == "partial"
+                assert hhi_q3["summary_metrics"]["covered_top3_share_pct"] == pytest.approx(92.84)
+
+                discovery = _extract_tool_json(
+                    await session.call_tool("discover_industries_and_companies", {"industry_id": "telecom"})
+                )
+                scopes = {item["scope_group"]: item["metric_ids"] for item in discovery["comparable_scope_groups"]}
+                assert scopes["trai_regulatory_mobile"] == ["market_share", "subscribers"]
+                assert "rural_wireless_mix" in scopes["trai_regulatory_rural_wireless"]
+
+                for industry, company, scope, period, metric, value, source in (
+                    ("telecom", "jio", "trai_regulatory_mobile", "2026-Q3", "subscribers", 511.14, "trai_qpir_2026_q3"),
+                    ("telecom", "jio", "trai_regulatory_rural_wireless", "2026-Q3", "rural_wireless_mix", 43.61, "trai_qpir_2026_q3"),
+                    ("banking", "hdfc", "banking_standalone", "2026-Q3", "quarterly_roa", 0.45, "hdfc_xbrl_standalone_2026_q3"),
+                    ("banking", "icici", "banking_consolidated", "2026-Q2", "deposits", 1870362.74, "icici_fr_2026_q2"),
+                ):
+                    history = _extract_tool_json(await session.call_tool(
+                        "query_historical_observations", {
+                            "industry_id": industry, "company_ids": [company], "scope_group": scope,
+                            "metric_id": metric, "start_period_id": period, "end_period_id": period,
+                        },
+                    ))
+                    assert [row["canonical_value"] for row in history["rows"]] == pytest.approx([value])
+                    assert source in {item["source_id"] for item in history["sources"]}
 
                 hhi_q2 = _extract_tool_json(
                     await session.call_tool(

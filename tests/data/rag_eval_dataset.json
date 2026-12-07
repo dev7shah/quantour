@@ -1,5 +1,5 @@
 {
-  "dataset_version": "phase6-eval-v1",
+  "dataset_version": "phase6-eval-v2",
   "description": "Independently verified Indian telecom qualitative & hybrid SQL+RAG retrieval benchmark grounded in indexed Phase 6 PDF chunks (2025-Q2 to 2026-Q3).",
   "queries": [
     {
@@ -265,14 +265,14 @@
       "analyst_route": "qualitative_document"
     },
     {
-      "query_id": "rag_q23_abstain_unpublished_trai_q3_qpir",
-      "category": "abstention_unpublished_source",
+      "query_id": "rag_q23_trai_q3_qpir_license_fee",
+      "category": "regulatory_statistics",
       "query": "What did TRAI QPIR Performance Indicators Report for 2026-Q3 state about sector License Fee revenue?",
-      "expected_abstain": true,
-      "relevant_source_ids": [],
-      "relevant_pages": [],
+      "expected_abstain": false,
+      "relevant_source_ids": ["trai_qpir_2026_q3"],
+      "relevant_pages": [10, 96],
       "relevant_chunk_ids": [],
-      "required_evidence_terms": [],
+      "required_evidence_terms": ["7,177"],
       "analyst_route": "qualitative_document"
     },
     {

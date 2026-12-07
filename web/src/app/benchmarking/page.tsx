@@ -109,8 +109,12 @@ export default function CompetitiveBenchmarkingPage() {
   const [companyB, setCompanyB] = useState<string>("jio");
 
   const metricsList = useMemo(
-    () => metricsQuery.data?.items ?? [],
-    [metricsQuery.data],
+    () => {
+      const items = metricsQuery.data?.items ?? [];
+      const scoped = items.filter(({ observed_scope_groups }) => observed_scope_groups?.includes(scopeGroup));
+      return scoped.length > 0 ? scoped : items;
+    },
+    [metricsQuery.data, scopeGroup],
   );
   const companiesList = useMemo(
     () => (companiesQuery.data?.items ?? []).filter((c) => c.company_id !== "industry_regulator"),

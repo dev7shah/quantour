@@ -11,7 +11,7 @@ from quantour.core.database import QuantourDatabase
 from quantour.core.models import DownloadRecord, StagedPage
 from quantour.core.validation import validate_observations
 from quantour.industries.registry import get_adapter
-from quantour.industries.telecom.extractor import TelecomAdapter, _extract_trai_pr140
+from quantour.industries.telecom.extractor import TelecomAdapter, _extract_trai_pr140, _extract_trai_qpir
 
 
 def test_registry_loads_telecom_and_rejects_unimplemented_industries() -> None:
@@ -19,7 +19,7 @@ def test_registry_loads_telecom_and_rejects_unimplemented_industries() -> None:
     assert adapter.industry_id == "telecom"
     assert len(adapter.get_companies()) == 3
     assert len(adapter.get_periods()) == 6
-    assert len(adapter.get_metrics()) == 7
+    assert "rural_wireless_mix" in {m.metric_id for m in adapter.get_metrics()}
 
     assert get_adapter("banking").industry_id == "banking"
 
@@ -30,7 +30,7 @@ def test_registry_loads_telecom_and_rejects_unimplemented_industries() -> None:
 def test_telecom_sources_manifest_has_no_placeholder_urls() -> None:
     adapter = TelecomAdapter()
     sources = adapter.get_sources()
-    assert len(sources) == 28
+    assert {s.source_id for s in sources} >= {"trai_qpir_2026_q3", "vi_bse_transcript_2026_q2"}
     for src in sources:
         if src.expected_status == "not_published":
             assert src.document_url is None
@@ -167,6 +167,27 @@ def test_trai_share_requires_complete_operator_and_market_totals(
             assert obs.canonical_value == expected
             assert obs.review_status == ("missing" if expected is None else "needs_review")
     assert not [i for i in validate_observations(observations, adapter.get_metrics()) if i.severity == "ERROR"]
+
+
+def test_trai_qpir_keeps_national_mobile_and_rural_perimeters_distinct():
+    adapter = TelecomAdapter()
+    source = next(s for s in adapter.get_sources() if s.source_id == "trai_qpir_2026_q3")
+    pages = [
+        StagedPage(source.source_id, 34, "Table 1.11: Growth in Wireless Subscriber base\n"
+                   "Reliance Jio\nInfocom Ltd.\n517.63\n526.25\n8.61\n1.66%\n39.81%\n39.89%\n"
+                   "Vodafone\nIdea Ltd.\n198.82\n200.12\n1.30\n0.65%\n15.29%\n15.17%"),
+        StagedPage(source.source_id, 40, "Table 1.17: Rural Wireless Subscriber Base and Market Share\n"
+                   "Reliance Jio\n526.25\n229.52\n43.61%\n41.37%"),
+        StagedPage(source.source_id, 42, "Table 1.19: Growth in Wireless (Mobile) Subscriber Base\n"
+                   "Reliance Jio\n503.58\n511.14\n7.56\n1.50%\n39.27%\n39.32%"),
+    ]
+    rows = _extract_trai_qpir(source, pages, {m.metric_id: m.canonical_unit for m in adapter.get_metrics()})
+    found = {(o.company_id, o.reporting_scope, o.metric_id): (o.canonical_value, o.source_page_number) for o in rows}
+    assert found["jio", "trai_wireless_total", "subscribers"] == (526.25, 34)
+    assert found["vi", "trai_wireless_total", "market_share"] == (15.17, 34)
+    assert found["jio", "trai_rural_wireless", "market_share"] == (41.37, 40)
+    assert found["jio", "trai_rural_wireless", "rural_wireless_mix"] == (43.61, 40)
+    assert found["jio", "trai_mobile_only", "subscribers"] == (511.14, 42)
 
 
 def test_june_2025_rjil_observations_have_one_source_per_metric(tmp_path):

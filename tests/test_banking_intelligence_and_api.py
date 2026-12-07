@@ -279,18 +279,18 @@ def test_banking_fastapi_endpoints_evaluation_and_report_verification() -> None:
     rag_st_telecom = client.get("/api/v1/rag/status?industry_id=telecom").json()
     rag_st_banking = client.get("/api/v1/rag/status?industry_id=banking").json()
     rag_st_all = client.get("/api/v1/rag/status").json()
-    assert rag_st_telecom["chunk_count"] == 3080
-    assert rag_st_banking["chunk_count"] == 2353
-    assert rag_st_all["chunk_count"] == 5433
+    assert rag_st_telecom["chunk_count"] == 3370
+    assert rag_st_banking["chunk_count"] == 2555
+    assert rag_st_all["chunk_count"] == 5925
 
     cov_t = client.get("/api/v1/rag/coverage?industry_id=telecom").json()
     cov_b = client.get("/api/v1/rag/coverage?industry_id=banking").json()
-    assert cov_t["total_chunks"] == 3080
-    assert sum(d["chunk_count"] for d in cov_t["documents"]) == 3080
+    assert cov_t["total_chunks"] == 3370
+    assert sum(d["chunk_count"] for d in cov_t["documents"]) == 3370
     assert any("TRAI" in d["company_name"] for d in cov_t["documents"] if d["company_id"] == "industry_regulator")
 
-    assert cov_b["total_chunks"] == 2353
-    assert sum(d["chunk_count"] for d in cov_b["documents"]) == 2353
+    assert cov_b["total_chunks"] == 2555
+    assert sum(d["chunk_count"] for d in cov_b["documents"]) == 2555
     reg_docs = [d for d in cov_b["documents"] if d["company_id"] == "industry_regulator"]
     assert len(reg_docs) >= 5
     assert all(d["company_name"] == "RBI (Reserve Bank of India)" for d in reg_docs)

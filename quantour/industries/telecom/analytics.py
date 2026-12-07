@@ -397,11 +397,8 @@ def analyze_subscriber_growth(
         )
 
         limitations: list[str] = []
-        is_trai_scope = (
-            scope_group == "trai_regulatory_wireless"
-            or reporting_scope == "trai_wireless_total"
-            or any(g.scope_group == "trai_regulatory_wireless" for g in growth)
-        )
+        trai_groups = {"trai_regulatory_wireless", "trai_regulatory_mobile", "trai_regulatory_rural_wireless"}
+        is_trai_scope = scope_group in trai_groups or any(g.scope_group in trai_groups for g in growth)
         if is_trai_scope:
             breaks = _trai_structural_break_diagnostics(ro_db)
             if breaks:
@@ -1219,8 +1216,8 @@ def compute_hhi_concentration(
 
     Uses TRAI full-market share denominators (`0-100` scale -> HHI `0-10,000`),
     never normalizing the top-3 covered operators to 100%. Rejects quarters containing
-    quarantined structural breaks (`2025-Q4`) or provisional annexures (`2026-Q3`) unless
-    explicitly overridden.
+    unresolved quarantines unless explicitly overridden. A quarterly TRAI row
+    resolves the provisional monthly estimate for that same operator and quarter.
     """
     formula = (
         "HHI_lower = sum_{i in valid} (share_i^2); "
@@ -1246,6 +1243,11 @@ def compute_hhi_concentration(
             p_df = audit_df[audit_df["period_id"] == pid]
             valid_df = p_df[(p_df["validation_status"] == "valid") & (p_df["canonical_value"].notna())]
             quarantined_df = p_df[p_df["validation_status"] == "quarantined"]
+            final_operators = valid_df.loc[valid_df["source_id"].str.startswith("trai_qpir_", na=False), "company_id"]
+            quarantined_df = quarantined_df[~(
+                quarantined_df["source_id"].str.startswith("trai_sub_pr_", na=False)
+                & quarantined_df["company_id"].isin(final_operators)
+            )]
             currency = _first_cell_meta(p_df, "default_currency", "INR")
 
             dup_companies = (
@@ -1343,7 +1345,7 @@ def compute_hhi_concentration(
                         sources=source_refs_from_df(p_df),
                         diagnostics=all_blocking_diags,
                         limitations=[
-                            "Never re-normalizes covered top-3 shares to 100%; rejects quarters with unresolved TRAI breaks/pending QPIR or invalid shares."
+                            "Uses published full-market shares and rejects unresolved TRAI breaks or invalid shares."
                         ],
                     )
                 )
@@ -1470,7 +1472,7 @@ def analyze_market_share(
         limitations = [
             "TRAI market shares use full-market wireless subscriber totals (top-3 covered ~92.2%–92.8%); never re-normalized to 100%.",
             "Dec-2025 (2025-Q4) Airtel +71.72M M2M consolidation is quarantined; post-2025-Q4 share levels and YoY shifts carry STRUCTURAL_BREAK_CAVEAT.",
-            "2026-Q3 provisional Press Release 140 shares remain quarantined pending Q2 FY27 QPIR publication.",
+            "TRAI quarterly reports govern national market shares. Earlier subscription-release estimates are retained for audit.",
         ]
         return {
             "metric_id": "market_share",

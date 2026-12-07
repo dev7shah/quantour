@@ -56,7 +56,7 @@ def _default_industry_header_and_notes(industry_id: str | None) -> tuple[str, st
             "1. **Company Perimeter Differences:** Never compare `airtel_consolidated_group` (global India + Africa + Indus Towers) directly against `india_operator_reported` (`india_mobile` / `vi` `consolidated_india` / `jio` `rjil_standalone`), or `jpl_digital_consolidated` against pure-play telecom EBITDA without accounting for digital platform revenue.",
             "2. **Ind AS 116 Lease Accounting:** Vodafone Idea reports both post-Ind AS 116 EBITDA (`india_operator_reported`) and Cash EBITDA excluding lease rentals (`pre_indas116_cash`). Mixing these scopes understates/overstates EBITDA margin by ~20 percentage points.",
             "3. **TRAI Structural Break (`2025-Q4`):** Bharti Airtel's Dec 2025 TRAI wireless subscriber base reflects M2M cellular connection consolidation (`+71.72M` QoQ); quarantined for analyst adjustment prior to QoQ share modeling.",
-            "4. **TRAI Q2 FY27 Pending QPIR (`2026-Q3`):** Sep 2026 subscriber shares are derived from `PR No. 140/2026` Annexures II+V+VI and remain quarantined until TRAI releases the official Q2 FY27 Performance Indicators Report.",
+            "4. **TRAI quarterly coverage:** The quarterly report provides national Mobile + FWA, national mobile-only, and rural Mobile + FWA series. Earlier subscription-release estimates are retained as audit evidence.",
             "5. **Small Sample Horizon (`n = 6` quarters):** Only 5 QoQ transitions and 2 YoY comparisons (`2026-Q2`, `2026-Q3`) exist in Phase 1 data; statistical correlations must be treated as descriptive, not causal.",
         ],
     )

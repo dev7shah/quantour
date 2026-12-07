@@ -201,7 +201,7 @@ def _evaluate_end_to_end_analyst(
         "rag_q17_vi_2026_q3_mda_ebitda",
         "rag_q19_trai_m2m_connections",
         "rag_q21_abstain_bsnl",
-        "rag_q23_abstain_unpublished_trai_q3_qpir",
+        "rag_q23_trai_q3_qpir_license_fee",
         "rag_q26_abstain_out_of_domain_hdfc",
     }
     subset = [c for c in cases if c["query_id"] in selected_ids]

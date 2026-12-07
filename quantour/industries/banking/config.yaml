@@ -196,6 +196,17 @@ metrics:
       HDFC Bank's XBRL ReturnOnAssets tag reports non-annualised quarterly ROA (~0.45%-0.49%) which
       is isolated/quarantined to prevent false non-annualised comparisons.
 
+  - metric_id: quarterly_roa
+    metric_name: Return on Assets (Quarterly, As Reported)
+    category: profitability
+    canonical_unit: PERCENT
+    aggregation_method: ratio
+    expected_min: 0.0
+    expected_max: 6.0
+    comparability_notes: >
+      HDFC Bank's non-annualised standalone quarterly return on average assets as filed on NSE.
+      Compare quarters within this series and use the separate annualised ROA metric for peer rankings.
+
   - metric_id: gross_npa
     metric_name: Gross Non-Performing Assets (GNPA)
     category: asset_quality
@@ -354,6 +365,8 @@ aliases:
     "c/i": cost_to_income_ratio
     "roa": roa
     "return on assets": roa
+    "quarterly roa": quarterly_roa
+    "non annualised roa": quarterly_roa
     "gnpa": gross_npa
     "gross npa": gross_npa
     "gross non performing assets": gross_npa

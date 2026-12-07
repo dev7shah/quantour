@@ -93,7 +93,7 @@ def get_period_specs() -> list[PeriodSpec]:
 
 
 def get_metric_specs() -> list[MetricSpec]:
-    """Return the seven canonical telecom KPIs with canonical units and bounds."""
+    """Return telecom KPIs with canonical units and bounds."""
     return [
         MetricSpec(
             metric_id="revenue",
@@ -183,6 +183,20 @@ def get_metric_specs() -> list[MetricSpec]:
             ),
             expected_min=1.0,
             expected_max=1500.0,
+        ),
+        MetricSpec(
+            metric_id="rural_wireless_mix",
+            industry_id="telecom",
+            metric_name="Rural Share of Operator Wireless Subscribers",
+            category="operational",
+            canonical_unit="PERCENT",
+            aggregation_method="ratio",
+            comparability_notes=(
+                "Rural Mobile + FWA subscribers as a share of an operator's own national Mobile + FWA "
+                "subscribers. TRAI table 1.17 reports rural market share separately."
+            ),
+            expected_min=0.0,
+            expected_max=100.0,
         ),
         MetricSpec(
             metric_id="market_share",

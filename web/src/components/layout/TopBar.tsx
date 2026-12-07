@@ -51,6 +51,8 @@ const DEFAULT_SCOPE_GROUPS_BY_INDUSTRY: Record<string, string[]> = {
     "jpl_digital_consolidated",
     "airtel_consolidated_group",
     "trai_regulatory_wireless",
+    "trai_regulatory_mobile",
+    "trai_regulatory_rural_wireless",
   ],
   banking: [
     "banking_standalone",

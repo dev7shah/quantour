@@ -118,6 +118,14 @@ scope_groups:
       - trai_wireless_total
       - trai_access_gross_revenue
       - trai_wireless_arpu
+  trai_regulatory_mobile:
+    description: TRAI national mobile subscribers and market share, excluding fixed wireless access.
+    compatible_scopes:
+      - trai_mobile_only
+  trai_regulatory_rural_wireless:
+    description: TRAI rural mobile and fixed wireless access subscribers, including rural-only market share.
+    compatible_scopes:
+      - trai_rural_wireless
 
 aliases:
   companies:
@@ -197,3 +205,5 @@ aliases:
     subscriber base eop: subscribers
     market share: market_share
     wireless subscriber market share: market_share
+    rural wireless mix: rural_wireless_mix
+    rural share of operator wireless subscribers: rural_wireless_mix

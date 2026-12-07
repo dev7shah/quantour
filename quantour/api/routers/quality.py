@@ -17,6 +17,7 @@ from quantour.api.converters import (
 from quantour.api.dependencies import get_ro_db, validate_supported_industry
 from quantour.api.public_bundle import read_public_json
 from quantour.api.schemas import (
+    CoverageCellModel,
     DataQualityOverviewResponse,
     LimitationItem,
     ObservationEvidenceModel,
@@ -49,6 +50,7 @@ router = APIRouter(tags=["Data Quality & Governance"])
 def _build_unresolved_limitations(
     *,
     industry_id: str,
+    coverage_matrix: list[CoverageCellModel],
     quarantined_records: list[ObservationEvidenceModel],
     missing_records: list[ObservationEvidenceModel],
     validation_issues: list[ValidationIssueModel],
@@ -65,11 +67,11 @@ def _build_unresolved_limitations(
                     limitation_id="lim_hdfc_non_annualised_roa",
                     category="annualisation_basis",
                     severity="WARNING",
-                    title="HDFC Bank Non-Annualised XBRL ROA Quarantined",
+                    title="HDFC Bank Quarterly ROA Uses a Separate Annualisation Basis",
                     description=(
-                        "HDFC Bank SEBI Reg 33 XBRL reports non-annualised quarterly ROA (~0.45%-0.49% per quarter), "
-                        "whereas ICICI Bank and Axis Bank disclose annualised ROA (~1.2%-2.5%). Isolated under "
-                        "hdfc_non_annualised_roa and excluded from peer ROA rankings."
+                        "HDFC Bank reports quarterly ROA. ICICI Bank and Axis Bank report annualised ROA. "
+                        "Historical rows under hdfc_non_annualised_roa are kept in the quarantine register, "
+                        "outside the annualised peer rankings."
                     ),
                     affected_entities=sorted({r.company_id for r in non_ann_q}),
                     affected_periods=sorted({r.period_id for r in non_ann_q}),
@@ -172,10 +174,18 @@ def _build_unresolved_limitations(
                 )
             )
 
+        quarantined_cells = {
+            (cell.company_id, cell.reporting_scope, cell.period_id, cell.metric_id)
+            for cell in coverage_matrix
+            if cell.coverage_status == "quarantined"
+        }
         qpir_q = [
             r
             for r in quarantined_records
-            if r.review_reason and "qpir" in r.review_reason.lower()
+            if r.review_reason
+            and "pending" in r.review_reason.lower()
+            and "qpir" in r.review_reason.lower()
+            and (r.company_id, r.reporting_scope, r.period_id, r.metric_id) in quarantined_cells
         ]
         if qpir_q:
             limitations.append(
@@ -478,6 +488,7 @@ def _build_quality_overview_response(
     )
     unresolved_limitations = _build_unresolved_limitations(
         industry_id=norm_industry,
+        coverage_matrix=coverage_matrix,
         quarantined_records=quarantined_records,
         missing_records=missing_records,
         validation_issues=validation_issues,

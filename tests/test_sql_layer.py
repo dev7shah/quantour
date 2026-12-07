@@ -360,7 +360,7 @@ def test_initialize_schema_idempotency_with_existing_data_and_views(
 
 def test_v_analytics_observations_enrichment_and_lineage() -> None:
     df = query_valid_observations(db_path=REPO_DB_PATH, industry_id="telecom")
-    assert len(df) == 186
+    assert len(df) == 281
     assert set(df["validation_status"].unique()) == {"valid"}
     assert df["canonical_value"].isna().sum() == 0
     assert list(df["default_currency"].unique()) == ["INR"]
@@ -386,7 +386,7 @@ def test_v_analytics_observations_enrichment_and_lineage() -> None:
         "point_in_time",
         "share_percent",
     }
-    assert len(df["metric_id"].unique()) == 7
+    assert len(df["metric_id"].unique()) == 8
     assert df["sha256_checksum"].notna().all()
     for col in (
         "publication_date",
@@ -532,7 +532,7 @@ def test_v_kpi_timeseries_synthetic_gaps_zero_neg_and_rolling_4q(
     assert pd.isna(neg.loc["2025-Q3", "indexed_value"])
 
 
-def test_v_kpi_timeseries_real_data_gap_series() -> None:
+def test_v_kpi_timeseries_backfilled_series() -> None:
     with open_analytics_db(REPO_DB_PATH) as db:
         jio_margin = query_kpi_timeseries(
             db=db,
@@ -540,10 +540,10 @@ def test_v_kpi_timeseries_real_data_gap_series() -> None:
             reporting_scope="rjil_standalone",
             metric_id="ebitda_margin",
         ).set_index("period_id")
-        assert list(jio_margin.index) == ["2025-Q2", "2025-Q3", "2026-Q3"]
-        assert bool(jio_margin.loc["2026-Q3", "qoq_is_adjacent"]) is False
-        assert pd.isna(jio_margin.loc["2026-Q3", "qoq_pct"])
-        assert pd.isna(jio_margin.loc["2026-Q3", "rolling_4q_avg"])
+        assert list(jio_margin.index) == ["2025-Q2", "2025-Q3", "2025-Q4", "2026-Q1", "2026-Q2", "2026-Q3"]
+        assert bool(jio_margin.loc["2026-Q3", "qoq_is_adjacent"]) is True
+        assert jio_margin.loc["2026-Q3", "qoq_pct"] == pytest.approx((58.1 / 57.26 - 1) * 100)
+        assert jio_margin.loc["2026-Q3", "rolling_4q_avg"] == pytest.approx((56.21 + 56.23 + 57.26 + 58.1) / 4)
         assert bool(jio_margin.loc["2026-Q3", "yoy_is_adjacent"]) is True
         assert jio_margin.loc["2026-Q3", "prev_4q_period_id"] == "2025-Q3"
         assert jio_margin.loc["2026-Q3", "prev_4q_value"] == pytest.approx(56.1)
@@ -555,11 +555,11 @@ def test_v_kpi_timeseries_real_data_gap_series() -> None:
             reporting_scope="consolidated_india",
             metric_id="capex",
         ).set_index("period_id")
-        assert len(vi_capex) == 5
+        assert len(vi_capex) == 6
         assert vi_capex.loc["2026-Q1", "rolling_4q_avg"] == pytest.approx(2184.0)
-        assert bool(vi_capex.loc["2026-Q3", "qoq_is_adjacent"]) is False
-        assert pd.isna(vi_capex.loc["2026-Q3", "qoq_pct"])
-        assert pd.isna(vi_capex.loc["2026-Q3", "rolling_4q_avg"])
+        assert bool(vi_capex.loc["2026-Q3", "qoq_is_adjacent"]) is True
+        assert vi_capex.loc["2026-Q3", "qoq_pct"] == pytest.approx((3946 / 1930 - 1) * 100)
+        assert vi_capex.loc["2026-Q3", "rolling_4q_avg"] == pytest.approx((2252 + 2294 + 1930 + 3946) / 4)
         assert bool(vi_capex.loc["2026-Q3", "yoy_is_adjacent"]) is True
         assert vi_capex.loc["2026-Q3", "prev_4q_period_id"] == "2025-Q3"
         assert vi_capex.loc["2026-Q3", "prev_4q_value"] == pytest.approx(1750.0)
@@ -698,16 +698,16 @@ def test_v_peer_benchmarks_ties_and_scope_unit_isolation(
 def test_v_source_provenance_comparable_peer_groups_and_coverage_gaps() -> None:
     with open_analytics_db(REPO_DB_PATH) as db:
         prov = query_source_provenance(db=db, industry_id="telecom").set_index("source_id")
-        assert len(prov) == 28
-        assert int(prov["valid_count"].sum()) == 186
-        assert int(prov["quarantined_count"].sum()) == 10
-        assert int(prov["missing_count"].sum()) == 16
+        assert len(prov) == 29
+        assert int(prov["valid_count"].sum()) == 281
+        assert int(prov["quarantined_count"].sum()) == 15
+        assert int(prov["missing_count"].sum()) == 12
         assert (
             int(prov.loc["trai_qpir_2026_q3", "valid_count"]),
             int(prov.loc["trai_qpir_2026_q3", "quarantined_count"]),
             int(prov.loc["trai_qpir_2026_q3", "missing_count"]),
             prov.loc["trai_qpir_2026_q3", "download_status"],
-        ) == (0, 0, 0, "not_published")
+        ) == (21, 0, 0, "cached")
         assert (
             int(prov.loc["trai_sub_pr_2026_q3", "valid_count"]),
             int(prov.loc["trai_sub_pr_2026_q3", "quarantined_count"]),
@@ -717,7 +717,7 @@ def test_v_source_provenance_comparable_peer_groups_and_coverage_gaps() -> None:
             int(prov.loc["vi_bse_fin_2026_q2", "valid_count"]),
             int(prov.loc["vi_bse_fin_2026_q2", "quarantined_count"]),
             int(prov.loc["vi_bse_fin_2026_q2", "missing_count"]),
-        ) == (0, 0, 1)
+        ) == (0, 0, 0)
         assert (
             int(prov.loc["vi_qr_2025_q4", "valid_count"]),
             int(prov.loc["vi_qr_2025_q4", "quarantined_count"]),
@@ -725,9 +725,9 @@ def test_v_source_provenance_comparable_peer_groups_and_coverage_gaps() -> None:
         ) == (5, 2, 0)
 
         cpg = query_comparable_peer_groups(db=db, industry_id="telecom")
-        assert len(cpg) == 33
+        assert len(cpg) == 48
         distinct_groups = cpg[["scope_group", "metric_id", "canonical_unit"]].drop_duplicates()
-        assert len(distinct_groups) == 20
+        assert len(distinct_groups) == 25
         india_rep = cpg[cpg["scope_group"] == "india_operator_reported"].set_index(
             ["metric_id", "company_id"]
         )
@@ -745,14 +745,14 @@ def test_v_source_provenance_comparable_peer_groups_and_coverage_gaps() -> None:
         assert (multi_peer["valid_periods_count"] >= 6).all()
 
         gaps = query_data_coverage_gaps(db=db, industry_id="telecom")
-        assert len(gaps) == 228
+        assert len(gaps) == 318
         key_cols = ["company_id", "reporting_scope", "scope_group", "period_id", "metric_id"]
         assert gaps.duplicated(subset=key_cols).sum() == 0
         assert gaps["coverage_status"].value_counts().to_dict() == {
-            "valid": 186,
+            "valid": 281,
             "unrecorded_gap": 18,
-            "missing_unknown_not_disclosed": 10,
-            "quarantined": 8,
+            "missing_unknown_not_disclosed": 6,
+            "quarantined": 7,
             "missing_not_applicable": 6,
         }
 
@@ -780,7 +780,7 @@ def test_v_source_provenance_comparable_peer_groups_and_coverage_gaps() -> None:
                 ("vi", "consolidated_india", "india_operator_reported", "2026-Q2", "capex"),
                 "coverage_status",
             ]
-            == "missing_unknown_not_disclosed"
+            == "valid"
         )
         for q in ("2025-Q4", "2026-Q1", "2026-Q2"):
             assert (
@@ -788,25 +788,25 @@ def test_v_source_provenance_comparable_peer_groups_and_coverage_gaps() -> None:
                     ("jio", "rjil_standalone", "india_operator_reported", q, "ebitda_margin"),
                     "coverage_status",
                 ]
-                == "missing_unknown_not_disclosed"
+                == "valid"
             )
-        for q in ("2025-Q4", "2026-Q3"):
+        for q, status in (("2025-Q4", "quarantined"), ("2026-Q3", "valid")):
             assert (
                 idx.loc[
                     ("airtel", "trai_wireless_total", "trai_regulatory_wireless", q, "market_share"),
                     "coverage_status",
                 ]
-                == "quarantined"
+                == status
             )
 
         only_gaps = query_data_coverage_gaps(db=db, industry_id="telecom", only_gaps=True)
-        assert len(only_gaps) == 42
+        assert len(only_gaps) == 37
         assert "valid" not in set(only_gaps["coverage_status"])
 
         audit = query_observation_audit(
             db=db, industry_id="telecom", validation_status="quarantined"
         )
-        assert len(audit) == 10
+        assert len(audit) == 15
 
 
 def test_generate_data_quality_report_runs_with_concurrent_readonly_connection(
@@ -825,13 +825,13 @@ def test_generate_data_quality_report_runs_with_concurrent_readonly_connection(
         )
         assert out == report_path
         text = report_path.read_text(encoding="utf-8")
-        assert "**Total Observations Stored** | 212" in text
-        assert "**Valid Observations (`validation_status='valid'`)** | 186" in text
-        assert "**Quarantined / Unresolved (`validation_status='quarantined'`)** | 10" in text
-        assert "**Missing / N/A (`validation_status='missing'`)** | 16" in text
+        assert "**Total Observations Stored** | 308" in text
+        assert "**Valid Observations (`validation_status='valid'`)** | 281" in text
+        assert "**Quarantined / Unresolved (`validation_status='quarantined'`)** | 15" in text
+        assert "**Missing / N/A (`validation_status='missing'`)** | 12" in text
 
         # Existing read-only analytics handle must remain functional.
-        assert len(query_valid_observations(db=analytics_db, industry_id="telecom")) == 186
+        assert len(query_valid_observations(db=analytics_db, industry_id="telecom")) == 281
 
 
 def test_ingest_offline_cli_idempotency_preserves_counts_and_views(
@@ -887,23 +887,23 @@ def test_ingest_offline_cli_idempotency_preserves_counts_and_views(
 
     run1_counts, run1_checksums = _snapshot()
     assert run1_counts == {
-        "sources": 28,
-        "observations": 212,
-        "validation_issues": 32,
+        "sources": 29,
+        "observations": 308,
+        "validation_issues": 28,
         "error_issues": 0,
-        "v_observation_audit": 212,
-        "v_valid_observations": 186,
-        "v_quarantined_observations": 10,
-        "v_missing_observations": 16,
-        "v_source_coverage": 28,
-        "v_analytics_observations": 186,
-        "v_kpi_timeseries": 186,
-        "v_peer_benchmarks": 186,
-        "v_source_provenance": 28,
-        "v_comparable_peer_groups": 33,
-        "v_data_coverage_gaps": 228,
+        "v_observation_audit": 308,
+        "v_valid_observations": 281,
+        "v_quarantined_observations": 15,
+        "v_missing_observations": 12,
+        "v_source_coverage": 29,
+        "v_analytics_observations": 281,
+        "v_kpi_timeseries": 281,
+        "v_peer_benchmarks": 281,
+        "v_source_provenance": 29,
+        "v_comparable_peer_groups": 48,
+        "v_data_coverage_gaps": 318,
     }
-    assert len(run1_checksums) == 27
+    assert len(run1_checksums) == 29
 
     # Run a second time on the already-populated DB.
     assert cli.main(argv) == 0

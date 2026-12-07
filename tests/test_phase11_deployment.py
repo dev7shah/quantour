@@ -689,16 +689,16 @@ def test_owner_full_data_public_bundle_full_parity(tmp_path: Path) -> None:
     assert result.policy_selected_by == "project_owner"
     assert result.data_origin == "owner_full_data"
     assert result.is_synthetic_demo is False
-    assert result.source_observations_total == 803
-    assert result.included_observations == 803
+    assert result.source_observations_total == 914
+    assert result.included_observations == 914
     assert result.excluded_observations == 0
-    assert result.rag_chunks_included == 5433
+    assert result.rag_chunks_included == 5925
     assert result.rag_chunks_excluded == 0
     assert result.rbi_workbooks_included == 9
     assert result.reports_included >= 5
     assert result.evaluation_included == 4
     assert result.strict_eligible_observations == 0
-    assert result.unresolved_licensing_observations_included == 803
+    assert result.unresolved_licensing_observations_included == 914
 
     manifest = json.loads(Path(result.manifest_path).read_text(encoding="utf-8"))
     assert manifest["source_eligibility"]["deployment_policy"] == "owner_full_data"
@@ -754,13 +754,13 @@ def test_owner_full_data_public_bundle_full_parity(tmp_path: Path) -> None:
             "industries": 2,
             "companies": 6,
             "periods": 6,
-            "metrics": 27,
-            "sources": 129,
-            "observations_total": 803,
-            "observations_valid": 747,
-            "observations_quarantined": 16,
-            "observations_missing": 40,
-            "validation_issues": 77,
+            "metrics": 29,
+            "sources": 133,
+            "observations_total": 914,
+            "observations_valid": 857,
+            "observations_quarantined": 21,
+            "observations_missing": 36,
+            "validation_issues": 73,
         }
 
         # Banking sector context + RBI stats
@@ -774,23 +774,23 @@ def test_owner_full_data_public_bundle_full_parity(tmp_path: Path) -> None:
 
         # Evidence Explorer + path redaction preserved
         ev = client.get("/api/v1/evidence/observations?industry_id=banking&limit=10").json()
-        assert ev["total"] == 591
+        assert ev["total"] == 606
         assert all(item["local_path"] is None for item in ev["items"])
         srcs = client.get("/api/v1/evidence/sources?industry_id=telecom").json()
-        assert any(s["download_status"] == "not_published" for s in srcs["items"])
+        assert any(s["source_id"] == "trai_qpir_2026_q3" and s["valid_count"] == 21 for s in srcs["items"])
         assert all(s["local_path"] is None for s in srcs["items"])
 
         # Data Integrity preserves all validation issues
         qual = client.get("/api/v1/quality/overview?industry_id=telecom").json()
-        assert qual["counts"]["missing_count"] == 16
-        assert len(qual["validation_issues"]) == 32
+        assert qual["counts"]["missing_count"] == 12
+        assert len(qual["validation_issues"]) == 28
 
         # RAG BM25 index parity & search
         rag_status = client.get("/api/v1/rag/status").json()
         assert rag_status["bm25_ready"] is True
         assert rag_status["dataset_version_match"] is True
-        assert rag_status["chunk_count"] == 5433
-        assert "trai_qpir_2026_q3" in rag_status["inaccessible_sources"]
+        assert rag_status["chunk_count"] == 5925
+        assert "trai_qpir_2026_q3" not in rag_status["inaccessible_sources"]
         rag_search = client.post(
             "/api/v1/rag/search",
             json={"query": "Jio AirFiber 5G subscribers", "industry_id": "telecom"},

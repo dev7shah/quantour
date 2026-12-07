@@ -134,6 +134,20 @@ export const SCOPE_GROUP_METADATA: Record<string, ScopeGroupMeta> = {
       "Telecom Regulatory Authority of India (TRAI) standardized wireless subscriber counts and market shares across operators.",
     peerComparable: true,
   },
+  trai_regulatory_mobile: {
+    id: "trai_regulatory_mobile",
+    label: "TRAI National Mobile Only",
+    shortLabel: "TRAI Mobile Only",
+    description: "TRAI national mobile subscriptions and market shares, excluding fixed wireless access.",
+    peerComparable: true,
+  },
+  trai_regulatory_rural_wireless: {
+    id: "trai_regulatory_rural_wireless",
+    label: "TRAI Rural Wireless",
+    shortLabel: "TRAI Rural Wireless",
+    description: "TRAI rural wireless subscriptions include mobile and fixed wireless access.",
+    peerComparable: true,
+  },
   banking_standalone: {
     id: "banking_standalone",
     label: "Banking Standalone (India Bank-Level)",

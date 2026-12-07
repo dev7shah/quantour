@@ -76,10 +76,10 @@ def test_telecom_revenue_sub_growth_and_capex_intensity_gaps() -> None:
     subs = analyze_subscriber_growth(scope_group="india_operator_reported", db_path=REPO_DB)
     assert len(subs["growth_series"]) == 12
 
-    # CAPEX intensity preserves Vi Q1 FY27 (2026-Q2) and Jio JPL nulls cleanly
+    # The exchange filing fills Vi Q1 FY27 CAPEX while JPL CAPEX remains unreported.
     vi_cap = {c.period: c for c in analyze_capex_intensity(company_id="vi", db_path=REPO_DB)}
-    assert vi_cap["2026-Q2"].status == "insufficient_data"
-    assert vi_cap["2026-Q2"].value is None
+    assert vi_cap["2026-Q2"].status == "ok"
+    assert vi_cap["2026-Q2"].value["capex_intensity_pct"] == pytest.approx(1930.0 / 11689.0 * 100.0, abs=1e-3)
     assert vi_cap["2026-Q3"].status == "ok"
     assert vi_cap["2026-Q3"].value["capex_intensity_pct"] == pytest.approx(3946.0 / 11884.0 * 100.0, abs=1e-3)
 
@@ -93,13 +93,13 @@ def test_telecom_revenue_sub_growth_and_capex_intensity_gaps() -> None:
 def test_telecom_hhi_gates_quarantined_quarters_and_preserves_full_market_denominator() -> None:
     hhis = {h.period: h for h in compute_hhi_concentration(db_path=REPO_DB)}
 
-    # 2025-Q4 (Airtel Dec 2025 M2M break quarantined) and 2026-Q3 (PR 140 pending QPIR) MUST be blocked
+    # The Dec 2025 structural break remains blocked. The published Sep 2026 report supersedes PR 140.
     assert hhis["2025-Q4"].status == "insufficient_data"
     assert hhis["2025-Q4"].hhi_lower_bound is None
     assert any(d.code == "QUARANTINED_DATA_EXCLUDED" for d in hhis["2025-Q4"].diagnostics)
 
-    assert hhis["2026-Q3"].status == "insufficient_data"
-    assert hhis["2026-Q3"].covered_share_sum == pytest.approx(0.0)
+    assert hhis["2026-Q3"].status == "ok"
+    assert hhis["2026-Q3"].covered_share_sum == pytest.approx(92.84)
 
     # Clean quarters 2025-Q2, 2025-Q3, 2026-Q1, 2026-Q2 compute bounded HHI without renormalizing to 100%
     q2_2025 = hhis["2025-Q2"]
@@ -311,16 +311,15 @@ def test_revenue_cagr_override_and_ebitda_margin_missing_quarters_and_cash_scope
     assert cagr_map["vi"]["cagr_pct"] == pytest.approx(6.21, abs=0.05)
     assert any("1.25 years" in lim for c in cagr_map.values() for lim in c["limitations"])
 
-    # 2. Jio RJIL EBITDA margin suppresses 2026-Q3 QoQ due to missing Q4-Q2 while computing valid YoY
+    # 2. RJIL margins derived from the missing quarters restore QoQ comparison.
     jio_margin = analyze_ebitda_margin(
         company_id="jio",
         scope_group="india_operator_reported",
         db_path=REPO_DB,
     )
     jio_q3 = [g for g in jio_margin["growth_series"] if g["period"] == "2026-Q3"][0]
-    assert jio_q3["qoq_pct"] is None
-    assert jio_q3["qoq_pp_change"] is None
-    assert any(d["code"] == "NON_ADJACENT_PERIOD" for d in jio_q3["diagnostics"])
+    assert jio_q3["qoq_pp_change"] == pytest.approx(58.1 - 57.26)
+    assert not any(d["code"] == "NON_ADJACENT_PERIOD" for d in jio_q3["diagnostics"])
     assert jio_q3["prev_4q_period"] == "2025-Q3"
     assert jio_q3["yoy_pp_change"] == pytest.approx(2.0)
     assert jio_q3["yoy_bps_change"] == pytest.approx(200.0)
@@ -439,14 +438,14 @@ def test_capex_intensity_zero_negative_revenue_and_unit_mismatch_guards(tmp_path
 def test_hhi_all_clean_quarters_coverage_gate_negative_share_and_m2m_break(
     tmp_path: Path,
 ) -> None:
-    # 1. Real DB: all 4 clean quarters and both blocked quarters + M2M break caveat on 2026-Q1/2026-Q2
+    # 1. Real DB: five clean quarters and one blocked quarter after the published September report.
     hhis = {h.period: h for h in compute_hhi_concentration(db_path=REPO_DB)}
     assert hhis["2025-Q2"].status == "ok" and hhis["2025-Q2"].hhi_lower_bound == pytest.approx(3131.47, abs=0.05)
     assert hhis["2025-Q3"].status == "ok" and hhis["2025-Q3"].hhi_lower_bound == pytest.approx(3142.90, abs=0.05)
     assert hhis["2026-Q1"].status == "ok" and hhis["2026-Q1"].hhi_lower_bound == pytest.approx(3226.52, abs=0.05)
     assert hhis["2026-Q2"].status == "ok" and hhis["2026-Q2"].hhi_lower_bound == pytest.approx(3242.17, abs=0.05)
     assert hhis["2025-Q4"].status == "insufficient_data" and hhis["2025-Q4"].covered_share_sum == pytest.approx(55.56, abs=0.05)
-    assert hhis["2026-Q3"].status == "insufficient_data" and hhis["2026-Q3"].covered_share_sum == pytest.approx(0.0)
+    assert hhis["2026-Q3"].status == "ok" and hhis["2026-Q3"].covered_share_sum == pytest.approx(92.84)
 
     assert not any(d.code == "STRUCTURAL_BREAK_CAVEAT" for d in hhis["2025-Q2"].diagnostics)
     assert any(d.code == "STRUCTURAL_BREAK_CAVEAT" for d in hhis["2026-Q1"].diagnostics)

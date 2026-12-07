@@ -15,6 +15,7 @@ import {
 } from "@/components/charts/TimeSeriesChart";
 import { MarketShareChart } from "@/components/charts/MarketShareChart";
 import { BankingOverviewView } from "@/components/banking/BankingOverviewView";
+import { RegulatoryCoverageView, RegulatoryScopeLinks } from "@/components/telecom/RegulatoryCoverageView";
 import { DiagnosticsPanel } from "@/components/common/DiagnosticsPanel";
 import { KpiCard } from "@/components/common/KpiCard";
 import { ComparePeersLink, IndexToggle, InspectPeerButton, MetricSelect, OverviewHeader, OverviewNotice, OverviewSections } from "@/components/common/MarketOverview";
@@ -83,6 +84,17 @@ const SNAPSHOT_METRIC_OPTIONS = [
 ] as const;
 
 export default function MarketOverviewPage() {
+  const { industryId, periodId, scopeGroup, buildHref } = useGlobalFilters();
+  if (industryId === "banking") {
+    return <BankingOverviewView {...{ industryId, periodId, scopeGroup, buildHref }} />;
+  }
+  if (scopeGroup === "trai_regulatory_mobile" || scopeGroup === "trai_regulatory_rural_wireless") {
+    return <RegulatoryCoverageView key={scopeGroup} scopeGroup={scopeGroup} />;
+  }
+  return <TelecomOverviewView />;
+}
+
+function TelecomOverviewView() {
   const { industryId, periodId, scopeGroup, buildHref } = useGlobalFilters();
   const { openEvidence } = useEvidenceDrawer();
 
@@ -266,17 +278,6 @@ export default function MarketOverviewPage() {
     ],
     [buildHref, openEvidence],
   );
-
-  if (industryId === "banking") {
-    return (
-      <BankingOverviewView
-        industryId={industryId}
-        periodId={periodId}
-        scopeGroup={scopeGroup}
-        buildHref={buildHref}
-      />
-    );
-  }
 
   if (overviewQuery.isLoading) {
     return (
@@ -533,7 +534,7 @@ export default function MarketOverviewPage() {
                 ? `Last verified · ${formatPeriodShort(latestValidHhi.period)} · ${formatHhi(latestValidHhi.hhi_lower_bound, 0)}–${formatHhi(latestValidHhi.hhi_upper_bound, 0)}`
                 : "Coverage Gate"
           }
-          subtext={selectedHhi?.status === "ok" ? selectedHhi.concentration_band : "Provisional TRAI data withheld"}
+          subtext={selectedHhi?.status === "ok" ? selectedHhi.concentration_band : "Comparable TRAI shares unavailable"}
           scopeLabel="scope_group: trai_regulatory_wireless"
           formula={
             selectedHhi?.formula ??
@@ -552,7 +553,7 @@ export default function MarketOverviewPage() {
                 latestValidHhi?.formula ??
                 "HHI_lower / HHI_upper",
               methodology:
-                "Gated HHI blocks calculation whenever operator shares are quarantined (e.g. 2025-Q4 M2M shift or 2026-Q3 provisional Press Release 140).",
+                "HHI requires comparable national TRAI shares. The December 2025 Airtel M2M break remains excluded.",
               sources: hhiSources,
               diagnostics:
                 selectedHhi?.diagnostics ??
@@ -703,7 +704,7 @@ export default function MarketOverviewPage() {
                 latestValidHhi?.formula ??
                 "HHI_lower = sum(s_i^2); HHI_upper = sum(s_i^2) + uncovered^2"
               }
-              methodology="Shares use TRAI total wireless subscriber denominators (never re-normalized to 100%). 2025-Q4 Airtel M2M consolidation and 2026-Q3 provisional Press Release 140 shares remain quarantined."
+              methodology="Shares use the full national mobile and fixed wireless market. December 2025 Airtel figures carry an M2M comparability break. The September 2026 quarterly report supersedes the earlier press-release estimates."
               scopeLabel="trai_regulatory_wireless"
               limitations={overview.trai_market_share.limitations}
               sourcesCount={overview.trai_market_share.sources?.length}
@@ -719,7 +720,8 @@ export default function MarketOverviewPage() {
             />
           </CardAction>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          <RegulatoryScopeLinks current={scopeGroup} />
           <MarketShareChart data={overview.trai_market_share} />
         </CardContent>
       </Card>

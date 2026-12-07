@@ -38,18 +38,17 @@ def _make_sample_pdf(path: Path, pages_lines: list[tuple[list[str], str, str]]) 
     doc.close()
 
 
-def test_real_processed_corpus_quality_table_preservation_and_inaccessible_flag() -> None:
-    """Processed corpus must reflect real extraction quality, intact tables, and unpublished source gaps."""
+def test_real_processed_corpus_quality_table_preservation_and_published_qpir() -> None:
+    """Processed corpus must reflect real extraction quality, intact tables, and the official September report."""
     processed_dir = Path("data/rag/processed")
     if not (processed_dir / "telecom").exists():
         pytest.skip("Offline processed corpus has not been built at data/rag/processed/telecom.")
 
     docs = load_processed_documents(processed_dir, industry_id="telecom")
     by_id = {d.source_id: d for d in docs}
-    assert len(docs) == 28
-    assert by_id["trai_qpir_2026_q3"].extraction_status == "inaccessible"
-    assert by_id["trai_qpir_2026_q3"].page_count == 0
-    assert "not_published" in str(by_id["trai_qpir_2026_q3"].diagnostics).lower()
+    assert len(docs) == 29
+    assert by_id["trai_qpir_2026_q3"].extraction_status == "extracted"
+    assert by_id["trai_qpir_2026_q3"].page_count == 180
 
     vi_fin = by_id["vi_bse_fin_2026_q2"]
     noisy_pages = [p.page_number for p in vi_fin.pages if p.quality_status == "ocr_noisy"]

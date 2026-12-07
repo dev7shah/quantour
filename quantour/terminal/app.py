@@ -1,0 +1,798 @@
+"""Run a keyboard-driven Quantour workstation with locally rendered charts."""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import httpx
+from rich.text import Text
+from textual import on, work
+from textual.app import App, ComposeResult
+from textual.binding import Binding
+from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.theme import Theme
+from textual.widgets import Button, DataTable, Footer, Input, Label, Select, Static, TabbedContent, TabPane
+
+from quantour.terminal.chart import Chart
+from quantour.terminal.present import (
+    block_bars, comparable_trends, label, link, number, numeric, panel, section, table, unit,
+    value_with_unit,
+)
+
+VIEWS = ("markets", "peers", "filings", "analyst", "reports", "quality", "evaluation")
+DEFAULT_METRIC = {"telecom": "arpu", "banking": "net_interest_margin"}
+SHORT_METRIC = {"arpu": "ARPU", "net_interest_margin": "Net interest margin"}
+PRIMARY_SCOPE = {"telecom": "india_operator_reported", "banking": "banking_standalone"}
+SCOPE_LABELS = {
+    "india_operator_reported": "India operator reported",
+    "jpl_digital_consolidated": "Jio Platforms consolidated",
+    "airtel_consolidated_group": "Airtel global consolidated",
+    "pre_indas116_cash": "Pre-Ind AS 116 cash",
+    "trai_regulatory_wireless": "TRAI wireless",
+    "trai_regulatory_mobile": "TRAI mobile only",
+    "trai_regulatory_rural_wireless": "TRAI rural wireless",
+    "banking_standalone": "Bank standalone",
+    "banking_consolidated": "Bank consolidated",
+    "hdfc_non_annualised_roa": "HDFC non-annualised ROA",
+}
+
+
+class RequestFailed(Exception):
+    """An API failure with a message suitable for the terminal status bar."""
+
+
+@dataclass(frozen=True)
+class Selection:
+    industry: str
+    period: str
+    scope: str
+    metric: str
+
+    @property
+    def analytics(self) -> dict[str, str]:
+        return {"industry_id": self.industry, "scope_group": self.scope}
+
+    @property
+    def benchmark(self) -> dict[str, str]:
+        return {**self.analytics, "metric_id": self.metric, "period_id": self.period}
+
+
+class QuantourTerminal(App[None]):
+    TITLE = "Quantour Terminal"
+    BINDINGS = [
+        *(Binding(f"f{i}", f"view('{name}')", name.title(), priority=True)
+          for i, name in enumerate(VIEWS, 1)),
+        Binding("ctrl+r", "reload", "Reload", priority=True),
+        Binding("ctrl+q", "quit", "Quit", priority=True),
+    ]
+
+    CSS = """
+    Screen { background: #0b111b; color: #d9e6f6; }
+    #masthead { height: 3; padding: 0 2; background: #101c2d; border-bottom: solid #263b52; }
+    #brand { width: 27; content-align: left middle; color: #7adbf8; text-style: bold; }
+    #connection { width: 1fr; content-align: right middle; }
+    #filters { height: 5; padding: 0 1; }
+    .filter { width: 1fr; height: 5; margin: 0 1; }
+    .filter Label { color: #92a9c3; height: 1; }
+    Select { width: 1fr; }
+    TabbedContent { height: 1fr; }
+    TabPane { padding: 0 1; }
+    TabPane VerticalScroll { height: 1fr; }
+    Tabs { background: #0f1a29; }
+    Tab { padding: 0 1; }
+    Tab.-active { color: #0b111b; background: #7adbf8; text-style: bold; }
+    .plot-row { height: 49vh; min-height: 12; max-height: 25; }
+    .plot-wide { width: 3fr; }
+    .plot-narrow { width: 2fr; margin-left: 1; }
+    #analyst-chart, #report-chart { height: 20; }
+    #report-figures { height: auto; }
+    .pane { border: solid #344b65; padding: 0 1; height: auto; min-height: 3; }
+    DataTable { border: solid #344b65; height: auto; max-height: 15; min-height: 3; }
+    Chart, .pane, DataTable { border-title-color: #91b3d0; }
+    #peer-table, #sources-table, #report-list { max-height: 11; }
+    .input-row { height: 3; }
+    .input-row Input { width: 1fr; }
+    .input-row Button { width: auto; min-width: 14; margin-left: 1; }
+    .input-row Select { width: 1fr; }
+    #status { height: 1; padding: 0 1; background: #152336; color: #bbd0e7; }
+    Footer { background: #101c2d; }
+    """
+
+    def __init__(self, api: httpx.AsyncClient, *, location: str) -> None:
+        super().__init__()
+        self.api = api
+        self.location = location
+        self.ready = False
+        self.catalog_industry = ""
+        self.periods: list[dict] = []
+        self.metrics: list[dict] = []
+        self.companies: dict[str, str] = {}
+        self.source_rows: list[dict] = []
+        self.templates: dict[str, dict] = {}
+        self.report_figures: dict[str, dict] = {}
+        self.results_for: dict[str, Selection] = {}
+        self.register_theme(Theme(
+            name="quantour", primary="#7adbf8", accent="#f5b573", foreground="#d9e6f6",
+            background="#0b111b", surface="#111b2a", panel="#172538", success="#7bddae",
+            warning="#f5b573", error="#ff8d92", dark=True,
+        ))
+        self.theme = "quantour"
+
+    def compose(self) -> ComposeResult:
+        with Horizontal(id="masthead"):
+            yield Static("QUANTOUR / TERMINAL", id="brand")
+            yield Static(Text(self.location), id="connection")
+        with Horizontal(id="filters"):
+            for caption, key in (("Industry", "industry"), ("Reporting quarter", "period"),
+                                 ("Accounting scope", "scope"), ("Metric", "metric")):
+                with Vertical(classes="filter"):
+                    yield Label(caption)
+                    yield Select([], id=key, disabled=True, prompt=caption)
+        with TabbedContent(id="workspaces"):
+            with TabPane("Markets", id="markets"):
+                with VerticalScroll():
+                    with Horizontal(classes="plot-row"):
+                        yield Chart(id="metric-trend", classes="plot-wide")
+                        yield Chart(id="quarter-bars", classes="plot-narrow")
+                    yield Static(id="market-kpis", classes="pane")
+                    yield Static(id="market-notes", classes="pane")
+            with TabPane("Peers", id="peers"):
+                with VerticalScroll():
+                    yield DataTable(id="peer-table", cursor_type="row", zebra_stripes=True)
+                    yield DataTable(id="history-table", cursor_type="row", zebra_stripes=True)
+                    yield Static(id="peer-source", classes="pane")
+            with TabPane("Filings", id="filings"):
+                with VerticalScroll():
+                    with Horizontal(classes="input-row"):
+                        yield Input(placeholder="Search filing text", max_length=500, id="filing-query")
+                        yield Button("Search", id="search-filings")
+                        yield Button("Browse", id="browse-filings")
+                    yield DataTable(id="sources-table", cursor_type="row", zebra_stripes=True)
+                    yield Static(id="source-detail", classes="pane")
+            with TabPane("Analyst", id="analyst"):
+                with VerticalScroll():
+                    with Horizontal(classes="input-row"):
+                        yield Input(placeholder="Ask about filings, margins or historical trends…", max_length=2000, id="question")
+                        yield Button("Ask", id="ask", variant="primary")
+                    yield Static(id="analyst-answer", classes="pane")
+                    yield Chart(id="analyst-chart")
+                    yield DataTable(id="analyst-data", zebra_stripes=True)
+            with TabPane("Reports", id="reports"):
+                with VerticalScroll():
+                    with Horizontal(classes="input-row"):
+                        yield Select([], id="report-template", prompt="Report template")
+                        yield Button("Generate", id="generate-report", variant="primary")
+                    yield DataTable(id="report-list", cursor_type="row", zebra_stripes=True)
+                    with Vertical(id="report-figures"):
+                        yield Select([], id="report-figure", prompt="Report figure")
+                        yield Chart(id="report-chart")
+                    yield Static(id="report-content", classes="pane")
+            with TabPane("Quality", id="quality"):
+                with VerticalScroll():
+                    yield Static(id="coverage", classes="pane")
+                    yield DataTable(id="gap-table", cursor_type="row", zebra_stripes=True)
+                    yield Static(id="quality-notes", classes="pane")
+            with TabPane("Evaluation", id="evaluation"):
+                with VerticalScroll():
+                    yield Static(id="score-chart", classes="pane")
+                    yield DataTable(id="score-table", cursor_type="row", zebra_stripes=True)
+                    yield DataTable(id="case-table", cursor_type="row", zebra_stripes=True)
+        yield Static("Connecting…", id="status")
+        yield Footer()
+
+    def on_mount(self) -> None:
+        self.query_one("#analyst-chart", Chart).display = False
+        self.query_one("#analyst-data", DataTable).display = False
+        self.query_one("#report-figures", Vertical).display = False
+        self.connect()
+
+    def set_status(self, message: str, *, error: bool = False) -> None:
+        self.query_one("#status", Static).update(Text(message, style="#ff8d92" if error else ""))
+
+    def show(self, widget: str, title: str, content: Text | str) -> None:
+        panel(self.query_one(f"#{widget}", Static), title, content)
+
+    def grid(self, name: str, title: str, heads: tuple, rows=(), *, keys=None) -> None:
+        widget = self.query_one(f"#{name}", DataTable)
+        widget.border_title = title
+        table(widget, heads, rows, keys=keys)
+
+    async def request(self, path: str, params=None, *, body=None) -> dict:
+        try:
+            if body is None:
+                response = await self.api.get(path, params=params)
+            else:
+                response = await self.api.post(path, json=body)
+        except httpx.RequestError as exc:
+            raise RequestFailed(f"Could not reach the API ({type(exc).__name__}). Press Ctrl+R to retry.") from exc
+        if not response.is_success:
+            try:
+                payload = response.json()
+                reason = payload.get("error", {}).get("message") or payload.get("detail") or ""
+                if isinstance(reason, list):
+                    reason = "; ".join(str(item.get("msg", "")) for item in reason)
+            except (ValueError, AttributeError):
+                reason = ""
+            raise RequestFailed(f"{path} · HTTP {response.status_code}  {reason}")
+        try:
+            return response.json()
+        except ValueError as exc:
+            raise RequestFailed(f"{path} returned an unreadable response.") from exc
+
+    def choices(self, name: str, options: list[tuple[str, str]], preferred=None) -> None:
+        widget = self.query_one(f"#{name}", Select)
+        with widget.prevent(Select.Changed):
+            widget.set_options(options)
+            widget.disabled = not options
+            values = [value for _, value in options]
+            if values:
+                widget.value = preferred if preferred in values else values[0]
+
+    def select(self, name: str):
+        return self.query_one(f"#{name}", Select).value
+
+    @property
+    def selection(self) -> Selection | None:
+        values = [self.select(key) for key in ("industry", "period", "scope", "metric")]
+        if not self.ready or self.catalog_industry != values[0] or not all(isinstance(v, str) for v in values):
+            return None
+        return Selection(*values)
+
+    @work(exclusive=True, group="catalog")
+    async def connect(self) -> None:
+        self.set_status("Connecting to the warehouse…")
+        try:
+            health = await self.request("health")
+            if not health["database_ready"]:
+                raise RequestFailed("The configured warehouse is unavailable. Check the database path or API readiness.")
+            industries = await self.request("industries")
+        except RequestFailed as exc:
+            self.set_status(str(exc), error=True)
+            return
+        origin = {"owner_full_data": "Real-data warehouse", "verified_public": "Verified public data",
+                  "local_research": "Local warehouse"}
+        source = "SYNTHETIC DEMO" if health["is_synthetic_demo"] else origin.get(health["data_origin"], label(health["data_origin"]))
+        self.query_one("#connection", Static).update(
+            Text(f"{self.location}  /  {source}  /  {health['dataset_version']}",
+                 style="#f5b573" if health["is_synthetic_demo"] else "#7bddae")
+        )
+        industry = self.select("industry")
+        labels = {"telecom": "Telecom", "banking": "Banking"}
+        self.choices("industry", [(labels.get(i["industry_id"], i["industry_name"]), i["industry_id"])
+                                  for i in industries["items"]],
+                     industry if isinstance(industry, str) else "telecom")
+        industry = self.select("industry")
+        if isinstance(industry, str):
+            await self.load_catalog(industry)
+        else:
+            self.set_status("This warehouse has no industries.", error=True)
+
+    @work(exclusive=True, group="catalog")
+    async def switch_industry(self, industry: str) -> None:
+        await self.load_catalog(industry)
+
+    async def load_catalog(self, industry: str) -> None:
+        self.workers.cancel_group(self, "view")
+        self.workers.cancel_group(self, "research")
+        self.ready = False
+        self.set_status(f"Loading {label(industry)} catalogue…")
+        try:
+            periods, companies, scopes, metrics = await asyncio.gather(*(
+                self.request(f"industries/{industry}/{kind}")
+                for kind in ("periods", "companies", "scopes", "metrics")
+            ))
+        except RequestFailed as exc:
+            self.set_status(str(exc), error=True)
+            return
+        same_industry = industry == self.catalog_industry
+        self.catalog_industry = industry
+        self.periods = sorted(periods["items"], key=lambda row: row["period_seq"])
+        self.companies = {item["company_id"]: item["company_name"] for item in companies["items"]}
+        self.metrics = metrics["items"]
+        period_options = [(p["period_label"], p["period_id"]) for p in reversed(self.periods)]
+        previous_period = self.select("period")
+        self.choices("period", period_options, previous_period)
+        scope_options = [(SCOPE_LABELS.get(s["scope_group"], label(s["scope_group"])), s["scope_group"])
+                         for s in scopes["scope_groups"] if s["observed_metrics"]]
+        self.choices("scope", scope_options, self.select("scope") if same_industry else PRIMARY_SCOPE.get(industry))
+        self.set_metrics(self.select("metric") if same_industry else DEFAULT_METRIC.get(industry))
+        self.ready = True
+        if self.selection:
+            self.load_view()
+        else:
+            self.set_status("No selectable periods, scopes or metrics in this industry.")
+
+    def set_metrics(self, preferred) -> None:
+        scope = self.select("scope")
+        options = [(SHORT_METRIC.get(m["metric_id"], m["metric_name"]), m["metric_id"]) for m in self.metrics
+                   if scope in m["observed_scope_groups"]]
+        self.choices("metric", options, preferred)
+
+    @on(Select.Changed, "#filters Select")
+    def filter_changed(self, event: Select.Changed) -> None:
+        if not isinstance(event.value, str) or event.value != event.select.value:
+            return
+        if event.select.id == "industry":
+            if event.value != self.catalog_industry:
+                self.switch_industry(event.value)
+        elif self.ready:
+            if event.select.id == "scope":
+                self.set_metrics(self.select("metric"))
+            self.workers.cancel_group(self, "research")
+            self.load_view()
+
+    @on(TabbedContent.TabActivated)
+    def tab_changed(self) -> None:
+        self.workers.cancel_group(self, "research")
+        self.load_view()
+
+    def action_view(self, name: str) -> None:
+        tabs = self.query_one("#workspaces", TabbedContent)
+        if tabs.active != name:
+            self.screen.set_focus(None)
+            tabs.active = name
+
+    def action_reload(self) -> None:
+        self.connect()
+
+    @work(exclusive=True, group="view")
+    async def load_view(self) -> None:
+        selected = self.selection
+        if selected is None:
+            return
+        active = self.query_one("#workspaces", TabbedContent).active
+        views = {
+            "markets": self.load_markets, "peers": self.load_peers, "filings": self.load_filings,
+            "analyst": self.load_analyst, "reports": self.load_reports, "quality": self.load_quality,
+            "evaluation": self.load_evaluation,
+        }
+        view = self.query_one(f"#{active}", TabPane)
+        self.set_status(f"Loading {active} · {selected.industry} · {selected.period}…")
+        view.loading = True
+        try:
+            await views[active](selected)
+        except RequestFailed as exc:
+            view.query_one(VerticalScroll).display = False
+            self.set_status(str(exc), error=True)
+        else:
+            view.query_one(VerticalScroll).display = True
+            self.set_status(f"{label(selected.industry)}  /  {selected.period}  /  "
+                            f"{SCOPE_LABELS.get(selected.scope, label(selected.scope))}")
+        finally:
+            view.loading = False
+
+    def metric_name(self, metric: str) -> str:
+        return next((m["metric_name"] for m in self.metrics if m["metric_id"] == metric), metric)
+
+    def up_to(self, period: str) -> list[str]:
+        return [p["period_id"] for p in self.periods if p["period_id"] <= period]
+
+    async def load_markets(self, selected: Selection) -> None:
+        endpoint = "analytics/banking/overview" if selected.industry == "banking" else "analytics/market-overview"
+        series, rank, overview = await asyncio.gather(
+            self.request("analytics/timeseries", {**selected.analytics, "metric_id": selected.metric}),
+            self.request("analytics/benchmarks", selected.benchmark),
+            self.request(endpoint, {**selected.analytics, "period_id": selected.period}),
+        )
+        periods = self.up_to(selected.period)
+        metric = self.metric_name(selected.metric)
+        trend = self.query_one("#metric-trend", Chart)
+        trend.border_title = f"{metric}  /  history"
+        trend.draw([p.replace("-", " ") for p in periods],
+                   comparable_trends(series["growth_series"], periods, self.companies), unit(series["unit"]))
+        bars = self.query_one("#quarter-bars", Chart)
+        bars.border_title = f"Peer comparison  /  {selected.period}"
+        rankings = [r for r in rank["rankings"] if numeric(r.get("value"))]
+        bars.draw([r["company_id"].upper() for r in rankings],
+                  {metric: [r["value"] for r in rankings]}, unit(rank["unit"]), bars=True)
+
+        kpis = overview["headline_kpis"]
+        out = Text(kpis["covered_market_label"] + "\n", style="dim")
+        primary = (
+            ("Deposits", "deposits_aggregate", "aggregate_sum"),
+            ("Advances", "advances_aggregate", "aggregate_sum"),
+            ("Net interest income", "nii_aggregate", "aggregate_sum"),
+            ("Weighted NIM", "nim_weighted", "weighted_mean"),
+        ) if selected.industry == "banking" else (
+            ("Revenue", "revenue_aggregate", "aggregate_sum"),
+            ("Subscribers", "subscribers_aggregate", "aggregate_sum"),
+            ("EBITDA", "ebitda_aggregate", "aggregate_sum"),
+            ("Wtd. EBITDA margin", "ebitda_margin_weighted", "weighted_mean"),
+        )
+        for index, (title, key, stat) in enumerate(primary):
+            field = kpis[key]
+            if index:
+                out.append("  │  ", style="dim")
+            out.append(f"{title}  ", style="#92a9c3")
+            out.append(value_with_unit(field.get(stat), field["unit"]), style="bold")
+        self.show("market-kpis", "Coverage & key figures", out)
+
+        notes = Text()
+        sector = overview.get("latest_sector_context")
+        if sector and sector["period_id"] == selected.period:
+            section(notes, "RBI banking sector context")
+            notes.append(f"Covered banks account for {value_with_unit(sector['covered_share_of_scb_deposits_pct'], 'PERCENT')} "
+                         f"of reported SCB deposits and {value_with_unit(sector['covered_share_of_scb_credit_pct'], 'PERCENT')} of credit.")
+        hhi = (overview.get("trai_market_share") or {}).get("latest_valid_hhi")
+        if hhi:
+            section(notes, "TRAI market concentration")
+            notes.append(f"{hhi['period']}  ·  HHI "
+                         f"{number(hhi.get('hhi_lower_bound'))} – {number(hhi.get('hhi_upper_bound'))}")
+        if overview["top_insights"]:
+            section(notes, "Research insights")
+            for item in overview["top_insights"]:
+                notes.append(f"• {item['headline']}\n")
+        warnings = [d["message"] for d in overview["diagnostics"] if d["severity"] in ("warning", "error")]
+        warnings.extend(d["message"] for d in rank["diagnostics"] if d["severity"] in ("warning", "error"))
+        if warnings:
+            section(notes, "Comparability and coverage")
+            notes.append("\n".join(dict.fromkeys(warnings)), style="#f5b573")
+        self.show("market-notes", "Market intelligence", notes or Text("No additional insights for this selection."))
+
+    async def load_peers(self, selected: Selection) -> None:
+        benchmark, history = await asyncio.gather(
+            self.request("analytics/benchmarks", selected.benchmark),
+            self.request("analytics/timeseries", {**selected.analytics, "metric_id": selected.metric}),
+        )
+        ranked = benchmark["rankings"]
+        metric = self.metric_name(selected.metric)
+        self.grid("peer-table", f"{metric} · {selected.period} · highest value first",
+                  ("Rank", "Company", "Value", "vs. peer mean", "Scope"),
+                  ((r["rank"], r["company_name"], value_with_unit(r["value"], r["unit"]),
+                    number(r["delta_vs_peer_mean"]), label(r["reporting_scope"])) for r in ranked),
+                  keys=[r["company_id"] for r in ranked])
+        periods = self.up_to(selected.period)
+        series = comparable_trends(history["growth_series"], periods, self.companies)
+        self.grid("history-table", f"Historical values · {unit(history['unit'])}", ("Company", *periods),
+                  ([company, *values] for company, values in series.items()))
+        notes = [d["message"] for d in benchmark["diagnostics"]]
+        self.show("peer-source", "Peer methodology & source evidence",
+                  "\n".join([benchmark["formula"], *notes]) if ranked or notes else "No verified peers for this selection.")
+
+    @on(DataTable.RowSelected, "#peer-table")
+    def peer_row(self, event: DataTable.RowSelected) -> None:
+        if self.selection and event.row_key.value:
+            self.load_peer_evidence(self.selection, event.row_key.value)
+
+    @work(exclusive=True, group="research")
+    async def load_peer_evidence(self, selected: Selection, company: str) -> None:
+        try:
+            data = await self.request("evidence/observations", {
+                **selected.benchmark, "company_id": company, "validation_status": "valid", "limit": 10,
+            })
+        except RequestFailed as exc:
+            self.set_status(str(exc), error=True)
+            return
+        out = Text()
+        for item in data["items"]:
+            section(out, f"{item['company_name']}  ·  {item['period_id']}")
+            out.append(value_with_unit(item["canonical_value"], item["canonical_unit"]) + "\n")
+            link(out, item)
+            if item.get("evidence_snippet"):
+                out.append("\n" + item["evidence_snippet"])
+        self.show("peer-source", "Observation provenance", out or Text("No source evidence returned."))
+
+    async def load_filings(self, selected: Selection) -> None:
+        if self.results_for.get("filings") == selected:
+            return
+        self.results_for.pop("filings", None)
+        data = await self.request("evidence/sources", {"industry_id": selected.industry, "period_id": selected.period})
+        self.source_rows = data["items"]
+        self.grid("sources-table", f"Source register · {selected.period}",
+                  ("Publisher", "Filing", "Type", "Published"),
+                  ((r["publisher"], r["title"], label(r["source_type"]), r["publication_date"])
+                   for r in self.source_rows),
+                  keys=[str(i) for i in range(len(self.source_rows))])
+        self.show("source-detail", "Source evidence", "Select a filing to see its source link and metadata."
+                  if self.source_rows else "No filings were recorded for this selection.")
+
+    @on(DataTable.RowSelected, "#sources-table")
+    def filing_row(self, event: DataTable.RowSelected) -> None:
+        row = self.source_rows[int(event.row_key.value)]
+        out = Text()
+        link(out, row)
+        details = [row.get("publisher"), row.get("reporting_period") or row.get("period_id"), row.get("publication_date")]
+        out.append("\n" + "  ·  ".join(str(value) for value in details if value), style="dim")
+        if row.get("sha256_checksum"):
+            out.append("\nSHA-256  " + row["sha256_checksum"])
+        excerpt = row.get("excerpt") or row.get("notes")
+        if excerpt:
+            out.append("\n\n" + excerpt)
+        self.show("source-detail", "Source evidence", out)
+
+    @on(Button.Pressed, "#browse-filings")
+    def browse(self) -> None:
+        self.workers.cancel_group(self, "research")
+        self.results_for.pop("filings", None)
+        self.load_view()
+
+    @on(Input.Submitted, "#filing-query")
+    @on(Button.Pressed, "#search-filings")
+    def submit_search(self) -> None:
+        query = self.query_one("#filing-query", Input).value.strip()
+        if query and self.selection:
+            self.search(self.selection, query)
+
+    @work(exclusive=True, group="research")
+    async def search(self, selected: Selection, query: str) -> None:
+        self.set_status("Searching indexed filings…")
+        try:
+            data = await self.request("rag/search", body={
+                "industry_id": selected.industry, "query": query, "period_ids": [selected.period],
+                "mode": "auto", "top_k": 12,
+            })
+        except RequestFailed as exc:
+            self.set_status(str(exc), error=True)
+            return
+        self.source_rows = data["evidence"]
+        self.results_for["filings"] = selected
+        self.grid("sources-table", f"Filing search · {data['retrieval_mode']} · {selected.period}",
+                  ("Publisher", "Filing", "Pages", "Period"),
+                  ((r["publisher"], r["title"], r["page_range_label"], r["reporting_period"])
+                   for r in self.source_rows), keys=[str(i) for i in range(len(self.source_rows))])
+        self.show("source-detail", "Retrieved evidence", data["insufficiency_reason"] or
+                  ("Select a passage to read it and open the original filing." if self.source_rows else "No matches."))
+        self.set_status(f"{len(self.source_rows)} filing passages found.")
+
+    async def load_analyst(self, selected: Selection) -> None:
+        if self.results_for.get("analyst") == selected:
+            return
+        self.results_for.pop("analyst", None)
+        data = await self.request("analyst/status")
+        mode = data["active_provider"] if data["llm_enabled"] else "Deterministic analysis"
+        self.show("analyst-answer", "AI Analyst", f"{mode}  ·  {selected.industry}  ·  {selected.period}\n"
+                  "Ask a financial question. Results, methodology and citations appear here.")
+        self.query_one("#analyst-chart", Chart).display = False
+        self.query_one("#analyst-data", DataTable).display = False
+
+    @on(Input.Submitted, "#question")
+    @on(Button.Pressed, "#ask")
+    def submit_question(self) -> None:
+        question = self.query_one("#question", Input).value.strip()
+        if question and self.selection:
+            self.ask(self.selection, question)
+
+    @work(exclusive=True, group="research")
+    async def ask(self, selected: Selection, question: str) -> None:
+        self.set_status("Running the analyst…")
+        try:
+            data = await self.request("analyst/ask", body={
+                "question": question, "industry_id": selected.industry, "preferred_period_id": selected.period,
+                "preferred_scope_group": selected.scope,
+            })
+        except RequestFailed as exc:
+            self.set_status(str(exc), error=True)
+            return
+        out = Text(data["interpretation"])
+        for kind, lines in (data.get("answer_sections") or {}).items():
+            if lines:
+                section(out, label(kind))
+                out.append("\n".join(f"• {line}" for line in lines))
+        if data["methodology"]:
+            section(out, "Methodology")
+            out.append(data["methodology"])
+        for item in data["clarification_options"]:
+            out.append("\n• " + (item.get("label") or item.get("description") or str(item)))
+        if data["diagnostics"]:
+            section(out, "Diagnostics")
+            out.append("\n".join(d["message"] for d in data["diagnostics"]))
+        if data["sources"]:
+            section(out, "Citations")
+            for item in data["sources"]:
+                link(out, item)
+                out.append("\n")
+        self.show("analyst-answer", f"Analyst · {label(data['status'])}", out)
+        terms = data.get("chart")
+        chart = self.query_one("#analyst-chart", Chart)
+        chart.display = bool(terms)
+        if terms:
+            chart.border_title = terms["title"]
+            series = {}
+            for item in terms["series"]:
+                values = {point["period"]: point["value"] for point in item["points"]}
+                series[item["label"]] = [values.get(period) for period in terms["periods"]]
+            chart.draw(terms["periods"], series, unit(terms["unit"]), bars=terms["chart_type"] == "bar")
+        rows = self.query_one("#analyst-data", DataTable)
+        rows.display = bool(data["results"])
+        if rows.display:
+            heads = data["columns"]
+            self.grid("analyst-data", f"Query results · {data['row_count']} rows", tuple(heads),
+                      ([row.get(col) for col in heads] for row in data["results"]))
+        self.results_for["analyst"] = selected
+        self.set_status(f"Analyst · {label(data['status'])} · {number(data['execution_ms'])} ms")
+
+    async def load_reports(self, selected: Selection) -> None:
+        config, artifacts = await asyncio.gather(
+            self.request("reports/config", {"industry_id": selected.industry}),
+            self.request("reports/artifacts", {"industry_id": selected.industry}),
+        )
+        self.templates = {item["report_type"]: item for item in config["templates"]}
+        self.choices("report-template", [(t["title"], key) for key, t in self.templates.items()],
+                     self.select("report-template"))
+        saved = artifacts["items"]
+        self.grid("report-list", "Saved briefings · select to open", ("Report", "Quarter", "Review", "Sources"),
+                  ((r["report_title"], r["reporting_period"], label(r["review_state"]), r["sources_count"])
+                   for r in saved), keys=[r["report_id"] for r in saved])
+        if self.results_for.get("reports") != selected:
+            self.results_for.pop("reports", None)
+            self.query_one("#report-figures", Vertical).display = False
+            self.show("report-content", "Research briefings", "Open a saved briefing or generate one for the selected quarter.")
+
+    @on(DataTable.RowSelected, "#report-list")
+    def saved_report(self, event: DataTable.RowSelected) -> None:
+        selected = self.selection
+        if selected and event.row_key.value:
+            self.open_report(selected, event.row_key.value)
+
+    @work(exclusive=True, group="research")
+    async def open_report(self, selected: Selection, report_id: str) -> None:
+        self.set_status("Opening saved briefing…")
+        try:
+            report = await self.request(f"reports/artifacts/{report_id}")
+        except RequestFailed as exc:
+            self.set_status(str(exc), error=True)
+            return
+        self.show_report(selected, report)
+
+    @on(Button.Pressed, "#generate-report")
+    def submit_report(self) -> None:
+        template = self.templates.get(self.select("report-template"))
+        if template and self.selection:
+            self.generate_report(self.selection, template)
+
+    @work(exclusive=True, group="research")
+    async def generate_report(self, selected: Selection, template: dict) -> None:
+        self.set_status("Generating and validating a research briefing…")
+        try:
+            periods = self.up_to(selected.period)
+            report = await self.request("reports/generate", body={
+                "config": {
+                    "industry_id": selected.industry, "report_type": template["report_type"],
+                    "company_ids": template["default_companies"], "reporting_period": selected.period,
+                    "comparison_period": periods[-2] if len(periods) > 1 else None,
+                    "reporting_scope": template["default_scope_group"], "research_depth": "standard",
+                    "synthesis_mode": "deterministic",
+                },
+                "save_artifact": False,
+            })
+        except RequestFailed as exc:
+            self.set_status(str(exc), error=True)
+            return
+        self.show_report(selected, report)
+
+    def show_report(self, selected: Selection, report: dict) -> None:
+        config = report["config"]
+        check = report["validation"]
+        out = Text(f"{config['reporting_period']}  ·  {label(config['reporting_scope'])}  ·  "
+                   f"{label(check['review_state'])}\n\n", style="#92a9c3")
+        out.append(report["executive_summary_text"])
+        for chapter in report["sections"]:
+            section(out, chapter["title"])
+            out.append(chapter["summary"])
+            for group in ("observed_facts", "management_commentary", "analytical_interpretation"):
+                for claim in chapter[group]:
+                    out.append("\n• " + claim["statement"])
+            for limit in chapter["limitations"]:
+                out.append("\n• " + limit, style="#f5b573")
+        if check["findings"]:
+            section(out, "Validation findings")
+            out.append("\n".join(f"• {finding['message']}" for finding in check["findings"]))
+        if report["source_references"]:
+            section(out, "Source registry")
+            for record in report["source_references"]:
+                link(out, record)
+                out.append("\n")
+        self.report_figures = {
+            chart["chart_id"]: chart for chapter in report["sections"] for chart in chapter["charts"]
+            if chart["categories"] and chart["series"]
+        }
+        self.choices("report-figure", [(fig["title"], key) for key, fig in self.report_figures.items()])
+        self.query_one("#report-figures", Vertical).display = bool(self.report_figures)
+        self.draw_report_figure()
+        self.show("report-content", report["report_title"], out)
+        self.results_for["reports"] = selected
+        self.set_status(f"{label(check['review_state'])} · {check['verified_claims_count']} verified claims · "
+                        f"{len(report['source_references'])} sources")
+
+    @on(Select.Changed, "#report-figure")
+    def draw_report_figure(self) -> None:
+        figure = self.report_figures.get(self.select("report-figure"))
+        if not figure:
+            return
+        series = {}
+        for item in figure["series"]:
+            if figure["chart_type"] == "hhi_band" and item["secondary_data"]:
+                series[f"{item['name']} · lower"] = item["data"]
+                series[f"{item['name']} · upper"] = item["secondary_data"]
+            else:
+                series[item["name"]] = item["data"]
+        chart = self.query_one("#report-chart", Chart)
+        chart.border_title = figure["title"]
+        chart.draw(figure["categories"], series, unit(figure["unit"]),
+                   bars=figure["chart_type"] not in ("line", "hhi_band"))
+
+    async def load_quality(self, selected: Selection) -> None:
+        data = await self.request("quality/overview", {"industry_id": selected.industry})
+        counts = data["counts"]
+        coverage = [(label(item["value_state"]), item["count"]) for item in data["value_state_breakdown"]]
+        self.show("coverage", f"{label(selected.industry)} coverage · {counts['coverage_cells_total']} matrix cells",
+                  block_bars(coverage, scale=max((count for _, count in coverage), default=1)))
+        gaps = [r for r in data["coverage_matrix"] if (
+            r["period_id"] == selected.period and r["scope_group"] == selected.scope
+            and r["coverage_status"] != "valid"
+        )]
+        self.grid("gap-table", f"Coverage gaps · {selected.period} · {len(gaps)} cells",
+                  ("Company", "Metric", "Status", "Reason"),
+                  ((r["company_name"], r["metric_name"], label(r["coverage_status"]),
+                    r["review_reasons"] or label(r["null_reason_type"] or "")) for r in gaps))
+        out = Text(f"{counts['source_provenance_count']} sources · {counts['validation_errors']} errors · "
+                   f"{counts['validation_warnings']} warnings")
+        if data["validation_issues"]:
+            section(out, "Validation findings")
+            for item in data["validation_issues"]:
+                out.append(f"• {label(item['severity'])}  {item['message']}\n")
+        self.show("quality-notes", "Warehouse checks", out)
+
+    async def load_evaluation(self, selected: Selection) -> None:
+        params = {"industry_id": selected.industry}
+        latest, cases = await asyncio.gather(
+            self.request("evaluation/latest", params),
+            self.request("evaluation/cases", {**params, "limit": 25}),
+        )
+        runs = latest["runs"]
+        self.show("score-chart", f"{label(selected.industry)} evaluation · overall pass rate",
+                  block_bars([(r["system_label"], r["overall_pass_rate"]) for r in runs], scale=1, percent=True)
+                  if runs else latest["message"] or "No saved evaluation run.")
+        self.grid("score-table", f"Benchmark runs · {latest['total_benchmark_cases']} cases",
+                  ("System", "Cases", "Held-out", "Numeric", "Security"),
+                  ((r["system_label"], r["total_cases"], percent(r["heldout_pass_rate"]),
+                    percent(r["numerical_correctness"]) if r["numerical_applicable"] else "—",
+                    percent(r["security_pass_rate"]) if r["security_applicable"] else "—") for r in runs))
+        self.grid("case-table", f"Evaluation cases · showing {len(cases['items'])} of {cases['total']}",
+                  ("Case", "System", "Result", "Question"),
+                  ((r.get("case_id"), r.get("system_id"), "Pass" if r.get("passed") else "Fail",
+                    r.get("question")) for r in cases["items"]))
+
+
+def percent(value: float | None) -> str:
+    return f"{value:.1%}" if value is not None else "—"
+
+
+def remote_base(api_url: str) -> str:
+    raw = api_url.rstrip("/")
+    parsed = urlsplit(raw)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.query or parsed.fragment or parsed.username:
+        raise ValueError("Use the service's HTTP(S) URL, optionally followed by /api/v1.")
+    return raw + ("/" if parsed.path.endswith("/api/v1") else "/api/v1/")
+
+
+def run_terminal(*, api_url: str | None, db_path: Path | None) -> int:
+    if api_url:
+        try:
+            base_url = remote_base(api_url)
+        except ValueError as exc:
+            print(exc)
+            return 2
+        app = QuantourTerminal(httpx.AsyncClient(base_url=base_url, timeout=75), location=urlsplit(base_url).netloc)
+    else:
+        from quantour.api.config import ApiSettings
+        from quantour.api.main import create_app
+
+        override = {"db_path": db_path.expanduser().resolve()} if db_path else {}
+        settings = ApiSettings(log_level="ERROR", structured_logs=False, **override)
+        if not settings.db_path.is_file():
+            print(f"Warehouse missing at {settings.db_path}. Use --db-path or point --api-url at a Quantour API.")
+            return 2
+        transport = httpx.ASGITransport(app=create_app(settings), raise_app_exceptions=False)
+        base_url = f"http://quantour.local{settings.api_prefix}/"
+        app = QuantourTerminal(httpx.AsyncClient(transport=transport, base_url=base_url), location="Local")
+
+    async def serve() -> None:
+        async with app.api:
+            await app.run_async()
+
+    asyncio.run(serve())
+    return 0
