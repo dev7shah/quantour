@@ -323,10 +323,13 @@ def _rule_peer_outperformance(db: Any) -> list[InsightRecord]:
                     supporting_metrics=[
                         {
                             "company_id": r.company_id,
+                            "metric_id": metric_id,
+                            "period": r.period,
                             "reporting_scope": r.reporting_scope,
                             "value": r.value,
                             "rank": r.rank,
                             "peer_mean": r.peer_mean,
+                            "pct_vs_peer_mean": r.pct_vs_peer_mean,
                             "unit": r.unit,
                         }
                         for r in ranks

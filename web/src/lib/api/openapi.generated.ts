@@ -33,7 +33,7 @@ export interface paths {
         };
         /**
          * Lightweight platform readiness probe
-         * @description Verify DuckDB readability cleanly, caching probe checks in 15s windows to protect low-CPU hosts.
+         * @description Verify DuckDB readability periodically locally and once per public bundle revision.
          */
         get: operations["get_readiness_api_v1_ready_get"];
         put?: never;
@@ -2513,18 +2513,30 @@ export interface components {
             environment: "development" | "production";
             /**
              * Deployment Mode
-             * @description Operating mode (local research vs public demonstration).
+             * @description Operating mode (local research vs public deployment).
              * @default local
              * @enum {string}
              */
             deployment_mode: "local" | "public";
+            /**
+             * Deployment Policy
+             * @description Configured deployment policy ('owner_full_data' default or optional 'strict_licensing').
+             * @default owner_full_data
+             * @enum {string}
+             */
+            deployment_policy: "owner_full_data" | "strict_licensing";
+            /**
+             * Policy Selected By
+             * @description Governance attribution when deployment_policy is active in public mode.
+             */
+            policy_selected_by?: string | null;
             /**
              * Data Origin
              * @description Provenance classification of active warehouse data.
              * @default local_research
              * @enum {string}
              */
-            data_origin: "local_research" | "verified_public" | "synthetic_demo" | "empty";
+            data_origin: "local_research" | "owner_full_data" | "verified_public" | "synthetic_demo" | "empty";
             /**
              * Is Synthetic Demo
              * @description True only when explicitly serving synthetic demonstration records.
@@ -3034,18 +3046,30 @@ export interface components {
             environment: "development" | "production";
             /**
              * Deployment Mode
-             * @description Operating mode (local research vs public demonstration).
+             * @description Operating mode (local research vs public deployment).
              * @default local
              * @enum {string}
              */
             deployment_mode: "local" | "public";
+            /**
+             * Deployment Policy
+             * @description Configured deployment policy ('owner_full_data' default or optional 'strict_licensing').
+             * @default owner_full_data
+             * @enum {string}
+             */
+            deployment_policy: "owner_full_data" | "strict_licensing";
+            /**
+             * Policy Selected By
+             * @description Governance attribution when deployment_policy is active in public mode.
+             */
+            policy_selected_by?: string | null;
             /**
              * Data Origin
              * @description Provenance classification of active warehouse data.
              * @default local_research
              * @enum {string}
              */
-            data_origin: "local_research" | "verified_public" | "synthetic_demo" | "empty";
+            data_origin: "local_research" | "owner_full_data" | "verified_public" | "synthetic_demo" | "empty";
             /**
              * Is Synthetic Demo
              * @description True only when explicitly serving the synthetic demonstration dataset.

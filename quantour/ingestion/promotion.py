@@ -15,7 +15,7 @@ import duckdb
 
 from quantour.core.database import QuantourDatabase
 from quantour.core.models import DownloadRecord, MetricSpec, ObservationRecord, PeriodSpec, SourceSpec
-from quantour.ingestion.licensing import check_deployment_eligibility
+from quantour.ingestion.licensing import check_deployment_eligibility, resolve_deployment_policy
 from quantour.ingestion.reconciler import comparison_context, compatible_baseline, warehouse_observation_rows
 from quantour.ingestion.registry import IngestionRegistry, load_ingestion_registry
 from quantour.ingestion.staging import DEFAULT_LEDGER_PATH, IngestionLedger
@@ -167,8 +167,10 @@ def approve_observations(
     approver: str,
     note: str = "",
     allow_restatement: bool = False,
+    deployment_policy: str = "strict_licensing",
 ) -> ApprovalResult:
     """Explicitly approve reconciled, valid, license-eligible observations before promotion."""
+    policy = resolve_deployment_policy(deployment_policy)
     ledger = ledger or IngestionLedger(DEFAULT_LEDGER_PATH)
     allowed_reconcile = {"single_source_verified", "reconciled_match", "primary_wins"}
     if allow_restatement:
@@ -197,6 +199,7 @@ def approve_observations(
             restricted=bool(row["restricted"]),
             review_status="verified",
             validation_status=row["validation_status"],
+            deployment_policy=policy,
         )
         if not eligible:
             ineligible += 1
@@ -572,11 +575,13 @@ def promote_observations(
     dry_run: bool = False,
     operator: str = "system",
     allow_restatement: bool = False,
+    deployment_policy: str = "strict_licensing",
     simulate_failure_after_drop: bool = False,
     simulate_failure_before_commit: bool = False,
     simulate_failure_after_commit: bool = False,
 ) -> PromotionResult:
     """Validate authorization and transactionally, idempotently promote approved rows into DuckDB."""
+    policy = resolve_deployment_policy(deployment_policy)
     ledger = ledger or IngestionLedger(DEFAULT_LEDGER_PATH)
     reg = registry or load_ingestion_registry()
     target_path = Path(_canonical_db_path(target_db_path))
@@ -623,7 +628,7 @@ def promote_observations(
     for row in all_unpromoted:
         if row["reconciliation_status"] == "duplicate_superseded":
             continue
-        if not row["deployment_eligible"] or row["restricted"]:
+        if policy == "strict_licensing" and (not row["deployment_eligible"] or row["restricted"]):
             if row["restricted"] or row["approval_status"] == "approved":
                 blocked_restricted += 1
                 proposed_actions.append(
@@ -660,6 +665,7 @@ def promote_observations(
             restricted=bool(row["restricted"]),
             review_status="verified",
             validation_status=row["validation_status"],
+            deployment_policy=policy,
         )
         if not elig:
             blocked_restricted += 1

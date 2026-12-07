@@ -79,7 +79,10 @@ export default function ResearchStudioPage() {
   const { industryId, periodId, scopeGroup } = useGlobalFilters();
   const configQuery = useReportConfig(industryId);
   const artifactsQuery = useReportArtifacts(industryId);
-  const isPublicDemo = useHealth().data?.deployment_mode === "public";
+  const health = useHealth().data;
+  const isPresetOnlyPublic =
+    health?.deployment_mode === "public" &&
+    (Boolean(health?.is_synthetic_demo) || health?.deployment_policy !== "owner_full_data");
 
   const bundledList = artifactsQuery.data?.items ?? [];
   const defaultBundledId = bundledList[0]?.report_id ?? null;
@@ -368,7 +371,7 @@ export default function ResearchStudioPage() {
       ) : null}
 
       <ReportBuilderPanel
-        publicDemo={isPublicDemo}
+        publicDemo={isPresetOnlyPublic}
         configOptions={configQuery.data}
         bundledArtifacts={bundledList}
         sessionHistory={sessionHistory}

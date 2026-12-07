@@ -1,6 +1,6 @@
 # Quantour Production Architecture & Zero-Cost Deployment Guide
 
-Quantour separates **Local Research Mode** (complete local warehouse, staging/reconciliation ledger, Hybrid FAISS + BM25 RAG, MCP server, optional LLM synthesis) from **Public Demonstration Mode** (fail-closed, read-only DuckDB bundle, lightweight BM25-only retrieval, deterministic intelligence with zero mandatory paid LLM keys, hosted at zero recurring infrastructure cost).
+Quantour separates **Local Research Mode** (complete local warehouse, staging/reconciliation ledger, Hybrid FAISS + BM25 RAG, MCP server, optional LLM synthesis) from **Public Real-Data Mode** (read-only DuckDB warehouse under the owner-configured `owner_full_data` deployment policy, lightweight BM25-only retrieval over all indexed chunks, bundled RBI macro spreadsheets, Research Studio briefings, and persisted Evaluation Lab scorecards, with optional `strict_licensing` mode retained in configuration).
 
 ---
 
@@ -8,14 +8,14 @@ Quantour separates **Local Research Mode** (complete local warehouse, staging/re
 
 ```mermaid
 flowchart LR
-    U["Browser / Recruiter"] -->|"HTTPS"| V["Vercel Hobby<br/>Next.js 15 App Router (web/)<br/>First Load JS ~201 kB"]
+    U["Browser / User"] -->|"HTTPS"| V["Vercel Hobby<br/>Next.js 15 App Router (web/)<br/>First Load JS ~201 kB"]
     V -->|"REST / JSON over HTTPS<br/>Retry + Cold-Start UI"| R["Render Free Web Service<br/>Docker (python:3.12-slim)<br/>Single Uvicorn Worker"]
-    V -.->|"Backend Offline / Waking"| F["Dynamic Chunk Fallback<br/>static_overview_snapshot.json<br/>(SYNTHETIC_DEMO only)"]
-    R -->|"Read-Only"| D["DuckDB Public Snapshot<br/>quantour_public.duckdb"]
-    R -->|"bm25_only (optional)"| B["Public BM25 Index<br/>(zero PyTorch/FAISS on boot)"]
+    V -.->|"Backend Offline / Waking"| F["Dynamic Chunk Fallback<br/>static_overview_snapshot.json<br/>(Real Warehouse Snapshot)"]
+    R -->|"Read-Only"| D["DuckDB Public Warehouse<br/>quantour_public.duckdb (803 obs)"]
+    R -->|"bm25_only"| B["Public BM25 Index<br/>(5,433 chunks, zero PyTorch/FAISS)"]
     L["Local Research Mode<br/>CLI / MCP / Ingestion"] -->|"Staging -> Reconcile -> Approve"| S["SQLite Ingestion Ledger"]
     S -->|"Promote (Local Only)"| LD["Local DuckDB Warehouse"]
-    L -->|"quantour build-public-bundle"| D
+    L -->|"quantour build-public-bundle --policy owner_full_data"| D
 ```
 
 ### Free-Tier Hosting Constraint Analysis
@@ -30,53 +30,69 @@ A local Docker smoke test limited to 0.1 CPU and 512 MB measured 1.41 s for the 
 
 ---
 
-## 2. Operating Modes Comparison
+## 2. Operating Modes & Policies
 
-| Capability | Local Research Mode (`local`) | Public Demonstration Mode (`public`) |
-|---|---|---|
-| **Environment Profile** | `.env.example` (`development` / `local`) | `.env.production.example` (`production` / `public`) |
-| **Database** | Full local `data/processed/quantour.duckdb` (`13M`, opened read-only by API) | Fail-closed `quantour_public.duckdb` or explicitly labelled `SYNTHETIC_DEMO` DB |
-| **Acquisition & Promotion** | Full EDGAR, NSE XBRL, yfinance adapters + SQLite staging/reconciliation ledger | Disabled in web runtime; read-only analytical serving only |
-| **Document Retrieval (RAG)** | `auto` / `hybrid` (BM25 + FAISS RRF over local PDF chunks) | BM25 over clearly labeled synthetic passages or eligible bundled passages |
-| **LLM Integration** | `auto` (Gemini/Groq if server env key set, else deterministic fallback) | Default `disabled` (zero mandatory cost; deterministic grounded mode) |
-| **Research Reports** | Configurable generation and export | Read-only synthetic presets and client downloads |
-| **CORS Policy** | Localhost origins allowed (`http://127.0.0.1:3000`, `http://localhost:3000`) | Wildcard `'*'` **rejected** at startup when `QUANTOUR_ENVIRONMENT=production` |
-| **Path Redaction** | Host filesystem `local_path` available in local evidence API | `local_path` redacted (`None`) across evidence APIs & sanitized `/health` filename |
-| **MCP Server (`quantour-mcp`)** | Full 11 tools + 7 static resources + 3 templates over `stdio` or loopback HTTP | Public non-loopback `0.0.0.0` HTTP binding blocked without auth |
+| Capability | Local Research Mode (`local`) | Public Real-Data Mode (`public` + `owner_full_data`, Default) | Public Strict Mode (`public` + `strict_licensing`, Optional) |
+|---|---|---|---|
+| **Environment Profile** | `.env.example` (`development` / `local`) | `.env.production.example` (`production` / `public` / `owner_full_data`) | Build and run with `QUANTOUR_DEPLOYMENT_POLICY=strict_licensing` |
+| **Database** | Full local `data/processed/quantour.duckdb` (803 obs) | Complete real `quantour_public.duckdb` (803 obs, 129 sources, 77 issues) | Filtered to `verified_public` (SEC EDGAR) or `SYNTHETIC_DEMO` |
+| **Acquisition & Promotion** | Full adapters + SQLite staging/reconciliation ledger | Disabled in web runtime; read-only analytical serving only | Disabled in web runtime |
+| **Document Retrieval (RAG)** | `auto` / `hybrid` (BM25 + FAISS RRF over local PDF chunks) | `bm25_only` over all 5,433 real indexed chunks | `bm25_only` over eligible or synthetic passages |
+| **LLM Integration** | `auto` (Gemini/Groq if server env key set, else deterministic fallback) | Default `disabled` (zero mandatory cost; deterministic grounded mode) | Default `disabled` |
+| **Research Reports** | Saved artifacts + custom generation and export | Bundled real reports + live custom generation (`reports_allow_disk_save=false`) | Read-only presets only |
+| **Evaluation Lab** | Persisted scorecards & golden benchmark metadata | Bundled real scorecards & benchmark metadata (`evaluation/`) | Explicitly `not_evaluated` |
+| **CORS & Security** | Localhost origins allowed | Wildcard `'*'` rejected; AST SQL guard; prompt-injection sanitization; `local_path=None` | Same |
 
 ---
 
-## 3. Public Licensing & Fail-Closed Bundle Pipeline
+## 3. Owner Full-Data Policy vs Optional Strict Licensing
 
-Quantour enforces a strict **fail-closed licensing boundary** between local financial analysis and public deployment via `quantour audit-licensing` and `quantour build-public-bundle`:
+Quantour tracks truthful source licensing classifications (`_PROVIDER_LICENSING` and `audit_repository_licensing`) separately from deployment selection via `QUANTOUR_DEPLOYMENT_POLICY`:
 
-1. **SEC EDGAR (`sec_edgar`)**: Eligible public-domain US regulatory disclosures. Allowed in public bundles only when source lineage is verified, URLs match official `sec.gov/Archives/edgar/data/`, and SHA-256 checksums are present.
-2. **Synthetic Demonstration Dataset (`synthetic_demo`)**: Generated only when `--synthetic-demo-if-empty` is explicitly requested and zero third-party redistribution-cleared rows exist. Every row carries `source_type='synthetic_demo'`, `review_status='synthetic_demo'`, `data_origin='synthetic_demo'`, and `is_synthetic_demo=true`, triggering prominent `SYNTHETIC DEMONSTRATION` UI/API banners.
-3. **Excluded Third-Party Data (`fail-closed`)**:
-   - **NSE XBRL corporate filings** (`excluded_nse_exchange_restricted`): untracked in `HEAD` (historical exposure remains in 2 earlier commits unless authorized git rewrite occurs) and excluded from public bundles.
-   - **Yahoo Finance (`yfinance`)**: excluded from git and public snapshots.
-   - **RBI WSS workbooks & Company IR PDFs / derived CSVs / derived HTML/MD reports / PDF RAG chunks**: excluded by default due to unresolved third-party redistribution/derived-data rights.
-   - **Local evaluation scorecards and saved reports**: excluded from the bundle. Public report presets are generated at build time from the synthetic snapshot. Local research mode supports custom report generation.
-   - **Frontend Static Assets**: audited by `audit-licensing` verifying `web/src/data/*.json` carries `is_synthetic_demo=true` and `data_origin="synthetic_demo"`.
+1. **`owner_full_data` (Default Deployment Policy, Selected by Project Owner)**:
+   - Includes all 803 real financial observations (`valid`, `quarantined`, `missing`), all 129 official sources (`local_path` stripped to `None`), all 77 validation issues, all 9 RBI WSS/Handbook spreadsheets (`raw/banking/rbi/*.xlsx`), all 5,433 BM25 document chunks (`rag/index/`), bundled real Research Studio briefings (`reports/`), and persisted Evaluation Lab artifacts (`evaluation/`).
+   - Preserves original source attribution, provenance URLs/checksums, and truthful unresolved redistribution metadata (`strict_eligible_observations`, `original_licensing_classification`, `policy_selected_by="project_owner"`) without falsely claiming unresolved sources are third-party licensed.
+   - Excludes unofficial Yahoo Finance rows and synthetic demo records from the real warehouse.
+2. **`strict_licensing` (Optional Fail-Closed Policy)**:
+   - Retains the strict third-party redistribution filter (`SEC EDGAR` verified public-domain filings or explicit `--synthetic-demo-if-empty` demonstration fallback) when enabled via `QUANTOUR_DEPLOYMENT_POLICY=strict_licensing` or `--policy strict_licensing`.
 
-The API verifies the manifest and the SHA-256 digests of the warehouse, BM25 index, overview snapshots, and report presets before it serves public data. The synthetic bundle prepares standard overview periods and report presets at build time. Rebuild the bundle after upgrading from an older manifest format.
+The API verifies `deployment_manifest.json` and SHA-256 digests of all core and optional bundled artifacts before serving public traffic.
 
 ### Building a Public Bundle Locally
 
 ```bash
-# Strict fail-closed check (exits with PermissionError if 0 rights-cleared public rows exist)
+# Default owner-configured full real-data bundle + frontend static fallback
 .venv/bin/quantour build-public-bundle \
   --source-db data/processed/quantour.duckdb \
   --output-dir data/public_bundle \
-  --fail-if-empty
+  --static-overview-out web/src/data/static_overview_snapshot.json \
+  --policy owner_full_data \
+  --fail-if-empty \
+  --format json
 
-# Or generate an explicitly labelled synthetic bundle and frontend fallback
+# Optional strict licensing / explicit synthetic demonstration fallback
 .venv/bin/quantour build-public-bundle \
   --source-db data/absent_synthetic_demo_source.duckdb \
   --output-dir data/public_bundle \
   --static-overview-out web/src/data/static_overview_snapshot.json \
+  --policy strict_licensing \
   --synthetic-demo-if-empty \
   --format json
+```
+
+### Building Docker Images
+
+A source-only checkout builds an explicitly labelled synthetic bundle. With the local warehouse and BM25 index available, the same Dockerfile can build an owner real-data image. The build mounts the input files and writes the finished bundle into the image. The warehouse and index can stay git-ignored.
+
+```bash
+# Works from a clean checkout
+docker build -t quantour-demo .
+
+# Builds and runs the strict policy with a synthetic fallback when needed
+docker build --build-arg QUANTOUR_DEPLOYMENT_POLICY=strict_licensing -t quantour-strict .
+
+# Requires real data from data/processed/quantour.duckdb in the build workspace
+docker build --build-arg QUANTOUR_REQUIRE_REAL_DATA=1 -t quantour-real .
 ```
 
 ---
@@ -91,22 +107,29 @@ Push the reviewed changes to the GitHub branch you intend to deploy. Import that
 
 In Render, choose **New → Blueprint** and select the same repository and branch. The root `render.yaml` sets up a Free Docker web service with `/api/v1/ready` as its health check. Set `QUANTOUR_CORS_ORIGINS` to your exact Vercel production origin, such as `https://your-project.vercel.app`. Render prompts for it on first Blueprint setup. For an existing service, change it in the service’s **Environment** tab. Use comma-separated HTTPS origins if you serve the frontend on several domains. Enter origins without a path or trailing slash. [Render Blueprint configuration](https://render.com/docs/blueprint-spec)
 
-Copy the service’s `https://…onrender.com` URL after deployment. Check that appending `/api/v1/ready` returns `200` and appending `/api/v1/health` reports `is_synthetic_demo: true`. Future backend updates use **Manual Deploy → Deploy latest commit**. [Render deployment controls](https://render.com/docs/deploys)
+Render passes `QUANTOUR_DEPLOYMENT_POLICY` and `QUANTOUR_REQUIRE_REAL_DATA` to the Docker build. The Blueprint requires real inputs by default. For a source-only demo, set `QUANTOUR_REQUIRE_REAL_DATA=0`. To deploy a real-data image built with local inputs, use an image-backed service. When changing the policy on a Git-backed service, choose **Save, rebuild, and deploy** so the new setting also reaches the bundle builder. [Docker on Render](https://render.com/docs/docker) · [Image-backed services](https://render.com/docs/deploying-an-image)
+
+After deployment, check that `/api/v1/ready` returns `200` and that `/api/v1/health` reports the selected policy and expected data origin. An owner real-data build reports `data_origin: "owner_full_data"` and `is_synthetic_demo: false`.
 
 ### 3. Connect the frontend to the API
 
-In Vercel **Settings → Environment Variables**, add `NEXT_PUBLIC_API_BASE_URL=https://your-service.onrender.com` to **Production**. Use the service origin by itself. Redeploy the Vercel production build so Next.js picks up the value. Open the deployed site and confirm the top bar shows **Synthetic demo** and the overview displays the demo data notice. [Vercel environment variables](https://vercel.com/docs/environment-variables)
+In Vercel **Settings → Environment Variables**, add `NEXT_PUBLIC_API_BASE_URL=https://your-service.onrender.com` to **Production**. Use the service origin by itself. Generate the browser fallback with the same input dataset and policy as the backend before building the frontend. After redeploying, confirm the top bar matches the expected data origin. [Vercel environment variables](https://vercel.com/docs/environment-variables)
 
-The default demo needs no API keys or data uploads. If you opt into AI synthesis later, set the provider and its key in Render along with `QUANTOUR_ANALYST_DAILY_LLM_BUDGET`.
+### 4. Cold-Start & Troubleshooting Notes
+
+- *Cold start timeout on first load*: Render Free sleeps after 15 minutes idle. TanStack Query retries up to 3 times with exponential backoff, TopBar explains wakeup latency, and `/` falls back to the lazy-loaded real-warehouse preview snapshot until live API recovers.
+
+The synthetic demo needs no API keys or data uploads. If you opt into AI synthesis later, set the provider and its key in Render along with `QUANTOUR_ANALYST_DAILY_LLM_BUDGET`.
 
 ---
 
 ## 5. Observability, Health Checks & Troubleshooting
 
-- **`GET /api/v1/ready`** verifies the public bundle and read-only DuckDB connectivity. Docker and Render use this endpoint for health checks.
+- **`GET /api/v1/ready`** verifies public bundle integrity and checks read-only DuckDB connectivity on the first probe for each database revision. Later probes reuse that connectivity result while still checking bundle integrity. Docker and Render use this endpoint for health checks.
+- **`HEAD /`** provides a bodyless response for startup probes. After startup, the public API warms catalog and dashboard caches through ordinary API requests, one request at a time.
 - **`GET /api/v1/health`**: Reports `status`, sanitized `db_path` filename (`quantour_public.duckdb` in public mode — never full host path), `data_origin`, `is_synthetic_demo`, and `rag_retrieval_mode`.
 - **`GET /api/v1/meta/dataset`**: Consolidated SQL inventory counts + period span + `public_warning` (cached per DuckDB file fingerprint `(path, size, mtime_ns)`).
-- **Headers**: Successful production GET responses use `Cache-Control: public, max-age=120`. Health checks and GET errors use `no-store`.
+- **Headers**: Successful production GET responses use `Cache-Control: public, max-age=120`. Health checks and GET errors, including timeouts, use `no-store`. Structured logs include timeout status and elapsed time.
 - **Common Issues**:
   - *Cold start timeout on first load*: Render Free sleeps after 15 minutes idle. TanStack Query retries up to 3 times with exponential backoff, TopBar explains wakeup latency, and `/` falls back to the lazy-loaded `SYNTHETIC DEMONSTRATION PREVIEW` until live API recovers.
   - *Startup failure with `Wildcard CORS origin '*' is forbidden`*: Replace `*` in `QUANTOUR_CORS_ORIGINS` with explicit comma-separated `https://...` origins.

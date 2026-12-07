@@ -34,7 +34,7 @@
           "System & Metadata"
         ],
         "summary": "Lightweight platform readiness probe",
-        "description": "Verify DuckDB readability cleanly, caching probe checks in 15s windows to protect low-CPU hosts.",
+        "description": "Verify DuckDB readability periodically locally and once per public bundle revision.",
         "operationId": "get_readiness_api_v1_ready_get",
         "responses": {
           "200": {
@@ -7204,13 +7204,36 @@
               "public"
             ],
             "title": "Deployment Mode",
-            "description": "Operating mode (local research vs public demonstration).",
+            "description": "Operating mode (local research vs public deployment).",
             "default": "local"
+          },
+          "deployment_policy": {
+            "type": "string",
+            "enum": [
+              "owner_full_data",
+              "strict_licensing"
+            ],
+            "title": "Deployment Policy",
+            "description": "Configured deployment policy ('owner_full_data' default or optional 'strict_licensing').",
+            "default": "owner_full_data"
+          },
+          "policy_selected_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Selected By",
+            "description": "Governance attribution when deployment_policy is active in public mode."
           },
           "data_origin": {
             "type": "string",
             "enum": [
               "local_research",
+              "owner_full_data",
               "verified_public",
               "synthetic_demo",
               "empty"
@@ -8563,13 +8586,36 @@
               "public"
             ],
             "title": "Deployment Mode",
-            "description": "Operating mode (local research vs public demonstration).",
+            "description": "Operating mode (local research vs public deployment).",
             "default": "local"
+          },
+          "deployment_policy": {
+            "type": "string",
+            "enum": [
+              "owner_full_data",
+              "strict_licensing"
+            ],
+            "title": "Deployment Policy",
+            "description": "Configured deployment policy ('owner_full_data' default or optional 'strict_licensing').",
+            "default": "owner_full_data"
+          },
+          "policy_selected_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Selected By",
+            "description": "Governance attribution when deployment_policy is active in public mode."
           },
           "data_origin": {
             "type": "string",
             "enum": [
               "local_research",
+              "owner_full_data",
               "verified_public",
               "synthetic_demo",
               "empty"

@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 import json
 import logging
-import os
-import threading
 import time
 
+import httpx
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -88,11 +89,60 @@ OPENAPI_TAGS = [
 ]
 
 
+async def _warm_public_caches(application: FastAPI, prefix: str) -> None:
+    paths = ["/meta/dataset", "/industries"]
+    for industry in ("telecom", "banking"):
+        paths.extend(
+            f"/industries/{industry}/{catalog}"
+            for catalog in ("periods", "companies", "metrics", "scopes")
+        )
+    paths.extend(("/analytics/market-overview", "/analytics/banking/overview"))
+    for industry in ("telecom", "banking"):
+        paths.extend(
+            f"{path}?industry_id={industry}"
+            for path in ("/insights", "/evidence/sources", "/quality/overview")
+        )
+
+    logger = logging.getLogger("quantour.api")
+    # Use the same parameter parsing, bundle checks and DB teardown as live traffic.
+    transport = httpx.ASGITransport(app=application)
+    async with httpx.AsyncClient(transport=transport, base_url="http://quantour.local") as client:
+        for path in paths:
+            try:
+                response = await client.get(f"{prefix}{path}")
+            except Exception:
+                logger.exception("Public cache warm-up failed for %s", path)
+                continue
+            if response.is_error:
+                logger.warning("Public cache warm-up for %s returned %s", path, response.status_code)
+                if response.status_code == 503:
+                    return
+
+
 def create_app(settings: ApiSettings | None = None) -> FastAPI:
     """Create and configure the read-only Quantour FastAPI application."""
     active_settings = settings or get_settings()
     _configure_api_logging(active_settings)
     api_logger = logging.getLogger("quantour.api")
+    prefix = active_settings.api_prefix
+
+    @asynccontextmanager
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        if active_settings.deployment_mode != "public" or active_settings.environment != "production":
+            yield
+            return
+
+        async def warm_after_startup() -> None:
+            await asyncio.sleep(1.0)
+            await _warm_public_caches(application, prefix)
+
+        warmup = asyncio.create_task(warm_after_startup())
+        try:
+            yield
+        finally:
+            warmup.cancel()
+            with suppress(asyncio.CancelledError):
+                await warmup
 
     application = FastAPI(
         title=active_settings.api_title,
@@ -105,6 +155,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
         docs_url="/docs",
         redoc_url="/redoc",
         openapi_url="/openapi.json",
+        lifespan=lifespan,
         dependencies=[Depends(require_public_bundle)],
     )
 
@@ -122,7 +173,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
                 timeout=float(active_settings.request_timeout_seconds),
             )
         except TimeoutError:
-            return JSONResponse(
+            response = JSONResponse(
                 status_code=504,
                 content={
                     "error": {
@@ -163,39 +214,8 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
         expose_headers=["X-Process-Time-Ms", "X-Quantour-Mode"],
     )
 
-    if (
-        active_settings.deployment_mode == "public"
-        and active_settings.environment == "production"
-        and not os.environ.get("PYTEST_CURRENT_TEST")
-    ):
-        def _warm_public_caches() -> None:
-            time.sleep(1.0)
-            from quantour.api.dependencies import _LazyReadOnlyDatabase
-            from quantour.api.routers import analytics as r_an, catalog as r_cat, evidence as r_ev, intelligence as r_int, quality as r_q, system as r_sys
-
-            try:
-                with _LazyReadOnlyDatabase(active_settings.db_path, allow_local_sources=False) as wdb:
-                    r_sys.get_dataset_metadata(settings=active_settings, db=wdb)
-                    r_cat.list_industries(db=wdb)
-                    for ind_id in ("telecom", "banking"):
-                        r_cat.list_industry_periods(industry_id=ind_id, db=wdb)
-                        r_cat.list_industry_companies(industry_id=ind_id, db=wdb)
-                        r_cat.list_industry_metrics(industry_id=ind_id, db=wdb)
-                        r_cat.list_industry_scopes(industry_id=ind_id, db=wdb)
-                    r_an.get_market_overview(industry_id="telecom", period_id=None, scope_group="india_operator_reported", settings=active_settings, db=wdb)
-                    r_an.get_banking_overview(industry_id="banking", period_id=None, scope_group="banking_standalone", settings=active_settings, db=wdb)
-                    for ind_id in ("telecom", "banking"):
-                        r_int.list_insights(industry_id=ind_id, db=wdb)
-                        r_ev.list_sources(industry_id=ind_id, settings=active_settings, db=wdb)
-                        r_q.get_quality_overview(industry_id=ind_id, only_gaps=False, db=wdb)
-            except Exception as exc:
-                api_logger.warning("Background public cache warm-up skipped/partial: %s", exc)
-
-        threading.Thread(target=_warm_public_caches, name="quantour-cache-warmup", daemon=True).start()
-
     register_exception_handlers(application)
 
-    prefix = active_settings.api_prefix
     application.include_router(system.router, prefix=prefix)
     application.include_router(catalog.router, prefix=prefix)
     application.include_router(analytics.router, prefix=prefix)
@@ -207,6 +227,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     application.include_router(evaluation.router, prefix=prefix)
     application.include_router(reports.router, prefix=prefix)
 
+    @application.head("/", response_model=ApiRootResponse, include_in_schema=False)
     @application.get(
         "/",
         response_model=ApiRootResponse,

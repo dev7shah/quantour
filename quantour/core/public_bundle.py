@@ -8,6 +8,9 @@ PUBLIC_RAG_INDEX = Path("rag/index")
 PUBLIC_RAG_PROCESSED = Path("rag/processed")
 PUBLIC_OVERVIEWS = Path("static_overview_snapshot.json")
 PUBLIC_REPORTS = Path("report_presets.json")
+PUBLIC_REPORTS_DIR = Path("reports")
+PUBLIC_RAW_DIR = Path("raw")
+PUBLIC_EVALUATION_DIR = Path("evaluation")
 PUBLIC_BUNDLE_FILES = (
     PUBLIC_DB,
     PUBLIC_RAG_INDEX / "manifest.json",

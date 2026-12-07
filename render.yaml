@@ -1,4 +1,4 @@
-# Render Blueprint — Zero-Cost Public Demonstration API (Free Tier)
+# Render Blueprint — Zero-Cost Public Real-Data API (Free Tier)
 # Note: Free services spin down after 15 minutes idle (~30-60s cold start) and use ephemeral disk.
 
 services:
@@ -14,10 +14,22 @@ services:
         value: production
       - key: QUANTOUR_DEPLOYMENT_MODE
         value: public
+      - key: QUANTOUR_DEPLOYMENT_POLICY
+        value: owner_full_data
+      - key: QUANTOUR_REQUIRE_REAL_DATA
+        value: "1"
       - key: QUANTOUR_DB_PATH
         value: /app/data/public_bundle/quantour_public.duckdb
       - key: QUANTOUR_RAG_INDEX_DIR
         value: /app/data/public_bundle/rag/index
+      - key: QUANTOUR_RAW_DIR
+        value: /app/data/public_bundle/raw
+      - key: QUANTOUR_REPORTS_DIR
+        value: /app/data/public_bundle/reports
+      - key: QUANTOUR_EVALUATION_BENCHMARK_PATH
+        value: /app/data/public_bundle/evaluation/golden_benchmark_v1.json
+      - key: QUANTOUR_EVALUATION_RESULTS_PATH
+        value: /app/data/public_bundle/evaluation/phase7_benchmark_results.json
       - key: QUANTOUR_PUBLIC_SNAPSHOT_MANIFEST_PATH
         value: /app/data/public_bundle/deployment_manifest.json
       - key: QUANTOUR_STRUCTURED_LOGS

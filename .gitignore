@@ -14,8 +14,7 @@ build/
 .env
 *.log
 
-# Large downloaded binary artifacts & generated DB (reproducible via pipeline)
-# Keep manifest & manually verified staging CSV tracked; ignore raw PDFs, restricted exchange XMLs & binary DB.
+# Downloaded and generated research inputs. Docker can use local copies during a build.
 data/raw/**/*.pdf
 data/raw/banking/xbrl/*.xml
 data/staging/**/*.json

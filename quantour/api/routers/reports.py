@@ -14,7 +14,7 @@ from quantour.api.dependencies import (
     validate_supported_industry,
 )
 from quantour.api.errors import InvalidParameterError, QuantourApiError, RateLimitExceededError, ResourceNotFoundError
-from quantour.api.public_bundle import read_public_json
+from quantour.api.public_bundle import is_synthetic_public_bundle, read_public_json
 from quantour.api.utils import sanitize_json_value
 from quantour.core.database import QuantourDatabase
 from quantour.core.public_bundle import PUBLIC_REPORTS
@@ -339,6 +339,13 @@ def get_report_templates(
     return ReportTemplatesResponse(templates=items, total=len(items))
 
 
+def _is_preset_only_public_reports(settings: ApiSettings) -> bool:
+    return settings.deployment_mode == "public" and (
+        settings.deployment_policy != "owner_full_data"
+        or is_synthetic_public_bundle(settings)
+    )
+
+
 @router.get(
     "/artifacts",
     response_model=ReportArtifactListResponse,
@@ -350,8 +357,8 @@ def list_report_artifacts(
 ) -> ReportArtifactListResponse:
     """List persisted JSON report artifacts cleanly without touching verified historical data."""
     norm = validate_supported_industry(industry_id) if industry_id is not None else None
-    if settings.deployment_mode == "public":
-        presets = read_public_json(settings, PUBLIC_REPORTS)
+    if _is_preset_only_public_reports(settings):
+        presets = read_public_json(settings, PUBLIC_REPORTS) or []
         items = [
             summarize_artifact(ReportArtifact.model_validate(preset))
             for preset in presets
@@ -363,7 +370,7 @@ def list_report_artifacts(
     if norm is not None:
         items = [it for it in items if getattr(it, "industry_id", None) == norm or f"_{norm}_" in it.report_id]
     return ReportArtifactListResponse(
-        reports_dir=settings.reports_dir.as_posix(),
+        reports_dir="reports" if settings.deployment_mode == "public" else settings.reports_dir.as_posix(),
         total=len(items),
         items=items,
     )
@@ -380,8 +387,8 @@ def get_report_artifact(
 ) -> ReportArtifact:
     """Load one saved `ReportArtifact` safely with path-traversal protection."""
     artifact = None
-    if settings.deployment_mode == "public":
-        presets = read_public_json(settings, PUBLIC_REPORTS)
+    if _is_preset_only_public_reports(settings):
+        presets = read_public_json(settings, PUBLIC_REPORTS) or []
         match = next((preset for preset in presets if preset["report_id"] == report_id), None)
         if match is not None:
             artifact = ReportArtifact.model_validate(match)
@@ -438,18 +445,18 @@ def generate_report_endpoint(
             code="REPORT_DISK_SAVE_DISABLED",
         )
 
-    if settings.deployment_mode == "public":
+    if _is_preset_only_public_reports(settings):
         try:
             config, _, _ = validate_report_config(payload.config, db=db)
         except ValueError as exc:
             raise InvalidParameterError(str(exc), code="INVALID_REPORT_CONFIG") from exc
-        presets = read_public_json(settings, PUBLIC_REPORTS)
+        presets = read_public_json(settings, PUBLIC_REPORTS) or []
         config_json = config.model_dump(mode="json")
         for preset in presets:
             if preset["config"] == config_json:
                 return ReportArtifact.model_validate(preset)
         raise InvalidParameterError(
-            "Open a bundled example in the public demo. Custom report generation is available in local research mode.",
+            "Open a bundled example in strict licensing or synthetic demonstration mode. Custom report generation is active in local and owner_full_data deployments.",
             code="PUBLIC_REPORT_PRESET_REQUIRED",
         )
 
@@ -474,6 +481,7 @@ def generate_report_endpoint(
             payload.config,
             db=db,
             db_path=settings.db_path,
+            raw_dir=settings.raw_dir,
             rag_retriever=retriever,
             rag_index_dir=settings.rag_index_dir,
             rag_processed_dir=settings.rag_processed_dir,

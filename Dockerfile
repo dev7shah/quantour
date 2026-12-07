@@ -20,27 +20,41 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     QUANTOUR_STRUCTURED_LOGS=true \
     QUANTOUR_DB_PATH=/app/data/public_bundle/quantour_public.duckdb \
     QUANTOUR_RAG_INDEX_DIR=/app/data/public_bundle/rag/index \
+    QUANTOUR_RAW_DIR=/app/data/public_bundle/raw \
+    QUANTOUR_REPORTS_DIR=/app/data/public_bundle/reports \
+    QUANTOUR_EVALUATION_BENCHMARK_PATH=/app/data/public_bundle/evaluation/golden_benchmark_v1.json \
+    QUANTOUR_EVALUATION_RESULTS_PATH=/app/data/public_bundle/evaluation/phase7_benchmark_results.json \
     QUANTOUR_PUBLIC_SNAPSHOT_MANIFEST_PATH=/app/data/public_bundle/deployment_manifest.json
 
 WORKDIR /app
 
-# Copy package metadata and application code
 COPY pyproject.toml README.md ./
 COPY quantour ./quantour
-
-# Install minimal runtime package (excludes optional [rag], [market], [dev] extras)
 RUN pip install --upgrade pip && pip install .
 
-# Build fail-closed public demonstration bundle cleanly without proprietary/restricted artifacts
-RUN quantour build-public-bundle \
-      --source-db /app/data/source_absent.duckdb \
+ARG QUANTOUR_DEPLOYMENT_POLICY=owner_full_data
+ARG QUANTOUR_REQUIRE_REAL_DATA=0
+ENV QUANTOUR_DEPLOYMENT_POLICY=${QUANTOUR_DEPLOYMENT_POLICY}
+
+# The read-only build mount exposes optional deployment inputs without creating a raw-data layer.
+RUN --mount=type=bind,target=/build-input \
+    set -eu; \
+    cd /build-input; \
+    case "$QUANTOUR_REQUIRE_REAL_DATA" in \
+        0) fallback=--synthetic-demo-if-empty ;; \
+        1) fallback=--fail-if-empty ;; \
+        *) echo 'QUANTOUR_REQUIRE_REAL_DATA must be 0 or 1' >&2; exit 1 ;; \
+    esac; \
+    quantour build-public-bundle \
+      --source-db data/processed/quantour.duckdb \
       --output-dir /app/data/public_bundle \
-      --synthetic-demo-if-empty
+      --policy "$QUANTOUR_DEPLOYMENT_POLICY" \
+      "$fallback"
 
 EXPOSE 8000
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD python -c "import os, urllib.request; port = os.environ.get('PORT', '8000'); urllib.request.urlopen(f'http://127.0.0.1:{port}/api/v1/ready', timeout=4)"
+HEALTHCHECK --interval=30s --timeout=10s --start-period=45s --retries=3 \
+    CMD python -c "import os, urllib.request; port = os.environ.get('PORT', '8000'); urllib.request.urlopen(f'http://127.0.0.1:{port}/api/v1/ready', timeout=8)"
 
 # Single Uvicorn worker for the Render Free resource budget
 CMD ["sh", "-c", "uvicorn quantour.api.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1 --log-level info"]

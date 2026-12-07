@@ -863,12 +863,20 @@ def test_licensing_gate_and_repository_audit_and_cli_smoke(tmp_path: Path) -> No
     ok_yahoo, msg_y = check_deployment_eligibility(
         provider="yahoo", restricted=True, review_status="verified", validation_status="valid"
     )
-    ok_nse_pub, _ = check_deployment_eligibility(
+    ok_nse_owner, owner_msg = check_deployment_eligibility(
         provider="nse", restricted=True, review_status="verified", validation_status="valid"
+    )
+    ok_nse_strict, strict_msg = check_deployment_eligibility(
+        provider="nse",
+        restricted=True,
+        review_status="verified",
+        validation_status="valid",
+        deployment_policy="strict_licensing",
     )
     assert ok_pub is True
     assert ok_yahoo is False and "yfinance" in msg_y
-    assert ok_nse_pub is False
+    assert ok_nse_owner is True and "owner_full_data" in owner_msg
+    assert ok_nse_strict is False and "LICENSE_BLOCKED" in strict_msg
 
     audit = audit_repository_licensing(Path("."))
     assert audit.yahoo_tracked_count == 0
@@ -1205,11 +1213,25 @@ def test_public_snapshot_fail_closed_and_row_level_filtering(tmp_path: Path) -> 
     shared_copy = tmp_path / "shared.duckdb"
     baseline_rows = _init_legacy_shared_warehouse(shared_copy)
 
-    # Pure banking/telecom copy has zero verified redistributable sources -> fail_if_empty aborts cleanly.
+    # Strict licensing mode: pure banking/telecom copy has zero verified EDGAR sources -> fail_if_empty aborts cleanly.
     blocked_out = tmp_path / "blocked_public.duckdb"
     with pytest.raises(PermissionError, match="Fail-closed public snapshot aborted"):
-        build_public_snapshot(shared_copy, blocked_out, fail_if_empty=True)
+        build_public_snapshot(
+            shared_copy,
+            blocked_out,
+            fail_if_empty=True,
+            deployment_policy="strict_licensing",
+        )
     assert not blocked_out.exists()
+
+    # Owner mode keeps the legacy research observations and records their strict-policy eligibility.
+    owner_out = tmp_path / "owner_full_snapshot.duckdb"
+    owner_res = build_public_snapshot(shared_copy, owner_out, fail_if_empty=True)
+    assert owner_res.deployment_policy == "owner_full_data"
+    assert owner_res.policy_selected_by == "project_owner"
+    assert owner_res.included_rows == baseline_rows
+    assert owner_res.strict_eligible_rows == 0
+    assert owner_res.unresolved_licensing_rows_included == baseline_rows
 
     # Add AAPL SEC EDGAR observations (sec.gov public domain, real 64-char SHA-256) into the mixed shared warehouse copy.
     reg = load_ingestion_registry()
@@ -1245,6 +1267,7 @@ def test_public_snapshot_fail_closed_and_row_level_filtering(tmp_path: Path) -> 
         "build-public-snapshot",
         "--source-db", str(shared_copy),
         "--output-db", str(public_out),
+        "--policy", "strict_licensing",
         "--fail-if-empty",
         "--format", "json",
     ]) == 0
@@ -1418,16 +1441,25 @@ def test_public_snapshot_blocks_self_overwrite_non_filing_url_and_bad_checksum(t
         "document_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000020/aapl.htm",
         "sha256_checksum": hashlib.sha256(b"valid").hexdigest(),
     }
-    assert evaluate_row_redistribution_eligibility(ok_row)[0] is True
+    assert evaluate_row_redistribution_eligibility(ok_row, deployment_policy="strict_licensing")[0] is True
 
     bad_url = dict(ok_row, document_url="https://www.sec.gov/robots.txt")
-    assert evaluate_row_redistribution_eligibility(bad_url) == (False, "excluded_non_filing_sec_url")
+    assert evaluate_row_redistribution_eligibility(bad_url, deployment_policy="strict_licensing") == (
+        False,
+        "excluded_non_filing_sec_url",
+    )
 
     bad_hex = dict(ok_row, sha256_checksum="z" * 64)
-    assert evaluate_row_redistribution_eligibility(bad_hex) == (False, "excluded_malformed_checksum")
+    assert evaluate_row_redistribution_eligibility(bad_hex, deployment_policy="strict_licensing") == (
+        False,
+        "excluded_malformed_checksum",
+    )
 
     bad_len = dict(ok_row, sha256_checksum="deadbeef")
-    assert evaluate_row_redistribution_eligibility(bad_len) == (False, "excluded_malformed_checksum")
+    assert evaluate_row_redistribution_eligibility(bad_len, deployment_policy="strict_licensing") == (
+        False,
+        "excluded_malformed_checksum",
+    )
 
     # Populate warehouse with 1 valid SEC observation, then attempt self-overwrite via exact and alias paths.
     reg = load_ingestion_registry()
@@ -1465,11 +1497,11 @@ def test_public_snapshot_blocks_self_overwrite_non_filing_url_and_bad_checksum(t
     with pytest.raises(ValueError, match="Refusing in-place public snapshot"):
         build_public_snapshot(wh_db, Path("snap_wh.duckdb"), fail_if_empty=True)
     assert cli_main([
-        "build-public-snapshot", "--source-db", str(wh_db), "--output-db", "./snap_wh.duckdb", "--fail-if-empty"
+        "build-public-snapshot", "--source-db", str(wh_db), "--output-db", "./snap_wh.duckdb", "--policy", "strict_licensing", "--fail-if-empty"
     ]) == 1
     assert hashlib.sha256(wh_db.read_bytes()).hexdigest() == before_sha
 
-    # Also verify non-filing SEC URL / bad checksum rows promoted into DB never pass public snapshot gate.
+    # Also verify non-filing SEC URL / bad checksum rows promoted into DB never pass strict public snapshot gate.
     for suffix, url, sha in (
         ("robots", "https://www.sec.gov/robots.txt", hashlib.sha256(b"r").hexdigest()),
         ("badsha", "https://www.sec.gov/Archives/edgar/data/320193/q3_26.htm", "not-a-sha256-hex"),
@@ -1504,7 +1536,7 @@ def test_public_snapshot_blocks_self_overwrite_non_filing_url_and_bad_checksum(t
         promote_observations(l2, reg, target_db_path=w2, company_id="aapl")
         out2 = tmp_path / f"pub_{suffix}.duckdb"
         with pytest.raises(PermissionError, match="Fail-closed public snapshot aborted"):
-            build_public_snapshot(w2, out2, fail_if_empty=True)
+            build_public_snapshot(w2, out2, fail_if_empty=True, deployment_policy="strict_licensing")
         assert not out2.exists()
 
 

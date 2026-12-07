@@ -10,14 +10,15 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 import pytest
 
-from quantour.api.cache import ReadonlyApiCache
+from quantour.api.cache import ReadonlyApiCache, clear_ro_cache
 from quantour.api.config import ApiSettings
-from quantour.api.main import create_app
+from quantour.api.main import _warm_public_caches, create_app
 from quantour.api.schemas import BankingOverviewResponse, MarketOverviewResponse
 from quantour.core.database import QuantourDatabase
 from quantour.core.models import DownloadRecord, ObservationRecord, SourceSpec
@@ -279,6 +280,7 @@ def test_public_bundle_fail_closed_and_synthetic_api_redaction(
             web_public_dir=None,
             include_synthetic_demo_if_empty=False,
             fail_if_empty=True,
+            deployment_policy="strict_licensing",
         )
 
     bundle_dir = tmp_path / "pub_bundle"
@@ -291,6 +293,7 @@ def test_public_bundle_fail_closed_and_synthetic_api_redaction(
         source_eval_dir=fixtures["eval"],
         web_public_dir=None,
         include_synthetic_demo_if_empty=True,
+        deployment_policy="strict_licensing",
     )
     assert res.is_synthetic_demo is True
     assert res.data_origin == "synthetic_demo"
@@ -310,6 +313,7 @@ def test_public_bundle_fail_closed_and_synthetic_api_redaction(
     pub_settings = ApiSettings(
         environment="production",
         deployment_mode="public",
+        deployment_policy="strict_licensing",
         cors_origins=["https://quantour.vercel.app"],
         rag_retrieval_mode="bm25_only",
         llm_provider="disabled",
@@ -413,9 +417,11 @@ def test_verified_public_bundle_index_matches_its_snapshot(tmp_path: Path) -> No
         fixture["db"], tmp_path / "public", source_rag_index_dir=fixture["rag"],
         source_processed_dir=None, source_reports_dir=None, source_eval_dir=None, web_public_dir=None,
         fail_if_empty=True,
+        deployment_policy="strict_licensing",
     )
     settings = ApiSettings(
         deployment_mode="public",
+        deployment_policy="strict_licensing",
         public_snapshot_manifest_path=Path(result.manifest_path),
     )
     assert result.data_origin == "verified_public"
@@ -428,7 +434,6 @@ def test_verified_public_bundle_index_matches_its_snapshot(tmp_path: Path) -> No
 
 def test_timeout_504_preserves_cors_headers_and_caches_heavy_routes(tmp_path: Path) -> None:
     import time as py_time
-    from quantour.api.cache import clear_ro_cache
 
     clear_ro_cache()
     bundle_dir = tmp_path / "cors_timeout_bundle"
@@ -504,6 +509,79 @@ def test_timeout_504_preserves_cors_headers_and_caches_heavy_routes(tmp_path: Pa
         assert t_resp.status_code == 504
         assert t_resp.json()["error"]["code"] == "REQUEST_TIMEOUT"
         assert t_resp.headers.get("access-control-allow-origin") == "https://quantour.vercel.app"
+        assert t_resp.headers["Cache-Control"] == "no-store"
+        assert "X-Process-Time-Ms" in t_resp.headers
+
+
+def test_public_cache_warmup_and_probes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from quantour.api import dependencies
+    from quantour.api.routers import system
+
+    bundle_dir = tmp_path / "public"
+    result = build_public_deployment_bundle(
+        tmp_path / "absent.duckdb",
+        bundle_dir,
+        web_public_dir=None,
+        include_synthetic_demo_if_empty=True,
+    )
+    settings = ApiSettings(
+        environment="production",
+        deployment_mode="public",
+        db_path=Path(result.output_db_path),
+        public_snapshot_manifest_path=Path(result.manifest_path),
+        rag_index_dir=bundle_dir / "rag" / "index",
+    )
+    application = create_app(settings)
+    warmed_routes: dict[tuple[str, str | None], int] = {}
+
+    @application.middleware("http")
+    async def record_status(request, call_next):
+        response = await call_next(request)
+        warmed_routes[(request.url.path, request.query_params.get("industry_id"))] = response.status_code
+        return response
+
+    def unexpected_connection(*args, **kwargs):
+        pytest.fail("A cached probe or bundled route tried to open DuckDB")
+
+    client = TestClient(application)
+    clear_ro_cache()
+    with monkeypatch.context() as patch:
+        patch.setattr(dependencies, "open_analytics_db", unexpected_connection)
+        for industry in ("telecom", "banking"):
+            insights = client.get("/api/v1/insights", params={"industry_id": industry})
+            assert insights.status_code == 200
+            assert insights.json()["items"]
+            params = {"industry_id": industry}
+            quality = client.get("/api/v1/quality/overview", params=params)
+            gaps = client.get("/api/v1/quality/overview", params={**params, "only_gaps": "true"})
+            assert quality.status_code == gaps.status_code == 200
+            assert gaps.json()["only_gaps"] is True
+            assert gaps.json()["coverage_matrix"] == [
+                cell for cell in quality.json()["coverage_matrix"] if cell["coverage_status"] != "valid"
+            ]
+
+    asyncio.run(_warm_public_caches(application, settings.api_prefix))
+    assert set(warmed_routes.values()) == {200}
+    for industry in ("telecom", "banking"):
+        for path in ("insights", "evidence/sources", "quality/overview"):
+            assert warmed_routes[(f"{settings.api_prefix}/{path}", industry)] == 200
+
+    head = client.head("/")
+    assert head.status_code == 200
+    assert head.content == b""
+    assert client.get("/").json()["read_only"] is True
+    assert client.get("/api/v1/ready").status_code == 200
+
+    monkeypatch.setattr(dependencies, "open_analytics_db", unexpected_connection)
+    monkeypatch.setattr(system, "time", SimpleNamespace(monotonic=lambda: 1_000_000_000_000))
+    assert client.get("/api/v1/ready").status_code == 200
+    for industry in ("telecom", "banking"):
+        for path in ("insights", "evidence/sources", "quality/overview"):
+            assert client.get(f"/api/v1/{path}", params={"industry_id": industry}).status_code == 200
+
+    Path(result.manifest_path).write_text("{}", encoding="utf-8")
+    assert client.head("/").status_code == 503
+    assert client.get("/api/v1/ready").status_code == 503
 
 
 def test_mcp_server_preservation_in_phase11(tmp_path: Path) -> None:
@@ -539,3 +617,250 @@ def test_mcp_server_preservation_in_phase11(tmp_path: Path) -> None:
                 device="cpu",
             )
         )
+
+
+def test_owner_policy_and_optional_bundle_integrity(tmp_path: Path) -> None:
+    fixtures = _create_restricted_source_fixture(tmp_path)
+    report = fixtures["reports"] / "fixture.json"
+    report.write_text('{"fixture":0}', encoding="utf-8")
+    bundle_dir = tmp_path / "owner_bundle"
+    result = build_public_deployment_bundle(
+        fixtures["db"],
+        bundle_dir,
+        source_rag_index_dir=fixtures["rag"],
+        source_processed_dir=None,
+        source_raw_dir=None,
+        source_reports_dir=fixtures["reports"],
+        source_eval_dir=None,
+        source_benchmark_dir=None,
+        web_public_dir=None,
+        fail_if_empty=True,
+        deployment_policy="owner_full_data",
+    )
+    assert result.included_observations == result.unresolved_licensing_observations_included == 1
+    assert result.rag_chunks_included == result.reports_included == 1
+    settings = ApiSettings(
+        deployment_mode="public",
+        deployment_policy="owner_full_data",
+        public_snapshot_manifest_path=Path(result.manifest_path),
+    )
+    client = TestClient(create_app(settings))
+    assert client.get("/api/v1/ready").status_code == 200
+
+    bundled_report = bundle_dir / "reports" / report.name
+    original = bundled_report.stat()
+    bundled_report.write_text('{"fixture":1}', encoding="utf-8")
+    os.utime(bundled_report, ns=(original.st_atime_ns, original.st_mtime_ns))
+    tampered = client.get("/api/v1/ready")
+    assert tampered.status_code == 503
+    assert tampered.json()["error"]["code"] == "PUBLIC_BUNDLE_UNAVAILABLE"
+
+    bundled_report.write_bytes(report.read_bytes())
+    assert client.get("/api/v1/ready").status_code == 200
+    bundled_report.unlink()
+    assert client.get("/api/v1/ready").status_code == 503
+
+
+def test_owner_full_data_public_bundle_full_parity(tmp_path: Path) -> None:
+    """Verify default owner_full_data public deployment achieves complete real-data parity & security."""
+    repo_root = Path(__file__).resolve().parents[1]
+    real_db = repo_root / "data" / "processed" / "quantour.duckdb"
+    if not real_db.is_file() or not (repo_root / "data" / "rag" / "index" / "chunks.jsonl").is_file():
+        pytest.skip("Full parity uses the local research warehouse and RAG index")
+
+    clear_ro_cache()
+    bundle_dir = tmp_path / "full_owner_bundle"
+    static_out = tmp_path / "static_overview_snapshot.json"
+    result = build_public_deployment_bundle(
+        real_db,
+        bundle_dir,
+        source_rag_index_dir=repo_root / "data" / "rag" / "index",
+        source_processed_dir=repo_root / "data" / "processed",
+        source_raw_dir=repo_root / "data" / "raw",
+        source_reports_dir=repo_root / "data" / "reports",
+        source_eval_dir=repo_root / "data" / "evaluation",
+        source_benchmark_dir=repo_root / "tests" / "data",
+        web_public_dir=repo_root / "web" / "public",
+        static_overview_out=static_out,
+        fail_if_empty=True,
+    )
+
+    assert result.deployment_policy == "owner_full_data"
+    assert result.policy_selected_by == "project_owner"
+    assert result.data_origin == "owner_full_data"
+    assert result.is_synthetic_demo is False
+    assert result.source_observations_total == 803
+    assert result.included_observations == 803
+    assert result.excluded_observations == 0
+    assert result.rag_chunks_included == 5433
+    assert result.rag_chunks_excluded == 0
+    assert result.rbi_workbooks_included == 9
+    assert result.reports_included >= 5
+    assert result.evaluation_included == 4
+    assert result.strict_eligible_observations == 0
+    assert result.unresolved_licensing_observations_included == 803
+
+    manifest = json.loads(Path(result.manifest_path).read_text(encoding="utf-8"))
+    assert manifest["source_eligibility"]["deployment_policy"] == "owner_full_data"
+    assert manifest["source_eligibility"]["policy_selected_by"] == "project_owner"
+    assert manifest["source_eligibility"]["yahoo_finance"] == "excluded_unofficial_restricted"
+    nse_cls = manifest["source_eligibility"]["original_licensing_classification"]["nse_xbrl_filing"]
+    assert nse_cls["redistribution_verified"] is False
+    assert nse_cls["restricted"] is True
+
+    static_snap = json.loads(static_out.read_text(encoding="utf-8"))
+    assert static_snap["is_synthetic_demo"] is False
+    assert static_snap["data_origin"] == "owner_full_data"
+    assert static_snap["deployment_policy"] == "owner_full_data"
+    assert static_snap["policy_selected_by"] == "project_owner"
+    assert static_snap["banking_overview"]["latest_sector_context"] is not None
+
+    # Strictly enforcing strict_licensing against an owner_full_data bundle must refuse serving it.
+    strict_settings = ApiSettings(
+        environment="production",
+        deployment_mode="public",
+        deployment_policy="strict_licensing",
+        cors_origins=["https://quantour.vercel.app"],
+        public_snapshot_manifest_path=Path(result.manifest_path),
+    )
+    with TestClient(create_app(strict_settings)) as strict_client:
+        assert strict_client.get("/api/v1/ready").status_code == 503
+        assert strict_client.get("/api/v1/analytics/market-overview").status_code == 503
+
+    pub_settings = ApiSettings(
+        environment="production",
+        deployment_mode="public",
+        cors_origins=["https://quantour.vercel.app"],
+        llm_provider="disabled",
+        public_snapshot_manifest_path=Path(result.manifest_path),
+    )
+    assert pub_settings.deployment_policy == "owner_full_data"
+    assert pub_settings.reports_allow_disk_save is False
+    assert pub_settings.rag_retrieval_mode == "bm25_only"
+
+    with TestClient(create_app(pub_settings)) as client:
+        assert client.get("/api/v1/ready").status_code == 200
+        health = client.get("/api/v1/health").json()
+        assert health["data_origin"] == "owner_full_data"
+        assert health["deployment_policy"] == "owner_full_data"
+        assert health["policy_selected_by"] == "project_owner"
+        assert health["is_synthetic_demo"] is False
+        assert health["rag_retrieval_mode"] == "bm25_only"
+
+        meta = client.get("/api/v1/meta/dataset").json()
+        assert meta["data_origin"] == "owner_full_data"
+        assert meta["is_synthetic_demo"] is False
+        assert meta["counts"] == {
+            "industries": 2,
+            "companies": 6,
+            "periods": 6,
+            "metrics": 27,
+            "sources": 129,
+            "observations_total": 803,
+            "observations_valid": 747,
+            "observations_quarantined": 16,
+            "observations_missing": 40,
+            "validation_issues": 77,
+        }
+
+        # Banking sector context + RBI stats
+        sec = client.get("/api/v1/analytics/banking/sector-context").json()
+        assert len(sec["sector_context"]) == 6
+        assert client.get("/api/v1/analytics/market-overview?industry_id=telecom&period_id=2025-Q2").status_code == 200
+
+        # Deterministic insights including RBI sector divergence rule
+        bank_insights = client.get("/api/v1/insights?industry_id=banking").json()
+        assert any(it["rule_id"] == "BANK_SECTOR_SCALE_AND_CD_DIVERGENCE" for it in bank_insights["items"])
+
+        # Evidence Explorer + path redaction preserved
+        ev = client.get("/api/v1/evidence/observations?industry_id=banking&limit=10").json()
+        assert ev["total"] == 591
+        assert all(item["local_path"] is None for item in ev["items"])
+        srcs = client.get("/api/v1/evidence/sources?industry_id=telecom").json()
+        assert any(s["download_status"] == "not_published" for s in srcs["items"])
+        assert all(s["local_path"] is None for s in srcs["items"])
+
+        # Data Integrity preserves all validation issues
+        qual = client.get("/api/v1/quality/overview?industry_id=telecom").json()
+        assert qual["counts"]["missing_count"] == 16
+        assert len(qual["validation_issues"]) == 32
+
+        # RAG BM25 index parity & search
+        rag_status = client.get("/api/v1/rag/status").json()
+        assert rag_status["bm25_ready"] is True
+        assert rag_status["dataset_version_match"] is True
+        assert rag_status["chunk_count"] == 5433
+        assert "trai_qpir_2026_q3" in rag_status["inaccessible_sources"]
+        rag_search = client.post(
+            "/api/v1/rag/search",
+            json={"query": "Jio AirFiber 5G subscribers", "industry_id": "telecom"},
+        )
+        assert rag_search.status_code == 200 and rag_search.json()["evidence"]
+
+        # AI Analyst deterministic SQL parity & security
+        analyst_ok = client.post(
+            "/api/v1/analyst/ask",
+            json={"question": "What is Jio ARPU in 2026-Q3?", "industry_id": "telecom"},
+        )
+        assert analyst_ok.status_code == 200
+        assert analyst_ok.json()["status"] == "answered"
+        assert analyst_ok.json()["results"]
+
+        # Research Studio saved reports + custom live generation (save_artifact still blocked)
+        reports_list = client.get("/api/v1/reports/artifacts").json()
+        assert reports_list["reports_dir"] == "reports"
+        assert reports_list["total"] >= 5
+        custom_gen = client.post(
+            "/api/v1/reports/generate",
+            json={
+                "config": {
+                    "industry_id": "telecom",
+                    "company_ids": ["jio", "airtel", "vi"],
+                    "reporting_period": "2026-Q3",
+                    "research_depth": "executive",
+                    "include_rag_evidence": True,
+                }
+            },
+        )
+        assert custom_gen.status_code == 200
+        assert custom_gen.json()["validation"]["validation_passed"] is True
+
+        selected_peers = client.post(
+            "/api/v1/reports/generate",
+            json={
+                "config": {
+                    "industry_id": "telecom",
+                    "company_ids": ["jio", "airtel"],
+                    "reporting_period": "2026-Q3",
+                    "research_depth": "executive",
+                    "selected_sections": ["executive_summary", "competitive_benchmarking"],
+                    "include_rag_evidence": False,
+                }
+            },
+        )
+        assert selected_peers.status_code == 200
+        selected_validation = selected_peers.json()["validation"]
+        assert selected_validation["validation_passed"], selected_validation["findings"]
+
+        save_blocked = client.post(
+            "/api/v1/reports/generate",
+            json={"config": {"industry_id": "telecom"}, "save_artifact": True},
+        )
+        assert save_blocked.status_code == 403
+        assert save_blocked.json()["error"]["code"] == "REPORT_DISK_SAVE_DISABLED"
+
+        # Evaluation Lab full parity for both telecom & banking
+        for ind in ("telecom", "banking"):
+            eval_latest = client.get(f"/api/v1/evaluation/latest?industry_id={ind}").json()
+            assert eval_latest["evaluated"] is True and eval_latest["status"] == "ready"
+            eval_cases = client.get(f"/api/v1/evaluation/cases?industry_id={ind}&limit=5").json()
+            assert eval_cases["evaluated"] is True and eval_cases["total"] > 0
+            eval_meta = client.get(f"/api/v1/evaluation/benchmark-meta?industry_id={ind}").json()
+            assert eval_meta["available"] is True
+
+        # Optional artifact integrity guard still trips on tampering
+        first_eval = next((bundle_dir / "evaluation").glob("*.json"))
+        first_eval.write_text("{}", encoding="utf-8")
+        tampered = client.get("/api/v1/ready")
+        assert tampered.status_code == 503
+        assert tampered.json()["error"]["code"] == "PUBLIC_BUNDLE_UNAVAILABLE"

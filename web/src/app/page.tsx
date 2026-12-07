@@ -145,6 +145,11 @@ export default function MarketOverviewPage() {
   const overview = overviewQuery.data ?? fallbackOverview ?? undefined;
   const isStaticFallbackActive = !overviewQuery.data && Boolean(fallbackOverview);
   const activeMeta = datasetMetaQuery.data ?? staticFallback?.dataset_meta;
+  const isSyntheticActive = Boolean(
+    activeMeta?.is_synthetic_demo ??
+      healthQuery.data?.is_synthetic_demo ??
+      (isStaticFallbackActive && staticFallback?.is_synthetic_demo),
+  );
   const scopeMeta = SCOPE_GROUP_METADATA[scopeGroup];
   const isIsolatedScope = scopeMeta ? !scopeMeta.peerComparable : false;
 
@@ -375,11 +380,11 @@ export default function MarketOverviewPage() {
         }
       />
 
-      {(isStaticFallbackActive || activeMeta?.is_synthetic_demo || healthQuery.data?.is_synthetic_demo) && (
+      {(isStaticFallbackActive || isSyntheticActive) && (
         <OverviewNotice onRetry={isStaticFallbackActive ? () => void overviewQuery.refetch() : undefined}>
-          <strong>Synthetic data.</strong>{" "}
+          <strong>{isSyntheticActive ? "Synthetic data." : "Saved real-data preview."}</strong>{" "}
           {isStaticFallbackActive
-            ? `Showing the saved ${formatPeriodShort(overview.period_id)} preview while the data service reconnects.`
+            ? `Showing the saved ${formatPeriodShort(overview.period_id)} ${isSyntheticActive ? "preview" : "real warehouse snapshot"} while the data service reconnects.`
             : "The figures in this demo are illustrative."}
         </OverviewNotice>
       )}
@@ -843,8 +848,9 @@ export default function MarketOverviewPage() {
           industryId={industryId}
           buildHref={buildHref}
           deploymentMode={activeMeta?.deployment_mode}
-          dataOrigin={activeMeta?.data_origin}
-          isSyntheticDemo={Boolean(activeMeta?.is_synthetic_demo || isStaticFallbackActive)}
+          deploymentPolicy={activeMeta?.deployment_policy ?? staticFallback?.deployment_policy}
+          dataOrigin={activeMeta?.data_origin ?? staticFallback?.data_origin}
+          isSyntheticDemo={isSyntheticActive}
           ragRetrievalMode={healthQuery.data?.rag_retrieval_mode}
           periodCount={activeMeta?.period_span?.period_count ?? 6}
         />

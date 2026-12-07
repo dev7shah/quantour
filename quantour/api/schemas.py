@@ -136,9 +136,17 @@ class HealthResponse(ApiBaseModel):
     )
     deployment_mode: Literal["local", "public"] = Field(
         default="local",
-        description="Operating mode (local research vs public demonstration).",
+        description="Operating mode (local research vs public deployment).",
     )
-    data_origin: Literal["local_research", "verified_public", "synthetic_demo", "empty"] = Field(
+    deployment_policy: Literal["owner_full_data", "strict_licensing"] = Field(
+        default="owner_full_data",
+        description="Configured deployment policy ('owner_full_data' default or optional 'strict_licensing').",
+    )
+    policy_selected_by: str | None = Field(
+        default=None,
+        description="Governance attribution when deployment_policy is active in public mode.",
+    )
+    data_origin: Literal["local_research", "owner_full_data", "verified_public", "synthetic_demo", "empty"] = Field(
         default="local_research",
         description="Provenance classification of active warehouse data.",
     )
@@ -206,9 +214,17 @@ class DatasetMetadataResponse(ApiBaseModel):
     )
     deployment_mode: Literal["local", "public"] = Field(
         default="local",
-        description="Operating mode (local research vs public demonstration).",
+        description="Operating mode (local research vs public deployment).",
     )
-    data_origin: Literal["local_research", "verified_public", "synthetic_demo", "empty"] = Field(
+    deployment_policy: Literal["owner_full_data", "strict_licensing"] = Field(
+        default="owner_full_data",
+        description="Configured deployment policy ('owner_full_data' default or optional 'strict_licensing').",
+    )
+    policy_selected_by: str | None = Field(
+        default=None,
+        description="Governance attribution when deployment_policy is active in public mode.",
+    )
+    data_origin: Literal["local_research", "owner_full_data", "verified_public", "synthetic_demo", "empty"] = Field(
         default="local_research",
         description="Provenance classification of active warehouse data.",
     )

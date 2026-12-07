@@ -677,19 +677,23 @@ def _build_catalog_from_ro_db(
         supported,
         db=db,
     )
-    met_sg_df = execute_readonly_sql(
+    # The catalog needs validated dimension keys. The analytics view also joins
+    # filing and fiscal-period detail, which can exhaust the small public DB budget.
+    scope_observations = execute_readonly_sql(
         f"""
-        SELECT DISTINCT metric_id, scope_group
-        FROM v_analytics_observations
-        WHERE industry_id IN ({placeholders})
-        ORDER BY metric_id, scope_group
+        SELECT DISTINCT o.scope_group, o.reporting_scope, o.company_id, o.metric_id, o.industry_id
+        FROM observations o
+        JOIN metrics m ON m.industry_id = o.industry_id AND m.metric_id = o.metric_id
+        WHERE o.industry_id IN ({placeholders})
+          AND o.validation_status = 'valid' AND o.canonical_value IS NOT NULL
+        ORDER BY o.scope_group, o.company_id, o.metric_id, o.industry_id
         """,
         supported,
         db=db,
     )
-    met_sg_map: dict[str, list[str]] = {}
-    for _, row in met_sg_df.iterrows():
-        met_sg_map.setdefault(str(row["metric_id"]), []).append(str(row["scope_group"]))
+    met_sg_map: dict[str, set[str]] = {}
+    for _, row in scope_observations.iterrows():
+        met_sg_map.setdefault(str(row["metric_id"]), set()).add(str(row["scope_group"]))
 
     formula_lookup = {
         "ebitda_margin": TELECOM_FORMULAS["ebitda_margin"],
@@ -723,27 +727,17 @@ def _build_catalog_from_ro_db(
                 comparability_notes=str(r["comparability_notes"]),
                 expected_min=float(r["expected_min"]) if r["expected_min"] is not None else None,
                 expected_max=float(r["expected_max"]) if r["expected_max"] is not None else None,
-                observed_scope_groups=met_sg_map.get(mid, []),
+                observed_scope_groups=sorted(met_sg_map.get(mid, set())),
                 formula=formula_lookup.get(mid),
                 aliases=sorted(k for k, v in metric_aliases.items() if v == mid),
             )
         )
 
     # Scope groups
-    sg_obs_df = execute_readonly_sql(
-        f"""
-        SELECT DISTINCT scope_group, reporting_scope, company_id, metric_id, industry_id
-        FROM v_analytics_observations
-        WHERE industry_id IN ({placeholders})
-        ORDER BY scope_group, company_id, metric_id
-        """,
-        supported,
-        db=db,
-    )
     sg_scopes: dict[str, set[str]] = {}
     sg_cos: dict[str, set[str]] = {}
     sg_mets: dict[str, set[str]] = {}
-    for _, row in sg_obs_df.iterrows():
+    for _, row in scope_observations.iterrows():
         sg = str(row["scope_group"])
         sg_scopes.setdefault(sg, set()).add(str(row["reporting_scope"]))
         sg_cos.setdefault(sg, set()).add(str(row["company_id"]))

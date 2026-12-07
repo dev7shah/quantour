@@ -12,6 +12,8 @@ export interface StaticOverviewSnapshot {
   snapshot_version: string;
   generated_at: string;
   dataset_version: string;
+  deployment_policy?: string;
+  policy_selected_by?: string;
   data_origin: string;
   is_synthetic_demo: boolean;
   synthetic_demo_warning?: string | null;

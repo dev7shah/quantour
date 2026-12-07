@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query
 
 from quantour.api.config import ApiSettings, get_settings
 from quantour.api.dependencies import validate_supported_industry
+from quantour.api.public_bundle import is_synthetic_public_bundle
 from quantour.api.schemas import (
     EvaluationBenchmarkMetaResponse,
     EvaluationCasesResponse,
@@ -46,6 +47,13 @@ def _bucket_latencies(latencies_ms: list[float]) -> list[EvaluationLatencyBucket
     ]
 
 
+def _evaluation_restricted_in_public(settings: ApiSettings) -> bool:
+    return settings.deployment_mode == "public" and (
+        settings.deployment_policy != "owner_full_data"
+        or is_synthetic_public_bundle(settings)
+    )
+
+
 @router.get(
     "/latest",
     response_model=EvaluationLatestResponse,
@@ -56,10 +64,12 @@ def get_evaluation_latest(
     settings: ApiSettings = Depends(get_settings),
 ) -> EvaluationLatestResponse:
     """Return latest persisted Phase 7 evaluation artifact or explicit `not_evaluated` state."""
-    if settings.deployment_mode == "public":
+    if _evaluation_restricted_in_public(settings):
         validate_supported_industry(industry_id)
         return EvaluationLatestResponse(
-            evaluated=False, status="not_evaluated", message="Evaluation scores are available in local research mode."
+            evaluated=False,
+            status="not_evaluated",
+            message="Evaluation scores are disabled in strict licensing or synthetic demonstration mode.",
         )
     norm_industry, _, results_path = _resolve_eval_paths(settings, industry_id)
     bundle = load_phase7_results(results_path)
@@ -68,8 +78,12 @@ def get_evaluation_latest(
             evaluated=False,
             status="not_evaluated",
             message=(
-                f"No persisted {norm_industry} evaluation results found. "
-                f"Run `.venv/bin/quantour evaluate --industry {norm_industry} --split all` locally to generate sanitized artifacts."
+                f"No persisted {norm_industry} evaluation results found in the deployment bundle."
+                if settings.deployment_mode == "public"
+                else (
+                    f"No persisted {norm_industry} evaluation results found. "
+                    f"Run `.venv/bin/quantour evaluate --industry {norm_industry} --split all` locally to generate sanitized artifacts."
+                )
             ),
         )
 
@@ -121,7 +135,7 @@ def get_evaluation_cases(
     settings: ApiSettings = Depends(get_settings),
 ) -> EvaluationCasesResponse:
     """Filter evaluated outcomes by system, split, category, pass/fail, and failure taxonomy."""
-    if settings.deployment_mode == "public":
+    if _evaluation_restricted_in_public(settings):
         validate_supported_industry(industry_id)
         return EvaluationCasesResponse(evaluated=False, total=0, limit=limit, offset=offset, items=[])
     _, _, results_path = _resolve_eval_paths(settings, industry_id)
@@ -172,7 +186,7 @@ def get_evaluation_benchmark_meta(
     settings: ApiSettings = Depends(get_settings),
 ) -> EvaluationBenchmarkMetaResponse:
     """Return golden dataset composition & dev/heldout leakage check status."""
-    if settings.deployment_mode == "public":
+    if _evaluation_restricted_in_public(settings):
         validate_supported_industry(industry_id)
         return EvaluationBenchmarkMetaResponse(available=False)
     _, path, _ = _resolve_eval_paths(settings, industry_id)

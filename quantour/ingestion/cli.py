@@ -164,16 +164,28 @@ def add_ingestion_commands(subparsers: argparse._SubParsersAction) -> None:
     pub.add_argument("--source-db", required=True)
     pub.add_argument("--output-db", required=True)
     pub.add_argument("--manifest", default=None)
+    pub.add_argument(
+        "--policy",
+        choices=["owner_full_data", "strict_licensing"],
+        default=None,
+        help="Deployment policy (defaults to QUANTOUR_DEPLOYMENT_POLICY or owner_full_data).",
+    )
     pub.add_argument("--fail-if-empty", action="store_true")
     pub.add_argument("--format", choices=["table", "json"], default="table")
 
     bnd = subparsers.add_parser(
         "build-public-bundle",
-        help="Build full audited public deployment bundle across DuckDB, BM25 RAG index, exports, reports, eval, and static fallback",
+        help="Build public deployment bundle across DuckDB, BM25 RAG index, RBI workbooks, reports, eval, and static fallback",
     )
     bnd.add_argument("--source-db", required=True)
     bnd.add_argument("--output-dir", required=True)
     bnd.add_argument("--static-overview-out", default=None)
+    bnd.add_argument(
+        "--policy",
+        choices=["owner_full_data", "strict_licensing"],
+        default=None,
+        help="Deployment policy (defaults to QUANTOUR_DEPLOYMENT_POLICY or owner_full_data).",
+    )
     bnd.add_argument("--synthetic-demo-if-empty", action="store_true")
     bnd.add_argument("--fail-if-empty", action="store_true")
     bnd.add_argument("--format", choices=["table", "json"], default="table")
@@ -361,6 +373,7 @@ def _run_ingestion_command(args: argparse.Namespace) -> int:
             Path(args.output_db),
             manifest_path=Path(args.manifest) if args.manifest else None,
             fail_if_empty=args.fail_if_empty,
+            deployment_policy=args.policy,
         )
         _emit(dataclasses.asdict(res), args.format)
         return 0
@@ -372,6 +385,7 @@ def _run_ingestion_command(args: argparse.Namespace) -> int:
             static_overview_out=Path(args.static_overview_out) if args.static_overview_out else None,
             include_synthetic_demo_if_empty=args.synthetic_demo_if_empty,
             fail_if_empty=args.fail_if_empty,
+            deployment_policy=args.policy,
         )
         _emit(dataclasses.asdict(res), args.format)
         return 0

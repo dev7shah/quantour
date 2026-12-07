@@ -8,12 +8,14 @@ from fastapi import APIRouter, Depends, Query
 
 from quantour.analytics.engine import get_comparable_scopes, get_coverage_diagnostics
 from quantour.api.cache import get_ro_cache
+from quantour.api.config import ApiSettings, get_settings
 from quantour.api.converters import (
     comparable_series_from_df,
     coverage_cells_from_df,
     observation_evidence_from_frames,
 )
 from quantour.api.dependencies import get_ro_db, validate_supported_industry
+from quantour.api.public_bundle import read_public_json
 from quantour.api.schemas import (
     DataQualityOverviewResponse,
     LimitationItem,
@@ -32,6 +34,7 @@ from quantour.api.utils import (
 )
 from quantour.core.database import QuantourDatabase
 from quantour.core.profiling import run_full_profile
+from quantour.core.public_bundle import PUBLIC_OVERVIEWS
 from quantour.core.sql_queries import (
     execute_readonly_sql,
     query_comparable_peer_groups,
@@ -302,10 +305,20 @@ def _build_unresolved_limitations(
 def get_quality_overview(
     industry_id: str = Query(default="telecom", description="Supported industry vertical ID."),
     only_gaps: bool = Query(default=False, description="When True, filter coverage_matrix to non-valid gap cells only."),
+    settings: ApiSettings = Depends(get_settings),
     db: QuantourDatabase = Depends(get_ro_db),
 ) -> DataQualityOverviewResponse:
     """Run Phase 2/3 profiling and coverage diagnostics over read-only DuckDB."""
     norm_industry = validate_supported_industry(industry_id)
+    snapshot = read_public_json(settings, PUBLIC_OVERVIEWS) or {}
+    saved = snapshot.get("quality_by_industry", {}).get(norm_industry)
+    if saved is not None:
+        report = DataQualityOverviewResponse.model_validate(saved)
+        if only_gaps:
+            report.only_gaps = True
+            report.coverage_matrix = [cell for cell in report.coverage_matrix if cell.coverage_status != "valid"]
+        return report
+
     return get_ro_cache().get_or_compute_for_db(
         db,
         namespace="quality.overview",

@@ -539,6 +539,7 @@ def generate_research_report(
     *,
     db: QuantourDatabase | None = None,
     db_path: str | Path = DEFAULT_DB_PATH,
+    raw_dir: str | Path = Path("data/raw"),
     rag_retriever: HybridRetriever | None = None,
     rag_index_dir: str | Path = Path("data/rag/index"),
     rag_processed_dir: str | Path = Path("data/rag/processed"),
@@ -572,6 +573,7 @@ def generate_research_report(
             config,
             ro_db=db,
             db_path=resolved_db_path,
+            raw_dir=Path(raw_dir),
             started=started,
             rag_retriever=rag_retriever,
             rag_index_dir=Path(rag_index_dir),
@@ -599,6 +601,7 @@ def generate_research_report(
             config,
             ro_db=ro_db,
             db_path=resolved_db_path,
+            raw_dir=Path(raw_dir),
             started=started,
             rag_retriever=rag_retriever,
             rag_index_dir=Path(rag_index_dir),
@@ -627,6 +630,7 @@ def _generate_with_ro_db(
     *,
     ro_db: QuantourDatabase,
     db_path: Path,
+    raw_dir: Path,
     started: float,
     rag_retriever: HybridRetriever | None,
     rag_index_dir: Path,
@@ -724,6 +728,7 @@ def _generate_with_ro_db(
                 strategic_builder=_build_strategic_commentary_section,
                 source_builder=_build_source_references_section,
                 methodology_section_title_map=SECTION_CATALOG,
+                raw_dir=raw_dir,
             )
         )
         for sec in sections:
@@ -1543,38 +1548,45 @@ def _build_executive_summary_section(
     )
 
     interps: list[ReportClaimRecord] = []
-    if len(config.company_ids) == 1:
-        relevant_insights = [
-            ins
-            for ins in insights
-            if ins.company_id == config.company_ids[0]
-            and ins.rule_id != "RULE_PEER_OUTPERFORMANCE"
-        ][:2]
-    else:
-        relevant_insights = [
-            ins
-            for ins in insights
-            if ins.company_id in config.company_ids or ins.company_id == "sector_top3"
-        ][:2]
+    selected_companies = set(config.company_ids)
+    multiple_companies = len(selected_companies) > 1
+    relevant_insights = [
+        ins
+        for ins in insights
+        if ins.period_range.replace("->", "..").split("..")[-1] == target
+        and ins.scope_group == scope
+        and (ins.company_id in selected_companies or (multiple_companies and ins.company_id == "sector_top3"))
+        and (
+            ins.rule_id != "RULE_PEER_OUTPERFORMANCE"
+            or (multiple_companies and all(sm.get("company_id") in selected_companies for sm in ins.supporting_metrics))
+        )
+    ][:2]
     for idx, ins in enumerate(relevant_insights, start=1):
         sources.extend(to_report_source_refs(ins.sources))
         for sm_idx, sm in enumerate(ins.supporting_metrics):
             if not isinstance(sm, dict):
                 continue
             sm_val = sm.get("yoy_pct") if sm.get("yoy_pct") is not None else sm.get("value")
-            if isinstance(sm_val, (int, float)):
+            metric_id = str(sm.get("metric_id") or "insight_metric")
+            unit = str(sm.get("unit") or "PERCENT")
+            for suffix, value, value_unit in (
+                ("", sm_val, unit),
+                ("_pct_vs_peer_mean", sm.get("pct_vs_peer_mean"), "PERCENT"),
+            ):
+                if not isinstance(value, (int, float)):
+                    continue
                 calculated_metrics.append(
                     CalculatedMetricRecord(
-                        calc_id=f"insight_sm_{ins.insight_id}_{sm_idx}",
+                        calc_id=f"insight_sm_{ins.insight_id}_{sm_idx}{suffix}",
                         operation="deterministic_insight",
-                        metric_id=str(sm.get("metric_id") or "insight_metric"),
+                        metric_id=f"{metric_id}{suffix}",
                         company_id=str(sm.get("company_id") or ins.company_id),
                         period=str(sm.get("period") or ins.period_range),
                         reporting_scope=str(sm.get("reporting_scope") or ins.reporting_scope),
                         scope_group=ins.scope_group,
                         label=ins.rule_id,
-                        value=round(float(sm_val), 2),
-                        unit=str(sm.get("unit") or "PERCENT"),
+                        value=round(float(value), 2),
+                        unit=value_unit,
                         formula=ins.formula,
                         source_ids=[s.source_id for s in ins.sources],
                     )

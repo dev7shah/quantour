@@ -10,7 +10,14 @@ from typing import Annotated, Any, Literal
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
-from quantour.core.public_bundle import PUBLIC_DB, PUBLIC_RAG_INDEX, PUBLIC_RAG_PROCESSED
+from quantour.core.public_bundle import (
+    PUBLIC_DB,
+    PUBLIC_EVALUATION_DIR,
+    PUBLIC_RAG_INDEX,
+    PUBLIC_RAG_PROCESSED,
+    PUBLIC_RAW_DIR,
+    PUBLIC_REPORTS_DIR,
+)
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _DEFAULT_RELATIVE_DB_PATH = Path("data/processed/quantour.duckdb")
@@ -74,7 +81,19 @@ class ApiSettings(BaseSettings):
     )
     deployment_mode: Literal["local", "public"] = Field(
         default="local",
-        description="Operating mode: local (complete local workspace) or public (rights-cleared read-only demo).",
+        description="Operating mode: local (complete local workspace) or public (hosted read-only public deployment).",
+    )
+    deployment_policy: Literal["owner_full_data", "strict_licensing"] = Field(
+        default="owner_full_data",
+        description=(
+            "Public warehouse eligibility policy: 'owner_full_data' (default, explicitly selected by project owner "
+            "to serve full real dataset regardless of pending third-party redistribution reviews) or "
+            "'strict_licensing' (optional fail-closed verified-public-domain filter)."
+        ),
+    )
+    raw_dir: Path = Field(
+        default=Path("data/raw"),
+        description="Directory containing supplementary statistical raw workbooks (e.g., RBI WSS spreadsheets).",
     )
     structured_logs: bool = Field(
         default=False,
@@ -292,6 +311,7 @@ class ApiSettings(BaseSettings):
         "rag_index_dir",
         "rag_processed_dir",
         "rag_cache_dir",
+        "raw_dir",
         "evaluation_benchmark_path",
         "evaluation_results_path",
         "reports_dir",
@@ -304,6 +324,7 @@ class ApiSettings(BaseSettings):
             "rag_index_dir": Path("data/rag/index"),
             "rag_processed_dir": Path("data/rag/processed"),
             "rag_cache_dir": Path("data/rag/cache"),
+            "raw_dir": Path("data/raw"),
             "evaluation_benchmark_path": Path("tests/data/golden_benchmark_v1.json"),
             "evaluation_results_path": Path("data/evaluation/phase7_benchmark_results.json"),
             "reports_dir": Path("data/reports"),
@@ -378,11 +399,15 @@ class ApiSettings(BaseSettings):
             raise ValueError(f"Unsupported log_level: {level}")
         return level
 
-    @field_validator("environment", "deployment_mode", mode="before")
+    @field_validator("environment", "deployment_mode", "deployment_policy", mode="before")
     @classmethod
     def _normalize_profile_modes(cls, value: Any, info: Any) -> str:
-        default_val = "development" if info.field_name == "environment" else "local"
-        return str(value or default_val).strip().lower()
+        defaults = {
+            "environment": "development",
+            "deployment_mode": "local",
+            "deployment_policy": "owner_full_data",
+        }
+        return str(value or defaults[info.field_name]).strip().lower()
 
     @field_validator("public_snapshot_manifest_path", mode="before")
     @classmethod
@@ -409,6 +434,20 @@ class ApiSettings(BaseSettings):
                 if "rag_index_dir" not in self.model_fields_set:
                     self.rag_index_dir = root / PUBLIC_RAG_INDEX
                 self.rag_processed_dir = root / PUBLIC_RAG_PROCESSED
+                if "raw_dir" not in self.model_fields_set:
+                    self.raw_dir = (
+                        root / PUBLIC_RAW_DIR
+                        if self.deployment_policy == "owner_full_data"
+                        else root / "_public_no_raw"
+                    )
+                if "reports_dir" not in self.model_fields_set:
+                    self.reports_dir = root / PUBLIC_REPORTS_DIR
+                if "evaluation_benchmark_path" not in self.model_fields_set:
+                    self.evaluation_benchmark_path = root / PUBLIC_EVALUATION_DIR / "golden_benchmark_v1.json"
+                if "evaluation_results_path" not in self.model_fields_set:
+                    self.evaluation_results_path = root / PUBLIC_EVALUATION_DIR / "phase7_benchmark_results.json"
+            elif self.deployment_policy == "strict_licensing" and "raw_dir" not in self.model_fields_set:
+                self.raw_dir = self.db_path.parent / "_public_no_raw"
             if self.environment == "production" and "structured_logs" not in self.model_fields_set:
                 self.structured_logs = True
         return self

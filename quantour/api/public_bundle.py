@@ -25,21 +25,40 @@ def _file_key(path: Path) -> tuple[int, int, int, int]:
     return stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
 
 
-@lru_cache(maxsize=16)
-def _verify_manifest(manifest: Path, file_keys: tuple[tuple[int, ...], ...]) -> None:
-    payload = json.loads(manifest.read_text(encoding="utf-8"))
-    if not isinstance(payload, dict) or payload.get("data_origin") not in (
-        "verified_public", "synthetic_demo",
+@lru_cache(maxsize=256)
+def _verify_file_digest(path: Path, file_key: tuple[int, ...], digest: str) -> None:
+    if public_file_sha256(path) != digest:
+        raise ValueError(f"Bundle artifact checksum mismatch: {path.name}")
+
+
+def _verify_manifest(manifest: Path, expected_policy: str) -> None:
+    payload = _read_public_json(manifest, _file_key(manifest))
+    data_origin = payload.get("data_origin") if isinstance(payload, dict) else None
+    if not isinstance(payload, dict) or data_origin not in (
+        "owner_full_data",
+        "verified_public",
+        "synthetic_demo",
     ):
         raise ValueError("Expected a deployable bundle manifest")
+    if expected_policy == "strict_licensing" and data_origin == "owner_full_data":
+        raise ValueError("Strict licensing mode cannot serve an owner_full_data bundle")
     expected = payload.get("artifact_sha256")
     if not isinstance(expected, dict) or set(expected) != {
         rel.as_posix() for rel in PUBLIC_BUNDLE_FILES
     }:
         raise ValueError("Invalid bundle artifact inventory")
-    for rel in PUBLIC_BUNDLE_FILES:
-        if public_file_sha256(manifest.parent / rel) != expected[rel.as_posix()]:
-            raise ValueError("Bundle artifact checksum mismatch")
+    optional = payload.get("optional_artifact_sha256")
+    if optional is None:
+        optional = {}
+    if not isinstance(optional, dict) or expected.keys() & optional.keys():
+        raise ValueError("Invalid optional bundle artifact inventory")
+
+    for rel_str, digest in (expected | optional).items():
+        rel = Path(rel_str)
+        if rel.is_absolute() or ".." in rel.parts or not isinstance(digest, str):
+            raise ValueError(f"Invalid bundle artifact entry: {rel_str!r}")
+        target = manifest.parent / rel
+        _verify_file_digest(target, _file_key(target), digest)
 
 
 @lru_cache(maxsize=8)
@@ -53,6 +72,26 @@ def read_public_json(settings: ApiSettings, relative_path: Path) -> Any:
         return None
     path = settings.public_snapshot_manifest_path.parent.resolve() / relative_path
     return _read_public_json(path, _file_key(path))
+
+
+def read_public_manifest(settings: ApiSettings) -> dict[str, Any] | None:
+    """Safely read the deployment manifest when running in public mode."""
+    if settings.deployment_mode != "public" or settings.public_snapshot_manifest_path is None:
+        return None
+    manifest = settings.public_snapshot_manifest_path.resolve()
+    try:
+        payload = _read_public_json(manifest, _file_key(manifest))
+        return payload if isinstance(payload, dict) else None
+    except (OSError, ValueError, RuntimeError):
+        return None
+
+
+def is_synthetic_public_bundle(settings: ApiSettings) -> bool:
+    """Return True only when the active public deployment bundle is explicitly synthetic_demo."""
+    manifest = read_public_manifest(settings)
+    if isinstance(manifest, dict):
+        return manifest.get("is_synthetic_demo") is True or manifest.get("data_origin") == "synthetic_demo"
+    return False
 
 
 def require_public_bundle(settings: ApiSettings = Depends(get_settings)) -> None:
@@ -73,8 +112,7 @@ def require_public_bundle(settings: ApiSettings = Depends(get_settings)) -> None
             if path.exists() or path.is_symlink():
                 raise ValueError("Unapproved data present in deployment bundle")
         manifest = root / manifest.name
-        files = (manifest, *(root / rel for rel in PUBLIC_BUNDLE_FILES))
-        _verify_manifest(manifest, tuple(_file_key(path) for path in files))
+        _verify_manifest(manifest, settings.deployment_policy)
     except (OSError, ValueError, RuntimeError) as exc:
         raise QuantourApiError(
             "The public deployment bundle is unavailable or failed integrity verification.",

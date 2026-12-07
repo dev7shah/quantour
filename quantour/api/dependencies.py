@@ -14,6 +14,7 @@ from quantour.api.cache import get_ro_cache
 from quantour.api.config import ApiSettings, get_settings
 from quantour.api.errors import ResourceNotFoundError, UnsupportedIndustryError
 from quantour.api.utils import clean_iso_datetime
+from quantour.api.public_bundle import is_synthetic_public_bundle
 from quantour.core.database import QuantourDatabase
 from quantour.core.sql_queries import execute_readonly_sql, open_analytics_db
 from quantour.industries.registry import get_adapter, list_supported_industries
@@ -24,7 +25,13 @@ _PUBLIC_DB_SEMAPHORE = BoundedSemaphore(2)
 class _LazyReadOnlyDatabase(QuantourDatabase):
     """Defer opening DuckDB until a cache miss actually runs SQL, capping concurrency in public mode."""
 
-    def __init__(self, db_path: Path, *, allow_local_sources: bool = True) -> None:
+    def __init__(
+        self,
+        db_path: Path,
+        *,
+        allow_local_sources: bool = True,
+        use_concurrency_limit: bool | None = None,
+    ) -> None:
         resolved = Path(db_path)
         if not resolved.exists():
             raise FileNotFoundError(
@@ -37,12 +44,15 @@ class _LazyReadOnlyDatabase(QuantourDatabase):
         self.db_path = resolved
         self.read_only = True
         self.allow_local_sources = allow_local_sources
+        self.use_concurrency_limit = (
+            (not allow_local_sources) if use_concurrency_limit is None else bool(use_concurrency_limit)
+        )
         self._inner: QuantourDatabase | None = None
         self._sem_acquired = False
 
     def _ensure_open(self) -> QuantourDatabase:
         if self._inner is None:
-            if not self.allow_local_sources:
+            if self.use_concurrency_limit:
                 _PUBLIC_DB_SEMAPHORE.acquire()
                 self._sem_acquired = True
             try:
@@ -85,8 +95,15 @@ def get_ro_db(
     settings: ApiSettings = Depends(get_settings),
 ) -> Iterator[QuantourDatabase]:
     """Open a lazy strictly read-only DuckDB handle and guarantee deterministic teardown."""
+    is_public = settings.deployment_mode == "public"
+    allow_local = (not is_public) or (
+        settings.deployment_policy == "owner_full_data"
+        and not is_synthetic_public_bundle(settings)
+    )
     db: Any = _LazyReadOnlyDatabase(
-        settings.db_path, allow_local_sources=settings.deployment_mode != "public"
+        settings.db_path,
+        allow_local_sources=allow_local,
+        use_concurrency_limit=is_public,
     )
     try:
         yield db

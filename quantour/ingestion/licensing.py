@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import shutil
 import subprocess
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Mapping
+from typing import TYPE_CHECKING, Any, Literal, Mapping
 from urllib.parse import urlsplit
 
 from quantour.core.database import QuantourDatabase, connect_readonly
@@ -26,15 +28,33 @@ from quantour.core.models import (
 from quantour.core.public_bundle import (
     PUBLIC_BUNDLE_FILES,
     PUBLIC_DB,
+    PUBLIC_EVALUATION_DIR,
     PUBLIC_OVERVIEWS,
-    PUBLIC_REPORTS,
     PUBLIC_RAG_INDEX,
     PUBLIC_RAG_PROCESSED,
+    PUBLIC_RAW_DIR,
+    PUBLIC_REPORTS,
+    PUBLIC_REPORTS_DIR,
     public_file_sha256,
 )
 
 if TYPE_CHECKING:
     from quantour.rag.schemas import DocumentChunk
+
+DeploymentPolicyLiteral = Literal["owner_full_data", "strict_licensing"]
+DEFAULT_DEPLOYMENT_POLICY: DeploymentPolicyLiteral = "owner_full_data"
+SUPPORTED_DEPLOYMENT_POLICIES: frozenset[str] = frozenset({"owner_full_data", "strict_licensing"})
+
+
+def resolve_deployment_policy(policy: str | None = None) -> DeploymentPolicyLiteral:
+    """Resolve explicit deployment policy, defaulting to owner-selected full real-data mode."""
+    raw = policy if policy is not None else os.environ.get("QUANTOUR_DEPLOYMENT_POLICY", DEFAULT_DEPLOYMENT_POLICY)
+    norm = str(raw or DEFAULT_DEPLOYMENT_POLICY).strip().lower()
+    if norm not in SUPPORTED_DEPLOYMENT_POLICIES:
+        supported = ", ".join(sorted(SUPPORTED_DEPLOYMENT_POLICIES))
+        raise ValueError(f"Unsupported deployment_policy={policy!r}; expected one of: {supported}.")
+    return norm  # type: ignore[return-value]
+
 
 SEC_EDGAR_VERIFIED_HOSTS: frozenset[str] = frozenset({"www.sec.gov", "data.sec.gov", "sec.gov"})
 
@@ -77,7 +97,7 @@ class LicensingAuditReport:
 
 @dataclass(frozen=True)
 class PublicSnapshotResult:
-    """Fail-closed public snapshot build report with row-level lineage accounting."""
+    """Public DuckDB snapshot build report with row-level lineage and owner policy accounting."""
 
     source_db_path: str
     output_db_path: str
@@ -88,6 +108,11 @@ class PublicSnapshotResult:
     deployment_ready: bool
     exclusion_reasons: dict[str, int]
     included_source_types: dict[str, int]
+    deployment_policy: str = DEFAULT_DEPLOYMENT_POLICY
+    policy_selected_by: str = "project_owner"
+    strict_eligible_rows: int = 0
+    unresolved_licensing_rows_included: int = 0
+    original_licensing_classification: dict[str, Any] = field(default_factory=dict)
 
 
 _PROVIDER_LICENSING: dict[str, LicenseDecision] = {
@@ -166,24 +191,52 @@ def check_deployment_eligibility(
     restricted: bool,
     review_status: str,
     validation_status: str,
+    source_id: str | None = None,
+    deployment_policy: DeploymentPolicyLiteral | str | None = None,
 ) -> tuple[bool, str]:
-    """Verify whether a staged observation may be promoted to analytical/public storage."""
+    """Verify whether an observation may be promoted/deployed under the active deployment policy."""
+    policy = resolve_deployment_policy(deployment_policy)
     norm = provider.strip().lower()
     if norm in {"yahoo", "yfinance"}:
         return False, "LICENSE_BLOCKED: yfinance / Yahoo Finance data is prohibited from warehouse promotion and public deployment."
-    if validation_status != "valid":
-        return False, f"VALIDATION_BLOCKED: observation has validation_status={validation_status!r}."
-    if review_status != "verified":
-        return False, f"REVIEW_BLOCKED: observation has review_status={review_status!r} (must be 'verified')."
+    if norm == "synthetic_demo" or (source_id and str(source_id).strip().lower().startswith("synthetic_demo")):
+        return False, "SYNTHETIC_EXCLUDED: synthetic demonstration records are excluded from real-data snapshots."
+
     dec = classify_source_license(norm, provider_restricted=restricted)
-    if dec.restricted or not dec.redistribution_verified:
-        return False, f"LICENSE_BLOCKED: provider={norm!r} lacks verified public redistribution permission ({dec.license_class})."
-    return True, "Eligible for controlled warehouse promotion."
+    if policy == "strict_licensing":
+        if validation_status != "valid":
+            return False, f"VALIDATION_BLOCKED: observation has validation_status={validation_status!r}."
+        if review_status != "verified":
+            return False, f"REVIEW_BLOCKED: observation has review_status={review_status!r} (must be 'verified')."
+        if dec.restricted or not dec.redistribution_verified:
+            return False, f"LICENSE_BLOCKED: provider={norm!r} lacks verified public redistribution permission ({dec.license_class})."
+        return True, "Eligible for controlled warehouse promotion under strict_licensing."
+
+    if validation_status not in {"valid", "quarantined", "missing"}:
+        return False, f"VALIDATION_BLOCKED: observation has unsupported validation_status={validation_status!r}."
+    if review_status not in {"verified", "needs_review", "missing"}:
+        return False, f"REVIEW_BLOCKED: observation has unsupported review_status={review_status!r}."
+    return (
+        True,
+        f"Eligible under owner_full_data policy selected by project owner (original license_class={dec.license_class!r}, redistribution_verified={dec.redistribution_verified}).",
+    )
 
 
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _SEC_ARCHIVE_PATH_RE = re.compile(r"^/Archives/edgar/data/\d+/.+")
 _SEC_API_PATH_RE = re.compile(r"^/api/xbrl/(companyfacts/CIK\d{10}\.json|companyconcept/CIK\d{10}/[^/]+/[^/]+\.json)$")
+_SOURCE_TYPE_TO_PROVIDER: dict[str, str] = {
+    "edgar_filing": "edgar",
+    "nse_xbrl_filing": "nse",
+    "regulator_report": "rbi",
+    "regulator_press_release": "rbi",
+    "investor_presentation": "issuer_ir",
+    "financial_results": "issuer_ir",
+    "quarterly_report": "issuer_ir",
+    "media_release": "issuer_ir",
+    "yahoo": "yahoo",
+    "yfinance": "yahoo",
+}
 
 
 def _is_verified_sec_edgar_url(url: str) -> bool:
@@ -198,8 +251,8 @@ def _is_verified_sec_edgar_url(url: str) -> bool:
     return False
 
 
-def evaluate_row_redistribution_eligibility(row: Mapping[str, Any]) -> tuple[bool, str]:
-    """Fail-closed row-level eligibility check using source lineage and extraction method."""
+def _evaluate_row_strict(row: Mapping[str, Any]) -> tuple[bool, str]:
+    """Fail-closed third-party redistribution check requiring verified public-domain SEC EDGAR provenance."""
     if row.get("validation_status") != "valid" or row.get("canonical_value") is None:
         return False, f"excluded_non_valid_{row.get('validation_status') or 'unknown'}"
     if row.get("review_status") != "verified":
@@ -227,11 +280,39 @@ def evaluate_row_redistribution_eligibility(row: Mapping[str, Any]) -> tuple[boo
     if source_type == "edgar_filing" and extraction.startswith("automated_edgar") and _is_verified_sec_edgar_url(url):
         return True, "verified_sec_edgar_public_domain"
 
-    # Fail closed on all other public URLs (IR PDFs, RBI workbooks, TRAI PDFs, manual CSVs):
-    # public downloadability does not grant third-party redistribution permission.
     if source_type == "edgar_filing" and (urlsplit(url).hostname or "").lower() in SEC_EDGAR_VERIFIED_HOSTS:
         return False, "excluded_non_filing_sec_url"
     return False, f"excluded_unverified_redistribution_rights:{source_type or 'unknown'}"
+
+
+def evaluate_row_redistribution_eligibility(
+    row: Mapping[str, Any],
+    *,
+    deployment_policy: DeploymentPolicyLiteral | str | None = None,
+) -> tuple[bool, str]:
+    """Row-level eligibility check under the configured deployment policy (`owner_full_data` default or `strict_licensing`)."""
+    policy = resolve_deployment_policy(deployment_policy)
+    if policy == "strict_licensing":
+        return _evaluate_row_strict(row)
+
+    source_id = str(row.get("source_id") or "").strip()
+    if not source_id:
+        return False, "excluded_missing_source_id"
+
+    extraction = str(row.get("extraction_method") or "").strip().lower()
+    source_type = str(row.get("source_type") or "").strip().lower()
+    url = str(row.get("document_url") or "").strip()
+    url_host = (urlsplit(url).hostname or "").lower() if url else ""
+    if source_type in {"yahoo", "yfinance"} or "yahoo" in extraction or "finance.yahoo.com" in url_host:
+        return False, "excluded_unofficial_yahoo"
+    if source_type == "synthetic_demo" or source_id.lower().startswith("synthetic_demo"):
+        return False, "excluded_synthetic_from_real_snapshot"
+
+    validation_status = str(row.get("validation_status") or "").strip().lower()
+    if validation_status not in {"valid", "quarantined", "missing"}:
+        return False, f"excluded_unsupported_validation_status:{validation_status or 'unknown'}"
+
+    return True, f"included_owner_full_data:{source_type or 'unknown'}"
 
 
 def _same_file(first: Path, second: Path) -> bool:
@@ -260,8 +341,11 @@ def build_public_snapshot(
     *,
     manifest_path: Path | None = None,
     fail_if_empty: bool = False,
+    deployment_policy: DeploymentPolicyLiteral | str | None = None,
 ) -> PublicSnapshotResult:
-    """Build a fail-closed public DuckDB snapshot retaining ONLY rows with verified redistribution rights."""
+    """Build a public DuckDB snapshot according to `deployment_policy` (`owner_full_data` default or `strict_licensing`)."""
+    policy = resolve_deployment_policy(deployment_policy)
+    policy_selected_by = "project_owner" if policy == "owner_full_data" else "strict_licensing_config"
     src_path = Path(source_db_path).expanduser()
     out_path = Path(output_db_path).expanduser()
     man_path = Path(manifest_path).expanduser() if manifest_path else out_path.with_name(f"{out_path.stem}_manifest.json")
@@ -272,10 +356,11 @@ def build_public_snapshot(
         tables = {r[0] for r in conn.execute("SHOW TABLES").fetchall()}
         has_entity_periods = "entity_fiscal_periods" in tables
         has_context = "ingestion_observation_context" in tables
+        has_issues = "validation_issues" in tables
 
         obs_df = conn.execute(
             """
-            SELECT o.*, s.source_type, s.document_url, s.sha256_checksum
+            SELECT o.*, s.source_type, s.document_url, s.sha256_checksum, s.download_status
             FROM observations o
             LEFT JOIN sources s ON o.source_id = s.source_id
             ORDER BY o.observation_id
@@ -285,19 +370,40 @@ def build_public_snapshot(
         included_rows_data: list[dict[str, Any]] = []
         exclusion_reasons: dict[str, int] = {}
         included_source_types: dict[str, int] = {}
+        strict_eligible_rows = 0
+        licensing_breakdown: dict[str, dict[str, Any]] = {}
 
         for record in obs_df.to_dict(orient="records"):
-            eligible, reason = evaluate_row_redistribution_eligibility(record)
+            eligible, reason = evaluate_row_redistribution_eligibility(record, deployment_policy=policy)
             if eligible:
                 included_rows_data.append(record)
                 stype = str(record.get("source_type") or "unknown")
                 included_source_types[stype] = included_source_types.get(stype, 0) + 1
+                strict_ok, strict_reason = _evaluate_row_strict(record)
+                if strict_ok:
+                    strict_eligible_rows += 1
+                prov_key = _SOURCE_TYPE_TO_PROVIDER.get(stype, stype)
+                lic_dec = classify_source_license(prov_key)
+                bucket = licensing_breakdown.setdefault(
+                    stype,
+                    {
+                        "provider_classification": prov_key,
+                        "license_class": lic_dec.license_class,
+                        "redistribution_verified": lic_dec.redistribution_verified,
+                        "restricted": lic_dec.restricted,
+                        "observation_count": 0,
+                        "strict_mode_outcomes": {},
+                    },
+                )
+                bucket["observation_count"] += 1
+                outcomes = bucket["strict_mode_outcomes"]
+                outcomes[strict_reason] = outcomes.get(strict_reason, 0) + 1
             else:
                 exclusion_reasons[reason] = exclusion_reasons.get(reason, 0) + 1
 
         if fail_if_empty and not included_rows_data:
             raise PermissionError(
-                f"Fail-closed public snapshot aborted: 0 of {len(obs_df)} observations have verified redistribution rights "
+                f"Fail-closed public snapshot aborted ({policy}): 0 of {len(obs_df)} observations qualified "
                 f"(exclusions={exclusion_reasons})."
             )
 
@@ -334,6 +440,14 @@ def build_public_snapshot(
             if has_entity_periods
             else []
         )
+        issues_raw = (
+            conn.execute(
+                "SELECT issue_seq, industry_id, run_timestamp, rule_id, severity, category, entity_ref, message, details_json "
+                "FROM validation_issues ORDER BY issue_seq"
+            ).fetchall()
+            if has_issues
+            else []
+        )
         context_raw = (
             conn.execute("SELECT * FROM ingestion_observation_context").fetchall()
             if has_context
@@ -343,6 +457,22 @@ def build_public_snapshot(
     finally:
         conn.close()
 
+    if policy == "owner_full_data" and included_rows_data:
+        ind_set = set(ind_ids)
+        comp_ids = sorted({str(r[0]) for r in companies_raw if r[1] in ind_set} | set(comp_ids))
+        per_ids = sorted({str(r[0]) for r in periods_raw} | set(per_ids))
+        met_keys = met_keys | {(str(r[1]), str(r[0])) for r in metrics_raw if r[1] in ind_set}
+        extra_src_ids = {
+            str(r[0])
+            for r in sources_raw
+            if r[1] in ind_set
+            and str(r[4] or "").strip().lower() not in {"yahoo", "yfinance", "synthetic_demo"}
+            and not str(r[0]).lower().startswith("synthetic_demo")
+            and "finance.yahoo.com" not in str(r[7] or "").lower()
+        }
+        src_ids = sorted(set(src_ids) | extra_src_ids)
+
+    unresolved_included = max(0, len(included_rows_data) - strict_eligible_rows)
     result = PublicSnapshotResult(
         source_db_path=str(src_path),
         output_db_path=str(out_path),
@@ -353,6 +483,11 @@ def build_public_snapshot(
         deployment_ready=len(included_rows_data) > 0,
         exclusion_reasons=exclusion_reasons,
         included_source_types=included_source_types,
+        deployment_policy=policy,
+        policy_selected_by=policy_selected_by,
+        strict_eligible_rows=strict_eligible_rows,
+        unresolved_licensing_rows_included=unresolved_included,
+        original_licensing_classification=licensing_breakdown,
     )
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -497,6 +632,18 @@ def build_public_snapshot(
                     if efp_filtered:
                         db.upsert_entity_fiscal_periods(efp_filtered)
                 db.upsert_observations(obs_models)
+                if policy == "owner_full_data" and issues_raw:
+                    filtered_issues = [r for r in issues_raw if r[1] in ind_ids]
+                    if filtered_issues:
+                        db.conn.executemany(
+                            """
+                            INSERT INTO validation_issues (
+                                issue_seq, industry_id, run_timestamp, rule_id, severity, category,
+                                entity_ref, message, details_json
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            """,
+                            filtered_issues,
+                        )
                 if context_raw and context_cols:
                     filtered_ctx = [r for r in context_raw if r[0] in obs_ids]
                     if filtered_ctx:
@@ -518,11 +665,16 @@ def build_public_snapshot(
                         "generated_at": datetime.now(timezone.utc).isoformat(),
                         "source_db_path": result.source_db_path,
                         "output_db_path": result.output_db_path,
+                        "deployment_policy": result.deployment_policy,
+                        "policy_selected_by": result.policy_selected_by,
                         "total_source_observations": result.total_source_observations,
                         "included_rows": result.included_rows,
                         "excluded_rows": result.excluded_rows,
+                        "strict_eligible_rows": result.strict_eligible_rows,
+                        "unresolved_licensing_rows_included": result.unresolved_licensing_rows_included,
                         "deployment_ready": result.deployment_ready,
                         "included_source_types": result.included_source_types,
+                        "original_licensing_classification": result.original_licensing_classification,
                         "exclusion_reasons": result.exclusion_reasons,
                     },
                     indent=2,
@@ -587,13 +739,48 @@ def audit_repository_licensing(repo_root: Path | None = None) -> LicensingAuditR
                 )
             )
             continue
-        if not isinstance(payload, dict) or payload.get("is_synthetic_demo") is not True or payload.get("data_origin") != "synthetic_demo":
+        if not isinstance(payload, dict) or not isinstance(payload.get("is_synthetic_demo"), bool):
             findings.append(
                 AuditFinding(
                     artifact_path=s_rel,
                     category="frontend_static_data",
                     license_status="restricted_unresolved",
-                    finding="Frontend static fallback JSON must be strictly flagged is_synthetic_demo=true and data_origin='synthetic_demo'.",
+                    finding="Frontend static fallback JSON must declare boolean is_synthetic_demo and valid data_origin.",
+                )
+            )
+            continue
+        fe_origin = payload.get("data_origin")
+        fe_policy = payload.get("deployment_policy")
+        valid_synthetic = payload.get("is_synthetic_demo") is True and fe_origin == "synthetic_demo"
+        valid_verified = payload.get("is_synthetic_demo") is False and fe_origin == "verified_public"
+        valid_owner_full = (
+            payload.get("is_synthetic_demo") is False
+            and fe_origin == "owner_full_data"
+            and fe_policy == "owner_full_data"
+        )
+        if not (valid_synthetic or valid_verified or valid_owner_full):
+            findings.append(
+                AuditFinding(
+                    artifact_path=s_rel,
+                    category="frontend_static_data",
+                    license_status="restricted_unresolved",
+                    finding=(
+                        "Frontend static fallback JSON must truthfully identify either synthetic_demo "
+                        "(is_synthetic_demo=true), verified_public (is_synthetic_demo=false), or "
+                        "owner_full_data (is_synthetic_demo=false, deployment_policy='owner_full_data')."
+                    ),
+                )
+            )
+        elif valid_owner_full:
+            findings.append(
+                AuditFinding(
+                    artifact_path=s_rel,
+                    category="derived_analytical_artifacts",
+                    license_status="derived_review_needed",
+                    finding=(
+                        "Real-warehouse static fallback preview selected under owner_full_data policy; "
+                        "original source attribution preserved and unresolved redistribution rights remain not_verified."
+                    ),
                 )
             )
 
@@ -730,7 +917,7 @@ class PublicDeploymentBundleResult:
     static_overview_path: str | None
     dataset_version: str
     generated_at: str
-    data_origin: str  # verified_public | synthetic_demo | empty
+    data_origin: str  # owner_full_data | verified_public | synthetic_demo | empty
     is_synthetic_demo: bool
     source_observations_total: int
     included_observations: int
@@ -747,6 +934,11 @@ class PublicDeploymentBundleResult:
     frontend_assets_flagged: int
     exclusion_reasons: dict[str, int]
     warnings: tuple[str, ...]
+    deployment_policy: str = DEFAULT_DEPLOYMENT_POLICY
+    policy_selected_by: str = "project_owner"
+    rbi_workbooks_included: int = 0
+    strict_eligible_observations: int = 0
+    unresolved_licensing_observations_included: int = 0
 
 
 def _build_explicit_synthetic_demo_db(output_db_path: Path) -> tuple[int, dict[str, int]]:
@@ -1083,14 +1275,19 @@ def build_public_deployment_bundle(
     *,
     source_rag_index_dir: Path | None = Path("data/rag/index"),
     source_processed_dir: Path | None = Path("data/processed"),
+    source_raw_dir: Path | None = Path("data/raw"),
     source_reports_dir: Path | None = Path("data/reports"),
     source_eval_dir: Path | None = Path("data/evaluation"),
+    source_benchmark_dir: Path | None = Path("tests/data"),
     web_public_dir: Path | None = Path("web/public"),
     static_overview_out: Path | None = None,
     include_synthetic_demo_if_empty: bool = False,
     fail_if_empty: bool = False,
+    deployment_policy: DeploymentPolicyLiteral | str | None = None,
 ) -> PublicDeploymentBundleResult:
-    """Build a complete, audited public deployment bundle across DuckDB, RAG, reports, eval, and frontend assets."""
+    """Build a complete public deployment bundle across DuckDB, RAG, RBI sheets, reports, eval, and static fallback."""
+    policy = resolve_deployment_policy(deployment_policy)
+    policy_selected_by = "project_owner" if policy == "owner_full_data" else "strict_licensing_config"
     src_db = Path(source_db_path).expanduser().resolve()
     out_dir = Path(output_dir).expanduser().resolve()
     if out_dir == src_db.parent and out_dir.exists():
@@ -1099,7 +1296,7 @@ def build_public_deployment_bundle(
 
     out_db = out_dir / PUBLIC_DB
     db_manifest = out_dir / "public_db_manifest.json"
-    snap: PublicSnapshotReport | None = None
+    snap: PublicSnapshotResult | None = None
     warnings: list[str] = []
     if src_db.exists():
         snap = build_public_snapshot(
@@ -1107,13 +1304,20 @@ def build_public_deployment_bundle(
             out_db,
             manifest_path=db_manifest,
             fail_if_empty=fail_if_empty and not include_synthetic_demo_if_empty,
+            deployment_policy=policy,
         )
         exclusion_reasons = dict(snap.exclusion_reasons)
-        data_origin = "verified_public" if snap.included_rows > 0 else "empty"
+        if snap.included_rows > 0:
+            data_origin = "owner_full_data" if policy == "owner_full_data" else "verified_public"
+        else:
+            data_origin = "empty"
         is_synthetic = False
         included_obs = snap.included_rows
         excluded_obs = snap.excluded_rows
         total_source_obs = snap.total_source_observations
+        strict_eligible_obs = snap.strict_eligible_rows
+        unresolved_obs_included = snap.unresolved_licensing_rows_included
+        original_licensing_cls = dict(snap.original_licensing_classification)
     else:
         if not include_synthetic_demo_if_empty:
             raise FileNotFoundError(f"Source database does not exist: {src_db}")
@@ -1123,17 +1327,24 @@ def build_public_deployment_bundle(
         included_obs = 0
         excluded_obs = 0
         total_source_obs = 0
+        strict_eligible_obs = 0
+        unresolved_obs_included = 0
+        original_licensing_cls = {}
 
     if included_obs == 0:
         if include_synthetic_demo_if_empty:
             included_obs, _ = _build_explicit_synthetic_demo_db(out_db)
             data_origin = "synthetic_demo"
             is_synthetic = True
+            strict_eligible_obs = 0
+            unresolved_obs_included = 0
             db_manifest.write_text(
                 json.dumps(
                     {
                         "source_db_path": str(src_db),
                         "output_db_path": str(out_db),
+                        "deployment_policy": policy,
+                        "policy_selected_by": policy_selected_by,
                         "total_source_observations": total_source_obs,
                         "included_rows": included_obs,
                         "excluded_rows": excluded_obs,
@@ -1146,12 +1357,12 @@ def build_public_deployment_bundle(
                 encoding="utf-8",
             )
             warnings.append(
-                "No third-party redistribution-cleared financial observations were present in source DB; "
-                "built explicitly labelled SYNTHETIC_DEMO dataset instead of exposing restricted records."
+                "No financial observations qualified for real-data bundle; "
+                "built explicitly labelled SYNTHETIC_DEMO dataset instead."
             )
         elif fail_if_empty:
             raise PermissionError(
-                f"Fail-closed public bundle aborted: 0 of {total_source_obs} observations are eligible for public redistribution."
+                f"Fail-closed public bundle aborted ({policy}): 0 of {total_source_obs} observations are eligible for public deployment."
             )
 
     # Read eligible source_ids cleanly from the finalized public/demo DB
@@ -1167,7 +1378,9 @@ def build_public_deployment_bundle(
     finally:
         pcon.close()
 
-    # 1. Static CSV/JSON exports audit & filtering
+    optional_artifact_sha256: dict[str, str] = {}
+
+    # 1. Static CSV/JSON exports audit & filtering (not packaged into bundle runtime)
     static_exports_inc = 0
     static_exports_exc = 0
     if source_processed_dir and Path(source_processed_dir).exists():
@@ -1176,12 +1389,47 @@ def build_public_deployment_bundle(
             reason = f"excluded_derived_export:{csv_path.name}"
             exclusion_reasons[reason] = exclusion_reasons.get(reason, 0) + 1
 
+    # 1b. RBI Scheduled Commercial Bank spreadsheets (~123 KB; needed by banking macro overview & insights)
+    rbi_workbooks_inc = 0
+    raw_out = out_dir / PUBLIC_RAW_DIR
+    rbi_out = raw_out / "banking" / "rbi"
+    if rbi_out.exists():
+        shutil.rmtree(rbi_out)
+    if policy == "owner_full_data" and not is_synthetic and source_raw_dir:
+        rbi_src = Path(source_raw_dir) / "banking" / "rbi"
+        if rbi_src.is_dir():
+            rbi_out.mkdir(parents=True, exist_ok=True)
+            for xlsx in sorted(rbi_src.glob("*.xlsx")):
+                if xlsx.is_file():
+                    dest = rbi_out / xlsx.name
+                    shutil.copy2(xlsx, dest)
+                    rbi_workbooks_inc += 1
+                    rel_key = (PUBLIC_RAW_DIR / "banking" / "rbi" / xlsx.name).as_posix()
+                    optional_artifact_sha256[rel_key] = public_file_sha256(dest)
+
     # 2. RAG passages & lightweight BM25-only public index
     from quantour.rag.index_store import build_and_save_index
     from quantour.rag.schemas import ChunkerConfig, DocumentChunk, EmbeddingConfig
 
     rag_exc = 0
     eligible_chunks = _synthetic_demo_chunks(out_db) if is_synthetic else []
+    source_inaccessible: list[str] = []
+    source_chunking: dict[str, Any] | ChunkerConfig = ChunkerConfig()
+    if source_rag_index_dir and not is_synthetic:
+        src_manifest_path = Path(source_rag_index_dir) / "manifest.json"
+        if src_manifest_path.exists():
+            try:
+                src_manifest_data = json.loads(src_manifest_path.read_text(encoding="utf-8"))
+                if isinstance(src_manifest_data, dict):
+                    source_inaccessible = [
+                        str(sid)
+                        for sid in (src_manifest_data.get("inaccessible_sources") or [])
+                        if str(sid) in eligible_source_ids
+                    ]
+                    if isinstance(src_manifest_data.get("chunking_config"), dict):
+                        source_chunking = src_manifest_data["chunking_config"]
+            except Exception:
+                pass
     if source_rag_index_dir and (Path(source_rag_index_dir) / "chunks.jsonl").exists():
         with (Path(source_rag_index_dir) / "chunks.jsonl").open("r", encoding="utf-8") as handle:
             for line in handle:
@@ -1200,29 +1448,68 @@ def build_public_deployment_bundle(
         out_dir / PUBLIC_RAG_INDEX,
         eligible_chunks,
         vectors=None,
+        chunking_config=source_chunking,
+        inaccessible_sources=source_inaccessible,
         db_path=out_db,
         embedding_config=EmbeddingConfig(
             backend="disabled", model_id="disabled", model_version="1.0", device="cpu"
         ),
-        chunking_config=ChunkerConfig(),
     )
 
-    # 3. Research reports filtering (exclude reports referencing non-eligible sources)
+    # 3. Research reports packaging
+    reports_inc = 0
     reports_exc = 0
-    reports_out = out_dir / "reports"
+    reports_out = out_dir / PUBLIC_REPORTS_DIR
+    if reports_out.exists():
+        shutil.rmtree(reports_out)
     reports_out.mkdir(parents=True, exist_ok=True)
     if source_reports_dir and Path(source_reports_dir).exists():
         for rfile in sorted(Path(source_reports_dir).rglob("*")):
             if rfile.is_dir():
                 continue
-            reports_exc += 1
-            reason = f"excluded_derived_report_artifact:{rfile.suffix.lstrip('.') or 'file'}"
-            exclusion_reasons[reason] = exclusion_reasons.get(reason, 0) + 1
+            if policy == "owner_full_data" and not is_synthetic and rfile.suffix.lower() == ".json":
+                dest = reports_out / rfile.name
+                shutil.copy2(rfile, dest)
+                reports_inc += 1
+                rel_key = (PUBLIC_REPORTS_DIR / rfile.name).as_posix()
+                optional_artifact_sha256[rel_key] = public_file_sha256(dest)
+            else:
+                reports_exc += 1
+                reason = f"excluded_derived_report_artifact:{rfile.suffix.lstrip('.') or 'file'}"
+                exclusion_reasons[reason] = exclusion_reasons.get(reason, 0) + 1
 
-    # Local evaluations can contain nested source passages and results for a different warehouse.
-    eval_exc = sum(1 for path in Path(source_eval_dir).glob("*.json") if path.is_file()) if source_eval_dir else 0
-    if eval_exc:
-        exclusion_reasons["excluded_local_evaluation_artifact"] = eval_exc
+    # 4. Evaluation Lab scorecards and benchmark metadata
+    eval_inc = 0
+    eval_exc = 0
+    eval_out = out_dir / PUBLIC_EVALUATION_DIR
+    if eval_out.exists():
+        shutil.rmtree(eval_out)
+    if policy == "owner_full_data" and not is_synthetic:
+        eval_files: list[Path] = []
+        if source_eval_dir and Path(source_eval_dir).is_dir():
+            eval_files.extend(
+                sorted(
+                    p for p in Path(source_eval_dir).glob("*.json")
+                    if p.is_file()
+                )
+            )
+        if source_benchmark_dir and Path(source_benchmark_dir).is_dir():
+            for bench_name in ("golden_benchmark_v1.json", "banking_benchmark_v1.json"):
+                bp = Path(source_benchmark_dir) / bench_name
+                if bp.is_file():
+                    eval_files.append(bp)
+        if eval_files:
+            eval_out.mkdir(parents=True, exist_ok=True)
+            for efile in eval_files:
+                dest = eval_out / efile.name
+                shutil.copy2(efile, dest)
+                eval_inc += 1
+                rel_key = (PUBLIC_EVALUATION_DIR / efile.name).as_posix()
+                optional_artifact_sha256[rel_key] = public_file_sha256(dest)
+    else:
+        eval_exc = sum(1 for path in Path(source_eval_dir).glob("*.json") if path.is_file()) if source_eval_dir else 0
+        if eval_exc:
+            exclusion_reasons["excluded_local_evaluation_artifact"] = eval_exc
 
     # 5. Frontend public asset hygiene check
     fe_audited = 0
@@ -1249,6 +1536,8 @@ def build_public_deployment_bundle(
         "snapshot_version": "phase11-static-v2",
         "generated_at": generated_at,
         "dataset_version": dataset_version,
+        "deployment_policy": policy,
+        "policy_selected_by": policy_selected_by,
         "data_origin": data_origin,
         "is_synthetic_demo": is_synthetic,
         "synthetic_demo_warning": (
@@ -1263,22 +1552,32 @@ def build_public_deployment_bundle(
         "banking_overview": None,
     }
     overviews_by_period: dict[str, dict[str, Any]] = {}
+    insights_by_industry: dict[str, list[dict[str, Any]]] = {}
+    quality_by_industry: dict[str, dict[str, Any]] = {}
     report_presets: list[dict[str, Any]] = []
+    use_full_local_sources = (policy == "owner_full_data" and not is_synthetic)
     if final_obs_count > 0:
         from quantour.api.config import ApiSettings
         from quantour.api.routers.analytics import get_banking_overview, get_market_overview
         from quantour.api.routers.catalog import list_industries, list_industry_periods
+        from quantour.api.routers.intelligence import get_insight_models
+        from quantour.api.routers.quality import get_quality_overview
         from quantour.api.routers.system import get_dataset_metadata
 
         pub_settings = ApiSettings(
             db_path=out_db,
             environment="production",
             deployment_mode="public",
+            deployment_policy=policy,
             public_snapshot_manifest_path=None,
+            raw_dir=raw_out if use_full_local_sources else out_dir / "_public_no_raw",
+            reports_dir=reports_out,
+            evaluation_results_path=eval_out / "phase7_benchmark_results.json",
+            evaluation_benchmark_path=eval_out / "golden_benchmark_v1.json",
             rag_retrieval_mode="bm25_only",
             reports_allow_disk_save=False,
         )
-        with QuantourDatabase(out_db, read_only=True, allow_local_sources=False) as pub_ro:
+        with QuantourDatabase(out_db, read_only=True, allow_local_sources=use_full_local_sources) as pub_ro:
             static_payload["dataset_meta"] = get_dataset_metadata(
                 settings=pub_settings, db=pub_ro
             ).model_dump(mode="json")
@@ -1300,9 +1599,15 @@ def build_public_deployment_bundle(
                 ("telecom", get_market_overview, "india_operator_reported"),
                 ("banking", get_banking_overview, "banking_standalone"),
             ):
-                if is_synthetic:
+                if is_synthetic or use_full_local_sources:
                     period_rows = pub_ro.conn.execute(
-                        "SELECT DISTINCT period_id FROM observations WHERE industry_id = ? ORDER BY period_id",
+                        """
+                        SELECT DISTINCT o.period_id, COALESCE(p.period_start_date, '9999-12-31') AS sort_dt
+                        FROM observations o
+                        LEFT JOIN reporting_periods p ON o.period_id = p.period_id
+                        WHERE o.industry_id = ?
+                        ORDER BY sort_dt ASC, o.period_id ASC
+                        """,
                         [industry],
                     ).fetchall()
                     periods = [row[0] for row in period_rows]
@@ -1323,11 +1628,20 @@ def build_public_deployment_bundle(
                     latest_periods[industry] = result.period_id
                 overviews_by_period[industry] = industry_overviews
                 static_payload[f"{industry}_overview"] = industry_overviews.get(latest_periods.get(industry))
+                if industry_overviews:
+                    insights_by_industry[industry] = [
+                        item.model_dump(mode="json") for item in get_insight_models(industry, pub_settings, pub_ro)
+                    ]
+                    quality_by_industry[industry] = get_quality_overview(
+                        industry_id=industry, only_gaps=False, settings=pub_settings, db=pub_ro,
+                    ).model_dump(mode="json")
             if is_synthetic:
                 report_presets = _build_synthetic_report_presets(pub_ro, out_dir, latest_periods)
     if static_out != bundle_overview:
         static_out.write_text(json.dumps(static_payload, indent=2), encoding="utf-8")
     static_payload["overview_by_period"] = overviews_by_period
+    static_payload["insights_by_industry"] = insights_by_industry
+    static_payload["quality_by_industry"] = quality_by_industry
     bundle_overview.write_text(json.dumps(static_payload, separators=(",", ":")), encoding="utf-8")
     (out_dir / PUBLIC_REPORTS).write_text(json.dumps(report_presets, separators=(",", ":")), encoding="utf-8")
 
@@ -1348,15 +1662,41 @@ def build_public_deployment_bundle(
         rag_chunks_excluded=rag_exc,
         static_exports_included=static_exports_inc,
         static_exports_excluded=static_exports_exc,
-        reports_included=len(report_presets),
+        reports_included=reports_inc if (policy == "owner_full_data" and not is_synthetic) else len(report_presets),
         reports_excluded=reports_exc,
-        evaluation_included=0,
+        evaluation_included=eval_inc,
         evaluation_excluded=eval_exc,
         frontend_assets_audited=fe_audited,
         frontend_assets_flagged=fe_flagged,
         exclusion_reasons=exclusion_reasons,
         warnings=tuple(warnings),
+        deployment_policy=policy,
+        policy_selected_by=policy_selected_by,
+        rbi_workbooks_included=rbi_workbooks_inc,
+        strict_eligible_observations=strict_eligible_obs,
+        unresolved_licensing_observations_included=unresolved_obs_included,
     )
+    if policy == "owner_full_data" and not is_synthetic:
+        source_eligibility_summary: dict[str, Any] = {
+            "deployment_policy": policy,
+            "policy_selected_by": policy_selected_by,
+            "licensing_review_status": "handled_separately_by_project_owner",
+            "strict_eligible_observations": strict_eligible_obs,
+            "unresolved_licensing_observations_included": unresolved_obs_included,
+            "original_licensing_classification": original_licensing_cls,
+            "yahoo_finance": "excluded_unofficial_restricted",
+            "synthetic_demo": "not_used",
+        }
+    else:
+        source_eligibility_summary = {
+            "deployment_policy": policy,
+            "policy_selected_by": policy_selected_by,
+            "sec_edgar": "eligible_public_domain",
+            "synthetic_demo": "eligible_if_explicitly_labelled" if is_synthetic else "not_used",
+            "nse_xbrl": "excluded_exchange_restricted",
+            "yahoo_finance": "excluded_unofficial_restricted",
+            "rbi_and_ir_pdfs": "excluded_unresolved_derived_rights",
+        }
     bundle_man.write_text(
         json.dumps(
             {
@@ -1364,13 +1704,8 @@ def build_public_deployment_bundle(
                 "artifact_sha256": {
                     rel.as_posix(): public_file_sha256(out_dir / rel) for rel in PUBLIC_BUNDLE_FILES
                 },
-                "source_eligibility": {
-                    "sec_edgar": "eligible_public_domain",
-                    "synthetic_demo": "eligible_if_explicitly_labelled" if is_synthetic else "not_used",
-                    "nse_xbrl": "excluded_exchange_restricted",
-                    "yahoo_finance": "excluded_unofficial_restricted",
-                    "rbi_and_ir_pdfs": "excluded_unresolved_derived_rights",
-                },
+                "optional_artifact_sha256": optional_artifact_sha256,
+                "source_eligibility": source_eligibility_summary,
             },
             indent=2,
         ),

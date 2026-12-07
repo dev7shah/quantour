@@ -5,11 +5,14 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query
 
 from quantour.api.cache import get_ro_cache
+from quantour.api.config import ApiSettings, get_settings
 from quantour.api.converters import insight_to_model
 from quantour.api.dependencies import get_ro_db, validate_supported_industry
+from quantour.api.public_bundle import read_public_json
 from quantour.api.schemas import InsightCategoryLiteral, InsightItemModel, InsightsListResponse
 from quantour.api.utils import period_in_range
 from quantour.core.database import QuantourDatabase
+from quantour.core.public_bundle import PUBLIC_OVERVIEWS
 from quantour.intelligence.insights import NON_CAUSAL_DISCLAIMER, generate_insights
 
 router = APIRouter(tags=["Intelligence"])
@@ -54,6 +57,24 @@ def _matches_metric(item: InsightItemModel, metric_id: str) -> bool:
     return False
 
 
+def get_insight_models(
+    industry_id: str, settings: ApiSettings, db: QuantourDatabase,
+) -> list[InsightItemModel]:
+    snapshot = read_public_json(settings, PUBLIC_OVERVIEWS) or {}
+    items = snapshot.get("insights_by_industry", {}).get(industry_id)
+    if items is not None:
+        return [InsightItemModel.model_validate(item) for item in items]
+
+    return get_ro_cache().get_or_compute_for_db(
+        db,
+        namespace="intelligence.insights",
+        key=(industry_id, getattr(db, "allow_local_sources", True), settings.raw_dir.as_posix()),
+        builder=lambda: [
+            insight_to_model(ins) for ins in generate_insights(industry_id, db=db, raw_dir=settings.raw_dir)
+        ],
+    )
+
+
 @router.get(
     "/insights",
     response_model=InsightsListResponse,
@@ -66,18 +87,12 @@ def list_insights(
     category: InsightCategoryLiteral | None = Query(default=None, description="Optional deterministic insight category filter."),
     period_id: str | None = Query(default=None, description="Optional period filter (matches exact period or enclosing range)."),
     scope_group: str | None = Query(default=None, description="Optional scope_group filter."),
+    settings: ApiSettings = Depends(get_settings),
     db: QuantourDatabase = Depends(get_ro_db),
 ) -> InsightsListResponse:
     """Return deterministic, zero-LLM insights backed by validated filings and official sources."""
     norm_industry = validate_supported_industry(industry_id)
-    all_models = get_ro_cache().get_or_compute_for_db(
-        db,
-        namespace="intelligence.insights",
-        key=(norm_industry, getattr(db, "allow_local_sources", True)),
-        builder=lambda: [
-            insight_to_model(ins) for ins in generate_insights(norm_industry, db=db)
-        ],
-    )
+    all_models = get_insight_models(norm_industry, settings, db)
 
     categories_available = list(dict.fromkeys(m.category for m in all_models))
     filtered = all_models

@@ -157,7 +157,7 @@ export function ReportBuilderPanel({
         </div>
         <CardDescription className="text-xs">
           {publicDemo
-            ? "Open a bundled example to inspect its calculations, citations, and exports. Custom reports are available in local research mode."
+            ? "Open a bundled example in strict licensing or synthetic demonstration mode. Custom report generation is active in local research and owner_full_data deployments."
             : "Open a bundled report or generate a report from financial observations and document evidence."}
         </CardDescription>
       </CardHeader>

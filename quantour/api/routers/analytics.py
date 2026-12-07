@@ -34,7 +34,6 @@ from quantour.api.converters import (
     hhi_to_model,
     indas116_result_to_model,
     indexed_to_model,
-    insight_to_model,
     ma_to_model,
     peer_agg_to_model,
     peer_rank_to_model,
@@ -48,6 +47,7 @@ from quantour.api.dependencies import (
 )
 from quantour.api.errors import InvalidParameterError, UnsupportedIndustryError
 from quantour.api.public_bundle import read_public_json
+from quantour.api.routers.intelligence import get_insight_models
 from quantour.api.schemas import (
     BankingMetricBundleModel,
     BankingOverviewHistoricalSeriesModel,
@@ -109,11 +109,7 @@ from quantour.industries.telecom.analytics import (
     compare_indas116_vs_cash_ebitda,
     decompose_revenue_growth,
 )
-from quantour.intelligence.insights import (
-    NON_CAUSAL_DISCLAIMER,
-    generate_banking_insights,
-    generate_telecom_insights,
-)
+from quantour.intelligence.insights import NON_CAUSAL_DISCLAIMER
 
 router = APIRouter(prefix="/analytics", tags=["Analytics"])
 
@@ -452,6 +448,7 @@ def get_market_overview(
             target_period=target_period,
             scope_group=scope_group,
             dataset_version=dataset_version,
+            settings=settings,
             db=db,
         ),
     )
@@ -463,6 +460,7 @@ def _build_market_overview_response(
     target_period: str,
     scope_group: str,
     dataset_version: str,
+    settings: ApiSettings,
     db: QuantourDatabase,
 ) -> MarketOverviewResponse:
 
@@ -608,7 +606,7 @@ def _build_market_overview_response(
         as_of_period=target_period,
     )
 
-    all_insights = [insight_to_model(ins) for ins in generate_telecom_insights(db=db)]
+    all_insights = get_insight_models(norm_industry, settings, db)
     # A finding becomes available in the final quarter of its comparison.
     snapshot_insights = [
         item for item in all_insights
@@ -1802,7 +1800,15 @@ def get_banking_overview(
     return get_ro_cache().get_or_compute_for_db(
         db,
         namespace="analytics.banking_overview",
-        key=(norm_industry, target_period, scope_group, dataset_version, settings.deployment_mode),
+        key=(
+            norm_industry,
+            target_period,
+            scope_group,
+            dataset_version,
+            settings.deployment_mode,
+            settings.deployment_policy,
+            getattr(db, "allow_local_sources", True),
+        ),
         builder=lambda: _build_banking_overview_response(
             norm_industry=norm_industry,
             target_period=target_period,
@@ -1883,7 +1889,15 @@ def _build_banking_overview_response(
     casa_hist = _hist("casa_ratio")
     crar_hist = _hist("crar")
 
-    raw_dir = settings.db_path.parent.parent / "raw"
+    raw_dir = (
+        settings.raw_dir
+        if settings.deployment_mode == "public"
+        else (
+            settings.db_path.parent.parent / "raw"
+            if (settings.db_path.parent.parent / "raw").exists()
+            else settings.raw_dir
+        )
+    )
     sec_raw = compute_banking_sector_context(
         period_id=None,
         scope_group=scope_group,
@@ -1900,15 +1914,7 @@ def _build_banking_overview_response(
         sector_items[-1] if sector_items else None,
     )
 
-    if settings.deployment_mode == "public":
-        all_insights = get_ro_cache().get_or_compute_for_db(
-            db,
-            namespace="analytics.public_banking_insights",
-            key=(),
-            builder=lambda: [insight_to_model(ins) for ins in generate_banking_insights(db=db)],
-        )
-    else:
-        all_insights = [insight_to_model(ins) for ins in generate_banking_insights(db=db)]
+    all_insights = get_insight_models(norm_industry, settings, db)
     snapshot_insights = [
         item for item in all_insights
         if item.period_range.replace("->", "..").split("..")[-1] == target_period
@@ -2264,9 +2270,13 @@ def get_banking_sector_context(
             period_ids=[period_id] if period_id else None,
         )
         raw_dir = (
-            settings.db_path.parent / "_public_no_raw"
+            settings.raw_dir
             if settings.deployment_mode == "public"
-            else settings.db_path.parent.parent / "raw"
+            else (
+                settings.db_path.parent.parent / "raw"
+                if (settings.db_path.parent.parent / "raw").exists()
+                else settings.raw_dir
+            )
         )
         raw = compute_banking_sector_context(
             period_id=period_id,
@@ -2292,6 +2302,13 @@ def get_banking_sector_context(
     return get_ro_cache().get_or_compute_for_db(
         db,
         namespace="analytics.banking_sector_context",
-        key=(norm_industry, period_id, scope_group, settings.deployment_mode),
+        key=(
+            norm_industry,
+            period_id,
+            scope_group,
+            settings.deployment_mode,
+            settings.deployment_policy,
+            getattr(db, "allow_local_sources", True),
+        ),
         builder=_compute,
     )

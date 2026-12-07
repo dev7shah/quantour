@@ -289,6 +289,7 @@ def build_banking_report_sections(
     strategic_builder: Any,
     source_builder: Any,
     methodology_section_title_map: dict[str, tuple[int, str, str]],
+    raw_dir: str | Path = Path("data/raw"),
 ) -> tuple[
     list[ReportSectionArtifact],
     list[CalculatedMetricRecord],
@@ -309,8 +310,8 @@ def build_banking_report_sections(
     prof = analyze_profitability_and_efficiency(scope_group=scope, company_id=cos, db=ro_db)
     aq = analyze_asset_quality_trend(scope_group=scope, company_id=cos, db=ro_db)
     cap = analyze_capital_adequacy(scope_group=scope, company_id=cos, db=ro_db)
-    sector = compute_banking_sector_context(scope_group=scope, db=ro_db)
-    bank_insights = generate_banking_insights(db=ro_db, scope_group=scope)
+    sector = compute_banking_sector_context(scope_group=scope, raw_dir=raw_dir, db=ro_db)
+    bank_insights = generate_banking_insights(db=ro_db, raw_dir=raw_dir, scope_group=scope)
 
     charts_budget = config.max_charts
 

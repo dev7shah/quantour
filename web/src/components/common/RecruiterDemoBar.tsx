@@ -22,6 +22,7 @@ export interface RecruiterDemoBarProps {
     extraParams?: Record<string, string | null | undefined>,
   ) => string;
   deploymentMode?: string;
+  deploymentPolicy?: string;
   dataOrigin?: string;
   isSyntheticDemo?: boolean;
   ragRetrievalMode?: string;
@@ -63,6 +64,7 @@ export function RecruiterDemoBar({
   industryId,
   buildHref,
   deploymentMode = "local",
+  deploymentPolicy = "owner_full_data",
   dataOrigin = "local_research",
   isSyntheticDemo = false,
   ragRetrievalMode = "auto",
@@ -73,7 +75,9 @@ export function RecruiterDemoBar({
   const modeBadgeLabel = isSyntheticDemo
     ? "Synthetic Demo Dataset"
     : deploymentMode === "public"
-      ? "Public Demo Mode"
+      ? deploymentPolicy === "owner_full_data"
+        ? "Public Real-Data Warehouse"
+        : "Public Strict Snapshot"
       : "Local Research Workspace";
 
   return (
@@ -159,7 +163,7 @@ export function RecruiterDemoBar({
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#475569]">
             <span>
               Honesty contract: Deterministic analytical guardrails, explicit missing/quarantined gaps,
-              non-causal correlation caveats, and fail-closed public snapshot licensing.
+              non-causal correlation caveats, and preserved source provenance and licensing metadata.
             </span>
             <div className="flex flex-wrap items-center gap-3 font-medium">
               <Link href={buildHref("/intelligence")} className="text-[#1D4ED8] hover:underline">

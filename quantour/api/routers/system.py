@@ -33,11 +33,19 @@ def _safe_db_label(settings: ApiSettings) -> str:
     return settings.db_path.as_posix()
 
 
+def _policy_selector(settings: ApiSettings, is_synthetic: bool) -> str | None:
+    if settings.deployment_mode != "public":
+        return None
+    if is_synthetic:
+        return "synthetic_demo_fallback"
+    return "project_owner" if settings.deployment_policy == "owner_full_data" else "strict_licensing_config"
+
+
 def _detect_data_origin(
     db: QuantourDatabase,
     settings: ApiSettings,
-) -> tuple[Literal["local_research", "verified_public", "synthetic_demo", "empty"], bool, str | None]:
-    def _inspect() -> tuple[Literal["local_research", "verified_public", "synthetic_demo", "empty"], bool, str | None]:
+) -> tuple[Literal["local_research", "owner_full_data", "verified_public", "synthetic_demo", "empty"], bool, str | None]:
+    def _inspect() -> tuple[Literal["local_research", "owner_full_data", "verified_public", "synthetic_demo", "empty"], bool, str | None]:
         df = execute_readonly_sql(
             """
             SELECT
@@ -60,15 +68,22 @@ def _detect_data_origin(
             )
         if settings.deployment_mode == "public":
             if total_src == 0:
-                return ("empty", False, "Public snapshot contains zero redistribution-cleared records.")
+                return ("empty", False, "Public snapshot contains zero records.")
+            if settings.deployment_policy == "owner_full_data":
+                return (
+                    "owner_full_data",
+                    False,
+                    "Serving complete real-data warehouse under project-owner full-data policy; original source attribution and unresolved third-party redistribution metadata are preserved.",
+                )
             if edgar_src == total_src:
                 return ("verified_public", False, "Serving public-domain SEC EDGAR demonstration snapshot.")
+            return ("empty", False, "Strict licensing mode excluded unresolved non-EDGAR records.")
         return ("local_research", False, None)
 
     return get_ro_cache().get_or_compute_for_db(
         db,
         namespace="data_origin",
-        key=(settings.deployment_mode, settings.environment),
+        key=(settings.deployment_mode, settings.deployment_policy, settings.environment),
         builder=_inspect,
     )
 
@@ -97,6 +112,8 @@ def get_health(
         supported_industries=list_supported_industries(),
         environment=settings.environment,
         deployment_mode=settings.deployment_mode,
+        deployment_policy=settings.deployment_policy,
+        policy_selected_by=_policy_selector(settings, is_synthetic),
         data_origin=data_origin,
         is_synthetic_demo=is_synthetic,
         rag_retrieval_mode=settings.rag_retrieval_mode,
@@ -112,9 +129,7 @@ def get_readiness(
     settings: ApiSettings = Depends(get_settings),
     db: QuantourDatabase = Depends(get_ro_db),
 ) -> ReadinessResponse:
-    """Verify DuckDB readability cleanly, caching probe checks in 15s windows to protect low-CPU hosts."""
-    if not settings.db_path.exists():
-        raise FileNotFoundError(f"DuckDB database does not exist: {settings.db_path}")
+    """Verify DuckDB readability periodically locally and once per public bundle revision."""
 
     def _check() -> ReadinessResponse:
         execute_readonly_sql("SELECT 1 AS ok", db=db)
@@ -127,11 +142,17 @@ def get_readiness(
             dataset_version=compute_dataset_version(db, settings.db_path),
         )
 
-    probe_bucket = int(time.monotonic() // 15)
+    # The public bundle integrity check runs on every request. An unchanged,
+    # already-verified database does not need another slot in the analytics queue.
+    probe_revision = (
+        settings.db_path.stat().st_ctime_ns
+        if settings.deployment_mode == "public"
+        else int(time.monotonic() // 15)
+    )
     return get_ro_cache().get_or_compute_for_db(
         db,
         namespace="system.ready",
-        key=(settings.deployment_mode, settings.environment, probe_bucket),
+        key=(settings.deployment_mode, settings.environment, probe_revision),
         builder=_check,
     )
 
@@ -220,6 +241,8 @@ def get_dataset_metadata(
             non_causal_disclaimer=NON_CAUSAL_DISCLAIMER,
             environment=settings.environment,
             deployment_mode=settings.deployment_mode,
+            deployment_policy=settings.deployment_policy,
+            policy_selected_by=_policy_selector(settings, is_synthetic),
             data_origin=data_origin,
             is_synthetic_demo=is_synthetic,
             public_warning=public_warning,
@@ -228,6 +251,6 @@ def get_dataset_metadata(
     return get_ro_cache().get_or_compute_for_db(
         db,
         namespace="dataset_metadata",
-        key=(settings.deployment_mode, settings.environment),
+        key=(settings.deployment_mode, settings.deployment_policy, settings.environment),
         builder=_build,
     )
