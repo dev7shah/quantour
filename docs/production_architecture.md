@@ -103,13 +103,23 @@ docker build --build-arg QUANTOUR_REQUIRE_REAL_DATA=1 -t quantour-real .
 
 Push the reviewed changes to the GitHub branch you intend to deploy. Import that repository in Vercel with the **Next.js** preset and **Root Directory** set to `web`. Use **Settings → Domains** to find the production hostname. [Vercel root directory and build settings](https://vercel.com/docs/builds/configure-a-build)
 
-### 2. Deploy the API on Render
+### 2. Publish private GHCR image & deploy the API on Render
 
-In Render, choose **New → Blueprint** and select the same repository and branch. The root `render.yaml` sets up a Free Docker web service with `/api/v1/ready` as its health check. Set `QUANTOUR_CORS_ORIGINS` to your exact Vercel production origin, such as `https://your-project.vercel.app`. Render prompts for it on first Blueprint setup. For an existing service, change it in the service’s **Environment** tab. Use comma-separated HTTPS origins if you serve the frontend on several domains. Enter origins without a path or trailing slash. [Render Blueprint configuration](https://render.com/docs/blueprint-spec)
+Before syncing `render.yaml`, publish the locally built real-data image (`quantour-verified-real:6790234`) to GitHub Container Registry under `ghcr.io/dev7shah/quantour` (new GHCR packages are **private** by default):
 
-Render passes `QUANTOUR_DEPLOYMENT_POLICY` and `QUANTOUR_REQUIRE_REAL_DATA` to the Docker build. The Blueprint requires real inputs by default. For a source-only demo, set `QUANTOUR_REQUIRE_REAL_DATA=0`. To deploy a real-data image built with local inputs, use an image-backed service. When changing the policy on a Git-backed service, choose **Save, rebuild, and deploy** so the new setting also reaches the bundle builder. [Docker on Render](https://render.com/docs/docker) · [Image-backed services](https://render.com/docs/deploying-an-image)
+1. Create a GitHub Personal Access Token (PAT classic with `write:packages` and `read:packages` for pushing from CLI, plus a read-only `read:packages` token for Render).
+2. Log in locally, tag the verified real-data image, and push to GHCR:
+   ```bash
+   echo "$GHCR_WRITE_PAT" | docker login ghcr.io -u dev7shah --password-stdin
+   docker tag quantour-verified-real:6790234 ghcr.io/dev7shah/quantour:owner_full_data
+   docker tag quantour-verified-real:6790234 ghcr.io/dev7shah/quantour:6790234
+   docker push ghcr.io/dev7shah/quantour:owner_full_data
+   docker push ghcr.io/dev7shah/quantour:6790234
+   ```
+3. In Render **Workspace Settings → Container Registry Credentials**, add a GitHub Container Registry credential named **`ghcr-dev7shah`** (matching `fromRegistryCreds.name` in `render.yaml`) using `dev7shah` and a read-only `read:packages` token.
+4. Update/replace the Render Web Service (`plan: free`) with `runtime: image` pointing to `ghcr.io/dev7shah/quantour:owner_full_data` via Blueprint sync (`render.yaml`) or Dashboard **Settings → Build > Source → Existing Image**; set `QUANTOUR_CORS_ORIGINS=https://quantour.vercel.app`. [Render Blueprint configuration](https://render.com/docs/blueprint-spec) · [Image-backed services](https://render.com/docs/deploying-an-image)
 
-After deployment, check that `/api/v1/ready` returns `200` and that `/api/v1/health` reports the selected policy and expected data origin. An owner real-data build reports `data_origin: "owner_full_data"` and `is_synthetic_demo: false`.
+After deployment, check that `/api/v1/ready` returns `200` and that `/api/v1/health` reports `data_origin: "owner_full_data"`, `deployment_policy: "owner_full_data"`, and `is_synthetic_demo: false`.
 
 ### 3. Connect the frontend to the API
 

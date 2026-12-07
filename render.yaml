@@ -1,12 +1,16 @@
-# Render Blueprint — Zero-Cost Public Real-Data API (Free Tier)
+# Render Blueprint — Zero-Cost Public Real-Data API via Private GHCR Image (Free Tier)
 # Note: Free services spin down after 15 minutes idle (~30-60s cold start) and use ephemeral disk.
 
 services:
   - type: web
     name: quantour-api
-    runtime: docker
+    runtime: image
     plan: free
-    dockerfilePath: ./Dockerfile
+    image:
+      url: ghcr.io/dev7shah/quantour:owner_full_data
+      creds:
+        fromRegistryCreds:
+          name: ghcr-dev7shah
     healthCheckPath: /api/v1/ready
     autoDeployTrigger: "off"
     envVars:
@@ -16,8 +20,6 @@ services:
         value: public
       - key: QUANTOUR_DEPLOYMENT_POLICY
         value: owner_full_data
-      - key: QUANTOUR_REQUIRE_REAL_DATA
-        value: "1"
       - key: QUANTOUR_DB_PATH
         value: /app/data/public_bundle/quantour_public.duckdb
       - key: QUANTOUR_RAG_INDEX_DIR
