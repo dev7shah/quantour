@@ -1553,6 +1553,8 @@ class AnalystOrchestrator:
         rag_bm25_candidates: int = 25,
         rag_vector_candidates: int = 25,
         rag_rrf_k: int = 60,
+        local_market_enabled: bool = False,
+        market_db_path: str | Path | None = None,
     ) -> None:
         self.llm_provider: LLMProvider = llm_provider or DisabledLLMProvider()
         self.budget_tracker = budget_tracker or AnalystBudgetTracker()
@@ -1570,6 +1572,8 @@ class AnalystOrchestrator:
         self.rag_bm25_candidates = max(1, int(rag_bm25_candidates))
         self.rag_vector_candidates = max(1, int(rag_vector_candidates))
         self.rag_rrf_k = max(1, int(rag_rrf_k))
+        self.local_market_enabled = bool(local_market_enabled)
+        self.market_db_path = Path(market_db_path) if market_db_path is not None else None
         self._rag_cache: tuple[tuple[int, int, str], HybridRetriever] | None = None
 
     def _get_rag_retriever(
@@ -2136,6 +2140,47 @@ class AnalystOrchestrator:
                 catalog_version=catalog.catalog_version,
                 llm_telemetry=_base_telemetry(fallback_used=True),
             )
+
+        if self.local_market_enabled and not (
+            _INVESTMENT_ADVICE_RE.search(clean_q) or _requests_forecast(clean_q, catalog)
+        ):
+            from quantour.intelligence.market_analyst import (
+                answer_local_market_question,
+                is_local_market_question,
+            )
+
+            is_mkt, mkt_specs = is_local_market_question(clean_q)
+            if is_mkt:
+                mkt_out = answer_local_market_question(
+                    clean_q,
+                    mkt_specs,
+                    market_db_path=self.market_db_path,
+                )
+                return AnalystResponse(
+                    status=mkt_out["status"],
+                    question=clean_q,
+                    resolved_intent="historical_lookup",
+                    interpretation=mkt_out["interpretation"],
+                    results=mkt_out["results"],
+                    columns=mkt_out["columns"],
+                    row_count=len(mkt_out["results"]),
+                    units=mkt_out["units"],
+                    methodology=mkt_out["methodology"],
+                    formula=mkt_out.get("formula"),
+                    executed_sql=None,
+                    tool_invocation=AnalystToolTrace(
+                        execution_path="analytical_tool",
+                        tool_name=mkt_out["tool_name"],
+                        arguments=mkt_out["arguments"],
+                        wrapped_functions=mkt_out["wrapped_functions"],
+                    ),
+                    diagnostics=mkt_out["diagnostics"],
+                    limitations=mkt_out["limitations"],
+                    execution_ms=round((time.perf_counter() - started) * 1000.0, 2),
+                    dataset_version=catalog.dataset_version,
+                    catalog_version=catalog.catalog_version,
+                    llm_telemetry=_base_telemetry(fallback_used=True),
+                )
 
         # 2. Semantic entity/metric/period resolution + context hint validation + unsupported checks
         if preferred_period_id is not None and catalog.get_period(preferred_period_id) is None:

@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   BarChart3,
+  Activity,
   BookOpenCheck,
   Building2,
   FileSearch,
@@ -278,6 +279,13 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: NavItem[] = [
+  {
+    href: "/markets",
+    label: "Market Watch",
+    shortLabel: "Market Watch",
+    description: "Local NSE market data",
+    icon: Activity,
+  },
   {
     href: "/",
     label: "Market Overview",

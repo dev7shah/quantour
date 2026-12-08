@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 import httpx
 from rich.text import Text
@@ -16,13 +18,14 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.theme import Theme
 from textual.widgets import Button, DataTable, Footer, Input, Label, Select, Static, TabbedContent, TabPane
 
+from quantour.providers.market import WATCHLIST
 from quantour.terminal.chart import Chart
 from quantour.terminal.present import (
     block_bars, comparable_trends, label, link, number, numeric, panel, section, table, unit,
     value_with_unit,
 )
 
-VIEWS = ("markets", "peers", "filings", "analyst", "reports", "quality", "evaluation")
+VIEWS = ("markets", "peers", "filings", "analyst", "reports", "quality", "evaluation", "watch")
 DEFAULT_METRIC = {"telecom": "arpu", "banking": "net_interest_margin"}
 SHORT_METRIC = {"arpu": "ARPU", "net_interest_margin": "Net interest margin"}
 PRIMARY_SCOPE = {"telecom": "india_operator_reported", "banking": "banking_standalone"}
@@ -114,6 +117,7 @@ class QuantourTerminal(App[None]):
         self.templates: dict[str, dict] = {}
         self.report_figures: dict[str, dict] = {}
         self.results_for: dict[str, Selection] = {}
+        self.market_worker = None
         self.register_theme(Theme(
             name="quantour", primary="#7adbf8", accent="#f5b573", foreground="#d9e6f6",
             background="#0b111b", surface="#111b2a", panel="#172538", success="#7bddae",
@@ -180,14 +184,52 @@ class QuantourTerminal(App[None]):
                     yield Static(id="score-chart", classes="pane")
                     yield DataTable(id="score-table", cursor_type="row", zebra_stripes=True)
                     yield DataTable(id="case-table", cursor_type="row", zebra_stripes=True)
+            with TabPane("Watch", id="watch"):
+                with VerticalScroll():
+                    with Horizontal(classes="input-row"):
+                        yield Input(placeholder="Filter ticker or name…", id="watch-filter")
+                        watchlist_items = WATCHLIST.values() if isinstance(WATCHLIST, dict) else WATCHLIST
+                        yield Select([(f"{item.name} ({item.symbol})", item.symbol) for item in watchlist_items],
+                                     value="JPL.NS", allow_blank=False, id="watch-symbol")
+                        yield Select(
+                            [
+                                ("1m", "1m"),
+                                ("2m", "2m"),
+                                ("5m", "5m"),
+                                ("15m", "15m"),
+                                ("30m", "30m"),
+                                ("1h", "1h"),
+                                ("1d", "1d"),
+                                ("1wk", "1wk"),
+                                ("1mo", "1mo"),
+                            ],
+                            value="5m",
+                            allow_blank=False,
+                            id="watch-interval",
+                        )
+                        yield Button("Refresh", id="refresh-watch", variant="primary")
+                        yield Button("Auto: ON", id="watch-auto")
+                    yield Static(id="watch-quote", classes="pane")
+                    with Horizontal(classes="plot-row"):
+                        yield Chart(id="watch-price", classes="plot-wide")
+                        yield Chart(id="watch-volume", classes="plot-narrow")
+                    yield Static(id="watch-indicators", classes="pane")
+                    yield Static(id="watch-compare", classes="pane")
+                    yield DataTable(id="watch-table", cursor_type="row", zebra_stripes=True)
         yield Static("Connecting…", id="status")
         yield Footer()
 
     def on_mount(self) -> None:
+        self.watch_auto_refresh = True
         self.query_one("#analyst-chart", Chart).display = False
         self.query_one("#analyst-data", DataTable).display = False
         self.query_one("#report-figures", Vertical).display = False
+        self.set_interval(15, self._auto_watch_tick)
         self.connect()
+
+    def _auto_watch_tick(self) -> None:
+        if getattr(self, "watch_auto_refresh", True):
+            self.refresh_active_watch()
 
     def set_status(self, message: str, *, error: bool = False) -> None:
         self.query_one("#status", Static).update(Text(message, style="#ff8d92" if error else ""))
@@ -327,7 +369,14 @@ class QuantourTerminal(App[None]):
     @on(TabbedContent.TabActivated)
     def tab_changed(self) -> None:
         self.workers.cancel_group(self, "research")
-        self.load_view()
+        watching = self.query_one("#workspaces", TabbedContent).active == "watch"
+        self.query_one("#filters", Horizontal).display = not watching
+        if watching:
+            self.workers.cancel_group(self, "view")
+            self.refresh_active_watch()
+        else:
+            self.workers.cancel_group(self, "market")
+            self.load_view()
 
     def action_view(self, name: str) -> None:
         tabs = self.query_one("#workspaces", TabbedContent)
@@ -336,7 +385,214 @@ class QuantourTerminal(App[None]):
             tabs.active = name
 
     def action_reload(self) -> None:
-        self.connect()
+        if self.query_one("#workspaces", TabbedContent).active == "watch":
+            self.refresh_active_watch()
+        else:
+            self.connect()
+
+    def refresh_active_watch(self) -> None:
+        if self.query_one("#workspaces", TabbedContent).active == "watch" and (
+            self.market_worker is None or self.market_worker.is_finished
+        ):
+            self.market_worker = self.update_market()
+
+    @on(Input.Changed, "#watch-filter")
+    def filter_watch_symbols(self, event: Input.Changed) -> None:
+        q = event.value.strip().lower()
+        items = list(WATCHLIST.values() if isinstance(WATCHLIST, dict) else WATCHLIST)
+        filtered = [
+            (f"{item.name} ({item.symbol})", item.symbol)
+            for item in items
+            if not q or q in item.name.lower() or q in item.symbol.lower() or q in item.group.lower()
+        ]
+        if filtered:
+            self.choices("watch-symbol", filtered, self.select("watch-symbol"))
+
+    @on(Button.Pressed, "#watch-auto")
+    def toggle_watch_auto(self) -> None:
+        self.watch_auto_refresh = not getattr(self, "watch_auto_refresh", True)
+        self.query_one("#watch-auto", Button).label = f"Auto: {'ON' if self.watch_auto_refresh else 'OFF'}"
+
+    @on(DataTable.RowSelected, "#watch-table")
+    def watch_row_selected(self, event: DataTable.RowSelected) -> None:
+        if event.row_key.value:
+            self.query_one("#watch-symbol", Select).value = event.row_key.value
+
+    @on(Select.Changed, "#watch Select")
+    @on(Button.Pressed, "#refresh-watch")
+    def watch_changed(self) -> None:
+        if self.query_one("#workspaces", TabbedContent).active == "watch":
+            self.market_worker = self.update_market()
+
+    @work(exclusive=True, group="market")
+    async def update_market(self) -> None:
+        symbol, interval = self.select("watch-symbol"), self.select("watch-interval")
+        if not isinstance(symbol, str) or not isinstance(interval, str):
+            return
+        try:
+            market = await self.request("local/market", {"symbol": symbol, "interval": interval})
+        except RequestFailed as exc:
+            self.show("watch-quote", "Market Watch", str(exc))
+            for name in ("watch-price", "watch-volume"):
+                self.query_one(f"#{name}", Chart).draw([], {}, "")
+            self.show("watch-indicators", "Technical indicators & returns", "Unavailable")
+            self.show("watch-compare", "Benchmark & storage status", "Unavailable")
+            return
+
+        ind_data = None
+        cmp_data = None
+        status_data = None
+        inst_data = None
+        try:
+            ind_data, cmp_data, status_data, inst_data = await asyncio.gather(
+                self.request("local/market/indicators", {"symbol": symbol, "interval": interval, "include_series": "false"}),
+                self.request("local/market/compare", {"symbols": f"{symbol},^NSEI", "benchmark": "^NSEI", "interval": "1d"}),
+                self.request("local/market/status"),
+                self.request("local/market/instruments"),
+            )
+        except RequestFailed:
+            pass
+
+        quote, bars = market["quote"], market["bars"]
+        freshness_raw = market.get("freshness_state") or market["quote_status"]
+        status = {
+            "streaming": "Streaming tick",
+            "live": "Live tick",
+            "recently_updated": "Recently updated",
+            "delayed": "Delayed quote",
+            "snapshot": "Latest snapshot",
+            "ok": "Latest snapshot",
+            "cached": "Cached snapshot",
+            "historical": "Historical close",
+            "market_closed": "Market closed (last session)",
+            "stale": "Stale snapshot",
+            "unavailable": "Quote unavailable",
+        }.get(freshness_raw, label(freshness_raw))
+        session_state = market.get("session_state") or (quote.get("market_state") if quote else "") or "unknown"
+        instrument_meta = market.get("instrument") or {}
+        tz_name = market.get("exchange_timezone") or instrument_meta.get("exchange_timezone") or "Asia/Kolkata"
+        market_zone = ZoneInfo(tz_name)
+        price_unit = "points" if symbol.startswith("^") else (market["currency"] or "")
+        display_name = instrument_meta.get("name") or instrument_meta.get("display_name") or market.get("name") or symbol
+        summary = Text(f"{display_name} ({symbol})  ·  {status}  /  Session: {session_state}  /  Stream {market['stream_status']}\n")
+        quote_ts = (quote.get("timestamp") or quote.get("market_time")) if quote else None
+        if quote and quote.get("price") is not None:
+            ts_label = ""
+            if quote_ts:
+                ts_str = datetime.fromisoformat(quote_ts).astimezone(market_zone).strftime("%d %b %Y %H:%M:%S %Z")
+                ts_label = f"  ·  {ts_str}"
+            movement = quote.get("change_percent")
+            change = f"  {movement:+.2f}%" if movement is not None else ""
+            summary.append(f"{quote['price']:,.2f} {price_unit}{change}{ts_label}\n", style="bold")
+        else:
+            summary.append("Quote price unavailable.\n", style="dim")
+        if quote:
+            range_bits = []
+            if quote.get("day_low") is not None and quote.get("day_high") is not None:
+                range_bits.append(f"Day {quote['day_low']:,.2f}–{quote['day_high']:,.2f}")
+            if quote.get("fifty_two_week_low") is not None and quote.get("fifty_two_week_high") is not None:
+                range_bits.append(f"52W {quote['fifty_two_week_low']:,.2f}–{quote['fifty_two_week_high']:,.2f}")
+            if quote.get("volume") is not None and quote["volume"] > 0:
+                range_bits.append(f"Vol {number(quote['volume'])}")
+            if range_bits:
+                summary.append("  │  ".join(range_bits) + "\n", style="#92a9c3")
+        if market.get("warning"):
+            summary.append(market["warning"], style="#f5b573")
+        self.show("watch-quote", f"{display_name}  /  {symbol}", summary)
+
+        if interval in ("1d", "1wk", "1mo"):
+            tail_bars = bars[-60:]
+            plot_bars = [
+                (datetime.fromisoformat(b.get("timestamp") or b["time"]).astimezone(market_zone).strftime("%d %b"), b)
+                for b in tail_bars
+            ]
+        else:
+            latest_day = (
+                datetime.fromisoformat(bars[-1].get("timestamp") or bars[-1]["time"]).astimezone(market_zone).date()
+                if bars else None
+            )
+            plot_bars = [
+                (moment.strftime("%H:%M"), bar) for bar in bars
+                if (moment := datetime.fromisoformat(bar.get("timestamp") or bar["time"]).astimezone(market_zone)).date() == latest_day
+            ]
+        categories = [moment for moment, _ in plot_bars]
+        price = self.query_one("#watch-price", Chart)
+        price.border_title = f"{symbol}  /  {interval} closes"
+        price.draw(categories, {"Close": [bar["close"] for _, bar in plot_bars]}, price_unit)
+        vol_values = [bar.get("volume") for _, bar in plot_bars]
+        volume = self.query_one("#watch-volume", Chart)
+        volume.border_title = f"{symbol}  /  {interval} volume"
+        if any(v is not None and v > 0 for v in vol_values):
+            volume.draw(categories, {"Volume": vol_values}, "shares", bars=True)
+        else:
+            volume.draw([], {}, "")
+
+        # Technical indicators & returns pane
+        if ind_data and isinstance(ind_data, dict):
+            li = ind_data.get("latest_indicators") or {}
+            vol_meta = ind_data.get("volatility") or {}
+            liq_meta = ind_data.get("volume_analytics") or {}
+            ind_txt = Text()
+            ind_txt.append(
+                f"SMA-20 {number(li.get('sma_20'))}  │  SMA-50 {number(li.get('sma_50'))}  │  "
+                f"RSI-14 {number(li.get('rsi_14'))}  │  MACD {number(li.get('macd_line'))} (Sig {number(li.get('macd_signal'))})\n"
+            )
+            ind_txt.append(
+                f"20d Ann Vol {number(vol_meta.get('realized_volatility_20_ann_pct'))}%  │  "
+                f"Max DD {number(vol_meta.get('max_drawdown_pct'))}%  │  "
+                f"Candle VWAP (approx) {number(liq_meta.get('candle_vwap_approx'))}",
+                style="#92a9c3",
+            )
+            self.show("watch-indicators", f"Indicators ({interval}, n={ind_data.get('bar_count', 0)})", ind_txt)
+        else:
+            asum = market.get("analytics_summary") or {}
+            self.show(
+                "watch-indicators",
+                "Technical indicators",
+                f"SMA-20 {number(asum.get('sma_20'))}  │  RSI-14 {number(asum.get('rsi_14'))}  │  MACD Hist {number(asum.get('macd_histogram'))}",
+            )
+
+        # Benchmark comparison & storage status pane
+        cmp_txt = Text()
+        if cmp_data and cmp_data.get("assets"):
+            asset = next((a for a in cmp_data["assets"] if a["symbol"] == symbol), cmp_data["assets"][0])
+            cmp_txt.append(
+                f"vs {cmp_data.get('benchmark_symbol', '^NSEI')}: Ret {number(asset.get('period_return_pct'))}%  │  "
+                f"Excess {number(asset.get('excess_return_vs_benchmark_pct'))}%  │  "
+                f"Corr {number(asset.get('correlation_vs_benchmark'))}  │  Beta {number(asset.get('beta_vs_benchmark'))}\n"
+            )
+        if status_data:
+            cnts = status_data.get("counts") or {}
+            st_meta = status_data.get("stream") or {}
+            cmp_txt.append(
+                f"Storage ({status_data.get('db_name', 'market_intelligence.duckdb')}): "
+                f"candles={cnts.get('candles', 0)} quotes={cnts.get('quotes', 0)}  │  Stream state={st_meta.get('state', 'idle')}",
+                style="#92a9c3",
+            )
+        self.show("watch-compare", "Benchmark & storage diagnostics", cmp_txt or "Local snapshot active.")
+
+        if inst_data and inst_data.get("items"):
+            self.grid(
+                "watch-table",
+                f"Verified market universe ({inst_data['total']} instruments — click row to inspect)",
+                ("Symbol", "Name", "Group", "Cur", "Price", "Chg%", "Freshness", "Session"),
+                (
+                    (
+                        r["symbol"],
+                        r["display_name"],
+                        label(r["group"]),
+                        r["currency"],
+                        r["latest_price"],
+                        f"{r['latest_change_pct']:+.2f}%" if r.get("latest_change_pct") is not None else "—",
+                        label(r["freshness_state"]),
+                        label((r.get("session") or {}).get("state", "")),
+                    )
+                    for r in inst_data["items"]
+                ),
+                keys=[r["symbol"] for r in inst_data["items"]],
+            )
+
+        self.set_status(f"Market Watch  /  {symbol}  /  {status}")
 
     @work(exclusive=True, group="view")
     async def load_view(self) -> None:
@@ -344,6 +600,8 @@ class QuantourTerminal(App[None]):
         if selected is None:
             return
         active = self.query_one("#workspaces", TabbedContent).active
+        if active == "watch":
+            return
         views = {
             "markets": self.load_markets, "peers": self.load_peers, "filings": self.load_filings,
             "analyst": self.load_analyst, "reports": self.load_reports, "quality": self.load_quality,
@@ -770,6 +1028,7 @@ def remote_base(api_url: str) -> str:
 
 
 def run_terminal(*, api_url: str | None, db_path: Path | None) -> int:
+    embedded = None
     if api_url:
         try:
             base_url = remote_base(api_url)
@@ -786,13 +1045,18 @@ def run_terminal(*, api_url: str | None, db_path: Path | None) -> int:
         if not settings.db_path.is_file():
             print(f"Warehouse missing at {settings.db_path}. Use --db-path or point --api-url at a Quantour API.")
             return 2
-        transport = httpx.ASGITransport(app=create_app(settings), raise_app_exceptions=False)
-        base_url = f"http://quantour.local{settings.api_prefix}/"
+        embedded = create_app(settings)
+        transport = httpx.ASGITransport(app=embedded, raise_app_exceptions=False)
+        base_url = f"http://127.0.0.1{settings.api_prefix}/"
         app = QuantourTerminal(httpx.AsyncClient(transport=transport, base_url=base_url), location="Local")
 
     async def serve() -> None:
         async with app.api:
-            await app.run_async()
+            if embedded:
+                async with embedded.router.lifespan_context(embedded):
+                    await app.run_async()
+            else:
+                await app.run_async()
 
     asyncio.run(serve())
     return 0

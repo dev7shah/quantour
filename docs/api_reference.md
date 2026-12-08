@@ -1145,3 +1145,24 @@ All Phase 8 report endpoints (`quantour/api/routers/reports.py`) keep historical
 - **Request Model:** `ReportExportRequest` (`artifact: ReportArtifact`, `format: "html" | "markdown" | "csv" | "json"`)
 - **Behavior:** Renders any client-side/session `ReportArtifact` cleanly into HTML, Markdown, CSV, or JSON without requiring server-side writable disk storage.
 
+---
+
+## 16. Local-Only Market Intelligence Endpoints (`QUANTOUR_LOCAL_MARKET_ENABLED=1`)
+
+Mounted strictly when `deployment_mode == "local"` AND `local_market_enabled=True` (`quantour/api/routers/local_market.py`, schemas in `quantour/api/schemas_market.py`, separate local OpenAPI snapshot at [`quantour/api/openapi.local_market.json`](../quantour/api/openapi.local_market.json)). Every route enforces loopback client IP, loopback Host/Origin, zero `forwarded` / `x-forwarded-*` headers, and `Cache-Control: private, no-store` (returning HTTP `404` otherwise, and completely absent in public mode).
+
+| Method & Path | Response / Request Model | Purpose |
+|---|---|---|
+| `GET /api/v1/local/market` | `MarketSnapshot` | Backward-compatible single-instrument quote + bars snapshot across 41 instruments and 9 intervals (`1m..1mo`). |
+| `GET /api/v1/local/market/instruments` | `MarketInstrumentsResponse` | Filter verified instruments (`group`, `instrument_type`, `exchange`, `industry`, `search`) with live session state and cached bar counts. |
+| `GET /api/v1/local/market/overview` | `MarketOverviewResponse` | Group-wise quotes, 1W/1M returns, 20d volatility, freshness state, and stream status. |
+| `GET /api/v1/local/market/quotes` | `MarketQuotesResponse` | Batch normalized quotes (`symbols` CSV query, `refresh`, `offline`). |
+| `GET /api/v1/local/market/candles` | `MarketCandlesResponse` | Bounded OHLCV history (`interval`, `start`, `end`, `limit`, `include_provisional`, `adjustment_policy`, `offline`). |
+| `GET /api/v1/local/market/indicators` | `MarketIndicatorsResponse` | Deterministic returns, SMA/EMA, MACD, RSI(14), Bollinger Bands, ATR(14), volatility/drawdown, and `candle_vwap_approx`. |
+| `GET /api/v1/local/market/compare` | `MarketCompareResponse` | Aligned base-100 curves, excess returns, correlation matrix, and beta vs benchmark. |
+| `GET /api/v1/local/market/status` | `MarketStatusResponse` | Local DuckDB inventory counts, stream manager health, coverage watermarks, and recent acquisition runs. |
+| `GET /api/v1/local/market/quality` | `MarketQualityResponse` | Non-destructive validation and gap events (`symbol`, `interval`, `severity`, `limit`). |
+| `GET / POST /api/v1/local/market/watchlist` | `MarketWatchlistResponse` / `MarketWatchlistRequest` | Read or persist custom local watchlist symbols. |
+| `POST /api/v1/local/market/refresh` | `MarketRefreshResponse` / `MarketRefreshRequest` | Trigger quote refresh and/or multi-interval historical backfill (+ optional Parquet export). |
+| `POST /api/v1/local/market/stream` | `MarketStreamControlResponse` / `MarketStreamControlRequest` | Start, stop, or inspect the local WebSocket stream manager (`action`: `"start" \| "stop" \| "status"`). |
+

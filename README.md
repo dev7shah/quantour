@@ -65,6 +65,8 @@ flowchart TB
 
 The [verified source backfill](docs/source_coverage_report.md#december-2026-source-backfill) documents the new filings, extraction methods, and remaining gaps.
 In the web overview, choose **TRAI Mobile Only** or **TRAI Rural Wireless** from the scope filter, or select **HDFC quarterly ROA** in Banking’s **Quarterly performance** chart. MCP clients can discover the matching scopes and metric IDs through `discover_industries_and_companies`.
+
+The optional **Local Market Intelligence Engine** (`quantour/market/`) tracks 41 Yahoo Finance instruments across NSE telecom/banking peers, Indian & global indices, FX, and commodities inside an isolated local DuckDB store (`data/provider_cache/market_intelligence.duckdb`). Enable it in local mode (`QUANTOUR_LOCAL_MARKET_ENABLED=1`) via `quantour market ...` CLI, `/markets` web workspace, Terminal **F8 Watch**, local AI Analyst, or `quantour-mcp --local-market` (`stdio`). See [`docs/market_intelligence_guide.md`](docs/market_intelligence_guide.md).
 - **US-GAAP Universal Ingestion (`sec_edgar`)**: Config-driven EDGAR workflows (`aapl` validated against shared warehouse schema compatibility).
 
 ### 3. Fail-Closed Public Licensing & Redistribution Discipline
@@ -131,7 +133,7 @@ uv pip install -e ".[terminal]"
 
 The terminal opens the local DuckDB warehouse and renders interactive charts directly in your shell. To use the deployed warehouse, run `.venv/bin/quantour terminal --api-url https://quantour-api.onrender.com`. The top bar shows the connected data source.
 
-Use **F1–F7** to open Markets, Peers, Filings, Analyst, Reports, Quality, or Evaluation. Use **Tab** to reach the industry, quarter, accounting scope, and metric filters. Press **Enter** on a peer, filing, or report row to see its evidence or details. **Ctrl+R** reloads the data, and **Ctrl+Q** exits. A terminal at least 110 columns wide gives the charts and tables room side by side.
+Use **F1–F8** to open Markets, Peers, Filings, Analyst, Reports, Quality, Evaluation, or **Watch** (when running locally with `QUANTOUR_LOCAL_MARKET_ENABLED=1`). Inside **Watch**, filter across 41 verified symbols, switch intervals (`1m..1mo`), inspect RSI/SMA/MACD indicators and benchmark comparisons, toggle `Auto: ON/OFF`, or click rows in the instrument table. Use **Tab** to reach the filters/controls, **Ctrl+R** to reload, and **Ctrl+Q** to exit. A terminal at least 110 columns wide gives the charts and tables room side by side.
 
 Click a chart or use **Tab** to focus it, then press **←** or **→** to inspect the original values. Markers show reported values, and a missing quarter breaks the trend line.
 
@@ -180,6 +182,6 @@ Click a chart or use **Tab** to focus it, then press **←** or **→** to inspe
   - [`docs/final_audit_checklist.md`](docs/final_audit_checklist.md) — 14-category pre-release verification checklist
 - **Platform Guides & Reports**:
   - [`docs/api_reference.md`](docs/api_reference.md) · [`docs/data_dictionary.md`](docs/data_dictionary.md) · [`docs/methodology_and_formulas.md`](docs/methodology_and_formulas.md)
-  - [`docs/banking_guide.md`](docs/banking_guide.md) · [`docs/financial_data_providers.md`](docs/financial_data_providers.md) · [`docs/universal_ingestion_guide.md`](docs/universal_ingestion_guide.md)
+  - [`docs/banking_guide.md`](docs/banking_guide.md) · [`docs/market_intelligence_guide.md`](docs/market_intelligence_guide.md) · [`docs/financial_data_providers.md`](docs/financial_data_providers.md) · [`docs/universal_ingestion_guide.md`](docs/universal_ingestion_guide.md)
   - [`docs/mcp_server_guide.md`](docs/mcp_server_guide.md) · [`docs/rag_evaluation_report.md`](docs/rag_evaluation_report.md) · [`docs/phase7_failure_analysis_and_ablations.md`](docs/phase7_failure_analysis_and_ablations.md)
   - Walkthroughs: [`phase3`](docs/phase3_walkthrough.md), [`phase4`](docs/phase4_walkthrough.md), [`phase5`](docs/phase5_walkthrough.md), [`phase6`](docs/phase6_walkthrough.md), [`phase7`](docs/phase7_walkthrough.md), [`phase8`](docs/phase8_walkthrough.md)

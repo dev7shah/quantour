@@ -83,6 +83,7 @@ class ApiSettings(BaseSettings):
         default="local",
         description="Operating mode: local (complete local workspace) or public (hosted read-only public deployment).",
     )
+    local_market_enabled: bool = Field(default=False, description="Enable personal market data on loopback in local mode.")
     deployment_policy: Literal["owner_full_data", "strict_licensing"] = Field(
         default="owner_full_data",
         description=(

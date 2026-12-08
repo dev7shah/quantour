@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from hashlib import sha256
@@ -49,6 +49,7 @@ class Acquisition:
     records: list[dict[str, Any]]
     restricted: bool = False
     review_status: str = "needs_review"
+    metadata: dict[str, Any] = field(default_factory=dict)
 
 
 def json_bytes(value: Any) -> bytes:

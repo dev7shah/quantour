@@ -29,11 +29,12 @@ def add_provider_command(subparsers) -> None:
     edgar.add_argument("--concept")
 
     yahoo = providers.add_parser("yfinance", parents=[common], help="Local-only Yahoo Finance data")
-    yahoo.add_argument("dataset", choices=["prices", "quote", "income", "balance", "cashflow"])
+    yahoo.add_argument("dataset", choices=["prices", "intraday", "quote", "income", "balance", "cashflow"])
     yahoo.add_argument("symbol")
     yahoo.add_argument("--start", type=date.fromisoformat)
     yahoo.add_argument("--end", type=date.fromisoformat, help="Exclusive end date for daily history")
     yahoo.add_argument("--frequency", choices=["yearly", "quarterly"], default="quarterly")
+    yahoo.add_argument("--interval", choices=["1m", "5m"], default="5m", help="Bar interval for recent intraday history")
 
     nse = providers.add_parser("nse", parents=[common], help="Discover XBRL from a permitted filing catalog")
     nse.add_argument("symbol", help="NSE symbol in an exchange export or company ID in a Quantour manifest")
@@ -62,7 +63,8 @@ def run_provider_command(args: argparse.Namespace) -> int:
             artifacts, records = result.artifacts, result.records
         elif args.provider == "yfinance":
             result = YahooFinanceProvider(cache).acquire(
-                args.symbol, args.dataset, start=args.start, end=args.end, frequency=args.frequency, **options,
+                args.symbol, args.dataset, start=args.start, end=args.end, frequency=args.frequency,
+                interval=args.interval, **options,
             )
             artifacts, records = result.artifacts, result.records
         else:

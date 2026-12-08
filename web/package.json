@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test:unit": "tsc --module commonjs --moduleResolution node --target es2022 --esModuleInterop --strict --skipLibCheck --outDir /tmp/quantour-web-unit tests/format.test.ts && node --test /tmp/quantour-web-unit/tests/format.test.js",
     "test:e2e": "playwright test",
-    "gen:types": "openapi-typescript ../quantour/api/openapi.json -o src/lib/api/openapi.generated.ts"
+    "gen:types": "openapi-typescript ../quantour/api/openapi.json -o src/lib/api/openapi.generated.ts",
+    "gen:types:market": "openapi-typescript ../quantour/api/openapi.local_market.json -o src/lib/api/openapi.market.generated.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.90.0",

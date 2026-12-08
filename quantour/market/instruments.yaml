@@ -1,0 +1,693 @@
+version: 1
+source_policy:
+  name: yahoo_finance_local_market
+  description: >-
+    Verified local market instruments acquired via Yahoo Finance. Kept strictly
+    separate from audited fundamental statements in data/processed/quantour.duckdb.
+  notes: >-
+    Every symbol below was verified against live Yahoo Finance responses on
+    2026-12-08 (yfinance 1.8.0). Market instruments with related_company_id=null
+    have market price coverage ONLY and do not imply Quantour financial statement coverage.
+
+instruments:
+  # --- Telecom & Parent Peers (Original Core Preserved) ---
+  - instrument_id: jio_platforms_nse
+    symbol: JPL.NS
+    display_name: Jio Platforms
+    instrument_type: equity
+    group: telecom_peers
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: telecom
+    related_company_id: jio
+    provider_support_status: verified_active
+    supports_streaming: true
+    default_watchlist: true
+    aliases: [jio, jpl, jio platforms]
+    notes: Separate listed telecom/digital equity distinct from parent Reliance Industries (RELIANCE.NS).
+
+  - instrument_id: bharti_airtel_nse
+    symbol: BHARTIARTL.NS
+    display_name: Bharti Airtel
+    instrument_type: equity
+    group: telecom_peers
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: telecom
+    related_company_id: airtel
+    provider_support_status: verified_active
+    supports_streaming: true
+    default_watchlist: true
+    aliases: [airtel, bharti, bharti airtel, bhartiartl]
+
+  - instrument_id: vodafone_idea_nse
+    symbol: IDEA.NS
+    display_name: Vodafone Idea
+    instrument_type: equity
+    group: telecom_peers
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: telecom
+    related_company_id: vi
+    provider_support_status: verified_active
+    supports_streaming: true
+    default_watchlist: true
+    aliases: [vi, vodafone idea, idea]
+
+  - instrument_id: reliance_nse
+    symbol: RELIANCE.NS
+    display_name: Reliance Industries
+    instrument_type: equity
+    group: telecom_peers
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: telecom
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: true
+    default_watchlist: true
+    aliases: [reliance, ril, reliance industries]
+    notes: Parent conglomerate distinct from Jio Platforms (JPL.NS); tracked for market context only.
+
+  # --- Core Covered Banks (Original Core Preserved) ---
+  - instrument_id: hdfc_bank_nse
+    symbol: HDFCBANK.NS
+    display_name: HDFC Bank
+    instrument_type: equity
+    group: banking_core
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: banking
+    related_company_id: hdfc
+    provider_support_status: verified_active
+    supports_streaming: true
+    default_watchlist: true
+    aliases: [hdfc, hdfc bank, hdfcbank]
+
+  - instrument_id: icici_bank_nse
+    symbol: ICICIBANK.NS
+    display_name: ICICI Bank
+    instrument_type: equity
+    group: banking_core
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: banking
+    related_company_id: icici
+    provider_support_status: verified_active
+    supports_streaming: true
+    default_watchlist: true
+    aliases: [icici, icici bank, icicibank]
+
+  - instrument_id: axis_bank_nse
+    symbol: AXISBANK.NS
+    display_name: Axis Bank
+    instrument_type: equity
+    group: banking_core
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: banking
+    related_company_id: axis
+    provider_support_status: verified_active
+    supports_streaming: true
+    default_watchlist: true
+    aliases: [axis, axis bank, axisbank]
+
+  # --- Additional Listed Indian Banking Peers (Market Only; No Audited Filings) ---
+  - instrument_id: sbi_nse
+    symbol: SBIN.NS
+    display_name: State Bank of India
+    instrument_type: equity
+    group: banking_peers
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: banking
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: true
+    default_watchlist: true
+    aliases: [sbi, state bank, state bank of india, sbin]
+    notes: Market equity coverage only; Quantour does not hold SBI audited quarterly statements.
+
+  - instrument_id: kotak_bank_nse
+    symbol: KOTAKBANK.NS
+    display_name: Kotak Mahindra Bank
+    instrument_type: equity
+    group: banking_peers
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: banking
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: true
+    aliases: [kotak, kotak bank, kotak mahindra, kotakbank]
+
+  - instrument_id: indusind_bank_nse
+    symbol: INDUSINDBK.NS
+    display_name: IndusInd Bank
+    instrument_type: equity
+    group: banking_peers
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: banking
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: true
+    aliases: [indusind, indusind bank, indusindbk]
+
+  - instrument_id: federal_bank_nse
+    symbol: FEDERALBNK.NS
+    display_name: Federal Bank
+    instrument_type: equity
+    group: banking_peers
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: banking
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: true
+    aliases: [federal bank, federalbnk]
+
+  - instrument_id: bank_of_baroda_nse
+    symbol: BANKBARODA.NS
+    display_name: Bank of Baroda
+    instrument_type: equity
+    group: banking_peers
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: banking
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: true
+    aliases: [bob, bank of baroda, bankbaroda]
+
+  - instrument_id: pnb_nse
+    symbol: PNB.NS
+    display_name: Punjab National Bank
+    instrument_type: equity
+    group: banking_peers
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: banking
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: true
+    aliases: [pnb, punjab national bank]
+
+  - instrument_id: idfc_first_bank_nse
+    symbol: IDFCFIRSTB.NS
+    display_name: IDFC First Bank
+    instrument_type: equity
+    group: banking_peers
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: banking
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: true
+    aliases: [idfc, idfc first, idfc first bank, idfcfirstb]
+
+  - instrument_id: bandhan_bank_nse
+    symbol: BANDHANBNK.NS
+    display_name: Bandhan Bank
+    instrument_type: equity
+    group: banking_peers
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: banking
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: true
+    aliases: [bandhan, bandhan bank, bandhanbnk]
+
+  - instrument_id: au_bank_nse
+    symbol: AUBANK.NS
+    display_name: AU Small Finance Bank
+    instrument_type: equity
+    group: banking_peers
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: banking
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: true
+    aliases: [au bank, au small finance bank, aubank]
+
+  # --- Indian Market Indices ---
+  - instrument_id: nifty_50
+    symbol: ^NSEI
+    display_name: Nifty 50
+    instrument_type: index
+    group: indian_indices
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: null
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    default_watchlist: true
+    aliases: [nifty, nifty 50, nsei]
+
+  - instrument_id: nifty_bank
+    symbol: ^NSEBANK
+    display_name: Nifty Bank
+    instrument_type: index
+    group: indian_indices
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: banking
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    default_watchlist: true
+    aliases: [bank nifty, nifty bank, nsebank]
+
+  - instrument_id: bse_sensex
+    symbol: ^BSESN
+    display_name: BSE Sensex
+    instrument_type: index
+    group: indian_indices
+    exchange: BSE
+    provider_exchange_code: BSE
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: bse
+    industry: null
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    default_watchlist: true
+    aliases: [sensex, bse sensex, bsesn]
+
+  - instrument_id: nifty_fin_service
+    symbol: NIFTY_FIN_SERVICE.NS
+    display_name: Nifty Financial Services
+    instrument_type: index
+    group: indian_indices
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: banking
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    aliases: [nifty fin service, nifty financial services, finnifty]
+
+  - instrument_id: nifty_it
+    symbol: ^CNXIT
+    display_name: Nifty IT
+    instrument_type: index
+    group: indian_indices
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: null
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    aliases: [nifty it, cnxit]
+
+  - instrument_id: nifty_next_50
+    symbol: ^NSMIDCP
+    display_name: Nifty Next 50
+    instrument_type: index
+    group: indian_indices
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: null
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    aliases: [nifty next 50, nsmidcp]
+
+  - instrument_id: nifty_midcap_50
+    symbol: ^NSEMDCP50
+    display_name: Nifty Midcap 50
+    instrument_type: index
+    group: indian_indices
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: null
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    aliases: [nifty midcap, nifty midcap 50, nsemdcp50]
+
+  - instrument_id: nifty_infra
+    symbol: ^CNXINFRA
+    display_name: Nifty Infrastructure
+    instrument_type: index
+    group: indian_indices
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: telecom
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    aliases: [nifty infra, nifty infrastructure, cnxinfra]
+
+  - instrument_id: nifty_100
+    symbol: ^CNX100
+    display_name: Nifty 100
+    instrument_type: index
+    group: indian_indices
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: null
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    aliases: [nifty 100, cnx100]
+
+  - instrument_id: nifty_500
+    symbol: ^CRSLDX
+    display_name: Nifty 500
+    instrument_type: index
+    group: indian_indices
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: null
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    aliases: [nifty 500, crsldx]
+
+  - instrument_id: india_vix
+    symbol: ^INDIAVIX
+    display_name: India VIX
+    instrument_type: index
+    group: indian_indices
+    exchange: NSE
+    provider_exchange_code: NSI
+    currency: INR
+    exchange_timezone: Asia/Kolkata
+    trading_calendar: nse
+    industry: null
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    default_watchlist: true
+    aliases: [vix, india vix, indiavix]
+
+  # --- Global Market Benchmarks ---
+  - instrument_id: sp500
+    symbol: ^GSPC
+    display_name: S&P 500
+    instrument_type: index
+    group: global_benchmarks
+    exchange: SNP
+    provider_exchange_code: SNP
+    currency: USD
+    exchange_timezone: America/New_York
+    trading_calendar: us_equity
+    industry: null
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    default_watchlist: true
+    aliases: [s&p 500, sp500, s&p, gspc]
+
+  - instrument_id: nasdaq_comp
+    symbol: ^IXIC
+    display_name: Nasdaq Composite
+    instrument_type: index
+    group: global_benchmarks
+    exchange: NASDAQ
+    provider_exchange_code: NIM
+    currency: USD
+    exchange_timezone: America/New_York
+    trading_calendar: us_equity
+    industry: null
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    aliases: [nasdaq, nasdaq composite, ixic]
+
+  - instrument_id: dow_jones
+    symbol: ^DJI
+    display_name: Dow Jones Industrial
+    instrument_type: index
+    group: global_benchmarks
+    exchange: DJI
+    provider_exchange_code: DJI
+    currency: USD
+    exchange_timezone: America/New_York
+    trading_calendar: us_equity
+    industry: null
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    aliases: [dow, dow jones, djia, dji]
+
+  - instrument_id: ftse_100
+    symbol: ^FTSE
+    display_name: FTSE 100
+    instrument_type: index
+    group: global_benchmarks
+    exchange: LSE
+    provider_exchange_code: FGI
+    currency: GBP
+    exchange_timezone: Europe/London
+    trading_calendar: lse
+    industry: null
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    aliases: [ftse, ftse 100]
+
+  - instrument_id: nikkei_225
+    symbol: ^N225
+    display_name: Nikkei 225
+    instrument_type: index
+    group: global_benchmarks
+    exchange: TSE
+    provider_exchange_code: OSA
+    currency: JPY
+    exchange_timezone: Asia/Tokyo
+    trading_calendar: tse
+    industry: null
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    aliases: [nikkei, nikkei 225, n225]
+
+  - instrument_id: hang_seng
+    symbol: ^HSI
+    display_name: Hang Seng Index
+    instrument_type: index
+    group: global_benchmarks
+    exchange: HKEX
+    provider_exchange_code: HKG
+    currency: HKD
+    exchange_timezone: Asia/Hong_Kong
+    trading_calendar: hkex
+    industry: null
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    aliases: [hang seng, hsi]
+
+  # --- Currency Benchmarks ---
+  - instrument_id: usdinr
+    symbol: USDINR=X
+    display_name: USD/INR
+    instrument_type: currency
+    group: fx
+    exchange: FX
+    provider_exchange_code: CCY
+    currency: INR
+    exchange_timezone: Europe/London
+    trading_calendar: fx_24x5
+    industry: null
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    default_watchlist: true
+    aliases: [usdinr, usd/inr, dollar rupee, inr]
+
+  - instrument_id: eurinr
+    symbol: EURINR=X
+    display_name: EUR/INR
+    instrument_type: currency
+    group: fx
+    exchange: FX
+    provider_exchange_code: CCY
+    currency: INR
+    exchange_timezone: Europe/London
+    trading_calendar: fx_24x5
+    industry: null
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    aliases: [eurinr, eur/inr]
+
+  - instrument_id: gbpinr
+    symbol: GBPINR=X
+    display_name: GBP/INR
+    instrument_type: currency
+    group: fx
+    exchange: FX
+    provider_exchange_code: CCY
+    currency: INR
+    exchange_timezone: Europe/London
+    trading_calendar: fx_24x5
+    industry: null
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    aliases: [gbpinr, gbp/inr]
+
+  - instrument_id: eurusd
+    symbol: EURUSD=X
+    display_name: EUR/USD
+    instrument_type: currency
+    group: fx
+    exchange: FX
+    provider_exchange_code: CCY
+    currency: USD
+    exchange_timezone: Europe/London
+    trading_calendar: fx_24x5
+    industry: null
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: true
+    aliases: [eurusd, eur/usd]
+
+  # --- Commodity Benchmarks ---
+  - instrument_id: gold_futures
+    symbol: GC=F
+    display_name: Gold Futures (COMEX)
+    instrument_type: future
+    group: commodities
+    exchange: COMEX
+    provider_exchange_code: CMX
+    currency: USD
+    exchange_timezone: America/New_York
+    trading_calendar: cme_futures
+    industry: null
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    default_watchlist: true
+    aliases: [gold, gold futures, xau]
+
+  - instrument_id: silver_futures
+    symbol: SI=F
+    display_name: Silver Futures (COMEX)
+    instrument_type: future
+    group: commodities
+    exchange: COMEX
+    provider_exchange_code: CMX
+    currency: USD
+    exchange_timezone: America/New_York
+    trading_calendar: cme_futures
+    industry: null
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    aliases: [silver, silver futures]
+
+  - instrument_id: brent_crude
+    symbol: BZ=F
+    display_name: Brent Crude Oil
+    instrument_type: future
+    group: commodities
+    exchange: NYMEX
+    provider_exchange_code: NYM
+    currency: USD
+    exchange_timezone: America/New_York
+    trading_calendar: cme_futures
+    industry: null
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    default_watchlist: true
+    aliases: [brent, brent crude, oil]
+
+  - instrument_id: wti_crude
+    symbol: CL=F
+    display_name: WTI Crude Oil
+    instrument_type: future
+    group: commodities
+    exchange: NYMEX
+    provider_exchange_code: NYM
+    currency: USD
+    exchange_timezone: America/New_York
+    trading_calendar: cme_futures
+    industry: null
+    related_company_id: null
+    provider_support_status: verified_active
+    supports_streaming: false
+    aliases: [wti, wti crude, crude oil]

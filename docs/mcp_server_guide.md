@@ -151,13 +151,23 @@ Ready-to-use `stdio` client templates live under [`examples/mcp/`](../examples/m
 - **[`cursor_mcp.json`](../examples/mcp/cursor_mcp.json)**: Uses `${workspaceFolder}/.venv/bin/quantour-mcp` with `--rag-mode auto --device cpu` for Cursor (copy into `.cursor/mcp.json`). Automatically uses hybrid BM25 + FAISS when `[rag]` and `faiss.index` exist, or falls back to BM25.
 - **[`generic_stdio_mcp.json`](../examples/mcp/generic_stdio_mcp.json)**: Launches `python -m quantour.mcp.server --transport stdio --rag-mode bm25_only` using relative repository paths, suitable for any generic MCP host run from the repository root with `.venv` activated (or by replacing `"python"` with `.venv/bin/python`).
 
+For personal Yahoo Finance Market Intelligence (`--local-market`, restricted to `--transport stdio`), add `--local-market` to your local stdio client arguments. This registers **6 additional read-only, annotated market tools** backed by the isolated local store (`data/provider_cache/market_intelligence.duckdb`):
+- `list_market_instruments` — Filter the 41 verified instruments, session states, and cached bar counts.
+- `get_local_market_snapshot` — Single-instrument quote, recent OHLCV bars, and summary metrics (defaults to `offline=true` cached read-only; pass `offline=false` to force live refresh).
+- `get_market_history` — Bounded historical OHLCV bars across verified intervals (`1m..1mo`) and `raw_unadjusted` vs `dividend_split_adjusted`.
+- `get_market_indicators` — Deterministic returns, SMA/EMA, MACD, RSI(14), Bollinger, ATR(14), volatility, and `candle_vwap_approx`.
+- `compare_market_performance` — Aligned base-100 curves, excess returns, correlation matrix, and beta across up to 10 symbols.
+- `get_market_data_status` — Read-only table counts, interval watermarks, and run diagnostics with path redaction.
+
+[Market Intelligence guide](market_intelligence_guide.md) · [Provider setup](financial_data_providers.md#local-market-watch)
+
 ---
 
 ## 5. Security, Read-Only & Comparability Boundaries
 
 Implemented in [`quantour/mcp/config.py`](../quantour/mcp/config.py), [`quantour/mcp/server.py`](../quantour/mcp/server.py), and [`quantour/mcp/service.py`](../quantour/mcp/service.py):
 
-- **Strict Read-Only DuckDB**: `QuantourMCPConfig.open_ro_db()` opens `db_path` via `open_analytics_db()` (`read_only=True`). No tools mutate tables, SQLite ledgers, raw files, or disk reports (`generate_deterministic_report` runs purely in memory).
+- **Strict Read-Only DuckDB**: `QuantourMCPConfig.open_ro_db()` opens `db_path` via `open_analytics_db()` (`read_only=True`). Research reports run in memory. The opt-in local market tool stores price snapshots in its private provider cache.
 - **No Raw SQL Tool**: Unlike the internal Phase 5 Text-to-SQL pathway, the MCP server exposes **zero arbitrary SQL execution tools**. Queries run exclusively through the 11 typed methods and approved read-only views (`v_analytics_observations`, `v_kpi_timeseries`, `v_peer_benchmarks`, `v_comparable_peer_groups`, `v_data_coverage_gaps`, `v_observation_audit`, `v_source_provenance`).
 - **Bounded Limits & Input Validation**: `QuantourMCPConfig` sets `extra="forbid"`, `max_result_rows` (`1..250`, default `100`; `get_research_insights` capped at `50`), `max_passages` (`1..12`, default `10`; `search_financial_documents` `top_k` capped at `12`), and `query` length capped at `500` chars. `validate_identifier()` rejects empty values, `/`, `\`, `..`, null bytes, and characters outside `^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$`.
 - **No Arbitrary Filesystem Access & Sensitive Field Redaction**: No tool reads arbitrary host files or directories. `redact_sensitive_fields()` recursively strips path-disclosure keys (`local_path`, `file_path`, `filepath`, `disk_path`, `root_path`) and credential-like keys (`api_key`, `secret`, `token`, `password`, `credential`, `private_key`), while `sanitize_json_value()` converts `NaN`/`Inf` floats to `None`.

@@ -20,7 +20,11 @@ _STATEMENT_METHODS = {
 _MARKET_FIELDS = (
     "quoteType", "exchange", "currency", "financialCurrency", "marketCap",
     "regularMarketPrice", "regularMarketTime", "sharesOutstanding",
+    "regularMarketChange", "regularMarketChangePercent", "regularMarketVolume",
+    "regularMarketPreviousClose", "regularMarketOpen", "regularMarketDayHigh",
+    "regularMarketDayLow", "fiftyTwoWeekHigh", "fiftyTwoWeekLow",
 )
+INTRADAY_PERIODS = {"1m": "1d", "5m": "5d"}
 
 
 class YahooFinanceProvider:
@@ -30,13 +34,13 @@ class YahooFinanceProvider:
 
     def acquire(
         self, symbol: str, dataset: str, *, start: date | None = None, end: date | None = None,
-        frequency: str = "quarterly", offline: bool = False, refresh: bool = False,
+        frequency: str = "quarterly", interval: str = "5m", offline: bool = False, refresh: bool = False,
     ) -> Acquisition:
         """Fetch one small Yahoo dataset. Cache access works without yfinance installed."""
         symbol = symbol.strip().upper()
         if not re.fullmatch(r"[A-Z0-9.^=\-]{1,25}", symbol):
             raise ValueError("Supply a valid Yahoo ticker symbol.")
-        if dataset not in {"prices", "quote", *_STATEMENT_METHODS}:
+        if dataset not in {"prices", "intraday", "quote", *_STATEMENT_METHODS}:
             raise ValueError(f"Unknown Yahoo dataset: {dataset}.")
         if frequency not in {"yearly", "quarterly"}:
             raise ValueError("Statement frequency must be yearly or quarterly.")
@@ -45,13 +49,17 @@ class YahooFinanceProvider:
                 raise ValueError("Prices require start and exclusive end dates in ascending order.")
         elif start is not None or end is not None:
             raise ValueError("Start and end apply only to historical prices.")
+        if dataset == "intraday" and interval not in INTRADAY_PERIODS:
+            raise ValueError("Intraday prices support 1m and 5m bars.")
 
         key: dict[str, Any] = {"symbol": symbol, "dataset": dataset}
         if dataset == "prices":
             key.update(start=start.isoformat(), end=end.isoformat(), interval="1d", auto_adjust=False)
+        if dataset == "intraday":
+            key.update(period=INTRADAY_PERIODS[interval], interval=interval, auto_adjust=False)
         if dataset in _STATEMENT_METHODS:
             key["frequency"] = frequency
-        suffix = "history/" if dataset == "prices" else "financials/" if dataset in _STATEMENT_METHODS else ""
+        suffix = "history/" if dataset in {"prices", "intraday"} else "financials/" if dataset in _STATEMENT_METHODS else ""
         source = f"https://finance.yahoo.com/quote/{symbol}/{suffix}"
 
         def fetch() -> bytes:
@@ -67,7 +75,7 @@ class YahooFinanceProvider:
 
             for attempt in range(2):
                 try:
-                    payload = self._download(factory(symbol), dataset, start, end, frequency)
+                    payload = self._download(factory(symbol), dataset, start, end, frequency, interval)
                     return json_bytes({"yfinance_version": package_version, **payload})
                 except ProviderError:
                     raise
@@ -107,19 +115,31 @@ class YahooFinanceProvider:
             {**record, "entity_id": symbol, "source_sha256": artifact.sha256,
              "yfinance_version": data.get("yfinance_version")}
             for record in data["records"]
-        ], restricted=True)
+        ], restricted=True, metadata=data.get("metadata", {}))
 
     @staticmethod
-    def _download(ticker: Any, dataset: str, start: date | None, end: date | None, frequency: str):
-        if dataset == "prices":
-            assert start is not None and end is not None
+    def _download(ticker: Any, dataset: str, start: date | None, end: date | None, frequency: str, interval: str):
+        metadata = {}
+        if dataset in {"prices", "intraday"}:
+            history_window = (
+                {"start": start.isoformat(), "end": end.isoformat(), "interval": "1d"}
+                if start is not None and end is not None
+                else {"period": INTRADAY_PERIODS[interval], "interval": interval}
+            )
             frame = ticker.history(
-                start=start.isoformat(), end=end.isoformat(), interval="1d",
+                **history_window,
                 auto_adjust=False, actions=False, timeout=10, raise_errors=True,
             )
-            currency = ticker.get_history_metadata().get("currency")
+            chart = ticker.get_history_metadata()
+            currency = chart.get("currency")
+            if dataset == "intraday":
+                metadata = {
+                    key: value.isoformat() if isinstance(value, date) else value
+                    for key, value in chart.items()
+                    if key in (*_MARKET_FIELDS, "exchangeTimezoneName", "previousClose", "chartPreviousClose")
+                }
             records = [
-                {"date": period, "currency": currency, "interval": "1d", "auto_adjust": False,
+                {"date": period, "currency": currency, "interval": history_window["interval"], "auto_adjust": False,
                  "scope": None, **dict(zip(columns, values, strict=True))}
                 for columns, period, values in _frame_rows(frame)
             ]
@@ -142,7 +162,7 @@ class YahooFinanceProvider:
                 for name, value in zip(columns, values, strict=True)
                 if value is not None
             ]
-        return {"records": records}
+        return {"records": records, **({"metadata": metadata} if metadata else {})}
 
 
 def _frame_rows(frame: Any):

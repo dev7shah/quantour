@@ -57,6 +57,7 @@ jobs:
             tests/test_validation.py \
             tests/test_profiling_and_analytics.py \
             tests/test_financial_providers.py \
+            tests/test_local_market.py \
             tests/test_universal_ingestion.py \
             tests/test_phase11_deployment.py \
             tests/test_terminal.py \

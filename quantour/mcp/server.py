@@ -20,7 +20,16 @@ from mcp.types import ToolAnnotations
 
 from quantour.core.sql_queries import DEFAULT_DB_PATH
 from quantour.industries.registry import list_supported_industries
-from quantour.mcp.config import DEFAULT_RAG_INDEX_DIR, QuantourMCPConfig, configure_stdio_runtime_env
+from quantour.market.models import MARKET_INTERVALS, AdjustmentPolicy, MarketInterval
+from quantour.market.registry import get_instrument_registry
+from quantour.market.service import MarketService
+from quantour.market.storage import resolve_market_db_path
+from quantour.mcp.config import (
+    DEFAULT_RAG_INDEX_DIR,
+    QuantourMCPConfig,
+    configure_stdio_runtime_env,
+    redact_sensitive_fields,
+)
 from quantour.mcp.service import InvalidVerticalPeriod, QuantourMCPService, VerticalAnalysisType
 from quantour.reports.schemas import ReportType, ResearchDepth
 
@@ -49,6 +58,7 @@ def create_mcp_server(
     *,
     host: str = "127.0.0.1",
     port: int = 8765,
+    local_market: bool = False,
 ) -> FastMCP:
     """Instantiate and register Quantour's read-only typed MCP tools and resources."""
     cfg = config or QuantourMCPConfig()
@@ -393,14 +403,192 @@ def create_mcp_server(
             include_markdown=include_markdown,
         )
 
+    if local_market:
+        _register_market_tools(mcp)
+
     return mcp
 
 
-def serve_stdio(config: QuantourMCPConfig | None = None) -> None:
+def _validate_market_symbol(symbol: str) -> str:
+    raw = str(symbol or "").strip()
+    if not raw or ".." in raw or "/" in raw or "\\" in raw or any(ord(ch) < 32 for ch in raw):
+        raise ToolError("Market symbol contains empty, path-traversal, or control characters.")
+    try:
+        return get_instrument_registry().require(raw).symbol
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+
+
+def _validate_interval(interval: str) -> MarketInterval:
+    if interval not in MARKET_INTERVALS:
+        raise ToolError(f"Unsupported interval '{interval}'. Allowed: {list(MARKET_INTERVALS)}")
+    return interval  # type: ignore[return-value]
+
+
+def _register_market_tools(mcp: FastMCP) -> None:
+    def _svc(*, read_only: bool) -> MarketService:
+        return MarketService(db_path=resolve_market_db_path(None), read_only=read_only)
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def list_market_instruments(
+        group: str | None = None,
+        instrument_type: str | None = None,
+        exchange: str | None = None,
+        industry: str | None = None,
+        search: str | None = None,
+    ) -> dict[str, Any]:
+        """List verified Yahoo Finance market instruments, exchange calendars, and stored coverage counts."""
+        svc = _svc(read_only=True)
+        items = svc.list_instruments(
+            group=group,
+            instrument_type=instrument_type,
+            exchange=exchange,
+            industry=industry,
+            search=search,
+        )
+        return redact_sensitive_fields(
+            {
+                "total": len(items),
+                "watchlist_symbols": svc.get_watchlist_symbols(),
+                "source_policy": svc.registry.source_policy,
+                "items": items,
+            }
+        )
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def get_local_market_snapshot(
+        symbol: str = "JPL.NS",
+        interval: MarketInterval = "5m",
+        offline: bool = True,
+    ) -> dict[str, Any]:
+        """Return a cached market quote, recent OHLCV bars, and summary metrics from local storage.
+
+        Defaults to offline=true (zero Yahoo network calls). Pass offline=false only to request a live refresh.
+        """
+        norm_sym = _validate_market_symbol(symbol)
+        iv = _validate_interval(interval)
+        svc = _svc(read_only=offline)
+        try:
+            payload = svc.snapshot(norm_sym, iv, offline=offline)
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+        return redact_sensitive_fields(payload)
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def get_market_history(
+        symbol: str,
+        interval: MarketInterval = "1d",
+        limit: int = 100,
+        adjustment_policy: AdjustmentPolicy = "raw_unadjusted",
+        start: str | None = None,
+        end: str | None = None,
+        include_provisional: bool = False,
+        offline: bool = True,
+    ) -> dict[str, Any]:
+        """Query bounded historical OHLCV candles from local storage (or Yahoo if offline=false)."""
+        norm_sym = _validate_market_symbol(symbol)
+        iv = _validate_interval(interval)
+        if not (1 <= limit <= 1000):
+            raise ToolError("limit must be between 1 and 1000.")
+        svc = _svc(read_only=offline)
+        try:
+            res = svc.get_candles(
+                norm_sym,
+                interval=iv,
+                start_utc=start,
+                end_utc=end,
+                limit=limit,
+                include_provisional=include_provisional,
+                adjustment_policy=adjustment_policy,
+                offline=offline,
+            )
+        except ValueError as exc:
+            raise ToolError(f"Invalid date or query parameter: {exc}") from exc
+        return redact_sensitive_fields({**res, "candles": [b.model_dump(mode="json") for b in res["candles"]]})
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def get_market_indicators(
+        symbol: str,
+        interval: MarketInterval = "1d",
+        start: str | None = None,
+        end: str | None = None,
+        limit: int = 360,
+        adjustment_policy: AdjustmentPolicy = "raw_unadjusted",
+        include_series: bool = False,
+        offline: bool = True,
+    ) -> dict[str, Any]:
+        """Compute deterministic returns, SMA/EMA, RSI-14, MACD, Bollinger, ATR, volatility, and volume stats."""
+        norm_sym = _validate_market_symbol(symbol)
+        iv = _validate_interval(interval)
+        if not (1 <= limit <= 1000):
+            raise ToolError("limit must be between 1 and 1000.")
+        svc = _svc(read_only=offline)
+        try:
+            report = svc.get_indicators(
+                norm_sym,
+                interval=iv,
+                start_utc=start,
+                end_utc=end,
+                limit=limit,
+                adjustment_policy=adjustment_policy,
+                include_series=include_series,
+                offline=offline,
+            )
+        except ValueError as exc:
+            raise ToolError(f"Invalid date or query parameter: {exc}") from exc
+        return redact_sensitive_fields(report.model_dump(mode="json"))
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def compare_market_performance(
+        symbols: list[str],
+        benchmark_symbol: str | None = "^NSEI",
+        interval: MarketInterval = "1d",
+        start: str | None = None,
+        end: str | None = None,
+        corr_window: int = 30,
+        adjustment_policy: AdjustmentPolicy = "raw_unadjusted",
+        limit: int = 360,
+        offline: bool = True,
+    ) -> dict[str, Any]:
+        """Compare aligned performance, excess return, correlation matrix, and beta across instruments."""
+        if not (1 <= len(symbols) <= 10):
+            raise ToolError("Provide between 1 and 10 symbols.")
+        if not (5 <= corr_window <= 252):
+            raise ToolError("corr_window must be between 5 and 252.")
+        if not (10 <= limit <= 1000):
+            raise ToolError("limit must be between 10 and 1000.")
+        resolved_syms = [_validate_market_symbol(s) for s in symbols]
+        resolved_bench = _validate_market_symbol(benchmark_symbol) if benchmark_symbol else None
+        iv = _validate_interval(interval)
+        svc = _svc(read_only=offline)
+        try:
+            report = svc.compare(
+                resolved_syms,
+                benchmark_symbol=resolved_bench,
+                interval=iv,
+                start_utc=start,
+                end_utc=end,
+                corr_window=corr_window,
+                adjustment_policy=adjustment_policy,
+                limit=limit,
+                offline=offline,
+            )
+        except ValueError as exc:
+            raise ToolError(f"Invalid date or query parameter: {exc}") from exc
+        return redact_sensitive_fields(report.model_dump(mode="json"))
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def get_market_data_status() -> dict[str, Any]:
+        """Inspect local Market Intelligence DuckDB counts, interval coverage watermarks, and run diagnostics."""
+        svc = _svc(read_only=True)
+        return redact_sensitive_fields(svc.status())
+
+
+def serve_stdio(config: QuantourMCPConfig | None = None, *, local_market: bool = False) -> None:
     """Run Quantour MCP server over stdio with stdout kept strictly clean for JSON-RPC."""
     configure_stdio_runtime_env()
     logging.basicConfig(stream=sys.stderr, level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
-    server = create_mcp_server(config=config)
+    server = create_mcp_server(config=config, local_market=local_market)
     server.run(transport="stdio")
 
 
@@ -445,6 +633,7 @@ def add_mcp_arguments(parser: argparse.ArgumentParser) -> None:
         default=8765,
         help="Local port when using streamable-http transport",
     )
+    parser.add_argument("--local-market", action="store_true", help="Enable personal Yahoo market data over local stdio")
 
 
 def run_mcp_cli(args: argparse.Namespace) -> int:
@@ -453,6 +642,9 @@ def run_mcp_cli(args: argparse.Namespace) -> int:
         raise ValueError(
             "Public non-loopback binding is disabled in Phase 10 without authenticated deployment; use --host 127.0.0.1."
         )
+    local_market = getattr(args, "local_market", False)
+    if local_market and args.transport != "stdio":
+        raise ValueError("Local market data requires the stdio transport.")
     rag_idx = Path(args.rag_index_dir)
     rag_proc = rag_idx.parent / "processed"
     cfg = QuantourMCPConfig(
@@ -463,7 +655,7 @@ def run_mcp_cli(args: argparse.Namespace) -> int:
         rag_embedding_device=args.device,
     )
     if args.transport == "stdio":
-        serve_stdio(cfg)
+        serve_stdio(cfg, local_market=local_market)
         return 0
     logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     server = create_mcp_server(cfg, host=args.host, port=args.port)

@@ -18,6 +18,7 @@ const eslintConfig = [
       "build/**",
       "next-env.d.ts",
       "src/lib/api/openapi.generated.ts",
+      "src/lib/api/openapi.market.generated.ts",
     ],
   },
 ];

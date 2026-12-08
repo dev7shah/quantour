@@ -5,11 +5,12 @@ import { usePathname } from "next/navigation";
 import { ChartNoAxesCombined } from "lucide-react";
 import { NAV_ITEMS } from "@/lib/constants";
 import { useGlobalFilters } from "@/lib/filters";
+import { useLocalMarketBrowser } from "@/lib/localMarket";
 import { cn } from "@/lib/utils";
 
 const sections = [
   { label: "Markets", links: [
-    ["/", "Overview"], ["/benchmarking", "Compare peers"], ["/companies", "Companies"],
+    ["/", "Overview"], ["/markets", "Market Watch"], ["/benchmarking", "Compare peers"], ["/companies", "Companies"],
   ] },
   { label: "Research", links: [
     ["/analyst", "AI Analyst"], ["/intelligence", "Insights"], ["/reports", "Reports"],
@@ -22,6 +23,7 @@ const sections = [
 export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const { buildHref } = useGlobalFilters();
+  const localMarket = useLocalMarketBrowser();
 
   return (
     <div className="flex h-full flex-col overflow-y-auto bg-rail text-slate-300">
@@ -44,6 +46,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             </h2>
             <div className="space-y-1">
               {links.map(([href, name]) => {
+                if (href === "/markets" && !localMarket) return null;
                 const item = NAV_ITEMS.find((candidate) => candidate.href === href);
                 if (!item) return null;
                 const Icon = item.icon;

@@ -58,6 +58,7 @@ include = ["quantour*"]
 "quantour.industries.telecom" = ["config.yaml"]
 "quantour.industries.banking" = ["config.yaml"]
 "quantour.ingestion" = ["config/*.yaml"]
+"quantour.market" = ["instruments.yaml"]
 "quantour.reports" = ["templates/*.j2"]
 
 [tool.pytest.ini_options]

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -66,6 +67,7 @@ interface TopBarProps {
 }
 
 export function TopBar({ onOpenMobileNav }: TopBarProps) {
+  const marketWatch = usePathname() === "/markets";
   const {
     industryId,
     periodId,
@@ -171,7 +173,7 @@ export function TopBar({ onOpenMobileNav }: TopBarProps) {
         <span className="text-base font-semibold tracking-tight">Quantour</span>
       </div>
 
-      <div role="group" aria-label="Market filters" className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)] gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-4">
+      {!marketWatch && <div role="group" aria-label="Market filters" className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)] gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-4">
         <div className="min-w-0 sm:flex sm:items-center sm:gap-2">
           <span className="block pb-0.5 text-[10px] font-medium text-slate-500 sm:pb-0 sm:text-xs">Industry</span>
           <Select value={industryId} onValueChange={setIndustryId}>
@@ -221,9 +223,9 @@ export function TopBar({ onOpenMobileNav }: TopBarProps) {
             </SelectContent>
           </Select>
         </div>
-      </div>
+      </div>}
 
-      <div className="absolute top-5 right-4 flex items-center gap-2.5 sm:right-6 lg:static">
+      <div className="absolute top-5 right-4 flex items-center gap-2.5 sm:right-6 lg:static lg:ml-auto">
         <Tooltip>
           <TooltipTrigger asChild>
             <button
@@ -234,7 +236,7 @@ export function TopBar({ onOpenMobileNav }: TopBarProps) {
                 "size-1.5 rounded-full",
                 synthetic ? "bg-amber-600" : connected ? "bg-emerald-600" : healthError ? "bg-rose-500" : "bg-slate-400",
               )} />
-              {synthetic ? "Synthetic demo" : connected ? "Data connected" : healthError ? "Data offline" : "Connecting"}
+              {synthetic ? "Synthetic demo" : connected ? (marketWatch ? "Warehouse connected" : "Data connected") : healthError ? "Data offline" : "Connecting"}
             </button>
           </TooltipTrigger>
           <TooltipContent align="end">

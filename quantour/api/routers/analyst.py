@@ -317,7 +317,21 @@ def ask_analyst(
             details={"rate_limit_rpm": settings.analyst_rate_limit_rpm},
         )
 
+    from quantour.api.routers.local_market import _is_loopback_url
     from quantour.api.routers.rag import get_cached_retriever  # avoid top-level circular import
+
+    origin = request.headers.get("origin")
+    forwarded = any(name == "forwarded" or name.startswith("x-forwarded-") for name in request.headers)
+    is_loopback = (
+        request.client is not None
+        and request.client.host in {"localhost", "127.0.0.1", "::1"}
+        and _is_loopback_url(str(request.url))
+        and not forwarded
+        and (origin is None or _is_loopback_url(origin))
+    )
+    local_market_allowed = bool(
+        settings.deployment_mode == "local" and settings.local_market_enabled and is_loopback
+    )
 
     provider = _get_llm_provider(request, settings)
     cached_retriever, _ = get_cached_retriever(request, settings, db)
@@ -338,6 +352,7 @@ def ask_analyst(
         rag_bm25_candidates=settings.rag_bm25_candidates,
         rag_vector_candidates=settings.rag_vector_candidates,
         rag_rrf_k=settings.rag_rrf_k,
+        local_market_enabled=local_market_allowed,
     )
     resp = orchestrator.answer(
         payload.question,
