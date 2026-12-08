@@ -667,4 +667,135 @@ def test_reverse_acquisition_finalized_replay_dec1_ytd_and_partial_range_refresh
     assert res_full["warning"] is None
 
 
+def test_ytd_strict_year_end_and_coverage_limit_vs_sparse_minute(tmp_path):
+    from quantour.market.analytics import analyze_instrument_candles
+    from quantour.market.models import MarketCandleRecord
+    from quantour.market.registry import get_instrument_registry
+    from quantour.market.service import MarketService
+    from quantour.market.yahoo_client import BatchDownloadResult, YahooMarketClient
+
+    reg = get_instrument_registry()
+    nsei = reg.require("^NSEI")
+    n225 = reg.require("^N225")
+    jpl = reg.require("JPL.NS")
+
+    def _bar(spec, iv, ex_iso, close, utc_dt=None):
+        dt_local = datetime.fromisoformat(ex_iso)
+        return MarketCandleRecord(
+            instrument_id=spec.instrument_id,
+            symbol=spec.symbol,
+            interval=iv,
+            timestamp_utc=utc_dt or dt_local.astimezone(timezone.utc),
+            timestamp_exchange=ex_iso,
+            open=close * 0.995,
+            high=close * 1.005,
+            low=close * 0.99,
+            close=close,
+            volume=100_000.0,
+            is_provisional=False,
+            is_finalized=True,
+        )
+
+    # 1. Dec 26 as the ONLY late-December daily candle on NSE must NOT qualify as YTD baseline
+    dec26_only = _bar(nsei, "1d", "2025-12-26T00:00:00+05:30", 26042.30)
+    curr_2026 = _bar(nsei, "1d", "2026-12-08T00:00:00+05:30", 25935.40)
+    rep_dec26 = analyze_instrument_candles(nsei, [dec26_only, curr_2026], interval="1d")
+    assert rep_dec26.returns["ytd"].status == "insufficient_data"
+    assert rep_dec26.returns["ytd"].return_pct is None
+
+    # 2. Weekly YTD on NSE must reject both 2025-12-22 (closes Dec 26) and 2025-12-29 (closes Jan 2)
+    wk_dec22 = _bar(nsei, "1wk", "2025-12-22T00:00:00+05:30", 26042.30)
+    wk_dec29 = _bar(nsei, "1wk", "2025-12-29T00:00:00+05:30", 26328.55)
+    wk_curr = _bar(nsei, "1wk", "2026-12-07T00:00:00+05:30", 25935.40)
+    rep_nsei_wk = analyze_instrument_candles(nsei, [wk_dec22, wk_dec29, wk_curr], interval="1wk")
+    assert rep_nsei_wk.returns["ytd"].status == "insufficient_data"
+    assert rep_nsei_wk.returns["ytd"].return_pct is None
+
+    # On TSE (^N225), Dec 31 and Jan 1-3 are holidays, so 2025-12-29 weekly bar closes on 2025-12-30 (true year-end!)
+    tse_wk_29 = _bar(n225, "1wk", "2025-12-29T00:00:00+09:00", 50339.48)
+    tse_wk_curr = _bar(n225, "1wk", "2026-12-07T00:00:00+09:00", 52000.00)
+    rep_n225_wk = analyze_instrument_candles(n225, [tse_wk_29, tse_wk_curr], interval="1wk")
+    assert rep_n225_wk.returns["ytd"].status == "ok"
+    assert rep_n225_wk.returns["ytd"].start_timestamp == "2025-12-29T00:00:00+09:00"
+
+    # 3. Fully cached 21-bar range read with limit=5 inside TTL must make ZERO provider calls & emit no warning
+    svc = MarketService(db_path=tmp_path / "cov_limit.duckdb", candle_ttl_seconds=3600)
+    svc.ensure_initialized()
+    nov_weekdays = [
+        _bar(jpl, "1d", f"2026-11-{d:02d}T00:00:00+05:30", 1400.0 + d)
+        for d in range(1, 31)
+        if date(2026, 11, d).weekday() < 5
+    ]
+    assert len(nov_weekdays) == 21
+    svc.store.upsert_candles(nov_weekdays)
+
+    calls: list[tuple[str, str]] = []
+
+    class CountingClient(YahooMarketClient):
+        def fetch_candles_batch(self, symbols, *, interval, period=None, start_utc=None, end_utc=None, adjustment_policy="raw_unadjusted"):
+            calls.append((symbols[0], interval))
+            return BatchDownloadResult(candles_by_symbol={symbols[0]: []}, errors_by_symbol={}, rate_limited=False)
+
+    svc.client = CountingClient(registry=reg)
+    lim5 = svc.get_candles(
+        jpl.symbol,
+        interval="1d",
+        start_utc="2026-11-01",
+        end_utc="2026-11-30",
+        limit=5,
+        refresh=False,
+        offline=False,
+    )
+    assert calls == []
+    assert lim5["bar_count"] == 5
+    assert lim5["status"] == "cached"
+    assert lim5["warning"] is None
+
+    # 4. Trading day with only ONE cached 1m bar MUST produce a coverage warning (bounded & unbounded)
+    svc_min = MarketService(db_path=tmp_path / "sparse_1m.duckdb", candle_ttl_seconds=3600)
+    svc_min.ensure_initialized()
+    single_min = _bar(jpl, "1m", "2026-12-04T09:15:00+05:30", 1399.0)
+    svc_min.store.upsert_candles([single_min])
+
+    res_bounded = svc_min.get_candles(
+        jpl.symbol,
+        interval="1m",
+        start_utc="2026-12-04",
+        end_utc="2026-12-04",
+        offline=True,
+    )
+    assert res_bounded["bar_count"] == 1
+    assert res_bounded["status"] == "partial"
+    assert res_bounded["warning"] and "Partial historical coverage" in res_bounded["warning"]
+
+    res_unbounded = svc_min.get_candles(jpl.symbol, interval="1m", offline=True)
+    assert res_unbounded["bar_count"] == 1
+    assert res_unbounded["status"] == "partial"
+    assert res_unbounded["warning"] and "Partial historical coverage" in res_unbounded["warning"]
+
+    # 5. Provisional Dec 31 candle must NOT qualify as finalized year-end baseline
+    dec31_prov = _bar(nsei, "1d", "2025-12-31T00:00:00+05:30", 26129.60).model_copy(
+        update={"is_provisional": True, "is_finalized": False}
+    )
+    rep_prov_ytd = analyze_instrument_candles(nsei, [dec31_prov, curr_2026], interval="1d")
+    assert rep_prov_ytd.returns["ytd"].status == "insufficient_data"
+
+    # 6. Multi-day interior gap in 1d range (head & tail both present, mid-month week missing) warns
+    svc_mid = MarketService(db_path=tmp_path / "mid_gap.duckdb", candle_ttl_seconds=3600)
+    svc_mid.ensure_initialized()
+    nov_with_hole = [b for b in nov_weekdays if not ("2026-11-16" <= b.timestamp_exchange[:10] <= "2026-11-20")]
+    svc_mid.store.upsert_candles(nov_with_hole)
+    mid_res = svc_mid.get_candles(
+        jpl.symbol,
+        interval="1d",
+        start_utc="2026-11-01",
+        end_utc="2026-11-30",
+        offline=True,
+    )
+    assert mid_res["status"] == "partial"
+    assert mid_res["warning"] and "Partial historical coverage" in mid_res["warning"]
+
+
+
+
 

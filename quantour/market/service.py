@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from bisect import bisect_left, bisect_right
 from datetime import date, datetime, time as dt_time, timedelta, timezone
+import math
 import os
 from pathlib import Path
 import time
@@ -15,7 +17,13 @@ from quantour.market.analytics import (
     analyze_instrument_candles,
     compare_instruments,
 )
-from quantour.market.calendar import evaluate_market_session, get_trading_calendar
+from quantour.market.calendar import (
+    _INTRADAY_SECONDS,
+    evaluate_market_session,
+    expected_trading_dates,
+    get_trading_calendar,
+    trading_session_windows,
+)
 from quantour.market.models import (
     MARKET_INTERVALS,
     AcquisitionRunRecord,
@@ -79,58 +87,182 @@ def _parse_candle_bound(
 def _detect_partial_range_coverage(
     spec: InstrumentSpec,
     interval: MarketInterval,
-    bars: list[MarketCandleRecord],
+    timestamps_utc: list[datetime],
     start_dt: datetime | None,
     end_dt: datetime | None,
     now: datetime,
 ) -> str | None:
     """Return a coverage warning when stored bars only partially span a requested date range."""
+    cal = get_trading_calendar(spec.trading_calendar)
+    tz = cal.tz
     if start_dt is None and end_dt is None:
+        if interval in _INTRADAY_SECONDS and timestamps_utc:
+            step_sec = _INTRADAY_SECONDS[interval]
+            step_min = step_sec / 60.0
+            seen_dates = sorted({ts.astimezone(tz).date() for ts in timestamps_utc})[-30:]
+            for cur_d in seen_dates:
+                day_start = datetime.combine(cur_d, dt_time(0, 0), tzinfo=tz).astimezone(timezone.utc)
+                day_end = min(now, datetime.combine(cur_d, dt_time(23, 59, 59, 999999), tzinfo=tz).astimezone(timezone.utc))
+                windows = trading_session_windows(spec.trading_calendar, day_start, day_end)
+                day_exp = sum(m for _, _, m in windows) / step_min
+                if day_exp >= 30.0:
+                    lo = bisect_left(timestamps_utc, day_start)
+                    hi = bisect_right(timestamps_utc, day_end)
+                    if (hi - lo) <= 3:
+                        got_start = timestamps_utc[0].astimezone(tz).date().isoformat()
+                        got_end = timestamps_utc[-1].astimezone(tz).date().isoformat()
+                        return (
+                            f"Partial historical coverage for {spec.symbol} ({interval}): stored {len(timestamps_utc)} bar(s) "
+                            f"({got_start} to {got_end}) with incomplete session coverage on {cur_d.isoformat()}."
+                        )
         return None
-    tz = get_trading_calendar(spec.trading_calendar).tz
     eff_end = min(end_dt, now) if end_dt is not None else now
     if start_dt is not None and start_dt > eff_end:
         return None
 
     req_start_str = start_dt.astimezone(tz).date().isoformat() if start_dt else "earliest"
     req_end_str = eff_end.astimezone(tz).date().isoformat()
-    if not bars:
+    cov_start = (
+        start_dt
+        if start_dt is not None
+        else (
+            datetime.combine(timestamps_utc[0].astimezone(tz).date(), dt_time(0, 0), tzinfo=tz).astimezone(timezone.utc)
+            if timestamps_utc
+            else None
+        )
+    )
+    if cov_start is None:
+        return None
+
+    def _msg(n_bars: int, got_start: str, got_end: str) -> str:
+        return (
+            f"Partial historical coverage for {spec.symbol} ({interval}): stored {n_bars} bar(s) "
+            f"({got_start} to {got_end}) vs requested range {req_start_str} to {req_end_str}."
+        )
+
+    if interval in _INTRADAY_SECONDS:
+        step_sec = _INTRADAY_SECONDS[interval]
+        step_min = step_sec / 60.0
+        step_td = timedelta(seconds=step_sec)
+        windows = trading_session_windows(spec.trading_calendar, cov_start, eff_end)
+        total_active_mins = sum(m for _, _, m in windows)
+        if not windows or total_active_mins <= 0.0:
+            return None
+
+        if not timestamps_utc:
+            if start_dt is not None and total_active_mins >= max(step_min * 2.0, 30.0):
+                return f"No candles available for {spec.symbol} ({interval}) across requested window {req_start_str} to {req_end_str}."
+            return None
+
+        first_ts = timestamps_utc[0]
+        last_ts = timestamps_utc[-1]
+        min_ratio = 0.15 if cal.is_24x5 else 0.25
+        expected_total = total_active_mins / step_min
+        density_incomplete = expected_total >= 4.0 and len(timestamps_utc) < max(2, math.ceil(expected_total * min_ratio))
+
+        if not density_incomplete:
+            for w0, w1, active_mins in windows:
+                w_exp = active_mins / step_min
+                if w_exp < 15.0:
+                    continue
+                lo = bisect_left(timestamps_utc, w0 - step_td)
+                hi = bisect_right(timestamps_utc, w1 + timedelta(seconds=1))
+                if (hi - lo) < max(2, math.ceil(w_exp * min_ratio)):
+                    density_incomplete = True
+                    break
+
+        gap_slack_mins = 240.0 if cal.is_24x5 else max(60.0, step_min * 2.0)
+        missed_head_mins = 0.0
+        missed_tail_mins = 0.0
+        if start_dt is not None:
+            for w0, w1, _ in windows:
+                if first_ts <= w0:
+                    break
+                missed_head_mins += (min(first_ts, w1) - w0).total_seconds() / 60.0
+        if end_dt is not None:
+            tail_cursor = last_ts + step_td
+            for w0, w1, _ in windows:
+                if w1 <= tail_cursor:
+                    continue
+                missed_tail_mins += (w1 - max(w0, tail_cursor)).total_seconds() / 60.0
+
+        head_incomplete = start_dt is not None and missed_head_mins > gap_slack_mins
+        tail_incomplete = end_dt is not None and missed_tail_mins > gap_slack_mins
+        if head_incomplete or tail_incomplete or density_incomplete:
+            return _msg(
+                len(timestamps_utc),
+                first_ts.astimezone(tz).date().isoformat(),
+                last_ts.astimezone(tz).date().isoformat(),
+            )
+        return None
+
+    if not timestamps_utc:
+        if interval == "1d":
+            req_dates = expected_trading_dates(spec.trading_calendar, cov_start.astimezone(tz).date(), eff_end.astimezone(tz).date())
+            closed_dates = [
+                d
+                for d in req_dates
+                if cal.is_24x5
+                or cal.regular_close is None
+                or d < eff_end.astimezone(tz).date()
+                or eff_end >= datetime.combine(d, cal.regular_close_for(d) or cal.regular_close, tzinfo=tz).astimezone(timezone.utc)
+            ]
+            if start_dt is not None and (len(closed_dates) >= 2 or (eff_end - cov_start) >= timedelta(days=3)):
+                return f"No candles available for {spec.symbol} ({interval}) across requested window {req_start_str} to {req_end_str}."
+            return None
         if start_dt is not None and (eff_end - start_dt) >= timedelta(days=3):
             return f"No candles available for {spec.symbol} ({interval}) across requested window {req_start_str} to {req_end_str}."
         return None
 
-    first_ts = bars[0].timestamp_utc
-    last_ts = bars[-1].timestamp_utc
-    gap_tol = (
-        timedelta(days=35)
-        if interval == "1mo"
-        else (timedelta(days=10) if interval == "1wk" else timedelta(days=5))
-    )
-    head_incomplete = start_dt is not None and (first_ts - start_dt) > gap_tol
-    tail_incomplete = end_dt is not None and (eff_end - last_ts) > gap_tol
-
-    density_incomplete = False
-    if start_dt is not None and interval == "1d":
-        cal = get_trading_calendar(spec.trading_calendar)
-        cur_d = start_dt.astimezone(tz).date()
-        end_d = eff_end.astimezone(tz).date()
-        weekdays = 0
-        while cur_d <= end_d:
-            if cur_d.weekday() in cal.weekdays and cur_d not in cal.holidays:
-                weekdays += 1
-            cur_d += timedelta(days=1)
-        if weekdays >= 5 and len(bars) < max(2, int(weekdays * 0.45)):
-            density_incomplete = True
-    elif start_dt is not None and interval in ("1m", "2m", "5m", "15m", "30m", "1h"):
-        if (eff_end - start_dt) >= timedelta(days=4) and len(bars) < 3:
-            density_incomplete = True
+    first_ts = timestamps_utc[0]
+    last_ts = timestamps_utc[-1]
+    if interval == "1d":
+        bar_dates = {ts.astimezone(tz).date() for ts in timestamps_utc}
+        req_dates = expected_trading_dates(spec.trading_calendar, cov_start.astimezone(tz).date(), eff_end.astimezone(tz).date())
+        closed_dates = [
+            d
+            for d in req_dates
+            if cal.is_24x5
+            or cal.regular_close is None
+            or d < eff_end.astimezone(tz).date()
+            or eff_end >= datetime.combine(d, cal.regular_close_for(d) or cal.regular_close, tzinfo=tz).astimezone(timezone.utc)
+        ]
+        first_d = first_ts.astimezone(tz).date()
+        last_d = last_ts.astimezone(tz).date()
+        missed_head_days = sum(1 for d in closed_dates if d < first_d)
+        missed_tail_days = sum(1 for d in closed_dates if d > last_d)
+        interior_gap = False
+        if len(bar_dates) >= 2 and len(closed_dates) >= 4:
+            sorted_bar_dates = sorted(bar_dates)
+            for d_a, d_b in zip(sorted_bar_dates, sorted_bar_dates[1:]):
+                if d_b > d_a + timedelta(days=1):
+                    missed_mid = sum(1 for d in closed_dates if d_a < d < d_b)
+                    if missed_mid >= 3:
+                        interior_gap = True
+                        break
+        head_incomplete = start_dt is not None and missed_head_days >= 3
+        tail_incomplete = end_dt is not None and missed_tail_days >= 3
+        density_incomplete = (
+            (
+                start_dt is not None
+                and len(closed_dates) >= 3
+                and len(bar_dates) < max(2, math.ceil(len(closed_dates) * 0.65))
+            )
+            or interior_gap
+        )
+    else:
+        gap_tol = timedelta(days=35) if interval == "1mo" else timedelta(days=10)
+        head_incomplete = start_dt is not None and (first_ts - cov_start) > gap_tol
+        tail_incomplete = end_dt is not None and (eff_end - last_ts) > gap_tol
+        span_days = max(0.0, (eff_end - cov_start).total_seconds() / 86400.0)
+        expected_bars = (span_days / 30.0) if interval == "1mo" else (span_days / 7.0)
+        density_incomplete = start_dt is not None and expected_bars >= 4.0 and len(timestamps_utc) < max(2, int(expected_bars * 0.5))
 
     if head_incomplete or tail_incomplete or density_incomplete:
-        got_start = first_ts.astimezone(tz).date().isoformat()
-        got_end = last_ts.astimezone(tz).date().isoformat()
-        return (
-            f"Partial historical coverage for {spec.symbol} ({interval}): returned {len(bars)} bar(s) "
-            f"({got_start} to {got_end}) vs requested range {req_start_str} to {req_end_str}."
+        return _msg(
+            len(timestamps_utc),
+            first_ts.astimezone(tz).date().isoformat(),
+            last_ts.astimezone(tz).date().isoformat(),
         )
     return None
 
@@ -581,6 +713,35 @@ class MarketService:
             "run_id": run.run_id,
         }
 
+    def _coverage_timestamps_with_provisional(
+        self,
+        spec: InstrumentSpec,
+        interval: MarketInterval,
+        start_dt: datetime | None,
+        end_dt: datetime | None,
+        include_provisional: bool,
+    ) -> list[datetime]:
+        """Collect all stored distinct timestamps in `[start_dt, end_dt]` (unaffected by `limit`)."""
+        cov_ts = (
+            self.store.get_candle_timestamps(
+                spec.symbol,
+                interval,
+                start_utc=start_dt,
+                end_utc=end_dt,
+                include_provisional=include_provisional,
+            )
+            if self.store.exists()
+            else []
+        )
+        if include_provisional and interval in ("1m", "5m"):
+            prov = self.stream.provisional_bars.get((spec.symbol, interval))
+            if prov is not None:
+                in_start = start_dt is None or prov.timestamp_utc >= start_dt
+                in_end = end_dt is None or prov.timestamp_utc <= end_dt
+                if in_start and in_end and (not cov_ts or prov.timestamp_utc > cov_ts[-1]):
+                    cov_ts.append(prov.timestamp_utc)
+        return cov_ts
+
     def get_candles(
         self,
         symbol: str,
@@ -609,6 +770,12 @@ class MarketService:
             include_provisional=include_provisional,
             adjustment_policy=adjustment_policy,
         ) if self.store.exists() else []
+        needs_cov = start_dt is not None or end_dt is not None or interval in _INTRADAY_SECONDS
+        cov_timestamps = (
+            self._coverage_timestamps_with_provisional(spec, interval, start_dt, end_dt, include_provisional)
+            if needs_cov
+            else []
+        )
 
         statuses = {
             st.interval: st for st in (self.store.get_provider_statuses(spec.symbol) if self.store.exists() else [])
@@ -619,9 +786,10 @@ class MarketService:
             or iv_status.last_refresh_utc is None
             or (now - iv_status.last_refresh_utc).total_seconds() >= self.candle_ttl_seconds
         )
-        partial_before = _detect_partial_range_coverage(spec, interval, bars, start_dt, end_dt, now)
+        partial_before = _detect_partial_range_coverage(spec, interval, cov_timestamps, start_dt, end_dt, now)
         source_status = "cached"
         warning: str | None = None
+        provider_wrote = False
 
         if not offline and not self.read_only and (not bars or refresh or partial_before is not None or stale):
             if time.monotonic() < self._rate_limit_until_monotonic:
@@ -650,6 +818,7 @@ class MarketService:
                     valid_bars, q_ev = validate_candles(spec, interval, raw_bars, now_utc=now)
                     if valid_bars:
                         self.store.upsert_candles(valid_bars)
+                        provider_wrote = True
                         source_status = "ok"
                     else:
                         source_status = "cached" if bars else "unavailable"
@@ -679,7 +848,9 @@ class MarketService:
                     bars = [*bars, prov]
                     bars = bars[-limit:]
 
-        partial_after = _detect_partial_range_coverage(spec, interval, bars, start_dt, end_dt, now)
+        if provider_wrote and needs_cov:
+            cov_timestamps = self._coverage_timestamps_with_provisional(spec, interval, start_dt, end_dt, include_provisional)
+        partial_after = _detect_partial_range_coverage(spec, interval, cov_timestamps, start_dt, end_dt, now)
         if partial_after is not None:
             warning = f"{warning} {partial_after}".strip() if warning else partial_after
             if source_status in ("ok", "cached"):

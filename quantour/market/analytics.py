@@ -15,6 +15,12 @@ import numpy as np
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
+from quantour.market.calendar import (
+    _INTRADAY_SECONDS,
+    get_trading_calendar,
+    last_trading_date_of_year,
+    week_last_trading_date,
+)
 from quantour.market.models import AdjustmentPolicy, MarketCandleRecord, MarketInterval
 from quantour.market.registry import InstrumentSpec
 
@@ -209,6 +215,7 @@ def _candles_to_frame(candles: list[MarketCandleRecord]) -> pd.DataFrame:
             "low": [float(c.low) for c in ordered],
             "close": [float(c.close) for c in ordered],
             "volume": [float(c.volume) if c.volume is not None else np.nan for c in ordered],
+            "is_provisional": [bool(c.is_provisional) for c in ordered],
         }
     )
 
@@ -216,6 +223,7 @@ def _candles_to_frame(candles: list[MarketCandleRecord]) -> pd.DataFrame:
 def _compute_return_horizons(
     df: pd.DataFrame,
     *,
+    spec: InstrumentSpec,
     interval: MarketInterval,
 ) -> dict[str, ReturnHorizonPoint]:
     out: dict[str, ReturnHorizonPoint] = {}
@@ -284,17 +292,45 @@ def _compute_return_horizons(
             status="ok",
         )
 
-    # YTD based on MSCI / standard methodology: baseline is the year-end closing bar of Y-1
-    # (never accept an incomplete early-December bar like Dec 1 for daily/weekly/intraday intervals).
+    # YTD based on MSCI / standard methodology: baseline MUST be the exact year-end closing bar
+    # of Y-1 on the instrument's exchange calendar (reject Dec 26 when Dec 29-31 traded, and reject
+    # weekly bars like Mon Dec 29 whose close actually falls in January of Y).
     ex_dates = [date.fromisoformat(ex[:10]) for ex in ex_list]
     latest_year_int = ex_dates[-1].year
     prev_year = latest_year_int - 1
+    year_end_date = last_trading_date_of_year(spec.trading_calendar, prev_year)
+    cal = get_trading_calendar(spec.trading_calendar)
+    prov_flags = df["is_provisional"].tolist() if "is_provisional" in df.columns else [False] * len(df)
+
     if interval == "1mo":
-        prev_year_indices = [i for i, d in enumerate(ex_dates) if d.year == prev_year and d.month == 12]
+        prev_year_indices = [
+            i for i, d in enumerate(ex_dates)
+            if not bool(prov_flags[i]) and d.year == prev_year and d.month == 12
+        ]
     elif interval == "1wk":
-        prev_year_indices = [i for i, d in enumerate(ex_dates) if d.year == prev_year and d.month == 12 and d.day >= 22]
+        prev_year_indices = [
+            i
+            for i, d in enumerate(ex_dates)
+            if not bool(prov_flags[i]) and d.year <= prev_year and week_last_trading_date(spec.trading_calendar, d) == year_end_date
+        ]
+    elif interval in _INTRADAY_SECONDS:
+        step = timedelta(seconds=_INTRADAY_SECONDS[interval])
+        eff_close = cal.regular_close_for(year_end_date)
+        prev_year_indices = []
+        for i, d in enumerate(ex_dates):
+            if bool(prov_flags[i]) or d != year_end_date:
+                continue
+            if cal.is_24x5 or eff_close is None:
+                prev_year_indices.append(i)
+            else:
+                ts_val = ts_list[i].to_pydatetime() if hasattr(ts_list[i], "to_pydatetime") else ts_list[i]
+                bar_local = ts_val.astimezone(cal.tz)
+                close_dt = datetime.combine(year_end_date, eff_close, tzinfo=cal.tz)
+                if bar_local + step >= close_dt - max(step, timedelta(minutes=30)):
+                    prev_year_indices.append(i)
     else:
-        prev_year_indices = [i for i, d in enumerate(ex_dates) if d.year == prev_year and d.month == 12 and d.day >= 26]
+        prev_year_indices = [i for i, d in enumerate(ex_dates) if not bool(prov_flags[i]) and d == year_end_date]
+
     ytd_base_idx = prev_year_indices[-1] if prev_year_indices else None
     if ytd_base_idx is not None and ytd_base_idx < len(df) - 1 and closes[ytd_base_idx] > 0:
         out["ytd"] = ReturnHorizonPoint(
@@ -593,7 +629,7 @@ def analyze_instrument_candles(
         4,
     )
 
-    returns = _compute_return_horizons(df, interval=interval)
+    returns = _compute_return_horizons(df, spec=spec, interval=interval)
     vol_summary, vol_warnings = _compute_volatility(df, interval=interval)
     vol_liq, vwap_series = _compute_volume_analytics(df, interval=interval)
 
@@ -655,10 +691,11 @@ def analyze_instrument_candles(
     warnings = list(vol_warnings)
     if "ytd" in returns and returns["ytd"].status == "insufficient_data" and len(df) >= 2:
         prev_yr = int(str(df["timestamp_exchange"].iloc[-1])[:4]) - 1
-        min_day = 1 if interval == "1mo" else (22 if interval == "1wk" else 26)
+        year_end_date = last_trading_date_of_year(spec.trading_calendar, prev_yr)
         warnings.append(
-            f"YTD return marked insufficient_data because a year-end closing bar (>= {prev_yr}-12-{min_day:02d}) "
-            f"is absent in the queried window starting {str(df['timestamp_exchange'].iloc[0])[:10]}; see `since_available_start` return instead."
+            f"YTD return marked insufficient_data because the prior-year year-end closing bar "
+            f"({year_end_date.isoformat()}) is absent in the queried {interval} window starting "
+            f"{str(df['timestamp_exchange'].iloc[0])[:10]}; see `since_available_start` return instead."
         )
     if len(df) < 20:
         warnings.append(

@@ -408,6 +408,159 @@ _INTRADAY_SECONDS: dict[str, int] = {
 }
 
 
+def is_trading_day(calendar_or_id: TradingCalendar | str, local_date: date) -> bool:
+    """Return True when `local_date` is a scheduled regular trading session for the exchange."""
+    cal = get_trading_calendar(calendar_or_id) if isinstance(calendar_or_id, str) else calendar_or_id
+    if local_date.weekday() not in cal.weekdays or local_date in cal.holidays:
+        return False
+    if cal.calendar_id == "tse" and (
+        (local_date.month == 12 and local_date.day == 31)
+        or (local_date.month == 1 and local_date.day in (1, 2, 3))
+    ):
+        return False
+    return True
+
+
+def last_trading_date_of_year(calendar_id: str, year: int) -> date:
+    """Return the final scheduled trading date in calendar `year` for `calendar_id`."""
+    cal = get_trading_calendar(calendar_id)
+    cur = date(year, 12, 31)
+    while cur.year == year:
+        if is_trading_day(cal, cur):
+            return cur
+        cur -= timedelta(days=1)
+    return date(year, 12, 31)
+
+
+def week_last_trading_date(calendar_id: str, week_date: date) -> date:
+    """Return the last scheduled trading date in the Mon-Sun calendar week containing `week_date`."""
+    cal = get_trading_calendar(calendar_id)
+    week_start = week_date - timedelta(days=week_date.weekday())
+    week_end = week_start + timedelta(days=6)
+    cur = week_end
+    while cur >= week_start:
+        if is_trading_day(cal, cur):
+            return cur
+        cur -= timedelta(days=1)
+    return week_start + timedelta(days=4)
+
+
+def expected_trading_dates(calendar_id: str, start_date: date, end_date: date) -> list[date]:
+    """Return scheduled trading dates within `[start_date, end_date]` inclusive."""
+    if start_date > end_date:
+        return []
+    cal = get_trading_calendar(calendar_id)
+    out: list[date] = []
+    cur = start_date
+    while cur <= end_date:
+        if is_trading_day(cal, cur):
+            out.append(cur)
+        cur += timedelta(days=1)
+    return out
+
+
+def _subtract_utc_interval(
+    intervals: list[tuple[datetime, datetime]],
+    cut_start: datetime,
+    cut_end: datetime,
+) -> list[tuple[datetime, datetime]]:
+    if cut_end <= cut_start:
+        return intervals
+    out: list[tuple[datetime, datetime]] = []
+    for a, b in intervals:
+        if b <= cut_start or a >= cut_end:
+            out.append((a, b))
+        else:
+            if a < cut_start:
+                out.append((a, cut_start))
+            if cut_end < b:
+                out.append((cut_end, b))
+    return out
+
+
+def trading_session_windows(
+    calendar_id: str,
+    start_utc: datetime,
+    end_utc: datetime,
+) -> list[tuple[datetime, datetime, float]]:
+    """Return ordered `(start_utc, end_utc, active_minutes)` trading windows overlapping `[start_utc, end_utc]`."""
+    start_u = start_utc.astimezone(timezone.utc) if start_utc.tzinfo else start_utc.replace(tzinfo=timezone.utc)
+    end_u = end_utc.astimezone(timezone.utc) if end_utc.tzinfo else end_utc.replace(tzinfo=timezone.utc)
+    if end_u <= start_u:
+        return []
+
+    cal = get_trading_calendar(calendar_id)
+    windows: list[tuple[datetime, datetime, float]] = []
+
+    if cal.is_24x5:
+        utc_start_d = start_u.date() - timedelta(days=1)
+        utc_end_d = end_u.date() + timedelta(days=1)
+        cur_utc_d = utc_start_d
+        base_segs: list[tuple[datetime, datetime]] = [(start_u, end_u)]
+        while cur_utc_d <= utc_end_d:
+            if cur_utc_d.weekday() == 4:
+                # CME opens Sun 18:00 ET (~23:00 UTC); spot FX data only starts Monday 00:00 UTC.
+                fri_close = datetime.combine(cur_utc_d, time(22, 30), tzinfo=timezone.utc)
+                reopen_utc = (
+                    datetime.combine(cur_utc_d + timedelta(days=3), time(0, 0), tzinfo=timezone.utc)
+                    if cal.calendar_id == "fx_24x5"
+                    else datetime.combine(cur_utc_d + timedelta(days=2), time(22, 0), tzinfo=timezone.utc)
+                )
+                base_segs = _subtract_utc_interval(base_segs, fri_close, reopen_utc)
+            cur_utc_d += timedelta(days=1)
+
+        local_d = start_u.astimezone(cal.tz).date() - timedelta(days=1)
+        local_end_d = end_u.astimezone(cal.tz).date() + timedelta(days=1)
+        while local_d <= local_end_d:
+            if local_d in cal.holidays:
+                h_start = datetime.combine(local_d, time(0, 0), tzinfo=cal.tz).astimezone(timezone.utc)
+                h_end = datetime.combine(local_d + timedelta(days=1), time(0, 0), tzinfo=cal.tz).astimezone(timezone.utc)
+                base_segs = _subtract_utc_interval(base_segs, h_start, h_end)
+            if cal.daily_maintenance_start and cal.daily_maintenance_end:
+                m_start = datetime.combine(local_d, cal.daily_maintenance_start, tzinfo=cal.tz).astimezone(timezone.utc)
+                m_end = datetime.combine(local_d, cal.daily_maintenance_end, tzinfo=cal.tz).astimezone(timezone.utc)
+                base_segs = _subtract_utc_interval(base_segs, m_start, m_end)
+            local_d += timedelta(days=1)
+
+        # Split continuous 24x5 intervals cleanly per local exchange date for per-day density checks
+        local_d = start_u.astimezone(cal.tz).date()
+        local_end_d = end_u.astimezone(cal.tz).date()
+        while local_d <= local_end_d:
+            day_s = datetime.combine(local_d, time(0, 0), tzinfo=cal.tz).astimezone(timezone.utc)
+            day_e = datetime.combine(local_d + timedelta(days=1), time(0, 0), tzinfo=cal.tz).astimezone(timezone.utc)
+            for seg_s, seg_e in base_segs:
+                w0 = max(seg_s, day_s)
+                w1 = min(seg_e, day_e)
+                if w1 > w0:
+                    windows.append((w0, w1, (w1 - w0).total_seconds() / 60.0))
+            local_d += timedelta(days=1)
+        return windows
+
+    assert cal.regular_open is not None and cal.regular_close is not None
+    cur_d = start_u.astimezone(cal.tz).date()
+    end_d = end_u.astimezone(cal.tz).date()
+    while cur_d <= end_d:
+        if is_trading_day(cal, cur_d):
+            eff_close = cal.regular_close_for(cur_d) or cal.regular_close
+            sess_open = datetime.combine(cur_d, cal.regular_open, tzinfo=cal.tz).astimezone(timezone.utc)
+            sess_close = datetime.combine(cur_d, eff_close, tzinfo=cal.tz).astimezone(timezone.utc)
+            w0 = max(sess_open, start_u)
+            w1 = min(sess_close, end_u)
+            if w1 > w0:
+                mins = (w1 - w0).total_seconds() / 60.0
+                if cal.calendar_id == "tse":
+                    lunch_s = datetime.combine(cur_d, time(11, 30), tzinfo=cal.tz).astimezone(timezone.utc)
+                    lunch_e = datetime.combine(cur_d, time(12, 30), tzinfo=cal.tz).astimezone(timezone.utc)
+                    ov0 = max(w0, lunch_s)
+                    ov1 = min(w1, lunch_e)
+                    if ov1 > ov0:
+                        mins = max(0.0, mins - (ov1 - ov0).total_seconds() / 60.0)
+                if mins > 0:
+                    windows.append((w0, w1, mins))
+        cur_d += timedelta(days=1)
+    return windows
+
+
 def is_candle_period_closed(
     calendar_id: str,
     bar_start_utc: datetime,

@@ -708,6 +708,63 @@ class MarketStore:
                 [spec.symbol, spec.instrument_id, interval, now, error_message[:500], _utc(backoff_until_utc)],
             )
 
+    @staticmethod
+    def _candle_where_sql(
+        symbol: str,
+        interval: MarketInterval,
+        *,
+        start_utc: datetime | None,
+        end_utc: datetime | None,
+        include_provisional: bool,
+    ) -> tuple[str, list[object]]:
+        clauses = ["symbol = ?", "interval = ?"]
+        params: list[object] = [symbol, interval]
+        if not include_provisional:
+            clauses.append("is_provisional = FALSE")
+        if start_utc is not None:
+            clauses.append("timestamp_utc >= ?")
+            params.append(_utc(start_utc))
+        if end_utc is not None:
+            clauses.append("timestamp_utc <= ?")
+            params.append(_utc(end_utc))
+        return " AND ".join(clauses), params
+
+    def get_candle_timestamps(
+        self,
+        symbol: str,
+        interval: MarketInterval,
+        *,
+        start_utc: datetime | None = None,
+        end_utc: datetime | None = None,
+        include_provisional: bool = False,
+    ) -> list[datetime]:
+        """Return all stored distinct bar timestamps in `[start_utc, end_utc]` without `limit` truncation."""
+        if not self.db_path.is_file():
+            return []
+        where_sql, params = self._candle_where_sql(
+            symbol,
+            interval,
+            start_utc=start_utc,
+            end_utc=end_utc,
+            include_provisional=include_provisional,
+        )
+        with self._connect(write=False) as conn:
+            rows = conn.execute(
+                f"""
+                SELECT DISTINCT timestamp_utc
+                FROM market_candles
+                WHERE {where_sql}
+                ORDER BY timestamp_utc ASC
+                """,
+                params,
+            ).fetchall()
+        out: list[datetime] = []
+        for (ts_raw,) in rows:
+            ts_utc = _utc(ts_raw)
+            if ts_utc is not None:
+                out.append(ts_utc)
+        return out
+
     def get_candles(
         self,
         symbol: str,
@@ -721,17 +778,13 @@ class MarketStore:
     ) -> list[MarketCandleRecord]:
         if not self.db_path.is_file():
             return []
-        clauses = ["symbol = ?", "interval = ?"]
-        params: list[object] = [symbol, interval]
-        if not include_provisional:
-            clauses.append("is_provisional = FALSE")
-        if start_utc is not None:
-            clauses.append("timestamp_utc >= ?")
-            params.append(_utc(start_utc))
-        if end_utc is not None:
-            clauses.append("timestamp_utc <= ?")
-            params.append(_utc(end_utc))
-        where_sql = " AND ".join(clauses)
+        where_sql, params = self._candle_where_sql(
+            symbol,
+            interval,
+            start_utc=start_utc,
+            end_utc=end_utc,
+            include_provisional=include_provisional,
+        )
         bounded_limit = max(1, min(limit, 5000))
         with self._connect(write=False) as conn:
             rows = conn.execute(
