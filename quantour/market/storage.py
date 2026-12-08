@@ -9,7 +9,7 @@ separate from the audited fundamental `data/processed/quantour.duckdb` warehouse
 from __future__ import annotations
 
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -19,6 +19,8 @@ from typing import Iterator
 
 import duckdb
 import pandas as pd
+
+from quantour.market.calendar import candle_period_end_utc
 
 from quantour.market.models import (
     AcquisitionRunRecord,
@@ -709,7 +711,24 @@ class MarketStore:
             )
 
     @staticmethod
+    def _calendar_for_symbol(symbol: str) -> str:
+        spec = get_instrument_registry().get(symbol)
+        return spec.trading_calendar if spec is not None else "nse"
+
+    @staticmethod
+    def _effective_end_utc(end_utc: datetime) -> datetime:
+        end_u = _utc(end_utc)
+        assert end_u is not None
+        # Date-only upper bounds parse to 23:59:59.999999; normalize to exclusive midnight for half-open intervals
+        return (end_u + timedelta(microseconds=1)) if end_u.microsecond == 999999 else end_u
+
+    @staticmethod
+    def _is_exact_point_lookup(start_utc: datetime | None, end_utc: datetime | None) -> bool:
+        return start_utc is not None and end_utc is not None and _utc(start_utc) == _utc(end_utc)
+
+    @classmethod
     def _candle_where_sql(
+        cls,
         symbol: str,
         interval: MarketInterval,
         *,
@@ -725,8 +744,9 @@ class MarketStore:
             clauses.append("timestamp_utc >= ?")
             params.append(_utc(start_utc))
         if end_utc is not None:
+            end_bound = _utc(end_utc) if cls._is_exact_point_lookup(start_utc, end_utc) else cls._effective_end_utc(end_utc)
             clauses.append("timestamp_utc <= ?")
-            params.append(_utc(end_utc))
+            params.append(end_bound)
         return " AND ".join(clauses), params
 
     def get_candle_timestamps(
@@ -758,11 +778,17 @@ class MarketStore:
                 """,
                 params,
             ).fetchall()
+        filter_period_end = end_utc is not None and not self._is_exact_point_lookup(start_utc, end_utc)
+        eff_end = self._effective_end_utc(end_utc) if filter_period_end and end_utc is not None else None
+        cal_id = self._calendar_for_symbol(symbol) if filter_period_end else "nse"
         out: list[datetime] = []
         for (ts_raw,) in rows:
             ts_utc = _utc(ts_raw)
-            if ts_utc is not None:
-                out.append(ts_utc)
+            if ts_utc is None:
+                continue
+            if eff_end is not None and candle_period_end_utc(cal_id, ts_utc, interval) > eff_end:
+                continue
+            out.append(ts_utc)
         return out
 
     def get_candles(
@@ -786,6 +812,11 @@ class MarketStore:
             include_provisional=include_provisional,
         )
         bounded_limit = max(1, min(limit, 5000))
+        filter_period_end = end_utc is not None and not self._is_exact_point_lookup(start_utc, end_utc)
+        eff_end = self._effective_end_utc(end_utc) if filter_period_end and end_utc is not None else None
+        cal_id = self._calendar_for_symbol(symbol) if filter_period_end else "nse"
+        # Over-fetch a small slack when filtering trailing period-spanning candles (1wk/1mo) so `limit` stays intact
+        sql_limit = bounded_limit + 8 if filter_period_end else bounded_limit
         with self._connect(write=False) as conn:
             rows = conn.execute(
                 f"""
@@ -800,11 +831,14 @@ class MarketStore:
                 ) sub
                 ORDER BY timestamp_utc ASC, is_provisional ASC
                 """,
-                [*params, bounded_limit],
+                [*params, sql_limit],
             ).fetchall()
 
         out: list[MarketCandleRecord] = []
         for r in rows:
+            ts_utc = _utc(r[3]) or datetime.now(timezone.utc)
+            if eff_end is not None and candle_period_end_utc(cal_id, ts_utc, interval) > eff_end:
+                continue
             raw_open, raw_high, raw_low, raw_close = float(r[5]), float(r[6]), float(r[7]), float(r[8])
             adj_close = float(r[9]) if r[9] is not None else None
             use_adj = adjustment_policy == "dividend_split_adjusted" and adj_close is not None and raw_close > 0
@@ -814,7 +848,7 @@ class MarketStore:
                     instrument_id=r[0],
                     symbol=r[1],
                     interval=r[2],
-                    timestamp_utc=_utc(r[3]) or datetime.now(timezone.utc),
+                    timestamp_utc=ts_utc,
                     timestamp_exchange=r[4],
                     open=round(raw_open * ratio, 6),
                     high=round(raw_high * ratio, 6),
@@ -832,7 +866,7 @@ class MarketStore:
                     tick_count=int(r[18] or 0),
                 )
             )
-        return out
+        return out[-bounded_limit:] if filter_period_end else out
 
     def get_latest_quote(self, symbol: str) -> ProviderQuoteRecord | None:
         quotes = self.get_latest_quotes([symbol])

@@ -432,17 +432,33 @@ def last_trading_date_of_year(calendar_id: str, year: int) -> date:
     return date(year, 12, 31)
 
 
-def week_last_trading_date(calendar_id: str, week_date: date) -> date:
-    """Return the last scheduled trading date in the Mon-Sun calendar week containing `week_date`."""
+def week_last_trading_date(calendar_id: str, week_start_date: date) -> date:
+    """Return the last scheduled trading date in the 7-day bar window `[week_start_date, week_start_date + 6d]`."""
     cal = get_trading_calendar(calendar_id)
-    week_start = week_date - timedelta(days=week_date.weekday())
-    week_end = week_start + timedelta(days=6)
+    week_end = week_start_date + timedelta(days=6)
     cur = week_end
-    while cur >= week_start:
+    while cur >= week_start_date:
         if is_trading_day(cal, cur):
             return cur
         cur -= timedelta(days=1)
-    return week_start + timedelta(days=4)
+    return week_end
+
+
+def month_last_trading_date(calendar_id: str, month_date: date) -> date:
+    """Return the last scheduled trading date in the calendar month containing `month_date`."""
+    cal = get_trading_calendar(calendar_id)
+    next_month = (
+        date(month_date.year + 1, 1, 1)
+        if month_date.month == 12
+        else date(month_date.year, month_date.month + 1, 1)
+    )
+    cur = next_month - timedelta(days=1)
+    month_start = date(month_date.year, month_date.month, 1)
+    while cur >= month_start:
+        if is_trading_day(cal, cur):
+            return cur
+        cur -= timedelta(days=1)
+    return next_month - timedelta(days=1)
 
 
 def expected_trading_dates(calendar_id: str, start_date: date, end_date: date) -> list[date]:
@@ -561,6 +577,42 @@ def trading_session_windows(
     return windows
 
 
+def candle_period_end_utc(
+    calendar_id: str,
+    bar_start_utc: datetime,
+    interval: str,
+) -> datetime:
+    """Return the closing UTC timestamp covering the final session/trade inside a bar period."""
+    cal = get_trading_calendar(calendar_id)
+    start_u = bar_start_utc.astimezone(timezone.utc) if bar_start_utc.tzinfo else bar_start_utc.replace(tzinfo=timezone.utc)
+    bar_local = start_u.astimezone(cal.tz)
+    bar_date = bar_local.date()
+
+    if interval in _INTRADAY_SECONDS:
+        step = timedelta(seconds=_INTRADAY_SECONDS[interval])
+        bar_end_utc = start_u + step
+        eff_close = cal.regular_close_for(bar_date)
+        if eff_close is not None:
+            session_close_utc = datetime.combine(bar_date, eff_close, tzinfo=cal.tz).astimezone(timezone.utc)
+            if start_u < session_close_utc < bar_end_utc:
+                return session_close_utc
+        return bar_end_utc
+
+    default_close = cal.regular_close or (time(17, 0) if cal.calendar_id == "cme_futures" else time(23, 59, 59))
+    if interval == "1d":
+        close_time = cal.regular_close_for(bar_date) or default_close
+        return datetime.combine(bar_date, close_time, tzinfo=cal.tz).astimezone(timezone.utc)
+    if interval == "1wk":
+        last_day = week_last_trading_date(calendar_id, bar_date)
+        close_time = cal.regular_close_for(last_day) or default_close
+        return datetime.combine(last_day, close_time, tzinfo=cal.tz).astimezone(timezone.utc)
+    if interval == "1mo":
+        last_day = month_last_trading_date(calendar_id, bar_date)
+        close_time = cal.regular_close_for(last_day) or default_close
+        return datetime.combine(last_day, close_time, tzinfo=cal.tz).astimezone(timezone.utc)
+    return start_u
+
+
 def is_candle_period_closed(
     calendar_id: str,
     bar_start_utc: datetime,
@@ -576,63 +628,7 @@ def is_candle_period_closed(
     """
     cal = get_trading_calendar(calendar_id)
     now = (now_utc or datetime.now(timezone.utc)).astimezone(timezone.utc)
-    start_u = bar_start_utc.astimezone(timezone.utc) if bar_start_utc.tzinfo else bar_start_utc.replace(tzinfo=timezone.utc)
-    bar_local = start_u.astimezone(cal.tz)
-    now_local = now.astimezone(cal.tz)
-
-    if interval in _INTRADAY_SECONDS:
-        step = timedelta(seconds=_INTRADAY_SECONDS[interval])
-        bar_end_utc = start_u + step
-        eff_close = cal.regular_close_for(bar_local.date())
-        if eff_close is not None:
-            session_close_local = datetime.combine(bar_local.date(), eff_close, tzinfo=cal.tz)
-            session_close_utc = session_close_local.astimezone(timezone.utc)
-            if start_u < session_close_utc < bar_end_utc:
-                bar_end_utc = session_close_utc
-        return now >= bar_end_utc
-
-    bar_date = bar_local.date()
-    now_date = now_local.date()
-    default_close = cal.regular_close or (time(17, 0) if cal.calendar_id == "cme_futures" else time(23, 59, 59))
-
-    if interval == "1d":
-        if bar_date < now_date:
-            return True
-        if bar_date > now_date:
-            return False
-        close_time = cal.regular_close_for(bar_date) or default_close
-        if cal.is_24x5:
-            return now_local >= datetime.combine(bar_date, close_time, tzinfo=cal.tz)
-        return now_local > datetime.combine(bar_date, close_time, tzinfo=cal.tz)
-
-    if interval == "1wk":
-        monday = bar_date - timedelta(days=bar_date.weekday())
-        last_day = monday + timedelta(days=4)
-        for offset in range(4, -1, -1):
-            cand = monday + timedelta(days=offset)
-            if cand.weekday() in cal.weekdays and cand not in cal.holidays:
-                last_day = cand
-                break
-        if now_date > last_day:
-            return True
-        if now_date < last_day:
-            return False
-        close_time = cal.regular_close_for(last_day) or default_close
-        return now_local > datetime.combine(last_day, close_time, tzinfo=cal.tz)
-
-    if interval == "1mo":
-        next_month = date(bar_date.year + 1, 1, 1) if bar_date.month == 12 else date(bar_date.year, bar_date.month + 1, 1)
-        month_end = next_month - timedelta(days=1)
-        last_day = month_end
-        while last_day >= bar_date:
-            if last_day.weekday() in cal.weekdays and last_day not in cal.holidays:
-                break
-            last_day -= timedelta(days=1)
-        if now_date > last_day:
-            return True
-        if now_date < last_day:
-            return False
-        close_time = cal.regular_close_for(last_day) or default_close
-        return now_local > datetime.combine(last_day, close_time, tzinfo=cal.tz)
-
-    return start_u <= now
+    period_end = candle_period_end_utc(calendar_id, bar_start_utc, interval)
+    if interval in _INTRADAY_SECONDS or cal.is_24x5:
+        return now >= period_end
+    return now > period_end

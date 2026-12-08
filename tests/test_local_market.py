@@ -796,6 +796,116 @@ def test_ytd_strict_year_end_and_coverage_limit_vs_sparse_minute(tmp_path):
     assert mid_res["warning"] and "Partial historical coverage" in mid_res["warning"]
 
 
+def test_historical_end_date_excludes_bars_closing_after_cutoff(tmp_path):
+    from quantour.market.models import MarketCandleRecord
+    from quantour.market.registry import get_instrument_registry
+    from quantour.market.service import MarketService
+
+    reg = get_instrument_registry()
+    nsei = reg.require("^NSEI")
+    dji = reg.require("^DJI")
+    n225 = reg.require("^N225")
+
+    def _bar(spec, iv, ex_iso, close):
+        dt_local = datetime.fromisoformat(ex_iso)
+        return MarketCandleRecord(
+            instrument_id=spec.instrument_id,
+            symbol=spec.symbol,
+            interval=iv,
+            timestamp_utc=dt_local.astimezone(timezone.utc),
+            timestamp_exchange=ex_iso,
+            open=close * 0.995,
+            high=close * 1.005,
+            low=close * 0.99,
+            close=close,
+            volume=100_000.0,
+            is_provisional=False,
+            is_finalized=True,
+        )
+
+    svc = MarketService(db_path=tmp_path / "end_cutoff.duckdb", candle_ttl_seconds=3600)
+    svc.ensure_initialized()
+
+    # 1. Nifty 50 1wk: 2025-12-22 closes Dec 26; 2025-12-29 closes Jan 2 (after 2025-12-31!)
+    svc.store.upsert_candles(
+        [
+            _bar(nsei, "1wk", "2025-12-15T00:00:00+05:30", 25966.40),
+            _bar(nsei, "1wk", "2025-12-22T00:00:00+05:30", 26042.30),
+            _bar(nsei, "1wk", "2025-12-29T00:00:00+05:30", 26328.55),
+            _bar(dji, "1wk", "2025-12-24T00:00:00-05:00", 48367.06),
+            _bar(dji, "1wk", "2025-12-31T00:00:00-05:00", 49462.08),
+            _bar(n225, "1wk", "2025-12-29T00:00:00+09:00", 50339.48),
+            _bar(nsei, "1mo", "2025-10-01T00:00:00+05:30", 25722.10),
+            _bar(nsei, "1mo", "2025-11-01T00:00:00+05:30", 26202.95),
+            _bar(nsei, "1mo", "2025-12-01T00:00:00+05:30", 26129.60),
+        ]
+    )
+
+    wk_res = svc.get_candles(
+        nsei.symbol,
+        interval="1wk",
+        start_utc="2025-12-15",
+        end_utc="2025-12-31",
+        offline=True,
+    )
+    assert [c.timestamp_exchange[:10] for c in wk_res["candles"]] == ["2025-12-15", "2025-12-22"]
+    assert wk_res["candles"][-1].close == 26042.30
+    assert wk_res["warning"] is None
+
+    wk_ind = svc.get_indicators(
+        nsei.symbol,
+        interval="1wk",
+        start_utc="2025-12-15",
+        end_utc="2025-12-31",
+        offline=True,
+    )
+    assert wk_ind.end_timestamp == "2025-12-22T00:00:00+05:30"
+    assert wk_ind.latest_indicators.close == 26042.30
+
+    # Wednesday-anchored ^DJI 2025-12-31 weekly bar spans Jan 6 -> excluded on 2025-12-31 cutoff
+    dji_res = svc.get_candles(dji.symbol, interval="1wk", end_utc="2025-12-31", offline=True)
+    assert [c.timestamp_exchange[:10] for c in dji_res["candles"]] == ["2025-12-24"]
+
+    # TSE ^N225 2025-12-29 weekly bar closes Dec 30 -> validly included on 2025-12-31 cutoff
+    n225_res = svc.get_candles(n225.symbol, interval="1wk", end_utc="2025-12-31", offline=True)
+    assert [c.timestamp_exchange[:10] for c in n225_res["candles"]] == ["2025-12-29"]
+
+    # 2. Monthly query ending 2025-12-15 must NOT return 2025-12-01 (whose close is Dec 31!)
+    mo_mid = svc.get_candles(
+        nsei.symbol,
+        interval="1mo",
+        start_utc="2025-10-01",
+        end_utc="2025-12-15",
+        limit=1,
+        offline=True,
+    )
+    assert [c.timestamp_exchange[:10] for c in mo_mid["candles"]] == ["2025-11-01"]
+    assert mo_mid["candles"][-1].close == 26202.95
+    assert mo_mid["warning"] is None
+
+    mo_ind_mid = svc.get_indicators(
+        nsei.symbol,
+        interval="1mo",
+        start_utc="2025-10-01",
+        end_utc="2025-12-15",
+        offline=True,
+    )
+    assert mo_ind_mid.end_timestamp == "2025-11-01T00:00:00+05:30"
+    assert mo_ind_mid.latest_indicators.close == 26202.95
+
+    # Including full December closes 2025-12-31 -> returns 2025-12-01
+    mo_full = svc.get_candles(
+        nsei.symbol,
+        interval="1mo",
+        start_utc="2025-10-01",
+        end_utc="2025-12-31",
+        offline=True,
+    )
+    assert [c.timestamp_exchange[:10] for c in mo_full["candles"]] == ["2025-10-01", "2025-11-01", "2025-12-01"]
+    assert mo_full["warning"] is None
+
+
+
 
 
 

@@ -19,6 +19,7 @@ from quantour.market.analytics import (
 )
 from quantour.market.calendar import (
     _INTRADAY_SECONDS,
+    candle_period_end_utc,
     evaluate_market_session,
     expected_trading_dates,
     get_trading_calendar,
@@ -82,6 +83,63 @@ def _parse_candle_bound(
             parsed = parsed.replace(hour=23, minute=59, second=59, microsecond=999999)
         return parsed.replace(tzinfo=tz).astimezone(timezone.utc)
     return parsed.astimezone(timezone.utc)
+
+
+def _closed_daily_dates(
+    spec: InstrumentSpec,
+    cov_start: datetime,
+    eff_end: datetime,
+) -> list[date]:
+    cal = get_trading_calendar(spec.trading_calendar)
+    tz = cal.tz
+    eff_end_bound = MarketStore._effective_end_utc(eff_end)
+    req_dates = expected_trading_dates(
+        spec.trading_calendar,
+        cov_start.astimezone(tz).date(),
+        eff_end.astimezone(tz).date(),
+    )
+    return [
+        d
+        for d in req_dates
+        if candle_period_end_utc(
+            spec.trading_calendar,
+            datetime.combine(d, dt_time(0, 0), tzinfo=tz).astimezone(timezone.utc),
+            "1d",
+        )
+        <= eff_end_bound
+    ]
+
+
+def _completed_period_anchors(
+    spec: InstrumentSpec,
+    interval: MarketInterval,
+    cov_start: datetime,
+    eff_end: datetime,
+) -> list[datetime]:
+    """Return expected start UTC timestamps of `1wk`/`1mo` candles closing cleanly within `[cov_start, eff_end]`."""
+    cal = get_trading_calendar(spec.trading_calendar)
+    tz = cal.tz
+    eff_end_bound = MarketStore._effective_end_utc(eff_end)
+    s_d = cov_start.astimezone(tz).date()
+    e_d = eff_end.astimezone(tz).date()
+    out: list[datetime] = []
+    if interval == "1mo":
+        y, m = s_d.year, s_d.month
+        while (y, m) <= (e_d.year, e_d.month):
+            m_start = datetime.combine(date(y, m, 1), dt_time(0, 0), tzinfo=tz).astimezone(timezone.utc)
+            if m_start >= cov_start and candle_period_end_utc(spec.trading_calendar, m_start, "1mo") <= eff_end_bound:
+                out.append(m_start)
+            y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+        return out
+
+    cur_d = s_d - timedelta(days=s_d.weekday())
+    end_mon = e_d - timedelta(days=e_d.weekday())
+    while cur_d <= end_mon:
+        w_start = datetime.combine(cur_d, dt_time(0, 0), tzinfo=tz).astimezone(timezone.utc)
+        if w_start >= cov_start - timedelta(days=4) and candle_period_end_utc(spec.trading_calendar, w_start, "1wk") <= eff_end_bound:
+            out.append(w_start)
+        cur_d += timedelta(days=7)
+    return out
 
 
 def _detect_partial_range_coverage(
@@ -198,16 +256,13 @@ def _detect_partial_range_coverage(
 
     if not timestamps_utc:
         if interval == "1d":
-            req_dates = expected_trading_dates(spec.trading_calendar, cov_start.astimezone(tz).date(), eff_end.astimezone(tz).date())
-            closed_dates = [
-                d
-                for d in req_dates
-                if cal.is_24x5
-                or cal.regular_close is None
-                or d < eff_end.astimezone(tz).date()
-                or eff_end >= datetime.combine(d, cal.regular_close_for(d) or cal.regular_close, tzinfo=tz).astimezone(timezone.utc)
-            ]
+            closed_dates = _closed_daily_dates(spec, cov_start, eff_end)
             if start_dt is not None and (len(closed_dates) >= 2 or (eff_end - cov_start) >= timedelta(days=3)):
+                return f"No candles available for {spec.symbol} ({interval}) across requested window {req_start_str} to {req_end_str}."
+            return None
+        if interval in ("1wk", "1mo"):
+            completed = _completed_period_anchors(spec, interval, cov_start, eff_end)
+            if start_dt is not None and len(completed) >= 2:
                 return f"No candles available for {spec.symbol} ({interval}) across requested window {req_start_str} to {req_end_str}."
             return None
         if start_dt is not None and (eff_end - start_dt) >= timedelta(days=3):
@@ -218,15 +273,7 @@ def _detect_partial_range_coverage(
     last_ts = timestamps_utc[-1]
     if interval == "1d":
         bar_dates = {ts.astimezone(tz).date() for ts in timestamps_utc}
-        req_dates = expected_trading_dates(spec.trading_calendar, cov_start.astimezone(tz).date(), eff_end.astimezone(tz).date())
-        closed_dates = [
-            d
-            for d in req_dates
-            if cal.is_24x5
-            or cal.regular_close is None
-            or d < eff_end.astimezone(tz).date()
-            or eff_end >= datetime.combine(d, cal.regular_close_for(d) or cal.regular_close, tzinfo=tz).astimezone(timezone.utc)
-        ]
+        closed_dates = _closed_daily_dates(spec, cov_start, eff_end)
         first_d = first_ts.astimezone(tz).date()
         last_d = last_ts.astimezone(tz).date()
         missed_head_days = sum(1 for d in closed_dates if d < first_d)
@@ -251,12 +298,18 @@ def _detect_partial_range_coverage(
             or interior_gap
         )
     else:
-        gap_tol = timedelta(days=35) if interval == "1mo" else timedelta(days=10)
-        head_incomplete = start_dt is not None and (first_ts - cov_start) > gap_tol
-        tail_incomplete = end_dt is not None and (eff_end - last_ts) > gap_tol
-        span_days = max(0.0, (eff_end - cov_start).total_seconds() / 86400.0)
-        expected_bars = (span_days / 30.0) if interval == "1mo" else (span_days / 7.0)
-        density_incomplete = start_dt is not None and expected_bars >= 4.0 and len(timestamps_utc) < max(2, int(expected_bars * 0.5))
+        completed = _completed_period_anchors(spec, interval, cov_start, eff_end)
+        head_tol = timedelta(days=10)
+        head_anchor = completed[0] if (interval == "1mo" and completed) else cov_start
+        tail_tol = timedelta(days=10)
+        head_incomplete = start_dt is not None and (first_ts - head_anchor) > head_tol
+        tail_incomplete = end_dt is not None and bool(completed) and (completed[-1] - last_ts) > tail_tol
+        min_expected = len(completed)
+        density_incomplete = (
+            start_dt is not None
+            and min_expected >= 4
+            and len(timestamps_utc) < max(2, int(min_expected * (0.65 if interval == "1mo" else 0.5)))
+        )
 
     if head_incomplete or tail_incomplete or density_incomplete:
         return _msg(
@@ -737,7 +790,11 @@ class MarketService:
             prov = self.stream.provisional_bars.get((spec.symbol, interval))
             if prov is not None:
                 in_start = start_dt is None or prov.timestamp_utc >= start_dt
-                in_end = end_dt is None or prov.timestamp_utc <= end_dt
+                in_end = end_dt is None or (
+                    prov.timestamp_utc <= MarketStore._effective_end_utc(end_dt)
+                    and candle_period_end_utc(spec.trading_calendar, prov.timestamp_utc, interval)
+                    <= MarketStore._effective_end_utc(end_dt)
+                )
                 if in_start and in_end and (not cov_ts or prov.timestamp_utc > cov_ts[-1]):
                     cov_ts.append(prov.timestamp_utc)
         return cov_ts
@@ -843,7 +900,11 @@ class MarketService:
             prov = self.stream.provisional_bars.get((spec.symbol, interval))
             if prov is not None:
                 in_start = start_dt is None or prov.timestamp_utc >= start_dt
-                in_end = end_dt is None or prov.timestamp_utc <= end_dt
+                in_end = end_dt is None or (
+                    prov.timestamp_utc <= MarketStore._effective_end_utc(end_dt)
+                    and candle_period_end_utc(spec.trading_calendar, prov.timestamp_utc, interval)
+                    <= MarketStore._effective_end_utc(end_dt)
+                )
                 if in_start and in_end and (not bars or prov.timestamp_utc > bars[-1].timestamp_utc):
                     bars = [*bars, prov]
                     bars = bars[-limit:]
