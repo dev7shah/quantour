@@ -317,24 +317,24 @@ export default function CorporatePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800/80 pb-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#e2e8f0] pb-4">
         <div>
-          <div className="flex items-center gap-2 text-sky-400">
+          <div className="flex items-center gap-2 text-[#1D4ED8]">
             <Newspaper className="h-5 w-5" />
             <span className="text-xs font-semibold uppercase tracking-wider">
               Part 2 · Corporate Intelligence Engine
             </span>
           </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#111d31]">
             Corporate Disclosures, Earnings, Actions & Event Study
           </h1>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-slate-600">
             Unified NSE announcements, Ind-AS & Banking XBRL releases, dividends/splits, issuer IR, SEC EDGAR, and Part 1 event-window reactions.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Select value={selectedEntity} onValueChange={setSelectedEntity}>
-            <SelectTrigger className="w-[190px] border-slate-700 bg-slate-900">
+            <SelectTrigger className="w-[190px] border-[#cbd5e1] bg-white">
               <SelectValue placeholder="Active company" />
             </SelectTrigger>
             <SelectContent>
@@ -351,7 +351,7 @@ export default function CorporatePage() {
               variant="outline"
               onClick={handleLocalSync}
               disabled={busy === "sync"}
-              className="border-sky-500/40 text-sky-300"
+              className="border-blue-300 text-[#1D4ED8]"
             >
               <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${busy === "sync" ? "animate-spin" : ""}`} />
               Sync {selectedEntity.toUpperCase()}
@@ -361,7 +361,7 @@ export default function CorporatePage() {
       </div>
 
       {errorMsg && (
-        <div className="flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-950/40 px-4 py-2.5 text-sm text-rose-200">
+        <div className="flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-50 px-4 py-2.5 text-sm text-rose-800">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>
@@ -369,50 +369,50 @@ export default function CorporatePage() {
 
       {/* Telemetry summary cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-        <Card className="border-slate-800 bg-slate-900/60">
+        <Card className="border-[#e2e8f0] bg-white shadow-none">
           <CardHeader className="pb-1">
             <CardDescription>Entities</CardDescription>
-            <CardTitle className="font-mono text-xl text-white">
+            <CardTitle className="font-mono text-xl text-[#111d31]">
               {counts.entities ?? entities.length}
             </CardTitle>
           </CardHeader>
         </Card>
-        <Card className="border-slate-800 bg-slate-900/60">
+        <Card className="border-[#e2e8f0] bg-white shadow-none">
           <CardHeader className="pb-1">
             <CardDescription>Canonical Events</CardDescription>
-            <CardTitle className="font-mono text-xl text-sky-300">
+            <CardTitle className="font-mono text-xl text-[#1D4ED8]">
               {counts.events ?? eventsTotal}
             </CardTitle>
           </CardHeader>
         </Card>
-        <Card className="border-slate-800 bg-slate-900/60">
+        <Card className="border-[#e2e8f0] bg-white shadow-none">
           <CardHeader className="pb-1">
             <CardDescription>Raw Disclosures</CardDescription>
-            <CardTitle className="font-mono text-xl text-slate-200">
+            <CardTitle className="font-mono text-xl text-slate-800">
               {counts.announcements ?? 0}
             </CardTitle>
           </CardHeader>
         </Card>
-        <Card className="border-slate-800 bg-slate-900/60">
+        <Card className="border-[#e2e8f0] bg-white shadow-none">
           <CardHeader className="pb-1">
             <CardDescription>Earnings Releases</CardDescription>
-            <CardTitle className="font-mono text-xl text-emerald-300">
+            <CardTitle className="font-mono text-xl text-emerald-700">
               {counts.earnings_releases ?? 0}
             </CardTitle>
           </CardHeader>
         </Card>
-        <Card className="border-slate-800 bg-slate-900/60">
+        <Card className="border-[#e2e8f0] bg-white shadow-none">
           <CardHeader className="pb-1">
             <CardDescription>Corporate Actions</CardDescription>
-            <CardTitle className="font-mono text-xl text-amber-300">
+            <CardTitle className="font-mono text-xl text-amber-700">
               {counts.corporate_actions ?? 0}
             </CardTitle>
           </CardHeader>
         </Card>
-        <Card className="border-slate-800 bg-slate-900/60">
+        <Card className="border-[#e2e8f0] bg-white shadow-none">
           <CardHeader className="pb-1">
             <CardDescription>Indexed Docs (Corp)</CardDescription>
-            <CardTitle className="font-mono text-xl text-purple-300">
+            <CardTitle className="font-mono text-xl text-purple-700">
               {counts.documents_indexed ?? 0} / {counts.documents_total ?? 0}
             </CardTitle>
           </CardHeader>
@@ -420,7 +420,7 @@ export default function CorporatePage() {
       </div>
 
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as CorpTab)}>
-        <TabsList className="flex h-auto flex-wrap gap-1 bg-slate-900/80 p-1">
+        <TabsList className="flex h-auto flex-wrap gap-1 bg-slate-100 p-1">
           <TabsTrigger value="feed">Disclosure Feed</TabsTrigger>
           <TabsTrigger value="earnings">Earnings & Calendar</TabsTrigger>
           <TabsTrigger value="actions">Actions & Yield</TabsTrigger>
@@ -432,7 +432,7 @@ export default function CorporatePage() {
 
         {/* 1. DISCLOSURE FEED */}
         <TabsContent value="feed" className="mt-4 space-y-4">
-          <Card className="border-slate-800 bg-slate-900/50">
+          <Card className="border-[#e2e8f0] bg-white shadow-none">
             <CardHeader>
               <CardTitle className="text-base">Canonical Events Feed ({eventsTotal})</CardTitle>
               <CardDescription>
@@ -442,7 +442,7 @@ export default function CorporatePage() {
             <CardContent className="space-y-4">
               <div className="flex flex-wrap gap-2">
                 <Select value={feedEntityFilter} onValueChange={setFeedEntityFilter}>
-                  <SelectTrigger className="w-[170px] border-slate-700 bg-slate-950">
+                  <SelectTrigger className="w-[170px] border-[#cbd5e1] bg-white">
                     <SelectValue placeholder="All entities" />
                   </SelectTrigger>
                   <SelectContent>
@@ -455,7 +455,7 @@ export default function CorporatePage() {
                   </SelectContent>
                 </Select>
                 <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                  <SelectTrigger className="w-[190px] border-slate-700 bg-slate-950">
+                  <SelectTrigger className="w-[190px] border-[#cbd5e1] bg-white">
                     <SelectValue placeholder="All categories" />
                   </SelectTrigger>
                   <SelectContent>
@@ -474,7 +474,7 @@ export default function CorporatePage() {
                     onKeyDown={(e) => {
                       if (e.key === "Enter") void refreshFeedAndEntities();
                     }}
-                    className="border-slate-700 bg-slate-950"
+                    className="border-[#cbd5e1] bg-white"
                   />
                   <Button variant="secondary" onClick={refreshFeedAndEntities}>
                     <Search className="h-4 w-4" />
@@ -484,7 +484,7 @@ export default function CorporatePage() {
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-800 text-slate-400">
+                  <thead className="border-b border-[#e2e8f0] text-slate-600">
                     <tr>
                       <th className="py-2 pr-3">Date</th>
                       <th className="py-2 pr-3">Entity</th>
@@ -494,27 +494,27 @@ export default function CorporatePage() {
                       <th className="py-2 pr-3">Sources</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/60">
+                  <tbody className="divide-y divide-slate-200">
                     {events.map((ev) => (
                       <tr
                         key={ev.event_id}
                         onClick={() => void handleOpenEvent(ev.event_id)}
-                        className="cursor-pointer hover:bg-slate-800/40"
+                        className="cursor-pointer hover:bg-slate-50"
                       >
-                        <td className="py-2 pr-3 font-mono text-slate-300 whitespace-nowrap">
+                        <td className="py-2 pr-3 font-mono text-slate-700 whitespace-nowrap">
                           {ev.event_date ?? ev.publication_timestamp_utc.slice(0, 10)}
                         </td>
-                        <td className="py-2 pr-3 font-medium text-sky-300 uppercase">
+                        <td className="py-2 pr-3 font-medium text-[#1D4ED8] uppercase">
                           {ev.entity_id}
                         </td>
                         <td className="py-2 pr-3">
-                          <Badge variant="outline" className="border-slate-700 text-slate-200">
+                          <Badge variant="outline" className="border-[#cbd5e1] text-slate-800">
                             {ev.primary_category}
                           </Badge>
                         </td>
-                        <td className="py-2 pr-3 text-amber-300">{ev.materiality}</td>
-                        <td className="py-2 pr-3 text-slate-100">{ev.canonical_title}</td>
-                        <td className="py-2 pr-3 font-mono text-slate-400">
+                        <td className="py-2 pr-3 text-amber-700">{ev.materiality}</td>
+                        <td className="py-2 pr-3 text-slate-900">{ev.canonical_title}</td>
+                        <td className="py-2 pr-3 font-mono text-slate-600">
                           {ev.source_count} ({ev.providers.join(", ")})
                         </td>
                       </tr>
@@ -529,10 +529,10 @@ export default function CorporatePage() {
         {/* 2. EARNINGS & CALENDAR */}
         <TabsContent value="earnings" className="mt-4 space-y-4">
           <div className="grid gap-4 lg:grid-cols-2">
-            <Card className="border-slate-800 bg-slate-900/50">
+            <Card className="border-[#e2e8f0] bg-white shadow-none">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <Calendar className="h-4 w-4 text-sky-400" />
+                  <Calendar className="h-4 w-4 text-[#1D4ED8]" />
                   Earnings & Board Meeting Calendar ({calendarData?.total ?? 0})
                 </CardTitle>
                 <CardDescription>
@@ -543,23 +543,23 @@ export default function CorporatePage() {
                 {(calendarData?.items ?? []).slice(0, 20).map((item) => (
                   <div
                     key={item.calendar_event_id}
-                    className="flex items-start justify-between gap-3 rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-xs"
+                    className="flex items-start justify-between gap-3 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-3 text-xs"
                   >
                     <div>
-                      <div className="font-medium text-slate-100">{item.title}</div>
-                      <div className="mt-0.5 text-slate-400">
+                      <div className="font-medium text-slate-900">{item.title}</div>
+                      <div className="mt-0.5 text-slate-600">
                         {item.announcement_source} · {item.event_type}
                         {item.status_note ? ` — ${item.status_note}` : ""}
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <div className="font-mono text-sky-300">{item.scheduled_date}</div>
+                      <div className="font-mono text-[#1D4ED8]">{item.scheduled_date}</div>
                       <Badge
                         variant="outline"
                         className={
                           item.effective_status === "tentative"
-                            ? "mt-1 border-amber-500/40 text-amber-300"
-                            : "mt-1 border-emerald-500/40 text-emerald-300"
+                            ? "mt-1 border-amber-500/40 text-amber-700"
+                            : "mt-1 border-emerald-500/40 text-emerald-700"
                         }
                       >
                         {item.effective_status}
@@ -570,7 +570,7 @@ export default function CorporatePage() {
               </CardContent>
             </Card>
 
-            <Card className="border-slate-800 bg-slate-900/50">
+            <Card className="border-[#e2e8f0] bg-white shadow-none">
               <CardHeader>
                 <CardTitle className="text-base">
                   Earnings Digest & Fundamental KPI Deltas ({selectedEntity.toUpperCase()})
@@ -584,13 +584,13 @@ export default function CorporatePage() {
                   {((digestData?.kpi_changes as Array<Record<string, unknown>>) ?? []).map((kpi) => (
                     <div
                       key={String(kpi.metric_id)}
-                      className="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5 text-xs"
+                      className="rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-2.5 text-xs"
                     >
-                      <div className="text-slate-400">{String(kpi.metric_id)}</div>
-                      <div className="mt-0.5 font-mono text-sm font-semibold text-white">
+                      <div className="text-slate-600">{String(kpi.metric_id)}</div>
+                      <div className="mt-0.5 font-mono text-sm font-semibold text-[#111d31]">
                         {String(kpi.latest_value)} {String(kpi.unit)}
                       </div>
-                      <div className="mt-0.5 text-[11px] text-slate-400">
+                      <div className="mt-0.5 text-[11px] text-slate-600">
                         {String(kpi.latest_period)} ({String(kpi.reporting_scope)})
                         {kpi.qoq_change_pct !== null && kpi.qoq_change_pct !== undefined
                           ? ` · QoQ ${Number(kpi.qoq_change_pct) >= 0 ? "+" : ""}${String(kpi.qoq_change_pct)}%`
@@ -599,20 +599,20 @@ export default function CorporatePage() {
                     </div>
                   ))}
                 </div>
-                <div className="text-xs font-semibold text-slate-300 pt-2">
+                <div className="text-xs font-semibold text-slate-700 pt-2">
                   Standalone vs Consolidated Quarterly Releases ({releases.length})
                 </div>
                 <div className="max-h-[180px] overflow-y-auto space-y-1.5 text-xs">
                   {releases.slice(0, 12).map((rel, idx) => (
                     <div
                       key={String(rel.release_id ?? idx)}
-                      className="flex items-center justify-between rounded border border-slate-800/80 px-2.5 py-1.5"
+                      className="flex items-center justify-between rounded border border-[#e2e8f0] px-2.5 py-1.5"
                     >
-                      <span className="font-mono text-slate-200">
+                      <span className="font-mono text-slate-800">
                         {String(rel.calendar_period)} ({String(rel.financial_year)})
                       </span>
-                      <span className="text-sky-300">{String(rel.reporting_scope)}</span>
-                      <span className="text-slate-400">{String(rel.audit_status)}</span>
+                      <span className="text-[#1D4ED8]">{String(rel.reporting_scope)}</span>
+                      <span className="text-slate-600">{String(rel.audit_status)}</span>
                     </div>
                   ))}
                 </div>
@@ -624,7 +624,7 @@ export default function CorporatePage() {
         {/* 3. ACTIONS & YIELD */}
         <TabsContent value="actions" className="mt-4 space-y-4">
           <div className="grid gap-4 lg:grid-cols-3">
-            <Card className="border-slate-800 bg-slate-900/50">
+            <Card className="border-[#e2e8f0] bg-white shadow-none">
               <CardHeader>
                 <CardTitle className="text-base">
                   Action & Dividend Analytics ({selectedEntity.toUpperCase()})
@@ -632,23 +632,23 @@ export default function CorporatePage() {
                 <CardDescription>{actionAnalytics?.yield_note}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3 text-xs">
-                <div className="flex justify-between border-b border-slate-800 pb-2">
-                  <span className="text-slate-400">Dividend Count</span>
-                  <span className="font-mono text-white">{actionAnalytics?.dividend_count ?? 0}</span>
+                <div className="flex justify-between border-b border-[#e2e8f0] pb-2">
+                  <span className="text-slate-600">Dividend Count</span>
+                  <span className="font-mono text-[#111d31]">{actionAnalytics?.dividend_count ?? 0}</span>
                 </div>
-                <div className="flex justify-between border-b border-slate-800 pb-2">
-                  <span className="text-slate-400">Trailing 12M DPS</span>
-                  <span className="font-mono text-sky-300">
+                <div className="flex justify-between border-b border-[#e2e8f0] pb-2">
+                  <span className="text-slate-600">Trailing 12M DPS</span>
+                  <span className="font-mono text-[#1D4ED8]">
                     {actionAnalytics?.trailing_12m_dps ?? "N/A"} {actionAnalytics?.dividend_currency ?? ""}
                   </span>
                 </div>
-                <div className="flex justify-between border-b border-slate-800 pb-2">
-                  <span className="text-slate-400">Frequency</span>
-                  <span className="font-mono text-white">{actionAnalytics?.dividend_frequency ?? "none"}</span>
+                <div className="flex justify-between border-b border-[#e2e8f0] pb-2">
+                  <span className="text-slate-600">Frequency</span>
+                  <span className="font-mono text-[#111d31]">{actionAnalytics?.dividend_frequency ?? "none"}</span>
                 </div>
-                <div className="flex justify-between border-b border-slate-800 pb-2">
-                  <span className="text-slate-400">Trailing Yield %</span>
-                  <span className="font-mono text-emerald-300">
+                <div className="flex justify-between border-b border-[#e2e8f0] pb-2">
+                  <span className="text-slate-600">Trailing Yield %</span>
+                  <span className="font-mono text-emerald-700">
                     {actionAnalytics?.trailing_dividend_yield_pct !== null &&
                     actionAnalytics?.trailing_dividend_yield_pct !== undefined
                       ? `${actionAnalytics.trailing_dividend_yield_pct}%`
@@ -657,9 +657,9 @@ export default function CorporatePage() {
                 </div>
                 {actionAnalytics && actionAnalytics.splits_and_bonuses.length > 0 && (
                   <div className="pt-2 space-y-1">
-                    <div className="font-semibold text-amber-300">Splits & Bonus History</div>
+                    <div className="font-semibold text-amber-700">Splits & Bonus History</div>
                     {actionAnalytics.splits_and_bonuses.map((sb, i) => (
-                      <div key={i} className="text-slate-200">
+                      <div key={i} className="text-slate-800">
                         {String(sb.ex_date ?? "")}: {String(sb.description ?? "")}
                       </div>
                     ))}
@@ -667,7 +667,7 @@ export default function CorporatePage() {
                 )}
               </CardContent>
             </Card>
-            <Card className="border-slate-800 bg-slate-900/50 lg:col-span-2">
+            <Card className="border-[#e2e8f0] bg-white shadow-none lg:col-span-2">
               <CardHeader>
                 <CardTitle className="text-base">Dividend History Chart</CardTitle>
               </CardHeader>
@@ -675,18 +675,18 @@ export default function CorporatePage() {
                 {actionAnalytics && actionAnalytics.dividend_timeline.length > 0 ? (
                   <DividendHistoryChart analytics={actionAnalytics} />
                 ) : (
-                  <p className="text-xs text-slate-400">No cash dividend history recorded for this entity.</p>
+                  <p className="text-xs text-slate-600">No cash dividend history recorded for this entity.</p>
                 )}
               </CardContent>
             </Card>
           </div>
-          <Card className="border-slate-800 bg-slate-900/50">
+          <Card className="border-[#e2e8f0] bg-white shadow-none">
             <CardHeader>
               <CardTitle className="text-base">Reconciled Corporate Actions ({actionsList.length})</CardTitle>
             </CardHeader>
             <CardContent className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-800 text-slate-400">
+                <thead className="border-b border-[#e2e8f0] text-slate-600">
                   <tr>
                     <th className="py-2 pr-3">Ex-Date</th>
                     <th className="py-2 pr-3">Type</th>
@@ -696,17 +696,17 @@ export default function CorporatePage() {
                     <th className="py-2 pr-3">Validation</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60">
+                <tbody className="divide-y divide-slate-200">
                   {actionsList.map((a) => (
                     <tr key={a.action_id}>
-                      <td className="py-2 pr-3 font-mono text-slate-200">{a.ex_date ?? a.record_date ?? "—"}</td>
-                      <td className="py-2 pr-3 text-sky-300">{a.action_type}</td>
-                      <td className="py-2 pr-3 text-slate-100">{a.original_description}</td>
-                      <td className="py-2 pr-3 font-mono text-slate-200">
+                      <td className="py-2 pr-3 font-mono text-slate-800">{a.ex_date ?? a.record_date ?? "—"}</td>
+                      <td className="py-2 pr-3 text-[#1D4ED8]">{a.action_type}</td>
+                      <td className="py-2 pr-3 text-slate-900">{a.original_description}</td>
+                      <td className="py-2 pr-3 font-mono text-slate-800">
                         {a.dividend_amount ? `${a.dividend_amount} ${a.dividend_currency ?? ""}` : a.bonus_ratio ?? a.rights_ratio ?? "—"}
                       </td>
-                      <td className="py-2 pr-3 text-slate-400">{a.primary_provider}</td>
-                      <td className="py-2 pr-3 text-emerald-300">{a.validation_status}</td>
+                      <td className="py-2 pr-3 text-slate-600">{a.primary_provider}</td>
+                      <td className="py-2 pr-3 text-emerald-700">{a.validation_status}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -717,7 +717,7 @@ export default function CorporatePage() {
 
         {/* 4. EVENT STUDY REACTIONS */}
         <TabsContent value="reactions" className="mt-4 space-y-4">
-          <Card className="border-slate-800 bg-slate-900/50">
+          <Card className="border-[#e2e8f0] bg-white shadow-none">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <TrendingUp className="h-4 w-4 text-emerald-400" />
@@ -731,7 +731,7 @@ export default function CorporatePage() {
               )}
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-800 text-slate-400">
+                  <thead className="border-b border-[#e2e8f0] text-slate-600">
                     <tr>
                       <th className="py-2 pr-3">Session Date</th>
                       <th className="py-2 pr-3">Timing</th>
@@ -744,20 +744,20 @@ export default function CorporatePage() {
                       <th className="py-2 pr-3">Rel Vol</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/60">
+                  <tbody className="divide-y divide-slate-200">
                     {(reactionsData?.reactions ?? []).map((r) => (
                       <tr key={r.event_id}>
-                        <td className="py-2 pr-3 font-mono text-slate-200">{r.effective_session_date}</td>
-                        <td className="py-2 pr-3 text-slate-400">{r.session_timing}</td>
-                        <td className="py-2 pr-3 text-sky-300">{r.primary_category}</td>
-                        <td className="py-2 pr-3 text-slate-100">{r.canonical_title}</td>
+                        <td className="py-2 pr-3 font-mono text-slate-800">{r.effective_session_date}</td>
+                        <td className="py-2 pr-3 text-slate-600">{r.session_timing}</td>
+                        <td className="py-2 pr-3 text-[#1D4ED8]">{r.primary_category}</td>
+                        <td className="py-2 pr-3 text-slate-900">{r.canonical_title}</td>
                         <td className="py-2 pr-3 font-mono">{r.t0_return_pct !== null && r.t0_return_pct !== undefined ? `${r.t0_return_pct.toFixed(2)}%` : "—"}</td>
                         <td className="py-2 pr-3 font-mono">{r.t1_return_pct !== null && r.t1_return_pct !== undefined ? `${r.t1_return_pct.toFixed(2)}%` : "—"}</td>
                         <td className="py-2 pr-3 font-mono">{r.t5_return_pct !== null && r.t5_return_pct !== undefined ? `${r.t5_return_pct.toFixed(2)}%` : "—"}</td>
-                        <td className="py-2 pr-3 font-mono text-emerald-300">
+                        <td className="py-2 pr-3 font-mono text-emerald-700">
                           {r.excess_t5_return_pct !== null && r.excess_t5_return_pct !== undefined ? `${r.excess_t5_return_pct.toFixed(2)}%` : "—"}
                         </td>
-                        <td className="py-2 pr-3 font-mono text-amber-300">
+                        <td className="py-2 pr-3 font-mono text-amber-700">
                           {r.relative_volume_t0 !== null && r.relative_volume_t0 !== undefined ? `${r.relative_volume_t0.toFixed(2)}x` : "—"}
                         </td>
                       </tr>
@@ -771,12 +771,12 @@ export default function CorporatePage() {
 
         {/* 5. DOCUMENTS & RAG */}
         <TabsContent value="documents" className="mt-4 space-y-4">
-          <Card className="border-slate-800 bg-slate-900/50">
+          <Card className="border-[#e2e8f0] bg-white shadow-none">
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <CardTitle className="flex items-center gap-2 text-base">
-                    <FileText className="h-4 w-4 text-purple-400" />
+                    <FileText className="h-4 w-4 text-purple-700" />
                     Corporate Document Search & RAG Explorer
                   </CardTitle>
                   <CardDescription>
@@ -800,7 +800,7 @@ export default function CorporatePage() {
                     if (e.key === "Enter") void handleDocSearch();
                   }}
                   placeholder="Search disclosures, XBRL notes, transcripts, annual reports…"
-                  className="border-slate-700 bg-slate-950"
+                  className="border-[#cbd5e1] bg-white"
                 />
                 <Button onClick={handleDocSearch} disabled={busy === "search-docs"}>
                   Search Filings
@@ -808,30 +808,30 @@ export default function CorporatePage() {
               </div>
               {docSearchResult && (
                 <div className="space-y-2">
-                  <div className="text-xs text-slate-400">
+                  <div className="text-xs text-slate-600">
                     Found {docSearchResult.citation_count} citation(s)
                   </div>
                   {docSearchResult.citations.map((cit) => (
                     <div
                       key={cit.chunk_id}
-                      className="rounded-lg border border-slate-800 bg-slate-950/70 p-3 text-xs"
+                      className="rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-3 text-xs"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-semibold text-sky-300">
+                        <span className="font-semibold text-[#1D4ED8]">
                           [{cit.citation_id}] {cit.company_name} — {cit.title}
                         </span>
-                        <Badge variant="outline" className="border-slate-700">
+                        <Badge variant="outline" className="border-[#cbd5e1]">
                           {cit.source_index} · {cit.has_page_numbers ? `p.${cit.page_numbers.join(",")}` : "non-PDF (no page#)"}
                         </Badge>
                       </div>
-                      <p className="mt-1.5 text-slate-200">{cit.excerpt}</p>
+                      <p className="mt-1.5 text-slate-800">{cit.excerpt}</p>
                     </div>
                   ))}
                 </div>
               )}
               <div className="overflow-x-auto pt-2">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-800 text-slate-400">
+                  <thead className="border-b border-[#e2e8f0] text-slate-600">
                     <tr>
                       <th className="py-2 pr-3">Date</th>
                       <th className="py-2 pr-3">Format</th>
@@ -841,14 +841,14 @@ export default function CorporatePage() {
                       <th className="py-2 pr-3">Chunks</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/60">
+                  <tbody className="divide-y divide-slate-200">
                     {documentsList.slice(0, 20).map((doc) => (
                       <tr key={doc.document_id}>
-                        <td className="py-2 pr-3 font-mono text-slate-300">{doc.publication_date ?? "—"}</td>
-                        <td className="py-2 pr-3 uppercase text-sky-300">{doc.file_format}</td>
-                        <td className="py-2 pr-3 text-slate-400">{doc.document_type}</td>
-                        <td className="py-2 pr-3 text-slate-100">{doc.title}</td>
-                        <td className="py-2 pr-3 text-emerald-300">{doc.lifecycle_status}</td>
+                        <td className="py-2 pr-3 font-mono text-slate-700">{doc.publication_date ?? "—"}</td>
+                        <td className="py-2 pr-3 uppercase text-[#1D4ED8]">{doc.file_format}</td>
+                        <td className="py-2 pr-3 text-slate-600">{doc.document_type}</td>
+                        <td className="py-2 pr-3 text-slate-900">{doc.title}</td>
+                        <td className="py-2 pr-3 text-emerald-700">{doc.lifecycle_status}</td>
                         <td className="py-2 pr-3 font-mono">{doc.chunk_count}</td>
                       </tr>
                     ))}
@@ -862,10 +862,10 @@ export default function CorporatePage() {
         {/* 6. PROVIDERS & BSE IMPORT */}
         <TabsContent value="coverage" className="mt-4 space-y-4">
           <div className="grid gap-4 lg:grid-cols-2">
-            <Card className="border-slate-800 bg-slate-900/50">
+            <Card className="border-[#e2e8f0] bg-white shadow-none">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <Activity className="h-4 w-4 text-sky-400" />
+                  <Activity className="h-4 w-4 text-[#1D4ED8]" />
                   Provider Health & Capabilities
                 </CardTitle>
                 <CardDescription>
@@ -876,33 +876,33 @@ export default function CorporatePage() {
                 {(providersStatus?.providers ?? []).map((p) => (
                   <div
                     key={p.provider_id}
-                    className="rounded-lg border border-slate-800 bg-slate-950/70 p-3"
+                    className="rounded-lg border border-[#e2e8f0] bg-[#f8fafc] p-3"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-white">{p.provider_id}</span>
+                      <span className="font-semibold text-[#111d31]">{p.provider_id}</span>
                       <Badge
                         variant="outline"
                         className={
                           p.status === "blocked_403"
                             ? "border-rose-500/40 text-rose-300"
                             : p.status === "healthy"
-                              ? "border-emerald-500/40 text-emerald-300"
-                              : "border-amber-500/40 text-amber-300"
+                              ? "border-emerald-500/40 text-emerald-700"
+                              : "border-amber-500/40 text-amber-700"
                         }
                       >
                         {p.status}
                       </Badge>
                     </div>
-                    <p className="mt-1 text-slate-300">{p.message}</p>
+                    <p className="mt-1 text-slate-700">{p.message}</p>
                   </div>
                 ))}
               </CardContent>
             </Card>
 
-            <Card className="border-slate-800 bg-slate-900/50">
+            <Card className="border-[#e2e8f0] bg-white shadow-none">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <ShieldAlert className="h-4 w-4 text-amber-400" />
+                  <ShieldAlert className="h-4 w-4 text-amber-700" />
                   Authorized Manual BSE Import (Local Loopback Only)
                 </CardTitle>
                 <CardDescription>
@@ -914,7 +914,7 @@ export default function CorporatePage() {
                   rows={8}
                   value={bseJsonText}
                   onChange={(e) => setBseJsonText(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 p-3 font-mono text-xs text-slate-100"
+                  className="w-full rounded-lg border border-[#cbd5e1] bg-white p-3 font-mono text-xs text-slate-900"
                 />
                 <div className="flex items-center justify-between gap-2">
                   <Button
@@ -924,7 +924,7 @@ export default function CorporatePage() {
                     Import BSE Disclosures
                   </Button>
                   {bseImportStatus && (
-                    <span className="text-xs text-emerald-300">{bseImportStatus}</span>
+                    <span className="text-xs text-emerald-700">{bseImportStatus}</span>
                   )}
                 </div>
               </CardContent>
@@ -934,7 +934,7 @@ export default function CorporatePage() {
 
         {/* 7. CORPORATE REPORTS */}
         <TabsContent value="reports" className="mt-4 space-y-4">
-          <Card className="border-slate-800 bg-slate-900/50">
+          <Card className="border-[#e2e8f0] bg-white shadow-none">
             <CardHeader>
               <CardTitle className="text-base">Corporate Research Studio Presets</CardTitle>
               <CardDescription>
@@ -944,7 +944,7 @@ export default function CorporatePage() {
             <CardContent className="space-y-4">
               <div className="flex flex-wrap gap-2">
                 <Select value={selectedReportType} onValueChange={setSelectedReportType}>
-                  <SelectTrigger className="w-[320px] border-slate-700 bg-slate-950">
+                  <SelectTrigger className="w-[320px] border-[#cbd5e1] bg-white">
                     <SelectValue placeholder="Report template" />
                   </SelectTrigger>
                   <SelectContent>
@@ -979,7 +979,7 @@ export default function CorporatePage() {
                 )}
               </div>
               {generatedReport && (
-                <pre className="max-h-[480px] overflow-auto rounded-lg border border-slate-800 bg-slate-950 p-4 text-xs text-slate-200 whitespace-pre-wrap">
+                <pre className="max-h-[480px] overflow-auto rounded-lg border border-[#e2e8f0] bg-white p-4 text-xs text-slate-800 whitespace-pre-wrap">
                   {String(generatedReport.markdown ?? "")}
                 </pre>
               )}

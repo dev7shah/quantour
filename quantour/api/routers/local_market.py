@@ -4,9 +4,14 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime
+import ipaddress
+from pathlib import Path
+import struct
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+
+from quantour.api.config import ApiSettings, get_settings
 
 from quantour.api.schemas_market import (
     MarketCandlesResponse,
@@ -39,17 +44,85 @@ def _is_loopback_url(url: str) -> bool:
         return False
 
 
+def _normalize_client_ip(raw_host: str) -> str | None:
+    raw = str(raw_host or "").split("%", 1)[0].strip()
+    try:
+        ip = ipaddress.ip_address(raw)
+        if ip.version == 6 and ip.ipv4_mapped is not None:
+            ip = ip.ipv4_mapped
+        return str(ip)
+    except ValueError:
+        return None
+
+
+def _container_default_gateways() -> set[str]:
+    """Return Linux default-route gateway IP(s) ONLY when executing inside a container."""
+    if not (Path("/.dockerenv").exists() or Path("/run/.containerenv").exists()):
+        return set()
+    route_path = Path("/proc/net/route")
+    if not route_path.is_file():
+        return set()
+    gateways: set[str] = set()
+    try:
+        for line in route_path.read_text(encoding="utf-8", errors="ignore").splitlines()[1:]:
+            cols = line.split()
+            if len(cols) >= 3 and cols[1] == "00000000" and cols[2] != "00000000":
+                gw_ip = ipaddress.IPv4Address(struct.pack("=I", int(cols[2], 16)))
+                if gw_ip.is_private and not gw_ip.is_unspecified:
+                    gateways.add(str(gw_ip))
+    except Exception:
+        return set()
+    return gateways
+
+
+def _is_allowed_client_ip(client_host: str, *, allow_docker_bridge: bool, explicit_gateways: list[str] | None = None) -> bool:
+    if client_host in _LOOPBACK_HOSTS:
+        return True
+    norm = _normalize_client_ip(client_host)
+    if norm is None:
+        return False
+    try:
+        if ipaddress.ip_address(norm).is_loopback:
+            return True
+    except ValueError:
+        return False
+    if not allow_docker_bridge:
+        return False
+    allowed_gws = _container_default_gateways()
+    for g in explicit_gateways or ():
+        ng = _normalize_client_ip(g)
+        if ng is not None:
+            try:
+                if ipaddress.ip_address(ng).is_private or ipaddress.ip_address(ng).is_loopback:
+                    allowed_gws.add(ng)
+            except ValueError:
+                continue
+    return norm in allowed_gws
+
+
+def is_loopback_request(request: Request, settings: ApiSettings | None = None) -> bool:
+    """Validate direct host-loopback origin/Host (or exact container bridge gateway) without proxy headers."""
+    if request.client is None:
+        return False
+    cfg = settings or getattr(request.app.state, "settings", None) or get_settings()
+    allow_bridge = bool(cfg.deployment_mode == "local" and getattr(cfg, "allow_docker_bridge_loopback", False))
+    explicit_gws = list(getattr(cfg, "docker_bridge_gateway_ips", []) or [])
+    if not _is_allowed_client_ip(request.client.host, allow_docker_bridge=allow_bridge, explicit_gateways=explicit_gws):
+        return False
+    if not _is_loopback_url(str(request.url)):
+        return False
+    if any(name == "forwarded" or name.startswith("x-forwarded-") for name in request.headers):
+        return False
+    origin = request.headers.get("origin")
+    if origin is not None and not _is_loopback_url(origin):
+        return False
+    return True
+
+
 def require_local_market(request: Request, response: Response) -> None:
     """Enforce loopback client, loopback Host/Origin, zero proxy headers, and no-store caching."""
-    origin = request.headers.get("origin")
-    forwarded = any(name == "forwarded" or name.startswith("x-forwarded-") for name in request.headers)
-    if (
-        request.client is None
-        or request.client.host not in _LOOPBACK_HOSTS
-        or not _is_loopback_url(str(request.url))
-        or forwarded
-        or (origin is not None and not _is_loopback_url(origin))
-    ):
+    settings: ApiSettings = getattr(request.app.state, "settings", None) or get_settings()
+    if settings.deployment_mode != "local" or not is_loopback_request(request, settings):
         raise HTTPException(status_code=404, detail="Market Watch is available on the local Quantour server.")
     response.headers["Cache-Control"] = "private, no-store"
 

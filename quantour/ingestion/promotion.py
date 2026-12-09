@@ -13,7 +13,7 @@ from typing import Any
 
 import duckdb
 
-from quantour.core.database import QuantourDatabase
+from quantour.core.database import QuantourDatabase, connect_readonly
 from quantour.core.models import DownloadRecord, MetricSpec, ObservationRecord, PeriodSpec, SourceSpec
 from quantour.ingestion.licensing import check_deployment_eligibility, resolve_deployment_policy
 from quantour.ingestion.reconciler import comparison_context, compatible_baseline, warehouse_observation_rows
@@ -473,8 +473,7 @@ def recover_pending_promotions(
             committed_row = None
 
             if db_path.exists():
-                rconn = duckdb.connect(str(db_path), read_only=True)
-                try:
+                with connect_readonly(db_path) as rconn:
                     tables = {r[0] for r in rconn.execute("SHOW TABLES").fetchall()}
                     if "promotion_audit_log" in tables:
                         committed_row = rconn.execute(
@@ -482,8 +481,6 @@ def recover_pending_promotions(
                             "skipped_identical_count, blocked_count FROM promotion_audit_log WHERE audit_id = ?",
                             [audit_id],
                         ).fetchone()
-                finally:
-                    rconn.close()
 
             if committed_row is not None:
                 post_ver, ins_cnt, upd_cnt, skip_cnt, blk_cnt = committed_row
@@ -593,13 +590,10 @@ def promote_observations(
     warehouse_rows: list[dict[str, Any]] = []
     dimensions: dict[str, dict[Any, tuple]] = {}
     if target_path.exists():
-        conn = duckdb.connect(str(target_path), read_only=True)
-        try:
+        with connect_readonly(target_path) as conn:
             pre_version = _warehouse_version(conn)
             warehouse_rows = warehouse_observation_rows(conn)
             dimensions = _warehouse_dimensions(conn)
-        finally:
-            conn.close()
 
     all_unpromoted = [
         r

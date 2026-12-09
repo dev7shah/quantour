@@ -85,6 +85,18 @@ class ApiSettings(BaseSettings):
         default="local",
         description="Operating mode: local (complete local workspace) or public (hosted read-only public deployment).",
     )
+    allow_docker_bridge_loopback: bool = Field(
+        default=False,
+        description=(
+            "Opt-in for local Docker Compose port-published deployments where host loopback requests arrive "
+            "from the container's default bridge gateway; strictly disabled when deployment_mode=public "
+            "and still requires loopback Host/Origin and zero proxy headers."
+        ),
+    )
+    docker_bridge_gateway_ips: Annotated[list[str], NoDecode] = Field(
+        default_factory=list,
+        description="Optional explicit container gateway IP allowlist (auto-detected from /proc/net/route inside containers).",
+    )
     local_market_enabled: bool = Field(default=False, description="Enable personal market data on loopback in local mode.")
     deployment_policy: Literal["owner_full_data", "strict_licensing"] = Field(
         default="owner_full_data",
@@ -139,6 +151,10 @@ class ApiSettings(BaseSettings):
     groq_base_url: str = Field(
         default="https://api.groq.com/openai/v1",
         description="Base URL for Groq OpenAI-compatible REST API.",
+    )
+    ollama_base_url: str = Field(
+        default="http://127.0.0.1:11434",
+        description="Optional local Ollama REST API base URL.",
     )
     llm_timeout_seconds: float = Field(
         default=15.0,
@@ -298,14 +314,22 @@ class ApiSettings(BaseSettings):
         default=Path("data/rag/regulatory_index"),
         description="Directory containing isolated Part 3 Regulatory BM25 RAG index artifacts.",
     )
+    corporate_db_path: Path = Field(
+        default=Path("data/provider_cache/corporate_intelligence.duckdb"),
+        description="Path to the Part 2 Corporate Intelligence DuckDB database.",
+    )
+    corporate_rag_index_dir: Path = Field(
+        default=Path("data/rag/corporate_index"),
+        description="Directory containing isolated Part 2 Corporate BM25 RAG index artifacts.",
+    )
 
     @field_validator("llm_provider", mode="before")
     @classmethod
     def _normalize_llm_provider(cls, value: Any) -> str:
         raw = str(value or "auto").strip().lower()
-        if raw not in {"auto", "disabled", "mock", "gemini", "groq"}:
+        if raw not in {"auto", "disabled", "mock", "gemini", "groq", "ollama"}:
             raise ValueError(
-                f"Unsupported llm_provider '{value}'. Allowed: auto, disabled, mock, gemini, groq."
+                f"Unsupported llm_provider '{value}'. Allowed: auto, disabled, mock, gemini, groq, or ollama."
             )
         return raw
 
@@ -328,6 +352,8 @@ class ApiSettings(BaseSettings):
         "reports_dir",
         "regulatory_db_path",
         "regulatory_rag_index_dir",
+        "corporate_db_path",
+        "corporate_rag_index_dir",
         mode="before",
     )
     @classmethod
@@ -343,6 +369,8 @@ class ApiSettings(BaseSettings):
             "reports_dir": Path("data/reports"),
             "regulatory_db_path": Path("data/provider_cache/regulatory_intelligence.duckdb"),
             "regulatory_rag_index_dir": Path("data/rag/regulatory_index"),
+            "corporate_db_path": Path("data/provider_cache/corporate_intelligence.duckdb"),
+            "corporate_rag_index_dir": Path("data/rag/corporate_index"),
         }
         if value is None or (isinstance(value, str) and not value.strip()):
             return _resolve_repo_relative_path(defaults[info.field_name])
@@ -388,11 +416,11 @@ class ApiSettings(BaseSettings):
             raw = "/" + raw
         return raw.rstrip("/")
 
-    @field_validator("cors_origins", mode="before")
+    @field_validator("cors_origins", "docker_bridge_gateway_ips", mode="before")
     @classmethod
-    def _parse_cors_origins(cls, value: Any) -> list[str]:
+    def _parse_cors_origins(cls, value: Any, info: Any) -> list[str]:
         if value is None:
-            return ["http://127.0.0.1:3000", "http://localhost:3000"]
+            return ["http://127.0.0.1:3000", "http://localhost:3000"] if info.field_name == "cors_origins" else []
         if isinstance(value, str):
             stripped = value.strip()
             if not stripped:
@@ -404,7 +432,7 @@ class ApiSettings(BaseSettings):
             return [part.strip() for part in stripped.split(",") if part.strip()]
         if isinstance(value, (list, tuple, set)):
             return [str(item).strip() for item in value if str(item).strip()]
-        raise ValueError("cors_origins must be a list of origins or a comma-separated string.")
+        raise ValueError(f"{info.field_name} must be a list of strings or a comma-separated string.")
 
     @field_validator("log_level", mode="before")
     @classmethod
@@ -438,6 +466,8 @@ class ApiSettings(BaseSettings):
                 "Wildcard CORS origin '*' is forbidden when QUANTOUR_ENVIRONMENT=production."
             )
         if self.deployment_mode == "public":
+            self.allow_docker_bridge_loopback = False
+            self.docker_bridge_gateway_ips = []
             self.reports_allow_disk_save = False
             if self.rag_retrieval_mode != "disabled":
                 self.rag_retrieval_mode = "bm25_only"
@@ -465,6 +495,10 @@ class ApiSettings(BaseSettings):
                     self.regulatory_db_path = root / PUBLIC_REGULATORY_DB
                 if "regulatory_rag_index_dir" not in self.model_fields_set:
                     self.regulatory_rag_index_dir = root / PUBLIC_REGULATORY_RAG_INDEX
+                if "corporate_db_path" not in self.model_fields_set:
+                    self.corporate_db_path = root / "_public_no_corporate.duckdb"
+                if "corporate_rag_index_dir" not in self.model_fields_set:
+                    self.corporate_rag_index_dir = root / "_public_no_corporate_rag"
             else:
                 if "raw_dir" not in self.model_fields_set and self.deployment_policy == "strict_licensing":
                     self.raw_dir = self.db_path.parent / "_public_no_raw"
@@ -472,8 +506,14 @@ class ApiSettings(BaseSettings):
                     self.regulatory_db_path = self.db_path.parent / "_public_no_regulatory.duckdb"
                 if "regulatory_rag_index_dir" not in self.model_fields_set:
                     self.regulatory_rag_index_dir = self.db_path.parent / "_public_no_regulatory_rag"
+                if "corporate_db_path" not in self.model_fields_set and self.deployment_policy == "strict_licensing":
+                    self.corporate_db_path = self.db_path.parent / "_public_no_corporate.duckdb"
+                if "corporate_rag_index_dir" not in self.model_fields_set:
+                    self.corporate_rag_index_dir = self.db_path.parent / "_public_no_corporate_rag"
             if self.environment == "production" and "structured_logs" not in self.model_fields_set:
                 self.structured_logs = True
+            if self.environment == "production":
+                self.llm_provider = "disabled"
         return self
 
 

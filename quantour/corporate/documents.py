@@ -29,17 +29,23 @@ from quantour.rag.index_store import (
     tokenize_financial_text,
 )
 from quantour.rag.retriever import HybridRetriever
+from quantour.ops.paths import (
+    default_corporate_docs_dir,
+    default_corporate_index_dir,
+    default_rag_index_dir,
+)
 from quantour.rag.schemas import (
     DocumentChunk,
     EmbeddingConfig,
     ProcessedDocument,
     ProcessedPage,
+    RetrievedEvidenceChunk,
     RetrievalFilters,
 )
 
-DEFAULT_BASE_RAG_INDEX_DIR = Path("data/rag/index")
-DEFAULT_CORPORATE_DOCS_DIR = Path("data/provider_cache/corporate/docs")
-DEFAULT_CORPORATE_INDEX_DIR = Path("data/rag/corporate_index")
+DEFAULT_BASE_RAG_INDEX_DIR = default_rag_index_dir()
+DEFAULT_CORPORATE_DOCS_DIR = default_corporate_docs_dir()
+DEFAULT_CORPORATE_INDEX_DIR = default_corporate_index_dir()
 _RETAIL_NON_FINANCIAL_EXT_RE = re.compile(r"\.(?:jpg|jpeg|png|gif|exe|bin|mp4)$", re.IGNORECASE)
 
 
@@ -528,14 +534,14 @@ def _search_corporate_bm25_index(
     entity_id: str | None = None,
     reporting_period: str | None = None,
     top_k: int = 5,
-) -> list[dict[str, Any]]:
+) -> list[RetrievedEvidenceChunk]:
     q_tokens = tokenize_financial_text(query)
     if not q_tokens or not index.chunks:
         return []
     scores = index.bm25.get_scores(q_tokens)
     ranked_idx = sorted(range(len(scores)), key=lambda i: float(scores[i]), reverse=True)
 
-    hits: list[dict[str, Any]] = []
+    hits: list[RetrievedEvidenceChunk] = []
     for idx in ranked_idx:
         sc = float(scores[idx])
         if sc <= 0.0:
@@ -550,24 +556,14 @@ def _search_corporate_bm25_index(
             excerpt = excerpt[:417].rstrip() + "..."
         has_pages = not chunk.section_heading.startswith(("Structured XBRL", "HTML / iXBRL", "CSV Financial", "Excel Workbook"))
         hits.append(
-            {
-                "citation_id": f"CORP-{len(hits) + 1}",
-                "chunk_id": chunk.chunk_id,
-                "source_id": chunk.source_id,
-                "source_index": "corporate_index",
-                "entity_id": chunk.company_id,
-                "company_name": chunk.company_name,
-                "title": chunk.document_title,
-                "document_type": chunk.document_type,
-                "reporting_period": chunk.reporting_period,
-                "reporting_scope": chunk.reporting_scope,
-                "section_heading": chunk.section_heading,
-                "page_numbers": chunk.page_numbers if has_pages else [],
-                "has_page_numbers": has_pages,
-                "score": round(sc, 4),
-                "document_url": chunk.document_url,
-                "excerpt": excerpt,
-            }
+            RetrievedEvidenceChunk.from_bm25_match(
+                chunk,
+                citation_id=f"CORP-{len(hits) + 1}",
+                rank=len(hits) + 1,
+                score=round(sc, 4),
+                excerpt=excerpt,
+                page_numbers=chunk.page_numbers if has_pages else [],
+            )
         )
         if len(hits) >= top_k:
             break
@@ -582,6 +578,7 @@ def search_corporate_and_base_rag(
     top_k: int = 6,
     corporate_index_dir: Path | None = None,
     base_index_dir: Path | None = None,
+    include_evidence: bool = False,
 ) -> dict[str, Any]:
     """Search both the incremental Part 2 corporate RAG index and existing audited base RAG index."""
     from quantour.corporate.registry import get_corporate_registry
@@ -591,19 +588,18 @@ def search_corporate_and_base_rag(
     corp_dir = corporate_index_dir or DEFAULT_CORPORATE_INDEX_DIR
     base_dir = base_index_dir or DEFAULT_BASE_RAG_INDEX_DIR
 
-    citations: list[dict[str, Any]] = []
+    matches: list[tuple[RetrievedEvidenceChunk, str, str]] = []
     if (corp_dir / "manifest.json").is_file():
         try:
             corp_idx = load_index(corp_dir, load_vectors=False)
-            citations.extend(
-                _search_corporate_bm25_index(
-                    corp_idx,
-                    query,
-                    entity_id=ent.entity_id if ent else None,
-                    reporting_period=reporting_period,
-                    top_k=top_k,
-                )
+            batch = _search_corporate_bm25_index(
+                corp_idx,
+                query,
+                entity_id=ent.entity_id if ent else None,
+                reporting_period=reporting_period,
+                top_k=top_k,
             )
+            matches.extend((hit, "corporate_index", hit.company_id) for hit in batch)
         except Exception:
             pass
 
@@ -618,33 +614,38 @@ def search_corporate_and_base_rag(
                 period_ids=[reporting_period] if reporting_period else [],
             )
             ret = retriever.retrieve(query, filters=filters, mode="bm25_only", top_k=max(2, top_k // 2))
-            for ch in ret.evidence:
-                citations.append(
-                    {
-                        "citation_id": ch.citation_id,
-                        "chunk_id": ch.chunk_id,
-                        "source_id": ch.source_id,
-                        "source_index": "base_rag_index",
-                        "entity_id": ent.entity_id if ent else ch.company_id,
-                        "company_name": ch.company_name,
-                        "title": ch.title,
-                        "document_type": ch.document_type,
-                        "reporting_period": ch.reporting_period,
-                        "reporting_scope": ch.reporting_scope,
-                        "section_heading": ch.section_heading,
-                        "page_numbers": ch.page_numbers,
-                        "has_page_numbers": True,
-                        "score": ch.bm25_score or 0.0,
-                        "document_url": ch.document_url,
-                        "excerpt": ch.excerpt,
-                    }
-                )
+            matches.extend((hit, "base_rag_index", ent.entity_id if ent else hit.company_id) for hit in ret.evidence)
         except Exception:
             pass
 
-    return {
+    selected = matches[:top_k]
+    citations = [
+        {
+            "citation_id": hit.citation_id,
+            "chunk_id": hit.chunk_id,
+            "source_id": hit.source_id,
+            "source_index": index_name,
+            "entity_id": entity_id,
+            "company_name": hit.company_name,
+            "title": hit.title,
+            "document_type": hit.document_type,
+            "reporting_period": hit.reporting_period,
+            "reporting_scope": hit.reporting_scope,
+            "section_heading": hit.section_heading,
+            "page_numbers": hit.page_numbers,
+            "has_page_numbers": bool(hit.page_numbers),
+            "score": hit.bm25_score or 0.0,
+            "document_url": hit.document_url,
+            "excerpt": hit.excerpt,
+        }
+        for hit, index_name, entity_id in selected
+    ]
+    result: dict[str, Any] = {
         "query": query,
         "entity_id": ent.entity_id if ent else None,
-        "citation_count": len(citations[:top_k]),
-        "citations": citations[:top_k],
+        "citation_count": len(citations),
+        "citations": citations,
     }
+    if include_evidence:
+        result["retrieved_evidence"] = [hit for hit, _, _ in selected]
+    return result

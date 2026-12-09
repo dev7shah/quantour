@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse
 from quantour.api.config import ApiSettings, get_settings
 from quantour.api.errors import register_exception_handlers
 from quantour.api.public_bundle import require_public_bundle
-from quantour.api.routers import analyst, analytics, catalog, corporate, evaluation, evidence, intelligence, local_market, quality, rag, regulatory, reports, system
+from quantour.api.routers import analyst, analytics, catalog, corporate, evaluation, evidence, intelligence, local_market, operations, quality, rag, regulatory, reports, system
 from quantour.api.schemas import ApiRootLinksModel, ApiRootResponse
 from quantour.providers.market import MarketFeed
 
@@ -102,6 +102,14 @@ OPENAPI_TAGS = [
     {
         "name": "Local Regulatory Acquisition",
         "description": "Loopback-guarded local RBI/TRAI sync, historical backfill, authorized manual imports, and regulatory RAG indexing.",
+    },
+    {
+        "name": "Data Operations & Unified Platform",
+        "description": "Capabilities discovery, unified multi-store search, cross-source timeline & analytics, freshness, dataset versions, and briefings.",
+    },
+    {
+        "name": "Local Operations Control",
+        "description": "Loopback-guarded local sync, backfill, job queue controls, pending-review approvals, backups, and BYOK connection checks.",
     },
 ]
 
@@ -253,6 +261,9 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     application.include_router(regulatory.router, prefix=prefix)
     if active_settings.deployment_mode == "local":
         application.include_router(regulatory.local_router, prefix=prefix)
+    application.include_router(operations.router, prefix=prefix)
+    if active_settings.deployment_mode == "local":
+        application.include_router(operations.local_router, prefix=prefix)
     if active_settings.deployment_mode == "local" and active_settings.local_market_enabled:
         application.state.local_market = MarketFeed()
         application.include_router(local_market.router, prefix=prefix)

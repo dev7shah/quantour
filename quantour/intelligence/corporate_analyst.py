@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
+from pathlib import Path
 import re
 from typing import Any
 
@@ -11,7 +12,9 @@ from quantour.corporate.documents import search_corporate_and_base_rag
 from quantour.corporate.earnings import build_earnings_calendar, build_earnings_digest
 from quantour.corporate.event_market import analyze_entity_event_reactions
 from quantour.corporate.service import CorporateService
+from quantour.intelligence.rag_grounding import build_claim_citations
 from quantour.market.analytics import NON_ADVICE_DISCLAIMER
+from quantour.rag.schemas import RetrievedEvidenceChunk
 
 _CORPORATE_CUE_RE = re.compile(
     r"\b(?:"
@@ -71,6 +74,8 @@ def answer_corporate_question(
     entities: list[str],
     *,
     service: CorporateService | None = None,
+    corporate_index_dir: Path | None = None,
+    base_index_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Answer Part 2 corporate disclosures, actions, calendar, event-reactions, and doc questions deterministically."""
     svc = service or CorporateService(read_only=True)
@@ -172,10 +177,19 @@ def answer_corporate_question(
             }
             for d in indexed_docs
         ]
+        base_chunks = 0
+        try:
+            import json
+            from quantour.ops.paths import default_rag_index_dir
+            mpath = default_rag_index_dir() / "manifest.json"
+            if mpath.is_file():
+                base_chunks = int(json.loads(mpath.read_text(encoding="utf-8")).get("chunk_count") or 0)
+        except Exception:
+            base_chunks = 0
         interp = (
             f"Quantour currently has {len(indexed_docs)} indexed corporate documents in `data/rag/corporate_index` "
             f"(out of {cov.get('documents_total', 0)} discovered document attachments across corporate entities), alongside "
-            f"5,925 audited baseline passages in `data/rag/index`. {NON_ADVICE_DISCLAIMER}"
+            f"{base_chunks:,} audited baseline passages in `data/rag/index`. {NON_ADVICE_DISCLAIMER}"
         )
         return {
             "status": "answered",
@@ -367,26 +381,36 @@ def answer_corporate_question(
     # 6. Management commentary accompanying latest results
     if "management commentary" in q_low or "commentary" in q_low:
         target_eids = entities or ["reliance", "airtel"]
-        all_cits: list[dict[str, Any]] = []
+        rows: list[dict[str, Any]] = []
+        evidence: list[RetrievedEvidenceChunk] = []
         digests: list[str] = []
+        from quantour.ops.paths import default_corporate_index_dir, default_rag_index_dir
+
         for eid in target_eids[:2]:
             hits = search_corporate_and_base_rag(
                 f"{svc.registry.require(eid).display_name} results financial performance management commentary",
                 entity_key=eid,
+                corporate_index_dir=corporate_index_dir or default_corporate_index_dir(),
+                base_index_dir=base_index_dir or default_rag_index_dir(),
                 top_k=3,
+                include_evidence=True,
             )
-            all_cits.extend(hits["citations"])
-            if hits["citations"]:
-                c0 = hits["citations"][0]
-                digests.append(f"[{c0['citation_id']}] {c0['company_name']} ({c0['title']}): {c0['excerpt'][:180]}")
+            for rank, (row, hit) in enumerate(zip(hits["citations"], hits["retrieved_evidence"], strict=True)):
+                citation_id = f"CORP-{len(evidence) + 1}"
+                evidence.append(hit.model_copy(update={"citation_id": citation_id}))
+                rows.append({**row, "citation_id": citation_id})
+                if rank == 0:
+                    digests.append(f"[{citation_id}] {hit.company_name} ({hit.title}): {hit.excerpt[:180]}")
         return {
-            "status": "answered" if all_cits else "abstained",
+            "status": "answered" if evidence else "abstained",
             "tool_name": "search_corporate_and_base_rag",
             "wrapped_functions": ["quantour.corporate.documents.search_corporate_and_base_rag"],
             "arguments": {"entities": target_eids},
             "interpretation": (" | ".join(digests) if digests else "No indexed corporate or baseline management commentary matched the requested entity.") + f" {NON_ADVICE_DISCLAIMER}",
-            "results": all_cits,
-            "columns": list(all_cits[0].keys()) if all_cits else [],
+            "results": rows,
+            "citations": [citation.model_dump() for citation in build_claim_citations(evidence)],
+            "retrieved_evidence": [hit.model_dump() for hit in evidence],
+            "columns": list(rows[0].keys()) if rows else [],
             "units": [],
             "methodology": "BM25 retrieval over corporate_index + audited base RAG index with page/document provenance.",
             "formula": None,

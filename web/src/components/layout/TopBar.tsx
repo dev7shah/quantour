@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Menu } from "lucide-react";
+import { Menu, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -64,11 +64,12 @@ const DEFAULT_SCOPE_GROUPS_BY_INDUSTRY: Record<string, string[]> = {
 
 interface TopBarProps {
   onOpenMobileNav?: () => void;
+  onOpenGlobalSearch?: () => void;
 }
 
-export function TopBar({ onOpenMobileNav }: TopBarProps) {
+export function TopBar({ onOpenMobileNav, onOpenGlobalSearch }: TopBarProps) {
   const pathname = usePathname();
-  const marketWatch = pathname === "/markets" || pathname === "/corporate";
+  const marketWatch = pathname === "/markets" || pathname === "/corporate" || pathname === "/operations";
   const {
     industryId,
     periodId,
@@ -227,6 +228,23 @@ export function TopBar({ onOpenMobileNav }: TopBarProps) {
       </div>}
 
       <div className="absolute top-5 right-4 flex items-center gap-2.5 sm:right-6 lg:static lg:ml-auto">
+        {onOpenGlobalSearch && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onOpenGlobalSearch}
+            aria-label="Open global search"
+            data-testid="topbar-global-search-btn"
+            className="h-8 gap-1.5 rounded-[5px] border-[#dbe2ec] bg-white px-2.5 text-xs font-medium text-slate-600 shadow-none hover:bg-slate-50"
+          >
+            <Search className="size-3.5" />
+            <span className="hidden sm:inline">Search</span>
+            <kbd className="hidden rounded border border-slate-200 bg-slate-50 px-1 font-mono text-[10px] text-slate-500 xl:inline">
+              ⌘K
+            </kbd>
+          </Button>
+        )}
         <Tooltip>
           <TooltipTrigger asChild>
             <button

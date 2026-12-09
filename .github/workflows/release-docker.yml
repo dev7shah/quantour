@@ -1,0 +1,120 @@
+name: Build, Verify & Release Quantour Docker Image
+
+on:
+  workflow_dispatch:
+    inputs:
+      policy:
+        description: Deployment licensing policy (owner_full_data or strict_licensing)
+        required: true
+        default: owner_full_data
+        type: choice
+        options:
+          - owner_full_data
+          - strict_licensing
+      require_real_data:
+        description: Fail build if real warehouse/cache inputs are missing (0 or 1)
+        required: true
+        default: "0"
+        type: choice
+        options:
+          - "0"
+          - "1"
+      push_to_ghcr:
+        description: Push built image to GHCR (never enabled unless requested)
+        required: false
+        default: false
+        type: boolean
+      trigger_render_deploy:
+        description: Trigger Render deploy hook (requires RENDER_DEPLOY_HOOK_URL secret)
+        required: false
+        default: false
+        type: boolean
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-verify:
+    name: Build, Verify (512MB/1CPU) & Optional GHCR Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set release metadata
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            POLICY="strict_licensing"
+            REQ_REAL="0"
+            TAG="${GITHUB_REF_NAME}"
+          else
+            POLICY="${{ inputs.policy }}"
+            REQ_REAL="${{ inputs.require_real_data }}"
+            TAG="$POLICY"
+          fi
+          echo "policy=$POLICY" >> "$GITHUB_OUTPUT"
+          echo "require_real=$REQ_REAL" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            --build-arg "QUANTOUR_DEPLOYMENT_POLICY=${{ steps.meta.outputs.policy }}" \
+            --build-arg "QUANTOUR_REQUIRE_REAL_DATA=${{ steps.meta.outputs.require_real }}" \
+            --tag "${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}" \
+            --tag "${{ steps.meta.outputs.image }}:sha-${{ github.sha }}" \
+            .
+
+      - name: Smoke-test public container under 512MB / 1 vCPU resource bounds
+        run: |
+          container=$(docker run --detach --memory 512m --cpus 1 --publish 127.0.0.1:18080:8000 "${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}")
+          trap 'docker logs "$container"; docker rm -f "$container" >/dev/null' EXIT
+          curl --fail --silent --show-error --retry 25 --retry-delay 1 --retry-all-errors --max-time 5 http://127.0.0.1:18080/api/v1/ready >/dev/null
+          curl --fail --silent --show-error http://127.0.0.1:18080/api/v1/health
+          curl --fail --silent --show-error http://127.0.0.1:18080/api/v1/system/capabilities | python -c '
+          import json, sys
+          cap = json.load(sys.stdin)
+          assert cap["deployment_mode"] == "public"
+          assert cap["llm_provider"] == "disabled"
+          assert cap["local_ops_enabled"] is False
+          assert cap["byok_supported"] is False
+          '
+          curl --fail --silent --show-error "http://127.0.0.1:18080/api/v1/operations/versions"
+          code=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:18080/api/v1/local/operations/jobs)
+          test "$code" = "404"
+          docker exec "$container" python -c "import json; print(json.dumps(json.load(open('/app/data/public_bundle/deployment_manifest.json')), indent=2))"
+          docker rm -f "$container" >/dev/null
+          trap - EXIT
+
+      - name: Log in and push to GHCR (when requested or tagged)
+        if: ${{ github.event_name == 'push' || inputs.push_to_ghcr == true }}
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push GHCR tags and record image digest
+        if: ${{ github.event_name == 'push' || inputs.push_to_ghcr == true }}
+        run: |
+          docker push "${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}"
+          docker push "${{ steps.meta.outputs.image }}:sha-${{ github.sha }}"
+          docker inspect --format='{{index .RepoDigests 0}}' "${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}" || true
+
+      - name: Trigger Render deploy hook (optional, masked secret)
+        if: ${{ inputs.trigger_render_deploy == true && env.HAS_HOOK == '1' }}
+        env:
+          HAS_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL != '' && '1' || '0' }}
+          HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          echo "::add-mask::$HOOK_URL"
+          curl --fail --silent --show-error -X POST "$HOOK_URL" >/dev/null
+          echo "Render deploy hook accepted."

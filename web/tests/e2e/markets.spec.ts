@@ -168,6 +168,26 @@ function buildMockMarketRoutes(page: Page) {
   return async () => {
     let savedWatchlist = ["JPL.NS", "BHARTIARTL.NS", "SBIN.NS", "^NSEI"];
 
+    await page.route("**/api/v1/system/capabilities*", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          deployment_mode: "local",
+          deployment_policy: "owner_full_data",
+          environment: "development",
+          local_market_enabled: true,
+          local_corporate_enabled: true,
+          local_regulatory_enabled: true,
+          local_ops_enabled: true,
+          byok_supported: true,
+          llm_provider: "disabled",
+          llm_enabled: false,
+          rag_retrieval_mode: "bm25_only",
+        }),
+      }),
+    );
+
     await page.route("**/api/v1/local/market/instruments*", (route) =>
       route.fulfill({
         status: 200,

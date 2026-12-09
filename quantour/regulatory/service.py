@@ -173,10 +173,13 @@ class RegulatoryService:
         categories: list[str] | None = None,
         mode: str = "incremental",
         fx_days_back: int = 120,
+        fx_years: int | None = None,
         mmo_months_back: int = 3,
         max_wss_weeks: int = 26,
-        trai_months: int = 12,
-        trai_quarters: int = 8,
+        banking_years: int | None = None,
+        sectoral_years: int | None = None,
+        trai_months: int | None = None,
+        trai_quarters: int | None = None,
         process_docs: bool = True,
         reference_date: date | None = None,
     ) -> dict[str, Any]:
@@ -196,7 +199,8 @@ class RegulatoryService:
 
         if "fx" in cats:
             t0 = datetime.now(UTC)
-            start_fx = end_d - timedelta(days=365 * 5 if mode == "backfill" else fx_days_back)
+            eff_fx_days = (int(fx_years) * 365) if fx_years is not None else (365 * 5 if mode == "backfill" else fx_days_back)
+            start_fx = end_d - timedelta(days=eff_fx_days)
             res = self.rbi.fetch_fx(start_date=start_fx, end_date=end_d, include_hbs_223=True)
             runs.append(self._commit_fetch_result(res, operation=mode, started_at=t0))
 
@@ -215,21 +219,24 @@ class RegulatoryService:
 
         if "yields" in cats:
             t0 = datetime.now(UTC)
-            res = self.rbi.fetch_yields(max_wss_weeks=104 if mode == "backfill" else max_wss_weeks)
+            eff_yield_weeks = (int(banking_years) * 52) if banking_years is not None else (104 if mode == "backfill" else max_wss_weeks)
+            res = self.rbi.fetch_yields(max_wss_weeks=eff_yield_weeks)
             runs.append(self._commit_fetch_result(res, operation=mode, started_at=t0))
 
         if "banking_system" in cats or "monetary_aggregates" in cats:
             t0 = datetime.now(UTC)
-            res = self.rbi.fetch_banking_and_aggregates(max_wss_weeks=156 if mode == "backfill" else max_wss_weeks)
+            eff_wss_weeks = (int(banking_years) * 52) if banking_years is not None else (156 if mode == "backfill" else max_wss_weeks)
+            res = self.rbi.fetch_banking_and_aggregates(max_wss_weeks=eff_wss_weeks)
             runs.append(self._commit_fetch_result(res, operation=mode, started_at=t0))
 
         if "sectoral_credit" in cats:
             t0 = datetime.now(UTC)
-            yrs = (
-                list(range(end_d.year, max(2019, end_d.year - 6), -1))
-                if mode == "backfill"
-                else [end_d.year, end_d.year - 1]
-            )
+            if sectoral_years is not None:
+                yrs = list(range(end_d.year, max(2019, end_d.year - int(sectoral_years)), -1))
+            elif mode == "backfill":
+                yrs = list(range(end_d.year, max(2019, end_d.year - 6), -1))
+            else:
+                yrs = [end_d.year, end_d.year - 1]
             res = self.rbi.fetch_sectoral_credit(years=yrs, max_releases_per_year=12 if mode == "backfill" else 4)
             runs.append(self._commit_fetch_result(res, operation=mode, started_at=t0))
 
@@ -238,12 +245,15 @@ class RegulatoryService:
             res = self.rbi.fetch_macro_context()
             runs.append(self._commit_fetch_result(res, operation=mode, started_at=t0))
 
-        if "telecom_regulatory" in cats:
+        if "telecom_regulatory" in cats or "telecom_monthly" in cats:
             t0 = datetime.now(UTC)
-            res_m = self.trai.fetch_monthly_subscriptions(target_months=42 if mode == "backfill" else trai_months)
+            eff_trai_months = int(trai_months) if trai_months is not None else (42 if mode == "backfill" else 12)
+            res_m = self.trai.fetch_monthly_subscriptions(target_months=eff_trai_months)
             runs.append(self._commit_fetch_result(res_m, operation=mode, started_at=t0))
+        if "telecom_regulatory" in cats or "telecom_quarterly" in cats:
             t1 = datetime.now(UTC)
-            res_q = self.trai.fetch_quarterly_qpir(target_quarters=22 if mode == "backfill" else trai_quarters)
+            eff_trai_quarters = int(trai_quarters) if trai_quarters is not None else (22 if mode == "backfill" else 8)
+            res_q = self.trai.fetch_quarterly_qpir(target_quarters=eff_trai_quarters)
             runs.append(self._commit_fetch_result(res_q, operation=mode, started_at=t1))
 
         doc_summary = None
@@ -512,6 +522,7 @@ class RegulatoryService:
         document_type: str | None = None,
         period_id: str | None = None,
         top_k: int = 8,
+        include_evidence: bool = False,
     ) -> dict[str, Any]:
         return self.doc_manager.search_documents(
             query,
@@ -519,4 +530,5 @@ class RegulatoryService:
             document_type=document_type,
             period_id=period_id,
             top_k=top_k,
+            include_evidence=include_evidence,
         )

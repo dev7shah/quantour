@@ -1,0 +1,79 @@
+# Local Quantour Workstation & Optional Background Scheduler Stack
+# Bind ports strictly to 127.0.0.1 loopback by default so local market/ops endpoints stay private.
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        QUANTOUR_DEPLOYMENT_POLICY: owner_full_data
+        QUANTOUR_REQUIRE_REAL_DATA: "0"
+        QUANTOUR_PIP_EXTRAS: market
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      QUANTOUR_ENVIRONMENT: development
+      QUANTOUR_DEPLOYMENT_MODE: local
+      QUANTOUR_LOCAL_MARKET_ENABLED: "true"
+      QUANTOUR_ALLOW_DOCKER_BRIDGE_LOOPBACK: "true"
+      QUANTOUR_DATA_DIR: /app/data
+      QUANTOUR_DB_PATH: /app/data/processed/quantour.duckdb
+      QUANTOUR_RAG_INDEX_DIR: /app/data/rag/index
+      QUANTOUR_RAW_DIR: /app/data/raw
+      QUANTOUR_REPORTS_DIR: /app/data/reports
+      QUANTOUR_PUBLIC_SNAPSHOT_MANIFEST_PATH: ""
+      QUANTOUR_DUCKDB_THREADS: "2"
+      QUANTOUR_DUCKDB_MEMORY_LIMIT: 512MB
+      QUANTOUR_REGULATORY_DB_PATH: /app/data/provider_cache/regulatory_intelligence.duckdb
+      QUANTOUR_REGULATORY_RAG_INDEX_DIR: /app/data/rag/regulatory_index
+      QUANTOUR_CORPORATE_DB_PATH: /app/data/provider_cache/corporate_intelligence.duckdb
+      QUANTOUR_CORPORATE_RAG_INDEX_DIR: /app/data/rag/corporate_index
+      QUANTOUR_CORS_ORIGINS: '["http://127.0.0.1:3000","http://localhost:3000"]'
+      QUANTOUR_LLM_PROVIDER: ${QUANTOUR_LLM_PROVIDER:-disabled}
+    volumes:
+      - ./data:/app/data
+      - ./config:/app/config:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:8000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  scheduler:
+    profiles: ["automation"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        QUANTOUR_DEPLOYMENT_POLICY: owner_full_data
+        QUANTOUR_REQUIRE_REAL_DATA: "0"
+        QUANTOUR_PIP_EXTRAS: market
+    command: ["quantour", "scheduler", "run", "--profile", "lightweight", "--poll-seconds", "30"]
+    environment:
+      QUANTOUR_DEPLOYMENT_MODE: local
+      QUANTOUR_DATA_DIR: /app/data
+      QUANTOUR_DB_PATH: /app/data/processed/quantour.duckdb
+      QUANTOUR_RAG_INDEX_DIR: /app/data/rag/index
+      QUANTOUR_RAW_DIR: /app/data/raw
+      QUANTOUR_REGULATORY_DB_PATH: /app/data/provider_cache/regulatory_intelligence.duckdb
+      QUANTOUR_REGULATORY_RAG_INDEX_DIR: /app/data/rag/regulatory_index
+      QUANTOUR_CORPORATE_DB_PATH: /app/data/provider_cache/corporate_intelligence.duckdb
+      QUANTOUR_CORPORATE_RAG_INDEX_DIR: /app/data/rag/corporate_index
+      QUANTOUR_DUCKDB_THREADS: "2"
+      QUANTOUR_DUCKDB_MEMORY_LIMIT: 512MB
+    volumes:
+      - ./data:/app/data
+      - ./config:/app/config:ro

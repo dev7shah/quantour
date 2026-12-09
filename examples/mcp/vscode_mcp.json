@@ -1,0 +1,16 @@
+{
+  "servers": {
+    "quantour": {
+      "type": "stdio",
+      "command": "quantour-mcp",
+      "args": [
+        "--all",
+        "--rag-mode",
+        "bm25_only"
+      ],
+      "env": {
+        "QUANTOUR_DATA_DIR": "${workspaceFolder}/data"
+      }
+    }
+  }
+}

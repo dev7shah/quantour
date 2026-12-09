@@ -32,7 +32,10 @@ WORKDIR /app
 
 COPY pyproject.toml README.md ./
 COPY quantour ./quantour
-RUN pip install --upgrade pip && pip install .
+COPY config ./config
+ARG QUANTOUR_PIP_EXTRAS=""
+RUN pip install --upgrade pip && \
+    if [ -n "$QUANTOUR_PIP_EXTRAS" ]; then pip install ".[${QUANTOUR_PIP_EXTRAS}]"; else pip install .; fi
 
 ARG QUANTOUR_DEPLOYMENT_POLICY=owner_full_data
 ARG QUANTOUR_REQUIRE_REAL_DATA=0

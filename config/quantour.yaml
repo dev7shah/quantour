@@ -1,0 +1,103 @@
+# Quantour Local Acquisition & Scheduling Configuration
+# Profiles: full | lightweight | market_only | corporate_only | regulatory_only | offline
+# Edit values below instead of modifying Python source files.
+
+profile: lightweight
+timezone: Asia/Kolkata
+enabled_categories:
+  - market
+  - corporate
+  - regulatory
+  - fundamentals
+  - documents
+  - analytics
+enabled_providers:
+  - yahoo_finance_market
+  - nse_corporate
+  - official_ir
+  - sec_edgar
+  - yahoo_actions
+  - rbi_fx
+  - rbi_policy
+  - rbi_liquidity
+  - rbi_yields
+  - rbi_banking
+  - rbi_sectoral
+  - rbi_macro
+  - trai_monthly
+  - trai_qpir
+  - manual_regulatory_import
+disabled_providers:
+  - bse_corporate
+  - fbil_reference_rate
+watchlist_symbols:
+  - BHARTIARTL.NS
+  - HDFCBANK.NS
+  - ICICIBANK.NS
+  - AXISBANK.NS
+  - RELIANCE.NS
+  - IDEA.NS
+  - ^NSEI
+  - ^NSEBANK
+tracked_companies:
+  - airtel
+  - reliance
+  - jio
+  - rjil
+  - vi
+  - hdfc
+  - icici
+  - axis
+tracked_series_categories:
+  - fx_reference_rates
+  - monetary_policy
+  - banking_liquidity
+  - gsec_yields
+  - banking_system
+  - sectoral_credit
+  - monetary_aggregates
+  - fx_reserves
+  - telecom_monthly
+  - telecom_quarterly
+max_concurrent_jobs: 2
+per_provider_concurrency: 1
+max_attempts: 3
+cooldown_seconds: 300
+backfill_queue_priority: 80
+incremental_queue_priority: 20
+doc_processing_batch_limit: 8
+rag_refresh_mode: bm25_only
+auto_validation: true
+auto_promote_eligible_non_fundamental: true
+auto_promote_fundamentals: false
+duckdb_threads: 2
+duckdb_memory_limit: 512MB
+intervals:
+  market_quote_open_seconds: 45
+  market_candle_open_seconds: 300
+  market_eod_close_seconds: 3600
+  corporate_open_seconds: 900
+  corporate_offhours_seconds: 14400
+  earnings_window_seconds: 300
+  corporate_actions_seconds: 21600
+  regulatory_fx_seconds: 3600
+  regulatory_liquidity_seconds: 7200
+  regulatory_weekly_seconds: 21600
+  regulatory_monthly_seconds: 43200
+  documents_processing_seconds: 1800
+  freshness_audit_seconds: 900
+backfill_windows:
+  market_years: 5
+  corporate_months: 24
+  fx_years: 5
+  telecom_months: 36
+retention:
+  raw_ticks_days: 7
+  intraday_candles_days: 30
+  daily_candles_days: 3650
+  cached_quotes_days: 7
+  raw_provider_payloads_days: 30
+  failed_artifacts_days: 14
+  logs_days: 30
+  superseded_indexes_keep: 2
+  bundles_keep: 3

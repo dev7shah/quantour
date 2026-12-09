@@ -303,3 +303,29 @@ By default, `quantour-mcp` and `create_mcp_server()` expose strictly the **11 ba
 | `get_telecom_regulatory_summary` | Scope-segregated TRAI monthly wireless/mobile-only/wireline/FWA/VLR metrics, gated HHI, methodology break markers, and QPIR revenue/ARPU. |
 | `search_regulatory_documents` | Lexical BM25 search across indexed RBI MPC PDFs and TRAI releases with prompt-injection sanitization. |
 | `generate_regulatory_report_tool` | Generate any of the 6 deterministic Part 3 research reports in Markdown and JSON (`format="markdown"` \| `"json"`). |
+
+---
+
+## 10. Part 4 Unified Operations, Cross-Source & Local Full Suite (`--unified`, `--all`)
+
+Pass `--unified` (or `create_mcp_server(unified_ops=True)`) to add **5 Part 4 read-only tools** and **3 read-only resources**, or pass `--all` to enable **all 47 read-only tools** (`11` baseline + `7` Market + `13` Corporate + `11` Regulatory + `5` Unified Ops), **10 static resources**, and **3 templated resources**:
+
+```bash
+# Add strictly Part 4 unified ops/cross-source tools (16 tools, 10 static + 3 templated resources)
+.venv/bin/quantour-mcp --transport stdio --rag-mode bm25_only --unified
+
+# Enable full local workstation read-only suite (47 tools, 10 static + 3 templated resources)
+.venv/bin/quantour-mcp --transport stdio --rag-mode bm25_only --all
+```
+
+| Part 4 Tool / Resource | Purpose |
+|---|---|
+| `search_quantour_unified` | Cross-domain search over companies, metrics, instruments, corporate events, regulatory series, and document chunks with scope disambiguations. |
+| `get_cross_source_timeline` | Chronological multi-source timeline joining market events, corporate filings/actions, and MPC regulatory decisions (`as_of_date`). |
+| `get_cross_source_analytics` | Deterministic cross-source banking, telecom, and macro-market analytics (`point-in-time` aware). |
+| `get_platform_operations_status` | Freshness matrix, dataset versions, provider health, and persistent scheduler/job status. |
+| `generate_unified_research_briefing` | Deterministic cross-source Markdown/JSON briefings (`daily_intelligence_briefing`, `weekly_banking_intelligence`, `weekly_telecom_intelligence`, etc.). |
+| `quantour://providers/catalog` | Unified 17-provider catalog resource (`application/json`). |
+| `quantour://datasets/versions` | Multi-store dataset version manifest resource (`application/json`). |
+| `quantour://operations/status` | Live platform operations & freshness snapshot resource (`application/json`). |
+

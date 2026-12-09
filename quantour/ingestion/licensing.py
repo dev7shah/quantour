@@ -1728,7 +1728,7 @@ def _package_regulatory_public_artifacts(
 
     if policy == "strict_licensing" and has_real_reg_db:
         try:
-            ro = duckdb.connect(str(src_reg_db), read_only=True)
+            ro = connect_readonly(src_reg_db)
             try:
                 cnt_row = ro.execute(
                     "SELECT COUNT(*) FROM regulatory_observations WHERE validation_status IN ('valid', 'needs_review')"

@@ -39,6 +39,7 @@ from quantour.regulatory.providers.base import (
     parse_float_clean,
     to_period_id,
 )
+from quantour.ops.paths import default_regulatory_cache_dir, resolve_data_root
 from quantour.regulatory.registry import RegulatoryRegistry, get_regulatory_registry
 
 TRAI_BASE = "https://www.trai.gov.in"
@@ -46,8 +47,8 @@ TRAI_MONTHLY_LIST_URL = f"{TRAI_BASE}/release-publication/reports/telecom-subscr
 TRAI_QPIR_LIST_URL = f"{TRAI_BASE}/release-publication/reports/performance-indicators-reports"
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_TRAI_CACHE_DIR = REPO_ROOT / "data" / "provider_cache" / "regulatory" / "trai"
-RAW_TRAI_DIR = REPO_ROOT / "data" / "raw" / "telecom" / "trai"
+DEFAULT_TRAI_CACHE_DIR = default_regulatory_cache_dir() / "trai"
+RAW_TRAI_DIR = resolve_data_root() / "raw" / "telecom" / "trai"
 
 _MONTH_NAMES = {
     "jan": 1,

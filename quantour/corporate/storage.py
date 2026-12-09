@@ -27,13 +27,12 @@ from quantour.corporate.models import (
     EntityRelationshipSpec,
 )
 from quantour.corporate.registry import CorporateRegistry, get_corporate_registry
+from quantour.ops.concurrency import duckdb_connection, get_path_lock
+from quantour.ops.paths import default_corporate_db_path, default_corporate_docs_dir
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_CORPORATE_DB_PATH = REPO_ROOT / "data" / "provider_cache" / "corporate_intelligence.duckdb"
-DEFAULT_CORPORATE_DOCS_DIR = REPO_ROOT / "data" / "provider_cache" / "corporate_docs"
-
-_LOCK_GUARD = threading.Lock()
-_PATH_LOCKS: dict[Path, threading.RLock] = {}
+DEFAULT_CORPORATE_DB_PATH = default_corporate_db_path()
+DEFAULT_CORPORATE_DOCS_DIR = default_corporate_docs_dir()
 
 _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS corporate_entities (
@@ -305,11 +304,7 @@ CREATE TABLE IF NOT EXISTS corporate_data_quality_events (
 
 
 def _lock_for(path: Path) -> threading.RLock:
-    resolved = path.resolve()
-    with _LOCK_GUARD:
-        if resolved not in _PATH_LOCKS:
-            _PATH_LOCKS[resolved] = threading.RLock()
-        return _PATH_LOCKS[resolved]
+    return get_path_lock(path)
 
 
 def _utc(dt: datetime | None) -> datetime | None:
@@ -326,7 +321,7 @@ def resolve_corporate_db_path(db_path: Path | str | None = None) -> Path:
     env_override = os.environ.get("QUANTOUR_CORPORATE_DB_PATH")
     if env_override:
         return Path(env_override).expanduser().resolve()
-    return DEFAULT_CORPORATE_DB_PATH
+    return default_corporate_db_path()
 
 
 class CorporateStore:
@@ -343,24 +338,10 @@ class CorporateStore:
     def _connect(self, *, write: bool) -> Iterator[duckdb.DuckDBPyConnection]:
         if write and self.read_only:
             raise PermissionError("CorporateStore opened read_only=True; write operations are disabled.")
-        lock = _lock_for(self.db_path)
-        with lock:
+        with duckdb_connection(self.db_path, read_only=not write, retries=6) as conn:
             if write:
-                self.db_path.parent.mkdir(parents=True, exist_ok=True)
-            for attempt in range(4):
-                try:
-                    conn = duckdb.connect(str(self.db_path), read_only=not write)
-                    break
-                except duckdb.IOException:
-                    if attempt == 3:
-                        raise
-                    time.sleep(0.15 * (attempt + 1))
-            try:
-                if write:
-                    conn.execute("SET TimeZone='UTC'")
-                yield conn
-            finally:
-                conn.close()
+                conn.execute("SET TimeZone='UTC'")
+            yield conn
 
     def initialize(self, registry: CorporateRegistry | None = None) -> None:
         reg = registry or get_corporate_registry()

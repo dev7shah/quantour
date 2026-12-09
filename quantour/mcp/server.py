@@ -61,6 +61,7 @@ def create_mcp_server(
     local_market: bool = False,
     local_corporate: bool = False,
     local_regulatory: bool = False,
+    unified_ops: bool = False,
 ) -> FastMCP:
     """Instantiate and register Quantour's read-only typed MCP tools and resources."""
     cfg = config or QuantourMCPConfig()
@@ -406,11 +407,13 @@ def create_mcp_server(
         )
 
     if local_market:
-        _register_market_tools(mcp)
+        _register_market_tools(mcp, cfg)
     if local_corporate:
-        _register_corporate_tools(mcp)
+        _register_corporate_tools(mcp, cfg)
     if local_regulatory:
-        _register_regulatory_tools(mcp)
+        _register_regulatory_tools(mcp, cfg)
+    if unified_ops:
+        _register_unified_tools_and_resources(mcp, cfg, allow_market_cache=local_market)
 
     return mcp
 
@@ -431,9 +434,12 @@ def _validate_interval(interval: str) -> MarketInterval:
     return interval  # type: ignore[return-value]
 
 
-def _register_market_tools(mcp: FastMCP) -> None:
-    def _svc(*, read_only: bool) -> MarketService:
-        return MarketService(db_path=resolve_market_db_path(None), read_only=read_only)
+def _register_market_tools(mcp: FastMCP, cfg: QuantourMCPConfig | None = None) -> None:
+    def _svc(*, read_only: bool = True) -> MarketService:
+        if not read_only:
+            raise ToolError("Quantour MCP tools are strictly read-only; live mutations are disabled.")
+        mdb = cfg.market_db_path if cfg is not None else None
+        return MarketService(db_path=resolve_market_db_path(mdb), read_only=True)
 
     @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
     def list_market_instruments(
@@ -467,15 +473,16 @@ def _register_market_tools(mcp: FastMCP) -> None:
         interval: MarketInterval = "5m",
         offline: bool = True,
     ) -> dict[str, Any]:
-        """Return a cached market quote, recent OHLCV bars, and summary metrics from local storage.
-
-        Defaults to offline=true (zero Yahoo network calls). Pass offline=false only to request a live refresh.
-        """
+        """Return a cached market quote, recent OHLCV bars, and summary metrics strictly from read-only local cache."""
+        if not offline:
+            raise ToolError(
+                "Quantour MCP server is strictly read-only; pass offline=True to query cached market data or run `quantour sync --category market`."
+            )
         norm_sym = _validate_market_symbol(symbol)
         iv = _validate_interval(interval)
-        svc = _svc(read_only=offline)
+        svc = _svc(read_only=True)
         try:
-            payload = svc.snapshot(norm_sym, iv, offline=offline)
+            payload = svc.snapshot(norm_sym, iv, offline=True)
         except ValueError as exc:
             raise ToolError(str(exc)) from exc
         return redact_sensitive_fields(payload)
@@ -491,12 +498,14 @@ def _register_market_tools(mcp: FastMCP) -> None:
         include_provisional: bool = False,
         offline: bool = True,
     ) -> dict[str, Any]:
-        """Query bounded historical OHLCV candles from local storage (or Yahoo if offline=false)."""
+        """Query bounded historical OHLCV candles strictly from read-only local storage."""
+        if not offline:
+            raise ToolError("Quantour MCP server is strictly read-only; pass offline=True.")
         norm_sym = _validate_market_symbol(symbol)
         iv = _validate_interval(interval)
         if not (1 <= limit <= 1000):
             raise ToolError("limit must be between 1 and 1000.")
-        svc = _svc(read_only=offline)
+        svc = _svc(read_only=True)
         try:
             res = svc.get_candles(
                 norm_sym,
@@ -506,7 +515,7 @@ def _register_market_tools(mcp: FastMCP) -> None:
                 limit=limit,
                 include_provisional=include_provisional,
                 adjustment_policy=adjustment_policy,
-                offline=offline,
+                offline=True,
             )
         except ValueError as exc:
             raise ToolError(f"Invalid date or query parameter: {exc}") from exc
@@ -524,11 +533,13 @@ def _register_market_tools(mcp: FastMCP) -> None:
         offline: bool = True,
     ) -> dict[str, Any]:
         """Compute deterministic returns, SMA/EMA, RSI-14, MACD, Bollinger, ATR, volatility, and volume stats."""
+        if not offline:
+            raise ToolError("Quantour MCP server is strictly read-only; pass offline=True.")
         norm_sym = _validate_market_symbol(symbol)
         iv = _validate_interval(interval)
         if not (1 <= limit <= 1000):
             raise ToolError("limit must be between 1 and 1000.")
-        svc = _svc(read_only=offline)
+        svc = _svc(read_only=True)
         try:
             report = svc.get_indicators(
                 norm_sym,
@@ -538,7 +549,7 @@ def _register_market_tools(mcp: FastMCP) -> None:
                 limit=limit,
                 adjustment_policy=adjustment_policy,
                 include_series=include_series,
-                offline=offline,
+                offline=True,
             )
         except ValueError as exc:
             raise ToolError(f"Invalid date or query parameter: {exc}") from exc
@@ -557,6 +568,8 @@ def _register_market_tools(mcp: FastMCP) -> None:
         offline: bool = True,
     ) -> dict[str, Any]:
         """Compare aligned performance, excess return, correlation matrix, and beta across instruments."""
+        if not offline:
+            raise ToolError("Quantour MCP server is strictly read-only; pass offline=True.")
         if not (1 <= len(symbols) <= 10):
             raise ToolError("Provide between 1 and 10 symbols.")
         if not (5 <= corr_window <= 252):
@@ -566,7 +579,7 @@ def _register_market_tools(mcp: FastMCP) -> None:
         resolved_syms = [_validate_market_symbol(s) for s in symbols]
         resolved_bench = _validate_market_symbol(benchmark_symbol) if benchmark_symbol else None
         iv = _validate_interval(interval)
-        svc = _svc(read_only=offline)
+        svc = _svc(read_only=True)
         try:
             report = svc.compare(
                 resolved_syms,
@@ -577,7 +590,7 @@ def _register_market_tools(mcp: FastMCP) -> None:
                 corr_window=corr_window,
                 adjustment_policy=adjustment_policy,
                 limit=limit,
-                offline=offline,
+                offline=True,
             )
         except ValueError as exc:
             raise ToolError(f"Invalid date or query parameter: {exc}") from exc
@@ -589,14 +602,22 @@ def _register_market_tools(mcp: FastMCP) -> None:
         svc = _svc(read_only=True)
         return redact_sensitive_fields(svc.status())
 
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def get_market_overview_tool(group: str | None = None) -> dict[str, Any]:
+        """Return cached Market Watch overview cards and watchlist quotes (offline read-only)."""
+        svc = _svc(read_only=True)
+        return redact_sensitive_fields(svc.overview(group=group, offline=True))
 
-def _register_corporate_tools(mcp: FastMCP) -> None:
+
+def _register_corporate_tools(mcp: FastMCP, cfg: QuantourMCPConfig | None = None) -> None:
     """Register read-only Corporate Intelligence (Part 2) MCP tools."""
 
     def _csvc():
         from quantour.corporate.service import CorporateService
+        from quantour.corporate.storage import CorporateStore
 
-        return CorporateService(read_only=True)
+        store = CorporateStore(db_path=cfg.corporate_db_path if cfg else None, read_only=True)
+        return CorporateService(store=store, read_only=True, allow_market_cache=local_market)
 
     @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
     def get_corporate_entities(industry: str | None = None, listed_only: bool = False) -> dict[str, Any]:
@@ -769,14 +790,54 @@ def _register_corporate_tools(mcp: FastMCP) -> None:
             }
         )
 
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def generate_corporate_report_tool(
+        report_type: str = "corporate_earnings_digest",
+        entity_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Generate a deterministic Part 2 Corporate Intelligence report cleanly without external LLMs."""
+        from quantour.corporate.reports import generate_corporate_report
 
-def _register_regulatory_tools(mcp: FastMCP) -> None:
+        svc = _csvc()
+        try:
+            return redact_sensitive_fields(
+                generate_corporate_report(svc, report_type=report_type, entity_key=entity_id)  # type: ignore[arg-type]
+            )
+        except (KeyError, ValueError) as exc:
+            raise ToolError(str(exc)) from exc
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def list_corporate_documents_tool(
+        entity_id: str | None = None,
+        lifecycle_status: str | None = None,
+        limit: int = 30,
+    ) -> dict[str, Any]:
+        """List corporate disclosure attachments, SHA-256 lifecycle states, and RAG chunk counts."""
+        svc = _csvc()
+        try:
+            docs = svc.list_documents(
+                entity_key=entity_id,
+                lifecycle_status=lifecycle_status,
+                limit=max(1, min(limit, 100)),
+            )
+        except KeyError as exc:
+            raise ToolError(str(exc)) from exc
+        return redact_sensitive_fields({"total": len(docs), "items": [d.model_dump(mode="json") for d in docs]})
+
+
+def _register_regulatory_tools(mcp: FastMCP, cfg: QuantourMCPConfig | None = None) -> None:
     """Register read-only Regulatory & Macroeconomic Intelligence (Part 3) MCP tools."""
 
     def _rsvc():
         from quantour.regulatory.service import RegulatoryService
 
-        return RegulatoryService(read_only=True, allow_market_cache=False)
+        return RegulatoryService(
+            db_path=cfg.regulatory_db_path if cfg else None,
+            index_dir=cfg.regulatory_rag_dir if cfg else None,
+            warehouse_db_path=cfg.db_path if cfg else None,
+            read_only=True,
+            allow_market_cache=False,
+        )
 
     @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
     def get_regulatory_overview(as_of_date: str | None = None) -> dict[str, Any]:
@@ -917,6 +978,206 @@ def _register_regulatory_tools(mcp: FastMCP) -> None:
         except ValueError as exc:
             raise ToolError(str(exc)) from exc
 
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def list_regulatory_series_catalog(
+        category: str | None = None,
+        provider_id: str | None = None,
+    ) -> dict[str, Any]:
+        """List registered RBI, FBIL, and TRAI regulatory time series metadata and units."""
+        svc = _rsvc()
+        specs = svc.registry.list_series(category=category, provider_id=provider_id)
+        items = [s.model_dump(mode="json") for s in specs]
+        return redact_sensitive_fields({"total": len(items), "items": items})
+
+
+def _register_unified_tools_and_resources(
+    mcp: FastMCP,
+    cfg: QuantourMCPConfig,
+    *,
+    allow_market_cache: bool = False,
+) -> None:
+    """Register Part 4 unified cross-domain resources and read-only operational/analytical tools."""
+
+    @mcp.resource("quantour://providers/catalog", mime_type="application/json")
+    def read_providers_catalog_resource() -> str:
+        from quantour.ops.registry import build_provider_catalog
+
+        cat = {k: v.model_dump(mode="json") for k, v in build_provider_catalog().items()}
+        return _json_dumps(redact_sensitive_fields(cat))
+
+    @mcp.resource("quantour://datasets/versions", mime_type="application/json")
+    def read_dataset_versions_resource() -> str:
+        from quantour.ops.versioning import compute_dataset_versions
+
+        vers = compute_dataset_versions(
+            fundamentals_db=cfg.db_path,
+            market_db=cfg.market_db_path,
+            corporate_db=cfg.corporate_db_path,
+            regulatory_db=cfg.regulatory_db_path,
+            rag_core_dir=cfg.rag_index_dir,
+            rag_corporate_dir=cfg.corporate_index_dir,
+            rag_regulatory_dir=cfg.regulatory_rag_dir,
+        )
+        return _json_dumps(redact_sensitive_fields(vers))
+
+    @mcp.resource("quantour://operations/status", mime_type="application/json")
+    def read_operations_status_resource() -> str:
+        from quantour.ops.freshness import compute_unified_freshness
+        from quantour.ops.jobs import OpsStore
+
+        payload = {
+            "freshness": compute_unified_freshness(
+                fundamentals_db=cfg.db_path,
+                market_db=cfg.market_db_path,
+                corporate_db=cfg.corporate_db_path,
+                regulatory_db=cfg.regulatory_db_path,
+            ),
+            "jobs": OpsStore(cfg.ops_db_path).summary_counts(),
+        }
+        return _json_dumps(redact_sensitive_fields(payload))
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def search_quantour_unified(query: str, limit_per_group: int = 6) -> dict[str, Any]:
+        """Unified search across entities, instruments, metrics, regulatory series, corporate events, and RAG indexes."""
+        from quantour.ops.search import unified_search
+
+        try:
+            res = unified_search(
+                query,
+                limit_per_group=max(1, min(limit_per_group, 15)),
+                allow_market_discovery=allow_market_cache,
+                fundamentals_db=cfg.db_path,
+                corporate_db=cfg.corporate_db_path,
+                regulatory_db=cfg.regulatory_db_path,
+                rag_core_dir=cfg.rag_index_dir,
+                rag_corp_dir=cfg.corporate_index_dir,
+                rag_reg_dir=cfg.regulatory_rag_dir,
+            )
+            return redact_sensitive_fields(res)
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def get_cross_source_timeline(
+        industry_id: str | None = None,
+        company_id: str | None = None,
+        source_domain: Literal["all", "corporate", "regulatory", "macro"] = "all",
+        as_of_date: str | None = None,
+        limit: int = 40,
+    ) -> dict[str, Any]:
+        """Retrieve a unified chronological event timeline combining corporate disclosures, MPC actions, and regulatory releases."""
+        from datetime import date
+        from quantour.ops.analytics_unified import get_unified_event_timeline
+
+        return redact_sensitive_fields(
+            get_unified_event_timeline(
+                corporate_db=cfg.corporate_db_path,
+                regulatory_db=cfg.regulatory_db_path,
+                industry_id=industry_id,
+                company_id=company_id,
+                source_domain=source_domain,
+                as_of_date=date.fromisoformat(as_of_date) if as_of_date else None,
+                limit=max(1, min(limit, 100)),
+            )
+        )
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def get_cross_source_analytics(
+        domain: Literal["banking", "telecom", "macro_market"] = "banking",
+        as_of_date: str | None = None,
+    ) -> dict[str, Any]:
+        """Compute point-in-time aligned cross-source Banking, Telecom, or Macro/Market analytics without causal claims."""
+        from datetime import date
+        from quantour.ops.analytics_unified import (
+            analyze_cross_source_banking,
+            analyze_cross_source_macro_market,
+            analyze_cross_source_telecom,
+        )
+
+        as_of = date.fromisoformat(as_of_date) if as_of_date else None
+        if domain == "banking":
+            out = analyze_cross_source_banking(
+                fundamentals_db=cfg.db_path,
+                regulatory_db=cfg.regulatory_db_path,
+                market_db=cfg.market_db_path,
+                allow_market_cache=allow_market_cache,
+                as_of_date=as_of,
+            )
+        elif domain == "telecom":
+            out = analyze_cross_source_telecom(
+                fundamentals_db=cfg.db_path,
+                regulatory_db=cfg.regulatory_db_path,
+                market_db=cfg.market_db_path,
+                allow_market_cache=allow_market_cache,
+                as_of_date=as_of,
+            )
+        else:
+            out = analyze_cross_source_macro_market(
+                regulatory_db=cfg.regulatory_db_path,
+                market_db=cfg.market_db_path,
+                allow_market_cache=allow_market_cache,
+                as_of_date=as_of,
+            )
+        return redact_sensitive_fields(out)
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def get_platform_operations_status() -> dict[str, Any]:
+        """Inspect unified provider health, dataset freshness, version manifests, and job queue summaries."""
+        from quantour.ops.freshness import compute_unified_freshness
+        from quantour.ops.jobs import OpsStore
+        from quantour.ops.registry import build_provider_catalog
+        from quantour.ops.versioning import compute_dataset_versions
+
+        store = OpsStore(cfg.ops_db_path)
+        return redact_sensitive_fields(
+            {
+                "freshness": compute_unified_freshness(
+                    fundamentals_db=cfg.db_path,
+                    market_db=cfg.market_db_path,
+                    corporate_db=cfg.corporate_db_path,
+                    regulatory_db=cfg.regulatory_db_path,
+                    ops_store=store,
+                ),
+                "versions": compute_dataset_versions(
+                    fundamentals_db=cfg.db_path,
+                    market_db=cfg.market_db_path,
+                    corporate_db=cfg.corporate_db_path,
+                    regulatory_db=cfg.regulatory_db_path,
+                    rag_core_dir=cfg.rag_index_dir,
+                    rag_corporate_dir=cfg.corporate_index_dir,
+                    rag_regulatory_dir=cfg.regulatory_rag_dir,
+                ),
+                "providers_health": store.list_provider_health(),
+                "provider_catalog_count": len(build_provider_catalog()),
+                "jobs_summary": store.summary_counts(),
+            }
+        )
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def generate_unified_research_briefing(
+        briefing_id: str = "daily_intelligence_briefing",
+        company_id: str = "hdfc",
+        as_of_date: str | None = None,
+    ) -> dict[str, Any]:
+        """Generate a deterministic Part 4 cross-source briefing cleanly without external LLMs."""
+        from datetime import date
+        from quantour.ops.briefings import generate_unified_briefing
+
+        try:
+            res = generate_unified_briefing(
+                briefing_id,
+                company_id=company_id,
+                as_of_date=date.fromisoformat(as_of_date) if as_of_date else None,
+                allow_market_cache=allow_market_cache,
+                fundamentals_db=cfg.db_path,
+                market_db=cfg.market_db_path,
+                corporate_db=cfg.corporate_db_path,
+                regulatory_db=cfg.regulatory_db_path,
+            )
+            return redact_sensitive_fields(res)
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+
 
 def serve_stdio(
     config: QuantourMCPConfig | None = None,
@@ -924,6 +1185,7 @@ def serve_stdio(
     local_market: bool = False,
     local_corporate: bool = False,
     local_regulatory: bool = False,
+    unified_ops: bool = False,
 ) -> None:
     """Run Quantour MCP server over stdio with stdout kept strictly clean for JSON-RPC."""
     configure_stdio_runtime_env()
@@ -933,6 +1195,7 @@ def serve_stdio(
         local_market=local_market,
         local_corporate=local_corporate,
         local_regulatory=local_regulatory,
+        unified_ops=unified_ops,
     )
     server.run(transport="stdio")
 
@@ -955,6 +1218,12 @@ def add_mcp_arguments(parser: argparse.ArgumentParser) -> None:
         default=str(DEFAULT_RAG_INDEX_DIR),
         help="Path to persisted RAG index directory",
     )
+    parser.add_argument("--market-db-path", default=None, help="Optional Market Intelligence DuckDB path")
+    parser.add_argument("--corporate-db-path", default=None, help="Optional Corporate Intelligence DuckDB path")
+    parser.add_argument("--corporate-index-dir", default=None, help="Optional Corporate RAG index directory")
+    parser.add_argument("--regulatory-db-path", default=None, help="Optional Regulatory Intelligence DuckDB path")
+    parser.add_argument("--regulatory-rag-dir", default=None, help="Optional Regulatory RAG index directory")
+    parser.add_argument("--ops-db-path", default=None, help="Optional Part 4 Ops SQLite DB path")
     parser.add_argument(
         "--rag-mode",
         choices=["auto", "hybrid", "bm25_only", "disabled"],
@@ -981,6 +1250,8 @@ def add_mcp_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--local-market", action="store_true", help="Enable personal Yahoo market data over local stdio")
     parser.add_argument("--corporate", action="store_true", help="Enable Part 2 Corporate Intelligence read-only tools")
     parser.add_argument("--regulatory", action="store_true", help="Enable Part 3 Regulatory & Macroeconomic Intelligence tools")
+    parser.add_argument("--unified", action="store_true", help="Enable Part 4 unified search, timeline, cross-source, and ops tools")
+    parser.add_argument("--all", action="store_true", help="Enable Market, Corporate, Regulatory, and Unified read-only suites over stdio")
 
 
 def run_mcp_cli(args: argparse.Namespace) -> int:
@@ -989,9 +1260,11 @@ def run_mcp_cli(args: argparse.Namespace) -> int:
         raise ValueError(
             "Public non-loopback binding is disabled in Phase 10 without authenticated deployment; use --host 127.0.0.1."
         )
-    local_market = getattr(args, "local_market", False)
-    local_corporate = getattr(args, "corporate", False)
-    local_regulatory = getattr(args, "regulatory", False)
+    all_flag = getattr(args, "all", False)
+    local_market = bool(all_flag or getattr(args, "local_market", False))
+    local_corporate = bool(all_flag or getattr(args, "corporate", False))
+    local_regulatory = bool(all_flag or getattr(args, "regulatory", False))
+    unified_ops = bool(all_flag or getattr(args, "unified", False))
     if (local_market or local_corporate) and args.transport != "stdio":
         raise ValueError("Local market and corporate data modes require the stdio transport.")
     rag_idx = Path(args.rag_index_dir)
@@ -1000,6 +1273,12 @@ def run_mcp_cli(args: argparse.Namespace) -> int:
         db_path=Path(args.db_path),
         rag_index_dir=rag_idx,
         rag_processed_dir=rag_proc,
+        market_db_path=getattr(args, "market_db_path", None),
+        corporate_db_path=getattr(args, "corporate_db_path", None),
+        corporate_index_dir=getattr(args, "corporate_index_dir", None),
+        regulatory_db_path=getattr(args, "regulatory_db_path", None),
+        regulatory_rag_dir=getattr(args, "regulatory_rag_dir", None),
+        ops_db_path=getattr(args, "ops_db_path", None),
         rag_retrieval_mode=args.rag_mode,
         rag_embedding_device=args.device,
     )
@@ -1009,6 +1288,7 @@ def run_mcp_cli(args: argparse.Namespace) -> int:
             local_market=local_market,
             local_corporate=local_corporate,
             local_regulatory=local_regulatory,
+            unified_ops=unified_ops,
         )
         return 0
     logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -1017,6 +1297,7 @@ def run_mcp_cli(args: argparse.Namespace) -> int:
         host=args.host,
         port=args.port,
         local_regulatory=local_regulatory,
+        unified_ops=unified_ops,
     )
     try:
         server.run(transport="streamable-http", host=args.host, port=args.port)

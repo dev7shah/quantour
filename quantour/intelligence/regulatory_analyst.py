@@ -5,12 +5,13 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from quantour.intelligence.rag_grounding import build_claim_citations
 from quantour.regulatory.service import RegulatoryService
 
 _REG_QUERY_RE = re.compile(
     r"\b("
     r"usd/inr|eur/inr|gbp/inr|jpy/inr|aed/inr|exchange rate|reference rate|fbil|"
-    r"repo rate|sdf|msf|reverse repo|crr|slr|policy corridor|mpc|monetary policy|"
+    r"repo rate|sdf|msf|reverse repo|crr|slr|policy corridor|mpc|mpc resolution|policy statement|monetary policy|rbi circular|regulatory document|trai press release|"
     r"system liquidity|net liquidity|laf|vrr|vrrr|wacr|treps|market repo|omo|durable liquidity|"
     r"g-sec|gsec|t-bill|tbill|91-?day|182-?day|364-?day|10y yield|yield curve|"
     r"aggregate deposits|bank credit|non-food credit|scb|scheduled commercial bank|credit-deposit|"
@@ -47,6 +48,30 @@ def answer_regulatory_question(
 ) -> dict[str, Any]:
     """Deterministically route FX, Policy, Liquidity, Yields, Banking, Sectoral, TRAI, and Cross-Source questions."""
     q = (question or "").lower()
+
+    # 0. Qualitative Regulatory RAG Document Search (MPC resolutions, TRAI press releases, RBI circulars)
+    if any(k in q for k in ("mpc resolution", "policy statement", "rbi circular", "regulatory document", "trai press release", "what does the mpc")):
+        doc_res = service.search_documents(question, top_k=5, include_evidence=True)
+        evidence = doc_res.get("retrieved_evidence") or []
+        cits = [citation.model_dump() for citation in build_claim_citations(evidence)]
+        return {
+            "status": "answered" if cits else "abstained",
+            "tool_name": "search_regulatory_documents",
+            "arguments": {"query": question},
+            "wrapped_functions": ["quantour.regulatory.documents.search_documents"],
+            "interpretation": (
+                f"Found {len(cits)} matching regulatory passages in `regulatory_index`: "
+                + ("; ".join(f"[{c['citation_id']}] {c['document_title']} ({c['publication_date'] or 'N/A'})" for c in cits[:3]) if cits else "No passages matched.")
+            ),
+            "results": cits,
+            "citations": cits,
+            "retrieved_evidence": [hit.model_dump() for hit in evidence],
+            "columns": ["citation_id", "document_title", "publisher", "publication_date", "excerpt"],
+            "units": [],
+            "methodology": "BM25 search over indexed RBI MPC/bulletin PDFs and TRAI releases treated as untrusted external evidence.",
+            "limitations": ["Document text reflects official publications at release date and is non-causal."],
+            "diagnostics": [],
+        }
 
     # Cross-source study: Bank NIM / margins / CD ratio vs Policy Repo Rate
     if ("nim" in q or "margin" in q or "hdfc" in q or "icici" in q or "axis" in q) and (

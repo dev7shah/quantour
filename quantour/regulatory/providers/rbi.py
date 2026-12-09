@@ -46,6 +46,7 @@ from quantour.regulatory.providers.base import (
     read_xlsx_sheets,
     to_period_id,
 )
+from quantour.ops.paths import default_regulatory_cache_dir
 from quantour.regulatory.registry import RegulatoryRegistry, get_regulatory_registry
 
 RBI_BASE = "https://www.rbi.org.in"
@@ -59,7 +60,7 @@ RBI_PR_DETAIL_URL = f"{RBI_SCRIPTS}/BS_PressReleaseDisplay.aspx?prid={{prid}}"
 RBI_SIBC_URL = f"{RBI_SCRIPTS}/Data_Sectoral_Deployment.aspx"
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_RBI_CACHE_DIR = REPO_ROOT / "data" / "provider_cache" / "regulatory" / "rbi"
+DEFAULT_RBI_CACHE_DIR = default_regulatory_cache_dir() / "rbi"
 
 _FY_MONTH_NUM = {
     "apr": 4,

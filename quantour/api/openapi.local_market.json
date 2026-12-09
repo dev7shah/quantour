@@ -6643,6 +6643,907 @@
         }
       }
     },
+    "/api/v1/system/capabilities": {
+      "get": {
+        "tags": [
+          "Data Operations & Unified Platform"
+        ],
+        "summary": "Discover active Quantour runtime capabilities across public and local modes",
+        "description": "Return authoritative feature flags so web/terminal clients never rely on hostname heuristics alone.",
+        "operationId": "get_system_capabilities_api_v1_system_capabilities_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get System Capabilities Api V1 System Capabilities Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "tags": [
+          "Data Operations & Unified Platform"
+        ],
+        "summary": "Unified search and entity disambiguation across all Quantour stores",
+        "operationId": "search_unified_endpoint_api_v1_search_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Q"
+            }
+          },
+          {
+            "name": "limit_per_group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20,
+              "minimum": 1,
+              "default": 6,
+              "title": "Limit Per Group"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Search Unified Endpoint Api V1 Search Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/timeline": {
+      "get": {
+        "tags": [
+          "Data Operations & Unified Platform"
+        ],
+        "summary": "Unified corporate disclosures, MPC policy, and regulatory event timeline",
+        "operationId": "unified_event_timeline_endpoint_api_v1_events_timeline_get",
+        "parameters": [
+          {
+            "name": "industry_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Industry Id"
+            }
+          },
+          {
+            "name": "company_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Company Id"
+            }
+          },
+          {
+            "name": "source_domain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "corporate",
+                "regulatory",
+                "macro"
+              ],
+              "type": "string",
+              "default": "all",
+              "title": "Source Domain"
+            }
+          },
+          {
+            "name": "event_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Event Type"
+            }
+          },
+          {
+            "name": "materiality",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Materiality"
+            }
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start Date"
+            }
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End Date"
+            }
+          },
+          {
+            "name": "as_of_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of Date"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 60,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Unified Event Timeline Endpoint Api V1 Events Timeline Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/cross-source": {
+      "get": {
+        "tags": [
+          "Data Operations & Unified Platform"
+        ],
+        "summary": "Deterministic cross-source Banking, Telecom, and Macro/Market analytics",
+        "operationId": "cross_source_analytics_endpoint_api_v1_analytics_cross_source_get",
+        "parameters": [
+          {
+            "name": "domain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "banking",
+                "telecom",
+                "macro_market"
+              ],
+              "type": "string",
+              "default": "banking",
+              "title": "Domain"
+            }
+          },
+          {
+            "name": "as_of_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Cross Source Analytics Endpoint Api V1 Analytics Cross Source Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/overview": {
+      "get": {
+        "tags": [
+          "Data Operations & Unified Platform"
+        ],
+        "summary": "Unified Data Operations health, freshness, jobs, and versions overview",
+        "operationId": "operations_overview_endpoint_api_v1_operations_overview_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Operations Overview Endpoint Api V1 Operations Overview Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/providers": {
+      "get": {
+        "tags": [
+          "Data Operations & Unified Platform"
+        ],
+        "summary": "Unified provider catalog and operational status",
+        "operationId": "operations_providers_endpoint_api_v1_operations_providers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Operations Providers Endpoint Api V1 Operations Providers Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/freshness": {
+      "get": {
+        "tags": [
+          "Data Operations & Unified Platform"
+        ],
+        "summary": "Source-cadence-aware freshness report",
+        "operationId": "operations_freshness_endpoint_api_v1_operations_freshness_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Operations Freshness Endpoint Api V1 Operations Freshness Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/versions": {
+      "get": {
+        "tags": [
+          "Data Operations & Unified Platform"
+        ],
+        "summary": "Independent dataset & RAG index versions",
+        "operationId": "operations_versions_endpoint_api_v1_operations_versions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Operations Versions Endpoint Api V1 Operations Versions Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/briefings/catalog": {
+      "get": {
+        "tags": [
+          "Data Operations & Unified Platform"
+        ],
+        "summary": "List unified Research Studio briefings across all domains",
+        "operationId": "operations_briefings_catalog_api_v1_operations_briefings_catalog_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Operations Briefings Catalog Api V1 Operations Briefings Catalog Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/briefings/generate": {
+      "post": {
+        "tags": [
+          "Data Operations & Unified Platform"
+        ],
+        "summary": "Generate deterministic cross-source Research Studio briefing",
+        "operationId": "operations_briefings_generate_api_v1_operations_briefings_generate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BriefingGenerateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Operations Briefings Generate Api V1 Operations Briefings Generate Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/local/operations/jobs": {
+      "get": {
+        "tags": [
+          "Local Operations Control"
+        ],
+        "summary": "List durable local acquisition jobs",
+        "operationId": "local_list_jobs_api_v1_local_operations_jobs_get",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 60,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Local List Jobs Api V1 Local Operations Jobs Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/local/operations/sync": {
+      "post": {
+        "tags": [
+          "Local Operations Control"
+        ],
+        "summary": "Submit & execute one-shot local incremental synchronization",
+        "operationId": "local_trigger_sync_api_v1_local_operations_sync_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocalSyncRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Local Trigger Sync Api V1 Local Operations Sync Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/local/operations/backfill": {
+      "post": {
+        "tags": [
+          "Local Operations Control"
+        ],
+        "summary": "Submit & execute local historical backfill job",
+        "operationId": "local_trigger_backfill_api_v1_local_operations_backfill_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocalBackfillRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Local Trigger Backfill Api V1 Local Operations Backfill Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/local/operations/jobs/{job_id}/retry": {
+      "post": {
+        "tags": [
+          "Local Operations Control"
+        ],
+        "summary": "Requeue a failed/interrupted/cancelled local job",
+        "operationId": "local_retry_job_api_v1_local_operations_jobs__job_id__retry_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Local Retry Job Api V1 Local Operations Jobs  Job Id  Retry Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/local/operations/jobs/{job_id}/cancel": {
+      "post": {
+        "tags": [
+          "Local Operations Control"
+        ],
+        "summary": "Cancel a queued/running local job",
+        "operationId": "local_cancel_job_api_v1_local_operations_jobs__job_id__cancel_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Local Cancel Job Api V1 Local Operations Jobs  Job Id  Cancel Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/local/operations/documents/process-pending": {
+      "post": {
+        "tags": [
+          "Local Operations Control"
+        ],
+        "summary": "Process newly discovered documents & update RAG index incrementally",
+        "operationId": "local_process_documents_api_v1_local_operations_documents_process_pending_post",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 10,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Local Process Documents Api V1 Local Operations Documents Process Pending Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/local/operations/review-queue": {
+      "get": {
+        "tags": [
+          "Local Operations Control"
+        ],
+        "summary": "Inspect staged/quarantined observations awaiting human approval",
+        "operationId": "local_review_queue_api_v1_local_operations_review_queue_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Local Review Queue Api V1 Local Operations Review Queue Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/local/operations/review-queue/action": {
+      "post": {
+        "tags": [
+          "Local Operations Control"
+        ],
+        "summary": "Approve or reject staged fundamental observations",
+        "operationId": "local_review_action_api_v1_local_operations_review_queue_action_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Local Review Action Api V1 Local Operations Review Queue Action Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/local/operations/backup": {
+      "post": {
+        "tags": [
+          "Local Operations Control"
+        ],
+        "summary": "Create a verified consistent local backup",
+        "operationId": "local_create_backup_api_v1_local_operations_backup_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Local Create Backup Api V1 Local Operations Backup Post"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/local/operations/llm/test-connection": {
+      "post": {
+        "tags": [
+          "Local Operations Control"
+        ],
+        "summary": "Test local BYOK Gemini/Groq/Ollama connection via request headers without saving secrets",
+        "operationId": "local_test_llm_connection_api_v1_local_operations_llm_test_connection_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocalLLMTestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Local Test Llm Connection Api V1 Local Operations Llm Test Connection Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/local/market": {
       "get": {
         "tags": [
@@ -9797,6 +10698,45 @@
         ],
         "title": "BenchmarkMatrixResponse",
         "description": "Multi-period grid of rankings, peer aggregates, and cell-level coverage status."
+      },
+      "BriefingGenerateRequest": {
+        "properties": {
+          "briefing_id": {
+            "type": "string",
+            "title": "Briefing Id",
+            "default": "daily_intelligence_briefing"
+          },
+          "company_id": {
+            "type": "string",
+            "title": "Company Id",
+            "default": "hdfc"
+          },
+          "as_of_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of Date"
+          },
+          "export_format": {
+            "type": "string",
+            "enum": [
+              "json",
+              "markdown",
+              "html"
+            ],
+            "title": "Export Format",
+            "default": "json"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "BriefingGenerateRequest"
       },
       "CAGRResultModel": {
         "properties": {
@@ -15443,6 +16383,149 @@
         ],
         "title": "LimitationItem",
         "description": "Explicit unresolved limitation or structural caveat surfaced to analysts."
+      },
+      "LocalBackfillRequest": {
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "market",
+              "corporate",
+              "fundamentals",
+              "fx",
+              "telecom-subscribers",
+              "trai",
+              "banking",
+              "regulatory"
+            ],
+            "title": "Category"
+          },
+          "years": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 15.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Years"
+          },
+          "months": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 120.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Months"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "category"
+        ],
+        "title": "LocalBackfillRequest"
+      },
+      "LocalLLMTestRequest": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "gemini",
+              "groq",
+              "ollama"
+            ],
+            "title": "Provider"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "ollama_base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ollama Base Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider"
+        ],
+        "title": "LocalLLMTestRequest"
+      },
+      "LocalSyncRequest": {
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "all",
+              "market",
+              "corporate",
+              "fundamentals",
+              "regulatory",
+              "documents"
+            ],
+            "title": "Category",
+            "default": "all"
+          },
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Id"
+          },
+          "company_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "LocalSyncRequest"
       },
       "MarketCandle": {
         "properties": {
@@ -22741,6 +23824,59 @@
         ],
         "title": "ReturnHorizonPoint"
       },
+      "ReviewActionRequest": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "reject"
+            ],
+            "title": "Action"
+          },
+          "staged_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staged Ids"
+          },
+          "batch_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Id"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "default": ""
+          },
+          "promote": {
+            "type": "boolean",
+            "title": "Promote",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "ReviewActionRequest"
+      },
       "ScopeCatalogResponse": {
         "properties": {
           "industry_id": {
@@ -24752,6 +25888,14 @@
     {
       "name": "Local Regulatory Acquisition",
       "description": "Loopback-guarded local RBI/TRAI sync, historical backfill, authorized manual imports, and regulatory RAG indexing."
+    },
+    {
+      "name": "Data Operations & Unified Platform",
+      "description": "Capabilities discovery, unified multi-store search, cross-source timeline & analytics, freshness, dataset versions, and briefings."
+    },
+    {
+      "name": "Local Operations Control",
+      "description": "Loopback-guarded local sync, backfill, job queue controls, pending-review approvals, backups, and BYOK connection checks."
     }
   ]
 }

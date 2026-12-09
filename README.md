@@ -123,8 +123,11 @@ Open [http://localhost:3000](http://localhost:3000) or the interactive API docs 
 
 ### 3. MCP Server Integration (Claude Desktop / Cursor / MCP Inspector)
 ```bash
-# Run local stdio MCP server cleanly (11 read-only tools + 10 resources)
+# Default read-only baseline MCP server (11 tools + 7 static + 3 templated resources)
 .venv/bin/quantour-mcp --db-path data/processed/quantour.duckdb --rag-mode bm25_only
+
+# Full local unified workstation MCP server across Market, Corporate, Regulatory & Ops (47 tools + 10 static + 3 templated resources)
+.venv/bin/quantour-mcp --all --rag-mode bm25_only
 ```
 See [`docs/mcp_server_guide.md`](docs/mcp_server_guide.md) and [`examples/mcp/`](examples/mcp/) for copy-paste Claude Desktop, Cursor, and MCP Inspector configurations.
 
@@ -135,9 +138,9 @@ uv pip install -e ".[terminal]"
 .venv/bin/quantour terminal
 ```
 
-The terminal opens the local DuckDB warehouse and renders interactive charts directly in your shell. To use the deployed warehouse, run `.venv/bin/quantour terminal --api-url https://quantour-api.onrender.com`. The top bar shows the connected data source.
+The terminal opens the local DuckDB warehouse and renders interactive charts directly in your shell. To use the deployed warehouse, run `.venv/bin/quantour terminal --api-url https://quantour-api.onrender.com`. The top bar distinguishes **Local Warehouse** vs **Hosted API**.
 
-Use **F1–F10** to open Markets, Peers, Filings, Analyst, Reports, Quality, Evaluation, **Watch** (`QUANTOUR_LOCAL_MARKET_ENABLED=1`), **Corporate** (Part 2 disclosure events, corporate actions, calendar, event study, document search, and provider diagnostics), or **Macro & Reg** (Part 3 official FX, RBI policy/liquidity/yields, SCB banking, sectoral credit, TRAI telecom, and regulatory docs/freshness). Inside **Watch**, filter across 41 verified symbols, switch intervals (`1m..1mo`), inspect RSI/SMA/MACD indicators and benchmark comparisons, toggle `Auto: ON/OFF`, or click rows in the instrument table. Use **Tab** to reach the filters/controls, **Ctrl+R** to reload, and **Ctrl+Q** to exit. A terminal at least 110 columns wide gives the charts and tables room side by side.
+Use **F1–F11** to open Markets, Peers, Filings, Analyst, Reports, Quality, Evaluation, **Watch** (`QUANTOUR_LOCAL_MARKET_ENABLED=1`), **Corporate** (Part 2 disclosure events, corporate actions, calendar, event study, document search, and provider diagnostics), **Macro & Reg** (Part 3 official FX, RBI policy/liquidity/yields, SCB banking, sectoral credit, TRAI telecom, and regulatory docs/freshness), and **Operations** (Part 4 unified freshness, 17-provider registry, jobs/backfills, dataset versions, and pending review status), plus **Ctrl+K** for unified cross-domain search. Inside **Watch**, filter across 41 verified symbols, switch intervals (`1m..1mo`), inspect RSI/SMA/MACD indicators and benchmark comparisons, toggle `Auto: ON/OFF`, or click rows in the instrument table. Use **Tab** to reach the filters/controls, **Ctrl+R** to reload, and **Ctrl+Q** to exit. A terminal at least 110 columns wide gives the charts and tables room side by side.
 
 Click a chart or use **Tab** to focus it, then press **←** or **→** to inspect the original values. Markers show reported values, and a missing quarter breaks the trend line.
 
@@ -153,6 +156,25 @@ Click a chart or use **Tab** to focus it, then press **←** or **→** to inspe
   ```
 - Deploy the backend with the Render Blueprint and set `QUANTOUR_CORS_ORIGINS` to the frontend origin. Set Vercel’s root directory to `web` and `NEXT_PUBLIC_API_BASE_URL` to the Render service origin.
 - Full walkthrough & free-tier troubleshooting: [`docs/production_architecture.md`](docs/production_architecture.md).
+
+### 6. Continuous Acquisition, Scheduler & Unified Operations (Part 4)
+
+```bash
+# Audit environment, dependencies, warehouses, RAG manifests, and scheduler config
+.venv/bin/quantour doctor
+
+# Run incremental sync (dry-run or live), resumable backfills, or source-aware local scheduler
+.venv/bin/quantour sync --all --dry-run
+.venv/bin/quantour scheduler run --profile lightweight --poll-seconds 30
+
+# Docker Compose workstation + optional automation profile (strictly loopback 127.0.0.1)
+docker compose --profile automation up -d
+
+# Create & verify consistent DuckDB + SQLite backups
+.venv/bin/quantour data backup
+```
+
+Open [`/operations`](http://localhost:3000/operations) or press `⌘K` (Global Search) in the Next.js workspace, or configure ephemeral loopback-only BYOK LLM settings directly inside [`/analyst`](http://localhost:3000/analyst) when `deployment_mode=local`. See [`docs/scheduler_and_operations_guide.md`](docs/scheduler_and_operations_guide.md), [`docs/cli_reference.md`](docs/cli_reference.md), and [`docs/backup_and_recovery_guide.md`](docs/backup_and_recovery_guide.md).
 
 ---
 
@@ -185,7 +207,8 @@ Click a chart or use **Tab** to focus it, then press **←** or **→** to inspe
   - [`docs/codebase_inventory.md`](docs/codebase_inventory.md) — Reproducible tracked/disk SLOC, dependency & artifact audit
   - [`docs/final_audit_checklist.md`](docs/final_audit_checklist.md) — 14-category pre-release verification checklist
 - **Platform Guides & Reports**:
-  - [`docs/api_reference.md`](docs/api_reference.md) · [`docs/data_dictionary.md`](docs/data_dictionary.md) · [`docs/methodology_and_formulas.md`](docs/methodology_and_formulas.md)
+  - [`docs/api_reference.md`](docs/api_reference.md) · [`docs/data_dictionary.md`](docs/data_dictionary.md) · [`docs/cli_reference.md`](docs/cli_reference.md) · [`docs/methodology_and_formulas.md`](docs/methodology_and_formulas.md)
+  - [`docs/scheduler_and_operations_guide.md`](docs/scheduler_and_operations_guide.md) · [`docs/backup_and_recovery_guide.md`](docs/backup_and_recovery_guide.md)
   - [`docs/banking_guide.md`](docs/banking_guide.md) · [`docs/market_intelligence_guide.md`](docs/market_intelligence_guide.md) · [`docs/corporate_intelligence_guide.md`](docs/corporate_intelligence_guide.md) · [`docs/corporate_action_methodology.md`](docs/corporate_action_methodology.md) · [`docs/earnings_ingestion_guide.md`](docs/earnings_ingestion_guide.md) · [`docs/regulatory_intelligence_guide.md`](docs/regulatory_intelligence_guide.md) · [`docs/rbi_trai_acquisition_guide.md`](docs/rbi_trai_acquisition_guide.md) · [`docs/financial_data_providers.md`](docs/financial_data_providers.md) · [`docs/universal_ingestion_guide.md`](docs/universal_ingestion_guide.md)
   - [`docs/mcp_server_guide.md`](docs/mcp_server_guide.md) · [`docs/rag_evaluation_report.md`](docs/rag_evaluation_report.md) · [`docs/phase7_failure_analysis_and_ablations.md`](docs/phase7_failure_analysis_and_ablations.md)
   - Walkthroughs: [`phase3`](docs/phase3_walkthrough.md), [`phase4`](docs/phase4_walkthrough.md), [`phase5`](docs/phase5_walkthrough.md), [`phase6`](docs/phase6_walkthrough.md), [`phase7`](docs/phase7_walkthrough.md), [`phase8`](docs/phase8_walkthrough.md)

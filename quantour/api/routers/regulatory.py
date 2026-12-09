@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from quantour.api.config import get_settings
 from quantour.api.public_bundle import read_public_manifest, require_public_bundle
-from quantour.api.routers.local_market import _LOOPBACK_HOSTS, _is_loopback_url
+from quantour.api.routers.local_market import is_loopback_request
 from quantour.regulatory.reports import REGULATORY_REPORT_SPECS, generate_regulatory_report
 from quantour.regulatory.service import RegulatoryService
 
@@ -39,21 +39,14 @@ class RegulatoryManualImportRequest(BaseModel):
 
 
 def _is_loopback_request(request: Request) -> bool:
-    origin = request.headers.get("origin")
-    forwarded = any(name == "forwarded" or name.startswith("x-forwarded-") for name in request.headers)
-    return bool(
-        request.client is not None
-        and request.client.host in _LOOPBACK_HOSTS
-        and _is_loopback_url(str(request.url))
-        and not forwarded
-        and (origin is None or _is_loopback_url(origin))
-    )
+    settings = getattr(request.app.state, "settings", None) or get_settings()
+    return is_loopback_request(request, settings)
 
 
 def require_local_regulatory(request: Request, response: Response) -> None:
     """Enforce local mode, loopback Host/Origin, and zero proxy headers for mutating acquisition endpoints."""
-    settings = get_settings()
-    if settings.deployment_mode != "local" or not _is_loopback_request(request):
+    settings = getattr(request.app.state, "settings", None) or get_settings()
+    if settings.deployment_mode != "local" or not is_loopback_request(request, settings):
         raise HTTPException(
             status_code=404,
             detail="Regulatory acquisition/import endpoints are available only on the local Quantour server.",
@@ -66,7 +59,7 @@ def _allow_market_cache(request: Request) -> bool:
     return bool(
         settings.deployment_mode == "local"
         and settings.local_market_enabled
-        and _is_loopback_request(request)
+        and is_loopback_request(request, settings)
     )
 
 

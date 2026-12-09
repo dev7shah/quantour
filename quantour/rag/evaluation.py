@@ -9,7 +9,10 @@ from pathlib import Path
 import time
 from typing import Any
 
-import psutil
+try:
+    import psutil  # type: ignore[import-untyped]
+except ImportError:  # pragma: no cover - fallback for lean installs
+    psutil = None
 
 from quantour.intelligence.analyst import AnalystOrchestrator
 from quantour.intelligence.semantic_catalog import build_semantic_catalog
@@ -280,8 +283,13 @@ def _collect_resource_metrics(
     provider: EmbeddingProvider | None,
     retriever: HybridRetriever,
 ) -> dict[str, Any]:
-    proc = psutil.Process()
-    rss_mb = round(proc.memory_info().rss / (1024 * 1024), 2)
+    if psutil is not None:
+        proc = psutil.Process()
+        rss_mb = round(proc.memory_info().rss / (1024 * 1024), 2)
+    else:
+        import resource
+        rss_kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        rss_mb = round(float(rss_kb) / 1024.0, 2)
     artifact_bytes = {
         name: (index_dir / name).stat().st_size
         for name in ("chunks.jsonl", "chunk_mapping.json", "faiss.index", "manifest.json")

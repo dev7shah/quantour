@@ -14,8 +14,17 @@ import { LoadingBlock, StateBanner } from "@/components/common/StateBanner";
 import { ReportBuilderPanel } from "@/components/reports/ReportBuilderPanel";
 import { ReportEditorialView } from "@/components/reports/ReportEditorialView";
 import { ReportValidationAndEvidence } from "@/components/reports/ReportValidationAndEvidence";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { postExportReport } from "@/lib/api/client";
+import {
+  fetchUnifiedBriefingsCatalog,
+  postGenerateUnifiedBriefing,
+  type UnifiedBriefingCatalogResponse,
+  type UnifiedBriefingResponse,
+} from "@/lib/operations";
 import {
   useGenerateReport,
   useHealth,
@@ -92,6 +101,44 @@ export default function ResearchStudioPage() {
   const [sessionArtifacts, setSessionArtifacts] = useState<Record<string, ReportArtifactModel>>({});
   const [inspectedClaim, setInspectedClaim] = useState<ReportClaimRecordModel | null>(null);
   const [exportStatusMsg, setExportStatusMsg] = useState<string | null>(null);
+
+  // Unified Cross-Source Briefings (Part 4)
+  const [briefingCatalog, setBriefingCatalog] = useState<UnifiedBriefingCatalogResponse | null>(null);
+  const [selectedBriefingId, setSelectedBriefingId] = useState<string>("daily_intelligence_briefing");
+  const [briefingCompanyId, setBriefingCompanyId] = useState<string>("hdfc");
+  const [activeBriefing, setActiveBriefing] = useState<UnifiedBriefingResponse | null>(null);
+  const [briefingBusy, setBriefingBusy] = useState(false);
+  const [briefingError, setBriefingError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    void fetchUnifiedBriefingsCatalog(ctrl.signal)
+      .then((cat) => setBriefingCatalog(cat))
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, []);
+
+  const handleGenerateBriefing = async (exportFmt: "json" | "markdown" | "html" = "markdown") => {
+    setBriefingBusy(true);
+    setBriefingError(null);
+    try {
+      const res = await postGenerateUnifiedBriefing({
+        briefing_id: selectedBriefingId,
+        company_id: briefingCompanyId,
+        export_format: exportFmt,
+      });
+      setActiveBriefing(res);
+      if (exportFmt === "html" && res.exported_content) {
+        triggerDownload(res.exported_content, `${res.briefing_id}_${briefingCompanyId}.html`, "text/html;charset=utf-8");
+      } else if (exportFmt === "markdown" && res.exported_content) {
+        setExportStatusMsg(`Generated ${res.title}`);
+      }
+    } catch (err) {
+      setBriefingError(err instanceof Error ? err.message : "Failed to generate unified briefing");
+    } finally {
+      setBriefingBusy(false);
+    }
+  };
 
   const [draftConfig, setDraftConfig] = useState<ReportConfigModel>({
     industry_id: industryId,
@@ -419,6 +466,118 @@ export default function ResearchStudioPage() {
           message="Select a bundled deliverable above or click Generate Report to synthesize a verified research briefing."
         />
       )}
+
+      {/* Unified Cross-Source Research Studio Briefings */}
+      <Card className="no-print border-[#dce3ed] bg-white shadow-none">
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-base">Unified &amp; Cross-Source Research Briefings</CardTitle>
+              <CardDescription className="text-xs">
+                Deterministic cross-domain briefings connecting fundamentals, market data, corporate disclosures, and RBI/TRAI macro series.
+              </CardDescription>
+            </div>
+            <Badge variant="outline" className="font-mono text-[10px]">
+              No External LLM Required
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="space-y-1">
+              <label className="text-[11px] font-medium text-slate-600">Briefing Template</label>
+              <Select value={selectedBriefingId} onValueChange={setSelectedBriefingId}>
+                <SelectTrigger className="h-9 w-[280px] text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(briefingCatalog?.unified_briefings ?? [
+                    { briefing_id: "daily_intelligence_briefing", title: "Daily Intelligence Briefing" },
+                    { briefing_id: "weekly_banking_intelligence", title: "Weekly Banking Intelligence" },
+                    { briefing_id: "weekly_telecom_intelligence", title: "Weekly Telecom Intelligence" },
+                    { briefing_id: "earnings_intelligence_report", title: "Earnings Intelligence Report" },
+                    { briefing_id: "macroeconomic_briefing", title: "Macroeconomic & Regulatory Briefing" },
+                    { briefing_id: "company_research_briefing", title: "Company Research Briefing" },
+                  ]).map((b) => (
+                    <SelectItem key={b.briefing_id} value={b.briefing_id}>
+                      {b.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-medium text-slate-600">Focus Company</label>
+              <Select value={briefingCompanyId} onValueChange={setBriefingCompanyId}>
+                <SelectTrigger className="h-9 w-[170px] text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="hdfc">HDFC Bank</SelectItem>
+                  <SelectItem value="icici">ICICI Bank</SelectItem>
+                  <SelectItem value="axis">Axis Bank</SelectItem>
+                  <SelectItem value="jio">Reliance Jio / JPL</SelectItem>
+                  <SelectItem value="airtel">Bharti Airtel</SelectItem>
+                  <SelectItem value="vi">Vodafone Idea</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <Button
+              size="sm"
+              disabled={briefingBusy}
+              onClick={() => void handleGenerateBriefing("markdown")}
+              className="h-9 text-xs"
+            >
+              {briefingBusy ? "Generating..." : "Generate Unified Briefing"}
+            </Button>
+            {activeBriefing?.exported_content && (
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    triggerDownload(
+                      activeBriefing.exported_content ?? "",
+                      `${activeBriefing.briefing_id}_${briefingCompanyId}.md`,
+                      "text/markdown;charset=utf-8",
+                    )
+                  }
+                  className="h-9 text-xs"
+                >
+                  Download MD
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={briefingBusy}
+                  onClick={() => void handleGenerateBriefing("html")}
+                  className="h-9 text-xs"
+                >
+                  Download HTML
+                </Button>
+              </>
+            )}
+          </div>
+          {briefingError && (
+            <div className="rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">{briefingError}</div>
+          )}
+          {activeBriefing && (
+            <div className="space-y-2 rounded-lg border border-slate-200 bg-[#f8fafc] p-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-semibold text-slate-900">{activeBriefing.title}</div>
+                <span className="font-mono text-[10px] text-slate-600">
+                  As-of {activeBriefing.data_as_of_date} · Scope: {activeBriefing.financial_scope}
+                </span>
+              </div>
+              {activeBriefing.exported_content && (
+                <pre className="max-h-[420px] overflow-auto rounded border border-slate-200 bg-white p-3 font-mono text-[11px] text-slate-800 whitespace-pre-wrap">
+                  {activeBriefing.exported_content}
+                </pre>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

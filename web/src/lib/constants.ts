@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   Lightbulb,
   Newspaper,
+  ServerCog,
   ShieldCheck,
   Terminal,
 } from "lucide-react";
@@ -351,6 +352,13 @@ export const NAV_ITEMS: NavItem[] = [
     shortLabel: "Integrity",
     description: "Coverage gap matrix, quarantine & validation audit",
     icon: ShieldCheck,
+  },
+  {
+    href: "/operations",
+    label: "Data Operations",
+    shortLabel: "Operations",
+    description: "Provider health, freshness, jobs, dataset versions & review queue",
+    icon: ServerCog,
   },
   {
     href: "/analyst",

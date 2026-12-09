@@ -850,7 +850,7 @@ class MarketService:
         partial_before = _detect_partial_range_coverage(spec, interval, cov_timestamps, start_dt, end_dt, now)
         source_status = "cached"
         warning: str | None = None
-        provider_wrote = False
+        bars_written = 0
 
         if not offline and not self.read_only and (not bars or refresh or partial_before is not None or stale):
             if time.monotonic() < self._rate_limit_until_monotonic:
@@ -878,8 +878,7 @@ class MarketService:
                     raw_bars = dl.candles_by_symbol.get(spec.symbol, [])
                     valid_bars, q_ev = validate_candles(spec, interval, raw_bars, now_utc=now, end_utc=end_dt)
                     if valid_bars:
-                        self.store.upsert_candles(valid_bars)
-                        provider_wrote = True
+                        bars_written = self.store.upsert_candles(valid_bars)
                         source_status = "ok"
                     else:
                         source_status = "cached" if bars else "unavailable"
@@ -903,7 +902,7 @@ class MarketService:
         if prov is not None and (not bars or prov.timestamp_utc > bars[-1].timestamp_utc):
             bars = [*bars, prov][-limit:]
 
-        if provider_wrote and needs_cov:
+        if bars_written and needs_cov:
             cov_timestamps = self._coverage_timestamps_with_provisional(spec, interval, start_dt, end_dt, include_provisional)
         partial_after = _detect_partial_range_coverage(spec, interval, cov_timestamps, start_dt, end_dt, now)
         if partial_after is not None:
@@ -917,6 +916,7 @@ class MarketService:
             "adjustment_policy": adjustment_policy,
             "status": source_status,
             "bar_count": len(bars),
+            "bars_written": bars_written,
             "provisional_included": any(b.is_provisional for b in bars),
             "candles": bars,
             "warning": warning,

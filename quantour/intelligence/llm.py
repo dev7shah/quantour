@@ -30,8 +30,10 @@ TModel = TypeVar("TModel", bound=BaseModel)
 
 DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
 DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile"
+DEFAULT_OLLAMA_MODEL = "qwen2.5:7b-instruct"
 DEFAULT_GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 DEFAULT_GROQ_BASE_URL = "https://api.groq.com/openai/v1"
+DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434"
 
 
 class LLMUsage(BaseModel):
@@ -871,6 +873,115 @@ class GroqProvider(_BaseHttpLLMProvider):
         )
 
 
+class OllamaProvider:
+    """Optional local Ollama chat provider (runs only on user-configured local endpoint)."""
+
+    provider_name = "ollama"
+
+    def __init__(
+        self,
+        *,
+        model_name: str | None = None,
+        base_url: str = DEFAULT_OLLAMA_BASE_URL,
+        timeout_seconds: float = 30.0,
+        max_retries: int = 1,
+        temperature: float = 0.0,
+        max_output_tokens: int = 900,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        self.model_name = (model_name or DEFAULT_OLLAMA_MODEL).strip()
+        self.base_url = (base_url or DEFAULT_OLLAMA_BASE_URL).rstrip("/")
+        self.timeout_seconds = max(0.5, float(timeout_seconds))
+        self.max_retries = max(0, int(max_retries))
+        self.temperature = float(temperature)
+        self.max_output_tokens = int(max_output_tokens)
+        self._transport = transport
+
+    def __repr__(self) -> str:
+        return f"OllamaProvider(model={self.model_name!r}, base_url={self.base_url!r})"
+
+    def is_available(self) -> bool:
+        return bool(self.base_url)
+
+    def generate_structured(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        response_model: type[TModel],
+        timeout_seconds: float | None = None,
+    ) -> LLMStructuredResult[TModel]:
+        started = time.perf_counter()
+        url = f"{self.base_url}/api/chat"
+        schema = _inline_and_sanitize_schema(response_model.model_json_schema())
+        payload = {
+            "model": self.model_name,
+            "stream": False,
+            "format": schema,
+            "options": {"temperature": self.temperature, "num_predict": self.max_output_tokens},
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+        }
+        eff_timeout = max(0.5, float(timeout_seconds or self.timeout_seconds))
+        last_exc: Exception | None = None
+        retries = 0
+        data: dict[str, Any] = {}
+        with httpx.Client(timeout=eff_timeout, transport=self._transport) as client:
+            for attempt in range(self.max_retries + 1):
+                try:
+                    resp = client.post(url, json=payload)
+                    if resp.status_code >= 400:
+                        raise LLMProviderUnavailableError(
+                            f"Ollama returned HTTP {resp.status_code}.",
+                            provider=self.provider_name,
+                            status_code=resp.status_code,
+                        )
+                    data = resp.json()
+                    break
+                except httpx.TimeoutException as exc:
+                    last_exc = LLMTimeoutError(
+                        f"Ollama timed out after {eff_timeout:.1f}s.",
+                        provider=self.provider_name,
+                        timeout_seconds=eff_timeout,
+                    )
+                    if attempt < self.max_retries:
+                        retries += 1
+                        continue
+                    raise last_exc from exc
+                except httpx.HTTPError as exc:
+                    last_exc = LLMProviderUnavailableError(
+                        f"Ollama endpoint unreachable at {self.base_url} ({type(exc).__name__}).",
+                        provider=self.provider_name,
+                    )
+                    if attempt < self.max_retries:
+                        retries += 1
+                        continue
+                    raise last_exc from exc
+
+        msg = (data.get("message") or {}).get("content") or ""
+        clean_json = _strip_json_fences(str(msg))
+        try:
+            parsed = response_model.model_validate_json(clean_json)
+        except ValidationError as exc:
+            raise LLMSchemaValidationError(
+                f"Ollama output failed schema validation for {response_model.__name__}.",
+                provider=self.provider_name,
+                raw_preview=clean_json,
+            ) from exc
+
+        return LLMStructuredResult(
+            parsed=parsed,
+            raw_text=clean_json,
+            provider=self.provider_name,
+            model=self.model_name,
+            latency_ms=round((time.perf_counter() - started) * 1000.0, 2),
+            usage=LLMUsage(),
+            retries=retries,
+        )
+
+
 def build_llm_provider(
     *,
     provider: str = "auto",
@@ -879,6 +990,7 @@ def build_llm_provider(
     groq_api_key: str | None = None,
     gemini_base_url: str = DEFAULT_GEMINI_BASE_URL,
     groq_base_url: str = DEFAULT_GROQ_BASE_URL,
+    ollama_base_url: str = DEFAULT_OLLAMA_BASE_URL,
     timeout_seconds: float = 15.0,
     max_retries: int = 2,
     temperature: float = 0.0,
@@ -918,6 +1030,16 @@ def build_llm_provider(
             max_output_tokens=max_output_tokens,
         )
 
+    if selected == "ollama":
+        return OllamaProvider(
+            model_name=model,
+            base_url=ollama_base_url,
+            timeout_seconds=max(timeout_seconds, 20.0),
+            max_retries=min(max_retries, 1),
+            temperature=temperature,
+            max_output_tokens=max_output_tokens,
+        )
+
     if selected == "auto":
         if gemini_api_key and gemini_api_key.strip():
             return GeminiProvider(
@@ -944,8 +1066,45 @@ def build_llm_provider(
         )
 
     raise ValueError(
-        f"Unsupported LLM provider '{provider}'. Expected auto, disabled, mock, gemini, or groq."
+        f"Unsupported LLM provider '{provider}'. Expected auto, disabled, mock, gemini, groq, or ollama."
     )
+
+
+class _PingSchema(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+
+
+def probe_llm_provider_connection(provider: LLMProvider) -> dict[str, Any]:
+    """Run a tiny read-only structured ping against a configured LLM provider."""
+    if not provider.is_available():
+        return {
+            "ok": False,
+            "provider": provider.provider_name,
+            "model": provider.model_name,
+            "message": f"Provider '{provider.provider_name}' is disabled or missing credentials.",
+        }
+    try:
+        res = provider.generate_structured(
+            system_prompt="Return compact JSON matching the schema.",
+            user_prompt='Return {"ok": true}.',
+            response_model=_PingSchema,
+            timeout_seconds=12.0,
+        )
+        return {
+            "ok": bool(res.parsed.ok),
+            "provider": res.provider,
+            "model": res.model,
+            "latency_ms": res.latency_ms,
+            "message": f"Connected cleanly to {res.provider} ({res.model}).",
+        }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "provider": provider.provider_name,
+            "model": provider.model_name,
+            "message": f"{type(exc).__name__}: {exc}",
+        }
 
 
 __all__ = [
@@ -953,6 +1112,11 @@ __all__ = [
     "DEFAULT_GEMINI_BASE_URL",
     "DEFAULT_GEMINI_MODEL",
     "DEFAULT_GROQ_BASE_URL",
+    "DEFAULT_GROQ_MODEL",
+    "DEFAULT_OLLAMA_BASE_URL",
+    "DEFAULT_OLLAMA_MODEL",
+    "OllamaProvider",
+    "probe_llm_provider_connection",
     "DEFAULT_GROQ_MODEL",
     "DisabledLLMProvider",
     "GeminiProvider",

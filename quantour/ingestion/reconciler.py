@@ -10,6 +10,8 @@ from typing import Any
 
 import duckdb
 
+from quantour.core.database import connect_readonly
+
 from quantour.core.normalization import check_scope_comparability
 from quantour.ingestion.registry import IngestionRegistry
 from quantour.ingestion.staging import DEFAULT_LEDGER_PATH, IngestionLedger
@@ -95,15 +97,12 @@ def _read_warehouse_baselines(
 ) -> dict[tuple[str, str, str, str], dict[str, Any]]:
     if not target_db_path or not Path(target_db_path).exists():
         return {}
-    conn = duckdb.connect(str(target_db_path), read_only=True)
-    try:
+    with connect_readonly(target_db_path) as conn:
         return {
             (row["company_id"], row["period_id"], row["metric_id"], row["reporting_scope"]): row
             for row in warehouse_observation_rows(conn, company_id)
             if row["validation_status"] == "valid" and row["review_status"] == "verified"
         }
-    finally:
-        conn.close()
 
 
 def _tolerance_for_row(row: dict[str, Any], registry: IngestionRegistry) -> tuple[float, float]:

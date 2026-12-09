@@ -17,7 +17,6 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
-import os
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -1016,14 +1015,9 @@ def validate_readonly_sql(sql: str) -> str:
 
 def connect_readonly(db_path: str | Path) -> duckdb.DuckDBPyConnection:
     """Apply deployment thread and memory limits before DuckDB allocates workers."""
-    config: dict[str, Any] = {}
-    threads = os.environ.get("QUANTOUR_DUCKDB_THREADS")
-    if threads:
-        config["threads"] = int(threads)
-    memory_limit = os.environ.get("QUANTOUR_DUCKDB_MEMORY_LIMIT")
-    if memory_limit:
-        config["memory_limit"] = memory_limit.strip()
-    return duckdb.connect(str(db_path), read_only=True, config=config)
+    from quantour.ops.concurrency import duckdb_connection_config
+
+    return duckdb.connect(str(db_path), read_only=True, config=duckdb_connection_config())
 
 
 class QuantourDatabase:
@@ -1053,9 +1047,18 @@ class QuantourDatabase:
                     f"Expected a DuckDB database file, got directory: {self.db_path}"
                 )
             self.conn = connect_readonly(self.db_path)
+            self._writer_lock_fh = None
         else:
-            self.db_path.parent.mkdir(parents=True, exist_ok=True)
-            self.conn = duckdb.connect(str(self.db_path))
+            from quantour.ops.concurrency import duckdb_connection_config, get_path_lock
+            self._writer_lock = get_path_lock(self.db_path)
+            self._writer_lock.acquire()
+            try:
+                self.db_path.parent.mkdir(parents=True, exist_ok=True)
+                self._writer_lock_fh = None
+                self.conn = duckdb.connect(str(self.db_path), config=duckdb_connection_config())
+            except Exception:
+                self._writer_lock.release()
+                raise
 
     def _require_writable(self, operation: str) -> None:
         if self.read_only:
@@ -1064,7 +1067,13 @@ class QuantourDatabase:
             )
 
     def close(self) -> None:
-        self.conn.close()
+        try:
+            self.conn.close()
+        finally:
+            wlock = getattr(self, "_writer_lock", None)
+            if wlock is not None:
+                self._writer_lock = None
+                wlock.release()
 
     def __enter__(self) -> QuantourDatabase:
         return self

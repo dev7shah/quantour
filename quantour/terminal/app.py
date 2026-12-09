@@ -18,14 +18,13 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.theme import Theme
 from textual.widgets import Button, DataTable, Footer, Input, Label, Select, Static, TabbedContent, TabPane
 
-from quantour.providers.market import WATCHLIST
 from quantour.terminal.chart import Chart
 from quantour.terminal.present import (
     block_bars, comparable_trends, label, link, number, numeric, panel, section, table, unit,
     value_with_unit,
 )
 
-VIEWS = ("markets", "peers", "filings", "analyst", "reports", "quality", "evaluation", "watch", "corporate", "regulatory")
+VIEWS = ("markets", "peers", "filings", "analyst", "reports", "quality", "evaluation", "watch", "corporate", "regulatory", "operations")
 DEFAULT_METRIC = {"telecom": "arpu", "banking": "net_interest_margin"}
 SHORT_METRIC = {"arpu": "ARPU", "net_interest_margin": "Net interest margin"}
 PRIMARY_SCOPE = {"telecom": "india_operator_reported", "banking": "banking_standalone"}
@@ -69,6 +68,7 @@ class QuantourTerminal(App[None]):
         *(Binding(f"f{i}", f"view('{name}')", name.title(), priority=True)
           for i, name in enumerate(VIEWS, 1)),
         Binding("ctrl+r", "reload", "Reload", priority=True),
+        Binding("ctrl+k", "global_search", "Search", priority=True),
         Binding("ctrl+q", "quit", "Quit", priority=True),
     ]
 
@@ -117,6 +117,7 @@ class QuantourTerminal(App[None]):
         self.templates: dict[str, dict] = {}
         self.report_figures: dict[str, dict] = {}
         self.results_for: dict[str, Selection] = {}
+        self.watch_instruments: list[dict] = []
         self.market_worker = None
         self.register_theme(Theme(
             name="quantour", primary="#7adbf8", accent="#f5b573", foreground="#d9e6f6",
@@ -188,8 +189,7 @@ class QuantourTerminal(App[None]):
                 with VerticalScroll():
                     with Horizontal(classes="input-row"):
                         yield Input(placeholder="Filter ticker or name…", id="watch-filter")
-                        watchlist_items = WATCHLIST.values() if isinstance(WATCHLIST, dict) else WATCHLIST
-                        yield Select([(f"{item.name} ({item.symbol})", item.symbol) for item in watchlist_items],
+                        yield Select([("Jio Platforms (JPL.NS)", "JPL.NS")],
                                      value="JPL.NS", allow_blank=False, id="watch-symbol")
                         yield Select(
                             [
@@ -276,6 +276,28 @@ class QuantourTerminal(App[None]):
                     yield Static(id="reg-summary", classes="pane")
                     yield DataTable(id="reg-table", cursor_type="row", zebra_stripes=True)
                     yield Static(id="reg-detail", classes="pane")
+            with TabPane("Operations", id="operations"):
+                with VerticalScroll():
+                    with Horizontal(classes="input-row"):
+                        yield Select(
+                            [
+                                ("Overview & Freshness", "freshness"),
+                                ("Providers (17 Unified)", "providers"),
+                                ("Jobs & Backfill Queue", "jobs"),
+                                ("Dataset & RAG Versions", "versions"),
+                                ("Global Unified Search", "search"),
+                                ("Pending Review Queue", "review"),
+                            ],
+                            value="freshness",
+                            allow_blank=False,
+                            id="ops-section",
+                        )
+                        yield Input(placeholder="Global search (Reliance, Jio, Repo rate, ARPU, doc...)", max_length=300, id="ops-search")
+                        yield Button("Go", id="ops-go", variant="primary")
+                        yield Button("Sync All", id="ops-sync")
+                    yield Static(id="ops-summary", classes="pane")
+                    yield DataTable(id="ops-table", cursor_type="row", zebra_stripes=True)
+                    yield Static(id="ops-detail", classes="pane")
         yield Static("Connecting…", id="status")
         yield Footer()
 
@@ -360,8 +382,8 @@ class QuantourTerminal(App[None]):
         except RequestFailed as exc:
             self.set_status(str(exc), error=True)
             return
-        origin = {"owner_full_data": "Real-data warehouse", "verified_public": "Verified public data",
-                  "local_research": "Local warehouse"}
+        origin = {"owner_full_data": "Hosted API (Full Data)", "verified_public": "Hosted API (Public Demo)",
+                  "local_research": "Local Warehouse"}
         source = "SYNTHETIC DEMO" if health["is_synthetic_demo"] else origin.get(health["data_origin"], label(health["data_origin"]))
         self.query_one("#connection", Static).update(
             Text(f"{self.location}  /  {source}  /  {health['dataset_version']}",
@@ -437,9 +459,7 @@ class QuantourTerminal(App[None]):
         self.workers.cancel_group(self, "research")
         active = self.query_one("#workspaces", TabbedContent).active
         watching = active == "watch"
-        corporate_mode = active == "corporate"
-        regulatory_mode = active == "regulatory"
-        self.query_one("#filters", Horizontal).display = not (watching or corporate_mode or regulatory_mode)
+        self.query_one("#filters", Horizontal).display = active not in {"watch", "corporate", "regulatory", "operations"}
         if watching:
             self.workers.cancel_group(self, "view")
             self.refresh_active_watch()
@@ -453,11 +473,16 @@ class QuantourTerminal(App[None]):
             self.screen.set_focus(None)
             tabs.active = name
 
+    def action_global_search(self) -> None:
+        self.action_view("operations")
+        self.query_one("#ops-section", Select).value = "search"
+        self.query_one("#ops-search", Input).focus()
+
     def action_reload(self) -> None:
         active = self.query_one("#workspaces", TabbedContent).active
         if active == "watch":
             self.refresh_active_watch()
-        elif active in {"corporate", "regulatory"}:
+        elif active in {"corporate", "regulatory", "operations"}:
             self.load_view()
         else:
             self.connect()
@@ -471,11 +496,11 @@ class QuantourTerminal(App[None]):
     @on(Input.Changed, "#watch-filter")
     def filter_watch_symbols(self, event: Input.Changed) -> None:
         q = event.value.strip().lower()
-        items = list(WATCHLIST.values() if isinstance(WATCHLIST, dict) else WATCHLIST)
+        items = self.watch_instruments or []
         filtered = [
-            (f"{item.name} ({item.symbol})", item.symbol)
-            for item in items
-            if not q or q in item.name.lower() or q in item.symbol.lower() or q in item.group.lower()
+            (f"{r['display_name']} ({r['symbol']})", r["symbol"])
+            for r in items
+            if not q or q in r.get("display_name", "").lower() or q in r.get("symbol", "").lower() or q in r.get("group", "").lower()
         ]
         if filtered:
             self.choices("watch-symbol", filtered, self.select("watch-symbol"))
@@ -644,6 +669,13 @@ class QuantourTerminal(App[None]):
         self.show("watch-compare", "Benchmark & storage diagnostics", cmp_txt or "Local snapshot active.")
 
         if inst_data and inst_data.get("items"):
+            if not self.watch_instruments:
+                self.watch_instruments = list(inst_data["items"])
+                self.choices(
+                    "watch-symbol",
+                    [(f"{r['display_name']} ({r['symbol']})", r["symbol"]) for r in self.watch_instruments],
+                    symbol,
+                )
             self.grid(
                 "watch-table",
                 f"Verified market universe ({inst_data['total']} instruments — click row to inspect)",
@@ -678,6 +710,7 @@ class QuantourTerminal(App[None]):
             "markets": self.load_markets, "peers": self.load_peers, "filings": self.load_filings,
             "analyst": self.load_analyst, "reports": self.load_reports, "quality": self.load_quality,
             "evaluation": self.load_evaluation, "corporate": self.load_corporate, "regulatory": self.load_regulatory,
+            "operations": self.load_operations,
         }
         view = self.query_one(f"#{active}", TabPane)
         self.set_status(f"Loading {active} · {selected.industry} · {selected.period}…")
@@ -1328,6 +1361,122 @@ class QuantourTerminal(App[None]):
                   ("Category", "Cadence", "Latest", "Obs", "State"),
                   ((f["category"], f["expected_publication_frequency"], f.get("latest_observation_date") or "—", f["observation_count"], f["freshness_state"]) for f in fr.get("freshness", [])))
         self.show("reg-detail", "Provider Limitations", "\n".join(f"• {p['provider_id']} ({p['status']}): {p.get('limitations', '')}" for p in fr.get("provider_health", [])))
+
+    @on(Select.Changed, "#ops-section")
+    @on(Button.Pressed, "#ops-go")
+    @on(Input.Submitted, "#ops-search")
+    def ops_filter_changed(self) -> None:
+        if self.query_one("#workspaces", TabbedContent).active == "operations":
+            self.load_view()
+
+    @on(Button.Pressed, "#ops-sync")
+    def ops_sync_clicked(self) -> None:
+        self._trigger_ops_sync()
+
+    @work(exclusive=True, group="research")
+    async def _trigger_ops_sync(self) -> None:
+        self.set_status("Submitting local incremental sync across providers…")
+        try:
+            res = await self.request("local/operations/sync", body={"category": "all", "dry_run": False})
+            self.set_status(f"Ops sync completed: submitted={res.get('submitted', 0)} executed={len(res.get('executed') or [])}")
+            if self.query_one("#workspaces", TabbedContent).active == "operations":
+                self.load_view()
+        except RequestFailed as exc:
+            self.show("ops-detail", "Sync Blocked / Unavailable", str(exc))
+            self.set_status(str(exc), error=True)
+
+    async def load_operations(self, _selected: Selection) -> None:
+        sec_val = self.select("ops-section")
+        sec = sec_val if isinstance(sec_val, str) else "freshness"
+        q = self.query_one("#ops-search", Input).value.strip()
+
+        if sec == "search":
+            if not q:
+                self.show("ops-summary", "Global Unified Search (Ctrl+K)", "Enter a company, symbol, metric, RBI/TRAI series, corporate event, or document keyword above.")
+                self.grid("ops-table", "Search Results", ("Domain", "Identifier", "Detail", "Context"), ())
+                self.show("ops-detail", "Entity & Scope Disambiguation", "Matches distinguish RIL vs Jio Platforms vs RJIL, SCB vs 3-bank peer group, and TRAI scopes.")
+                return
+            res = await self.request("search", {"q": q, "limit_per_group": 6})
+            rows = []
+            r = res.get("results") or {}
+            for c in r.get("companies_and_entities", []):
+                rows.append(("Entity", str(c.get("id")), str(c.get("name")), str(c.get("industry_id") or c.get("source_domain"))))
+            for inst in r.get("instruments", []):
+                rows.append(("Instrument", str(inst.get("symbol")), str(inst.get("display_name")), str(inst.get("exchange"))))
+            for s in r.get("regulatory_series", []):
+                rows.append(("Reg Series", str(s.get("series_id")), str(s.get("display_name"))[:48], str(s.get("institution"))))
+            for ev in r.get("corporate_events", []):
+                rows.append(("Corp Event", str(ev.get("entity_id")), str(ev.get("title") or "")[:48], str(ev.get("category"))))
+            for doc in r.get("documents", []):
+                rows.append(("Document", str(doc.get("index_domain")), str(doc.get("title") or "")[:48], f"score={doc.get('score')}"))
+            self.show("ops-summary", f"Unified Search ({res.get('total_matches', 0)} matches)", f"Query: {q}")
+            self.grid("ops-table", "Cross-Domain Hits", ("Domain", "Identifier", "Detail", "Context"), rows)
+            dis = res.get("disambiguations") or []
+            self.show("ops-detail", "Disambiguation Notices", "\n".join(f"• {d['topic']}: {d['message']}" for d in dis) or "No scope/entity ambiguity detected.")
+            return
+
+        if sec == "review":
+            try:
+                rq = await self.request("local/operations/review-queue")
+                items = rq.get("fundamentals_items") or []
+                self.show("ops-summary", "Pending Human Review Queue",
+                          f"Total={rq.get('total_pending_review', 0)}  │  Staged Fundamentals={rq.get('fundamentals_staged_pending', 0)}  Corporate={rq.get('corporate_review_count', 0)}  Regulatory={rq.get('regulatory_quarantined_count', 0)}")
+                self.grid("ops-table", "Staged Fundamentals Awaiting Review",
+                          ("Staged ID", "Company", "Metric", "Period", "Scope", "Value", "Status"),
+                          ((str(x.get("staged_id"))[:14], str(x.get("company_id")), str(x.get("metric_id")), str(x.get("period_id")), str(x.get("reporting_scope")), str(x.get("value")), str(x.get("validation_status"))) for x in items))
+                self.show("ops-detail", "Approval Workflow", "Use `quantour jobs` or the local Web /operations console to explicitly approve or reject staged items.")
+            except RequestFailed as exc:
+                self.show("ops-summary", "Review Queue (Local Loopback Only)", str(exc))
+                self.grid("ops-table", "Review Queue", ("Item",), ())
+                self.show("ops-detail", "Deployment Mode", "Hosted APIs never allow operational mutations.")
+            return
+
+        ov = await self.request("operations/overview")
+        sch = ov.get("scheduler") or {}
+        js = ov.get("jobs_summary") or {}
+        st = ov.get("storage") or {}
+        self.show(
+            "ops-summary",
+            f"Data Operations ({ov.get('deployment_mode', 'unknown')} mode)",
+            f"Providers={len(ov.get('providers') or [])}  │  Scheduler={'Running' if sch.get('running') else 'Idle'}  │  Jobs={js.get('jobs_total', 0)} (Fail={js.get('failed', 0)})  │  Review={ov.get('pending_review_total', 0)}  │  Storage={st.get('total_mb', 0):.1f} MB",
+        )
+
+        if sec == "providers":
+            self.grid("ops-table", "17 Unified Acquisition Providers",
+                      ("Provider", "Health", "Categories", "Cadence", "Mode"),
+                      ((p["provider_id"], (p.get("live_health") or {}).get("status") or p["health_status"], ",".join(p.get("data_categories") or [])[:28], p.get("publication_cadence", ""), "hosted" if p.get("hosted_eligible") else "local") for p in ov.get("providers", [])))
+            notes = [f"• {p['provider_id']}: {(p.get('live_health') or {}).get('message') or p.get('status_note') or ''}" for p in ov.get("providers", []) if p.get("status_note") or p.get("live_health")]
+            self.show("ops-detail", "Provider Limitations & Notes", "\n".join(notes[:8]) or "All configured providers checked.")
+            return
+
+        if sec == "jobs":
+            try:
+                jb = await self.request("local/operations/jobs", {"limit": 50})
+                rows = jb.get("jobs") or []
+            except RequestFailed:
+                rows = js.get("recent_jobs") or []
+            self.grid("ops-table", "Durable Operational Job Queue",
+                      ("Job ID", "Type", "Provider", "State", "Tries", "Records"),
+                      ((j["job_id"][:14], j["job_type"], j.get("provider_id") or "—", j["state"], f"{j.get('attempt_count', 0)}/{j.get('max_attempts', 0)}", str(sum((j.get("record_counts") or {}).values()))) for j in rows))
+            self.show("ops-detail", "Lifecycle Safeguards", "Jobs remain ineligible for completion until persistence and deterministic validation are verified.")
+            return
+
+        if sec == "versions":
+            vers = ov.get("versions") or {}
+            comps = vers.get("components") or {}
+            self.grid("ops-table", f"Dataset Manifest ({str(vers.get('aggregate_version', ''))[:16]})",
+                      ("Component", "Version", "Path / Index", "Exists"),
+                      ((k, str(v.get("version") or "—"), str(v.get("path") or "—"), "yes" if v.get("exists") else "no") for k, v in comps.items()))
+            self.show("ops-detail", "Storage Buckets", "\n".join(f"• {b['bucket']}: {b['size_mb']:.2f} MB" for b in st.get("buckets", [])) or "Hidden in public mode.")
+            return
+
+        # Default: freshness
+        fr = ov.get("freshness") or {}
+        self.grid("ops-table", "Source-Cadence-Aware Dataset Freshness",
+                  ("Dataset", "Status", "Delay Cause", "Latest Obs", "Age(d)", "Cadence"),
+                  ((d.get("display_name", d["dataset_id"]), d.get("freshness_status", ""), d.get("delay_cause", ""), str(d.get("latest_observation") or d.get("latest_publication") or d.get("latest_acquisition") or "—")[:20], str(d.get("age_days") if d.get("age_days") is not None else "—"), str(d.get("expected_observation_cadence") or "")) for d in fr.get("datasets", [])))
+        cons = fr.get("provider_constraints") or []
+        self.show("ops-detail", "Blocked / Unconfigured Provider Disclosures", "\n".join(f"• {c['provider_id']} ({c['status']}): {c.get('note', '')}" for c in cons) or "No active acquisition blockers recorded.")
 
 
 def percent(value: float | None) -> str:

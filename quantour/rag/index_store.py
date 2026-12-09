@@ -12,6 +12,7 @@ import logging
 import os
 from pathlib import Path
 import re
+import shutil
 import time
 from typing import Any
 
@@ -20,6 +21,7 @@ from pydantic import ValidationError
 from rank_bm25 import BM25Okapi
 
 from quantour.core.database import QuantourDatabase
+from quantour.ops.concurrency import advisory_file_lock, get_path_lock
 from quantour.rag.embeddings import EmbeddingProvider
 from quantour.rag.schemas import (
     RAG_SCHEMA_VERSION,
@@ -701,89 +703,123 @@ def build_and_save_index(
         else f"{RAG_SCHEMA_VERSION}-{resolved_dataset_version[:8]}-{corpus_hash[:8]}"
     )
 
+    # Stage all index artifacts before promoting into root so readers never observe a torn half-updated index.
+    stage_dir = root / f".stage.{os.getpid()}"
+    backup_dir = root / ".previous_version"
+    if stage_dir.exists():
+        shutil.rmtree(stage_dir, ignore_errors=True)
+    stage_dir.mkdir(parents=True, exist_ok=True)
+
     chunks_path = _resolve_safe_artifact_path(root, _CHUNKS_FILENAME)
     mapping_path = _resolve_safe_artifact_path(root, _MAPPING_FILENAME)
     faiss_path = _resolve_safe_artifact_path(root, _FAISS_FILENAME)
     manifest_path = _resolve_safe_artifact_path(root, _MANIFEST_FILENAME)
 
-    jsonl_payload = (
-        "\n".join(chunk.model_dump_json() for chunk in sorted_chunks) + ("\n" if sorted_chunks else "")
-    ).encode("utf-8")
-    _atomic_write_bytes(chunks_path, jsonl_payload)
-
-    chunk_mapping = {str(idx): chunk.chunk_id for idx, chunk in enumerate(sorted_chunks)}
-    _atomic_write_bytes(
-        mapping_path,
-        json.dumps(chunk_mapping, indent=2).encode("utf-8"),
-    )
+    stage_chunks = stage_dir / _CHUNKS_FILENAME
+    stage_mapping = stage_dir / _MAPPING_FILENAME
+    stage_faiss = stage_dir / _FAISS_FILENAME
+    stage_manifest = stage_dir / _MANIFEST_FILENAME
 
     faiss_index: Any | None = None
-    if vector_index_available and sorted_vectors is not None and faiss_mod is not None:
-        base_index = faiss_mod.IndexFlatIP(embedding_dimension)
-        faiss_index = faiss_mod.IndexIDMap2(base_index)
-        ids = np.arange(len(sorted_chunks), dtype=np.int64)
-        faiss_index.add_with_ids(sorted_vectors, ids)
+    try:
+        jsonl_payload = (
+            "\n".join(chunk.model_dump_json() for chunk in sorted_chunks) + ("\n" if sorted_chunks else "")
+        ).encode("utf-8")
+        _atomic_write_bytes(stage_chunks, jsonl_payload)
 
-        tmp_faiss = root / f".{_FAISS_FILENAME}.{os.getpid()}.tmp"
-        try:
-            faiss_mod.write_index(faiss_index, str(tmp_faiss))
-            os.replace(tmp_faiss, faiss_path)
-        finally:
-            if tmp_faiss.exists():
-                tmp_faiss.unlink(missing_ok=True)
-    elif faiss_path.exists():
-        faiss_path.unlink()
+        chunk_mapping = {str(idx): chunk.chunk_id for idx, chunk in enumerate(sorted_chunks)}
+        chunk_id_to_pos = {chunk.chunk_id: idx for idx, chunk in enumerate(sorted_chunks)}
+        tokenized_corpus = [tokenize_financial_text(chunk.retrieval_text) for chunk in sorted_chunks]
+        bm25 = _build_bm25(tokenized_corpus)
+        _atomic_write_bytes(
+            stage_mapping,
+            json.dumps(chunk_mapping, indent=2).encode("utf-8"),
+        )
 
-    artifact_paths: list[tuple[str, Path]] = [
-        (_CHUNKS_FILENAME, chunks_path),
-        (_MAPPING_FILENAME, mapping_path),
-    ]
-    if vector_index_available:
-        artifact_paths.append((_FAISS_FILENAME, faiss_path))
+        if vector_index_available and sorted_vectors is not None and faiss_mod is not None:
+            base_index = faiss_mod.IndexFlatIP(embedding_dimension)
+            faiss_index = faiss_mod.IndexIDMap2(base_index)
+            ids = np.arange(len(sorted_chunks), dtype=np.int64)
+            faiss_index.add_with_ids(sorted_vectors, ids)
+            faiss_mod.write_index(faiss_index, str(stage_faiss))
 
-    checksums = {name: _sha256_file(path) for name, path in artifact_paths}
-    sizes = {name: path.stat().st_size for name, path in artifact_paths}
+        artifact_paths: list[tuple[str, Path]] = [
+            (_CHUNKS_FILENAME, stage_chunks),
+            (_MAPPING_FILENAME, stage_mapping),
+        ]
+        if vector_index_available:
+            artifact_paths.append((_FAISS_FILENAME, stage_faiss))
 
-    if isinstance(chunking_config, ChunkerConfig):
-        chunking_dict = chunking_config.model_dump()
-    elif isinstance(chunking_config, dict):
-        chunking_dict = dict(chunking_config)
-    else:
-        chunking_dict = {}
+        checksums = {name: _sha256_file(path) for name, path in artifact_paths}
+        sizes = {name: path.stat().st_size for name, path in artifact_paths}
 
-    manifest = IndexManifest(
-        schema_version=RAG_SCHEMA_VERSION,
-        index_version=resolved_index_version,
-        dataset_version=resolved_dataset_version,
-        corpus_hash=corpus_hash,
-        embedding_backend=embedding_backend,
-        embedding_model_id=embedding_model_id,
-        embedding_model_version=embedding_model_version,
-        embedding_dimension=embedding_dimension,
-        normalized_vectors=normalized_vectors,
-        faiss_metric="ip_cosine" if vector_index_available else "none",
-        vector_index_available=vector_index_available,
-        chunking_config=chunking_dict,
-        chunk_count=len(sorted_chunks),
-        source_count=len({chunk.source_id for chunk in sorted_chunks}),
-        inaccessible_sources=sorted(set(inaccessible_sources or [])),
-        built_at=datetime.now(timezone.utc).isoformat(),
-        build_duration_seconds=round(time.perf_counter() - t0, 6),
-        artifact_checksums=checksums,
-        artifact_sizes_bytes=sizes,
-    )
-    _atomic_write_bytes(manifest_path, manifest.model_dump_json(indent=2).encode("utf-8"))
+        if isinstance(chunking_config, ChunkerConfig):
+            chunking_dict = chunking_config.model_dump()
+        elif isinstance(chunking_config, dict):
+            chunking_dict = dict(chunking_config)
+        else:
+            chunking_dict = {}
 
-    tokenized_corpus = [tokenize_financial_text(chunk.retrieval_text) for chunk in sorted_chunks]
-    bm25 = _build_bm25(tokenized_corpus)
-    chunk_id_to_pos = {chunk.chunk_id: idx for idx, chunk in enumerate(sorted_chunks)}
-    compatibility = _evaluate_compatibility(
-        root,
-        db_path=resolved_db,
-        expected_embedding_model_id=embedding_model_id if vector_index_available else None,
-        verified_manifest=manifest,
-        verified_faiss_path=faiss_path if vector_index_available else None,
-    )
+        manifest = IndexManifest(
+            schema_version=RAG_SCHEMA_VERSION,
+            index_version=resolved_index_version,
+            dataset_version=resolved_dataset_version,
+            corpus_hash=corpus_hash,
+            embedding_backend=embedding_backend,
+            embedding_model_id=embedding_model_id,
+            embedding_model_version=embedding_model_version,
+            embedding_dimension=embedding_dimension,
+            normalized_vectors=normalized_vectors,
+            faiss_metric="ip_cosine" if vector_index_available else "none",
+            vector_index_available=vector_index_available,
+            chunking_config=chunking_dict,
+            chunk_count=len(sorted_chunks),
+            source_count=len({chunk.source_id for chunk in sorted_chunks}),
+            inaccessible_sources=sorted(set(inaccessible_sources or [])),
+            built_at=datetime.now(timezone.utc).isoformat(),
+            build_duration_seconds=round(time.perf_counter() - t0, 6),
+            artifact_checksums=checksums,
+            artifact_sizes_bytes=sizes,
+        )
+        _atomic_write_bytes(stage_manifest, manifest.model_dump_json(indent=2).encode("utf-8"))
+
+        # Promote under lock with rollback snapshot preserved in `.previous_version`.
+        all_names = (_CHUNKS_FILENAME, _MAPPING_FILENAME, _FAISS_FILENAME, _MANIFEST_FILENAME)
+        with get_path_lock(manifest_path), advisory_file_lock(manifest_path, exclusive=True):
+            had_existing = any((root / n).exists() for n in all_names)
+            if had_existing:
+                if backup_dir.exists():
+                    shutil.rmtree(backup_dir, ignore_errors=True)
+                backup_dir.mkdir(parents=True, exist_ok=True)
+                for n in all_names:
+                    cur_f = root / n
+                    if cur_f.exists():
+                        shutil.copy2(cur_f, backup_dir / n)
+            try:
+                os.replace(stage_chunks, chunks_path)
+                os.replace(stage_mapping, mapping_path)
+                if vector_index_available and stage_faiss.exists():
+                    os.replace(stage_faiss, faiss_path)
+                elif faiss_path.exists():
+                    faiss_path.unlink()
+                os.replace(stage_manifest, manifest_path)
+                compatibility = _evaluate_compatibility(
+                    root,
+                    db_path=resolved_db,
+                    expected_embedding_model_id=embedding_model_id if vector_index_available else None,
+                    verified_manifest=manifest,
+                    verified_faiss_path=faiss_path if vector_index_available else None,
+                )
+            except Exception:
+                if had_existing and backup_dir.exists():
+                    for n in all_names:
+                        bak_f = backup_dir / n
+                        if bak_f.exists():
+                            shutil.copy2(bak_f, root / n)
+                raise
+    finally:
+        if stage_dir.exists():
+            shutil.rmtree(stage_dir, ignore_errors=True)
     return LoadedRAGIndex(
         manifest=manifest,
         chunks=sorted_chunks,

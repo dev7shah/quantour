@@ -23,9 +23,8 @@ from statistics import mean, stdev
 from typing import Any
 from zoneinfo import ZoneInfo
 
-import duckdb
-
 from quantour.market.calendar import get_trading_calendar, is_trading_day
+from quantour.ops.concurrency import duckdb_connection
 from quantour.regulatory.registry import RegulatoryRegistry, get_regulatory_registry
 from quantour.regulatory.storage import RegulatoryStore
 
@@ -179,8 +178,7 @@ def _query_warehouse_kpis(
         extra_clauses += " AND period_end_date <= ? AND COALESCE(publication_date, period_end_date) <= ?"
         params.extend([as_of_date, as_of_date])
     try:
-        conn = duckdb.connect(str(db_path), read_only=True)
-        try:
+        with duckdb_connection(db_path) as conn:
             cur = conn.execute(
                 f"""
                 SELECT company_id, company_name, period_id, period_end_date, metric_id,
@@ -201,8 +199,6 @@ def _query_warehouse_kpis(
                     d["publication_date"] = d["publication_date"].isoformat()
                 out.append(d)
             return out
-        finally:
-            conn.close()
     except Exception:
         return []
 

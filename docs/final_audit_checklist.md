@@ -60,32 +60,32 @@ Run this structured checklist during the post-development verification campaign 
 
 ## 10. MCP Server Preservation & Transport Controls
 
-- [ ] Verify `quantour-mcp` discovers exactly **11 tools**, **7 static resources**, and **3 resource templates** over both `stdio` and loopback `streamable-http`.
+- [ ] Verify default `quantour-mcp` discovers **11 tools**, **7 static resources**, and **3 resource templates** over `stdio` / loopback `streamable-http`, and `quantour-mcp --all` discovers **47 tools**, **10 static resources**, and **3 resource templates**.
 - [ ] Verify `run_mcp_cli` rejects non-loopback `--host 0.0.0.0` binding cleanly.
 - [ ] Verify client configs in `docs/mcp_server_guide.md` execute against explicit local and synthetic public DBs without leaking host paths.
 
 ## 11. Frontend Performance, Build & E2E Smoke
 
 - [ ] Run `cd web && npm run lint && npm run typecheck && npm run test:unit && npm run build`.
-- [ ] Verify `/` First Load JS remains minimal cleanly (~`201 kB` with async ECharts split).
-- [ ] Verify `RecruiterDemoBar` walkthrough renders cleanly across Telecom and Banking views, and TopBar mode badge (`Local Research` / `Public Demo` / `Synthetic Demo`) matches API metadata.
+- [ ] Verify `/` First Load JS remains minimal cleanly (~`213 kB` with async ECharts split) across all `14` App Router pages.
+- [ ] Verify `RecruiterDemoBar` walkthrough renders cleanly across Telecom and Banking views, `/system/capabilities` controls TopBar mode badge and `/operations` / loopback BYOK controls, and `⌘K` unified search opens smoothly.
 - [ ] Verify static synthetic fallback renders cleanly on `/` when API is stopped, with unmistakable `SYNTHETIC DEMONSTRATION PREVIEW` warning.
-- [ ] Verify full Playwright E2E suite passes against live local backend without regression.
+- [ ] Verify Playwright E2E suite passes against live local backend without regression.
 
-## 12. Production Manifests & Container Smoke
+## 12. Production Manifests, Docker Compose & Scheduler Operations
 
 - [ ] Verify `ApiSettings` rejects `environment=production` + `cors_origins=["*"]`.
-- [ ] Build Docker image cleanly (`docker build -t quantour-api-test .`) and verify `GET /api/v1/ready` returns `200` with RSS strictly `< 512 MB`.
-- [ ] Verify `render.yaml`, `web/vercel.json`, and `.github/workflows/ci.yml` pass syntax & CI pipeline checks cleanly on GitHub Actions.
+- [ ] Build Docker image cleanly (`docker build -t quantour-api-test .`), verify `GET /api/v1/ready` returns `200`, `GET /api/v1/local/operations/jobs` returns `404`, BYOK headers return `403`, and RSS stays strictly `< 512 MB`.
+- [ ] Verify `render.yaml`, `docker-compose.yml`, `examples/services/*`, `.github/workflows/ci.yml`, and `.github/workflows/release-docker.yml` pass syntax & validation checks.
 
 ## 13. Public Licensing & Secret Hygiene
 
 - [ ] Run `quantour audit-licensing --format json` and confirm `yahoo_tracked_count == 0`, `nse_tracked_xbrl_count == 0`, `cache_ignored_in_git == true`, and `web/src/data/static_overview_snapshot.json` verified synthetic-only.
 - [ ] Run `quantour build-public-bundle ... --fail-if-empty` against restricted DB fixture and verify fail-closed `PermissionError`.
-- [ ] Verify `.env` and API tokens never appear in Git working tree, build artifacts, or client `NEXT_PUBLIC_*` bundles.
+- [ ] Verify `.env` and API tokens never appear in Git working tree, build artifacts, `localStorage`, or client `NEXT_PUBLIC_*` bundles.
 
 ## 14. Documentation & Visual Asset Parity
 
-- [ ] Verify OpenAPI parity (`quantour/api/openapi.json` == live `create_app().openapi()` and regenerated `web/src/lib/api/openapi.generated.ts`).
-- [ ] Verify `docs/codebase_inventory.md` metrics regenerate accurately from the repository script.
-- [ ] Verify `README.md`, `docs/production_architecture.md`, `docs/portfolio_case_study.md`, and screenshot paths under `docs/screenshots/` resolve with zero broken links.
+- [ ] Verify OpenAPI parity (`quantour/api/openapi.json` == live `create_app().openapi()` and `openapi.local_market.json` == live `create_app(ApiSettings(local_market_enabled=True)).openapi()`, plus regenerated `web/src/lib/api/openapi.{,market.}generated.ts`).
+- [ ] Verify `quantour doctor --format json` passes zero failures (`0 failed`) and `docs/codebase_inventory.md` metrics regenerate accurately from the repository script.
+- [ ] Verify `README.md`, `docs/production_architecture.md`, `docs/scheduler_and_operations_guide.md`, `docs/cli_reference.md`, `docs/backup_and_recovery_guide.md`, and screenshot paths under `docs/screenshots/` resolve with zero broken links.

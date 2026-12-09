@@ -11,9 +11,9 @@ flowchart LR
     U["Browser / User"] -->|"HTTPS"| V["Vercel Hobby<br/>Next.js 15 App Router (web/)<br/>First Load JS ~201 kB"]
     V -->|"REST / JSON over HTTPS<br/>Retry + Cold-Start UI"| R["Render Free Web Service<br/>Docker (python:3.12-slim)<br/>Single Uvicorn Worker"]
     V -.->|"Backend Offline / Waking"| F["Dynamic Chunk Fallback<br/>static_overview_snapshot.json<br/>(Real Warehouse Snapshot)"]
-    R -->|"Read-Only"| D["DuckDB Public Warehouse<br/>quantour_public.duckdb (803 obs)"]
-    R -->|"bm25_only"| B["Public BM25 Index<br/>(5,433 chunks, zero PyTorch/FAISS)"]
-    L["Local Research Mode<br/>CLI / MCP / Ingestion"] -->|"Staging -> Reconcile -> Approve"| S["SQLite Ingestion Ledger"]
+    R -->|"Read-Only"| D["DuckDB Public Warehouse<br/>quantour_public.duckdb (914 obs)"]
+    R -->|"bm25_only"| B["Public BM25 Index<br/>(5,925 core + 2,613 reg chunks, zero PyTorch/FAISS)"]
+    L["Local Research Mode<br/>CLI / MCP / Scheduler"] -->|"Staging -> Reconcile -> Approve"| S["SQLite Ingestion Ledger"]
     S -->|"Promote (Local Only)"| LD["Local DuckDB Warehouse"]
     L -->|"quantour build-public-bundle --policy owner_full_data"| D
 ```
@@ -22,9 +22,9 @@ flowchart LR
 
 | Platform / Layer | Free Tier Envelope | Quantour Measurement / Fit | Engineering Adaptation |
 |---|---|---|---|
-| **Render Free (Backend)** | `512 MB` RAM, `0.1` CPU, `15 min` idle spin-down (~30–60s cold start), `750 hrs/mo`, ephemeral local filesystem | Full `.venv` is `2.0G` and `data/rag/index` is `26M` (eager PyTorch + `sentence-transformers` + `faiss-cpu` exceeds `512 MB` RSS) | `Dockerfile` installs core package only (`pip install .`, excluding `[rag]`, `[market]`, `[dev]`); `faiss` loads lazily; `deployment_mode=public` defaults to `rag_retrieval_mode=bm25_only` & `rag_embedding_backend=disabled`; single worker (`--workers 1`); dataset-versioned `ReadonlyApiCache` avoids redundant SQL scans. |
-| **Vercel Hobby (Frontend)** | Personal non-commercial `$0/mo`, `100 GB` Fast Data Transfer, `300s` max fn duration | Next.js production build generates 12 static/app routes; `/` First Load JS is `201 kB` | `EChart.tsx` code-splits `echarts` dynamically via `next/dynamic(..., { ssr: false })` inside `EChartCanvas.tsx`; static fallback JSON is dynamically imported via `staticFallback.ts` only if API errors occur; TanStack Query uses exponential retry backoff (`getQuantourRetryDelay`) + cold-start messaging. |
-| **LLM Providers** | Optional / Free tier (Gemini / Groq) | Paid keys never required | Deterministic rules, AST SQL analytics, BM25 citations, and extractive briefings work with `QUANTOUR_LLM_PROVIDER=disabled`. |
+| **Render Free (Backend)** | `512 MB` RAM, `0.1` CPU, `15 min` idle spin-down (~30–60s cold start), `750 hrs/mo`, ephemeral local filesystem | Full `.venv` is `2.0G` and `data/rag/index` is `26M` (eager PyTorch + `sentence-transformers` + `faiss-cpu` exceeds `512 MB` RSS) | `Dockerfile` installs core package only (`pip install .`, excluding `[rag]`, `[market]`, `[dev]`); `faiss` loads lazily; `deployment_mode=public` defaults to `rag_retrieval_mode=bm25_only` & `rag_embedding_backend=disabled`; single worker (`--workers 1`); dataset-versioned `ReadonlyApiCache` avoids redundant SQL scans; measured RSS under 512 MB cap is ~`199 MiB`. |
+| **Vercel Hobby (Frontend)** | Personal non-commercial `$0/mo`, `100 GB` Fast Data Transfer, `300s` max fn duration | Next.js production build generates `14` static/app routes + `2` route handlers; `/` First Load JS stays lean (~`213 kB`) | `EChart.tsx` code-splits `echarts` dynamically via `next/dynamic(..., { ssr: false })` inside `EChartCanvas.tsx`; static fallback JSON is dynamically imported via `staticFallback.ts` only if API errors occur; TanStack Query uses exponential retry backoff (`getQuantourRetryDelay`) + cold-start messaging; `/api/v1/system/capabilities` disables `/local/*` & BYOK UI automatically in public mode. |
+| **LLM Providers** | Optional / Free tier (Gemini / Groq / Local Ollama) | Paid keys never required | Deterministic rules, AST SQL analytics, BM25 citations, and extractive briefings work with `QUANTOUR_LLM_PROVIDER=disabled`. Public mode blocks BYOK headers (`403`); local loopback supports in-memory BYOK only. |
 
 A local Docker smoke test limited to 0.1 CPU and 512 MB measured 1.41 s for the banking overview, 0.30 s for the telecom overview, and 0.60 s for the default report request. Peak container memory for the smoke run was 178 MiB.
 
@@ -35,10 +35,10 @@ A local Docker smoke test limited to 0.1 CPU and 512 MB measured 1.41 s for the 
 | Capability | Local Research Mode (`local`) | Public Real-Data Mode (`public` + `owner_full_data`, Default) | Public Strict Mode (`public` + `strict_licensing`, Optional) |
 |---|---|---|---|
 | **Environment Profile** | `.env.example` (`development` / `local`) | `.env.production.example` (`production` / `public` / `owner_full_data`) | Build and run with `QUANTOUR_DEPLOYMENT_POLICY=strict_licensing` |
-| **Database** | Full local `data/processed/quantour.duckdb` (803 obs) | Complete real `quantour_public.duckdb` (803 obs, 129 sources, 77 issues) | Filtered to `verified_public` (SEC EDGAR) or `SYNTHETIC_DEMO` |
-| **Acquisition & Promotion** | Full adapters + SQLite staging/reconciliation ledger | Disabled in web runtime; read-only analytical serving only | Disabled in web runtime |
-| **Document Retrieval (RAG)** | `auto` / `hybrid` (BM25 + FAISS RRF over local PDF chunks) | `bm25_only` over all 5,433 real indexed chunks | `bm25_only` over eligible or synthetic passages |
-| **LLM Integration** | `auto` (Gemini/Groq if server env key set, else deterministic fallback) | Default `disabled` (zero mandatory cost; deterministic grounded mode) | Default `disabled` |
+| **Database** | Full local `data/processed/quantour.duckdb` (914 obs) + Market/Corporate/Regulatory stores | Complete real `quantour_public.duckdb` (914 obs, 133 sources, 73 issues) | Filtered to `verified_public` (SEC EDGAR) or `SYNTHETIC_DEMO` |
+| **Acquisition & Promotion** | Independent local scheduler (`quantour scheduler`), 17-provider registry & SQLite staging ledger | Disabled in web runtime; `/local/*` routes return `404` | Disabled in web runtime |
+| **Document Retrieval (RAG)** | `auto` / `hybrid` (BM25 + FAISS RRF over local PDF chunks + corporate/regulatory BM25) | `bm25_only` over all 5,925 core + 2,613 regulatory indexed chunks | `bm25_only` over eligible or synthetic passages |
+| **LLM Integration** | `auto` or ephemeral loopback BYOK (`/analyst`, never stored on disk/`localStorage`) | Default `disabled` (zero mandatory cost; BYOK headers rejected `403`) | Default `disabled` |
 | **Research Reports** | Saved artifacts + custom generation and export | Bundled real reports + live custom generation (`reports_allow_disk_save=false`) | Read-only presets only |
 | **Evaluation Lab** | Persisted scorecards & golden benchmark metadata | Bundled real scorecards & benchmark metadata (`evaluation/`) | Explicitly `not_evaluated` |
 | **CORS & Security** | Localhost origins allowed | Wildcard `'*'` rejected; AST SQL guard; prompt-injection sanitization; `local_path=None` | Same |
@@ -50,7 +50,7 @@ A local Docker smoke test limited to 0.1 CPU and 512 MB measured 1.41 s for the 
 Quantour tracks truthful source licensing classifications (`_PROVIDER_LICENSING` and `audit_repository_licensing`) separately from deployment selection via `QUANTOUR_DEPLOYMENT_POLICY`:
 
 1. **`owner_full_data` (Default Deployment Policy, Selected by Project Owner)**:
-   - Includes all 803 real financial observations (`valid`, `quarantined`, `missing`), all 129 official sources (`local_path` stripped to `None`), all 77 validation issues, all 9 RBI WSS/Handbook spreadsheets (`raw/banking/rbi/*.xlsx`), all 5,433 BM25 document chunks (`rag/index/`), bundled real Research Studio briefings (`reports/`), and persisted Evaluation Lab artifacts (`evaluation/`).
+   - Includes all 914 real financial observations (`857` valid, `21` quarantined, `36` missing), all 133 official sources (`local_path` stripped to `None`), all 73 validation issues, all 9 RBI WSS/Handbook spreadsheets (`raw/banking/rbi/*.xlsx`), all 5,925 core + 2,613 regulatory BM25 document chunks (`rag/index/` & `rag/regulatory_index/`), bundled real Research Studio briefings (`reports/`), and persisted Evaluation Lab artifacts (`evaluation/`).
    - Preserves original source attribution, provenance URLs/checksums, and truthful unresolved redistribution metadata (`strict_eligible_observations`, `original_licensing_classification`, `policy_selected_by="project_owner"`) without falsely claiming unresolved sources are third-party licensed.
    - Excludes unofficial Yahoo Finance rows and synthetic demo records from the real warehouse.
 2. **`strict_licensing` (Optional Fail-Closed Policy)**:

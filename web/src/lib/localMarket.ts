@@ -1,8 +1,10 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { apiFetch, getApiBaseUrl } from "@/lib/api/client";
 import type { components } from "@/lib/api/openapi.market.generated";
+import { fetchSystemCapabilities, type SystemCapabilitiesResponse } from "@/lib/operations";
 
 export type MarketSchemas = components["schemas"];
 export type MarketInterval = MarketSchemas["MarketCandlesResponse"]["interval"];
@@ -64,11 +66,46 @@ export function isLocalMarketBrowser(): boolean {
 }
 
 export function useLocalMarketBrowser(): boolean {
-  return useSyncExternalStore(
+  const isLoopback = useSyncExternalStore(
     () => () => {},
     isLocalMarketBrowser,
     () => false,
   );
+  const { data } = useQuery<SystemCapabilitiesResponse>({
+    queryKey: ["system-capabilities"],
+    queryFn: ({ signal }) => fetchSystemCapabilities(signal),
+    enabled: isLoopback,
+    staleTime: 60_000,
+    retry: false,
+  });
+  if (!isLoopback) return false;
+  if (!data) return true;
+  return Boolean(data.deployment_mode === "local" && data.local_market_enabled);
+}
+
+export function useSystemCapabilities() {
+  const isLoopback = useSyncExternalStore(
+    () => () => {},
+    isLocalMarketBrowser,
+    () => false,
+  );
+  const query = useQuery<SystemCapabilitiesResponse>({
+    queryKey: ["system-capabilities"],
+    queryFn: ({ signal }) => fetchSystemCapabilities(signal),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const caps = query.data;
+  const isLocalDeployment = Boolean(isLoopback && caps && caps.deployment_mode === "local");
+  return {
+    ...query,
+    capabilities: caps ?? null,
+    isLoopback,
+    localMarketEnabled: Boolean(isLocalDeployment && caps?.local_market_enabled),
+    localCorporateEnabled: Boolean(isLocalDeployment && caps?.local_corporate_enabled),
+    localOpsEnabled: Boolean(isLocalDeployment && caps?.local_ops_enabled),
+    byokSupported: Boolean(isLocalDeployment && caps?.byok_supported),
+  };
 }
 
 export function fetchMarketSnapshot(

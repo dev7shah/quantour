@@ -121,10 +121,45 @@ def _get_budget_tracker(request: Request, settings: ApiSettings) -> AnalystBudge
     return tracker
 
 
-def _get_llm_provider(request: Request, settings: ApiSettings):
+def _get_llm_provider(
+    request: Request,
+    settings: ApiSettings,
+    *,
+    is_loopback: bool = False,
+):
     override = getattr(request.app.state, "analyst_llm_provider", None)
     if override is not None:
         return override
+
+    hdr_provider = (request.headers.get("x-quantour-llm-provider") or "").strip().lower()
+    hdr_key = (request.headers.get("x-quantour-llm-key") or "").strip() or None
+    hdr_model = (request.headers.get("x-quantour-llm-model") or "").strip() or None
+    hdr_ollama = (request.headers.get("x-quantour-ollama-url") or "").strip() or None
+
+    if hdr_provider or hdr_key:
+        if settings.deployment_mode != "local" or not is_loopback:
+            from fastapi import HTTPException
+            raise HTTPException(
+                status_code=403,
+                detail="Client BYOK LLM headers are restricted to local loopback deployments; hosted mode uses disabled LLM.",
+            )
+        eff_prov = hdr_provider or ("gemini" if hdr_key else "auto")
+        if eff_prov not in {"gemini", "groq", "ollama", "disabled", "auto"}:
+            eff_prov = "auto"
+        return build_llm_provider(
+            provider=eff_prov,
+            model=hdr_model or settings.llm_model,
+            gemini_api_key=hdr_key if eff_prov == "gemini" else settings.gemini_api_key,
+            groq_api_key=hdr_key if eff_prov == "groq" else settings.groq_api_key,
+            gemini_base_url=settings.gemini_base_url,
+            groq_base_url=settings.groq_base_url,
+            ollama_base_url=hdr_ollama or settings.ollama_base_url,
+            timeout_seconds=settings.llm_timeout_seconds,
+            max_retries=settings.llm_max_retries,
+            temperature=settings.llm_temperature,
+            max_output_tokens=settings.llm_max_output_tokens,
+        )
+
     return build_llm_provider(
         provider=settings.llm_provider,
         model=settings.llm_model,
@@ -132,6 +167,7 @@ def _get_llm_provider(request: Request, settings: ApiSettings):
         groq_api_key=settings.groq_api_key,
         gemini_base_url=settings.gemini_base_url,
         groq_base_url=settings.groq_base_url,
+        ollama_base_url=settings.ollama_base_url,
         timeout_seconds=settings.llm_timeout_seconds,
         max_retries=settings.llm_max_retries,
         temperature=settings.llm_temperature,
@@ -317,18 +353,10 @@ def ask_analyst(
             details={"rate_limit_rpm": settings.analyst_rate_limit_rpm},
         )
 
-    from quantour.api.routers.local_market import _is_loopback_url
+    from quantour.api.routers.local_market import is_loopback_request
     from quantour.api.routers.rag import get_cached_retriever  # avoid top-level circular import
 
-    origin = request.headers.get("origin")
-    forwarded = any(name == "forwarded" or name.startswith("x-forwarded-") for name in request.headers)
-    is_loopback = (
-        request.client is not None
-        and request.client.host in {"localhost", "127.0.0.1", "::1"}
-        and _is_loopback_url(str(request.url))
-        and not forwarded
-        and (origin is None or _is_loopback_url(origin))
-    )
+    is_loopback = is_loopback_request(request, settings)
     local_market_allowed = bool(
         settings.deployment_mode == "local" and settings.local_market_enabled and is_loopback
     )
@@ -346,7 +374,7 @@ def ask_analyst(
         or settings.deployment_policy == "owner_full_data"
         or allow_synth_reg
     )
-    provider = _get_llm_provider(request, settings)
+    provider = _get_llm_provider(request, settings, is_loopback=is_loopback)
     cached_retriever, _ = get_cached_retriever(request, settings, db)
     orchestrator = AnalystOrchestrator(
         llm_provider=provider,
@@ -367,6 +395,8 @@ def ask_analyst(
         rag_rrf_k=settings.rag_rrf_k,
         local_market_enabled=local_market_allowed,
         local_corporate_enabled=bool(settings.deployment_mode == "local" and is_loopback),
+        corporate_db_path=settings.corporate_db_path,
+        corporate_rag_index_dir=settings.corporate_rag_index_dir,
         local_regulatory_enabled=reg_allowed,
         warehouse_db_path=db.db_path,
         regulatory_db_path=(
@@ -375,6 +405,7 @@ def ask_analyst(
         regulatory_rag_index_dir=(
             settings.regulatory_rag_index_dir if reg_allowed else settings.db_path.parent / "_public_no_regulatory_rag"
         ),
+        local_ops_enabled=bool(settings.deployment_mode == "local" and is_loopback),
     )
     resp = orchestrator.answer(
         payload.question,

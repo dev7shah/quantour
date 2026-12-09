@@ -204,6 +204,7 @@ def main(argv: list[str] | None = None) -> int:
     from quantour.market.cli import add_market_command, run_market_command
     from quantour.corporate.cli import add_corporate_command, run_corporate_command
     from quantour.regulatory.cli import add_regulatory_command, run_regulatory_command
+    from quantour.ops.cli import OPS_COMMAND_NAMES, add_ops_commands, handle_ops_command
 
     subparsers = parser.add_subparsers(dest="command", required=True)
     add_provider_command(subparsers)
@@ -211,6 +212,7 @@ def main(argv: list[str] | None = None) -> int:
     add_market_command(subparsers)
     add_corporate_command(subparsers)
     add_regulatory_command(subparsers)
+    add_ops_commands(subparsers)
 
     ingest_cmd = subparsers.add_parser("ingest", help="Run ingestion, cleaning, profiling, and validation")
     ingest_cmd.add_argument("--industry", default="telecom", help="Industry adapter ID")
@@ -354,6 +356,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "regulatory":
         return run_regulatory_command(args)
+    if args.command in OPS_COMMAND_NAMES:
+        return handle_ops_command(args)
 
     if args.command in INGESTION_COMMANDS:
         return handle_ingestion_command(args)

@@ -41,6 +41,8 @@ import {
 import type { AnalystAskRequest, AnalystAskResponse } from "@/lib/api/types";
 import { formatDate, formatPeriodShort } from "@/lib/format";
 import { useGlobalFilters } from "@/lib/filters";
+import { useSystemCapabilities } from "@/lib/localMarket";
+import { postTestLocalLlmConnection } from "@/lib/operations";
 
 interface ConversationTurn {
   id: string;
@@ -56,6 +58,7 @@ interface ConversationTurn {
 function AnalystWorkspaceInner() {
   const searchParams = useSearchParams();
   const { industryId, periodId, scopeGroup } = useGlobalFilters();
+  const { byokSupported } = useSystemCapabilities();
 
   const { data: statusData } = useAnalystStatus();
   const { data: ragStatusData } = useRagStatus({ industry_id: industryId });
@@ -71,6 +74,13 @@ function AnalystWorkspaceInner() {
   const [showCatalogPanel, setShowCatalogPanel] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [turns, setTurns] = useState<ConversationTurn[]>([]);
+  // Ephemeral BYOK settings (in-memory only; never written to localStorage or disk)
+  const [byokProvider, setByokProvider] = useState<"default" | "gemini" | "groq" | "ollama">("default");
+  const [byokKey, setByokKey] = useState("");
+  const [byokModel, setByokModel] = useState("");
+  const [byokOllamaUrl, setByokOllamaUrl] = useState("http://127.0.0.1:11434");
+  const [byokTestStatus, setByokTestStatus] = useState<string | null>(null);
+  const [testingByok, setTestingByok] = useState(false);
   const activeAbortRef = useRef<AbortController | null>(null);
   const seededQueryRef = useRef(false);
 
@@ -89,6 +99,15 @@ function AnalystWorkspaceInner() {
       const timeoutHandle = setTimeout(() => controller.abort(), 20000);
 
       try {
+        const extraHeaders: Record<string, string> = {};
+        if (byokSupported && byokProvider !== "default") {
+          extraHeaders["X-Quantour-LLM-Provider"] = byokProvider;
+          if (byokKey.trim()) extraHeaders["X-Quantour-LLM-Key"] = byokKey.trim();
+          if (byokModel.trim()) extraHeaders["X-Quantour-LLM-Model"] = byokModel.trim();
+          if (byokProvider === "ollama" && byokOllamaUrl.trim()) {
+            extraHeaders["X-Quantour-Ollama-Url"] = byokOllamaUrl.trim();
+          }
+        }
         const res = await postAnalystAsk(
           {
             question: clean,
@@ -98,6 +117,7 @@ function AnalystWorkspaceInner() {
             rag_mode: ragMode,
           },
           controller.signal,
+          extraHeaders,
         );
         setTurns((prev) =>
           prev.map((t) => (t.id === turnId ? { ...t, response: res } : t)),
@@ -133,7 +153,7 @@ function AnalystWorkspaceInner() {
         setIsSubmitting(false);
       }
     },
-    [applyContextHint, industryId, isSubmitting, periodId, ragMode, scopeGroup],
+    [applyContextHint, byokKey, byokModel, byokOllamaUrl, byokProvider, byokSupported, industryId, isSubmitting, periodId, ragMode, scopeGroup],
   );
 
   // Support deep link ?q=... once on mount
@@ -241,6 +261,117 @@ function AnalystWorkspaceInner() {
           </p>
         )}
       </details>
+
+      {byokSupported && (
+        <details className="rounded-lg border border-[#e2e8f0] bg-white px-4 py-2.5 text-xs text-slate-700">
+          <summary className="cursor-pointer font-medium">
+            Local Model &amp; BYOK Settings (Loopback Memory Only · Never Saved to Disk)
+          </summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="space-y-1">
+              <label className="text-[11px] font-medium text-slate-600">Provider</label>
+              <Select
+                value={byokProvider}
+                onValueChange={(v) => setByokProvider(v as "default" | "gemini" | "groq" | "ollama")}
+              >
+                <SelectTrigger size="sm" className="h-8 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="default">Server default</SelectItem>
+                  <SelectItem value="gemini">Google Gemini (BYOK)</SelectItem>
+                  <SelectItem value="groq">Groq (BYOK)</SelectItem>
+                  <SelectItem value="ollama">Local Ollama</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {byokProvider !== "default" && (
+              <>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-slate-600">
+                    {byokProvider === "ollama" ? "Ollama Base URL" : "API Key (Memory Only)"}
+                  </label>
+                  {byokProvider === "ollama" ? (
+                    <Input
+                      value={byokOllamaUrl}
+                      onChange={(e) => setByokOllamaUrl(e.target.value)}
+                      placeholder="http://127.0.0.1:11434"
+                      className="h-8 text-xs font-mono"
+                    />
+                  ) : (
+                    <Input
+                      type="password"
+                      autoComplete="off"
+                      value={byokKey}
+                      onChange={(e) => setByokKey(e.target.value)}
+                      placeholder="Paste ephemeral API key..."
+                      className="h-8 text-xs font-mono"
+                    />
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-slate-600">Optional Model Override</label>
+                  <Input
+                    value={byokModel}
+                    onChange={(e) => setByokModel(e.target.value)}
+                    placeholder={byokProvider === "ollama" ? "qwen2.5:7b" : "Default model"}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+                <div className="flex items-end gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={testingByok}
+                    onClick={async () => {
+                      setTestingByok(true);
+                      setByokTestStatus(null);
+                      try {
+                        const res = await postTestLocalLlmConnection({
+                          provider: byokProvider,
+                          model: byokModel || null,
+                          ollama_base_url: byokProvider === "ollama" ? byokOllamaUrl : null,
+                          apiKey: byokKey || null,
+                        });
+                        setByokTestStatus(
+                          res.ok
+                            ? `Connected (${res.provider ?? byokProvider} · ${res.model ?? ""} · ${res.latency_ms ?? 0}ms)`
+                            : `Failed: ${res.error ?? res.message ?? "connection error"}`,
+                        );
+                      } catch (err) {
+                        setByokTestStatus(err instanceof Error ? err.message : "Test failed");
+                      } finally {
+                        setTestingByok(false);
+                      }
+                    }}
+                    className="h-8 text-xs"
+                  >
+                    {testingByok ? "Testing..." : "Test Connection"}
+                  </Button>
+                  {byokKey && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setByokKey("");
+                        setByokTestStatus("Cleared in-memory API key.");
+                      }}
+                      className="h-8 text-xs text-slate-600"
+                    >
+                      Clear
+                    </Button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+          {byokTestStatus && (
+            <div className="mt-2 font-mono text-[11px] text-slate-700">{byokTestStatus}</div>
+          )}
+        </details>
+      )}
 
       <Tabs defaultValue="analyst">
         <TabsList>

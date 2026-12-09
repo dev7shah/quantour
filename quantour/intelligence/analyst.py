@@ -1557,10 +1557,12 @@ class AnalystOrchestrator:
         market_db_path: str | Path | None = None,
         local_corporate_enabled: bool = True,
         corporate_db_path: str | Path | None = None,
+        corporate_rag_index_dir: str | Path | None = None,
         local_regulatory_enabled: bool = True,
         regulatory_db_path: str | Path | None = None,
         regulatory_rag_index_dir: str | Path | None = None,
         warehouse_db_path: str | Path | None = None,
+        local_ops_enabled: bool = True,
     ) -> None:
         self.llm_provider: LLMProvider = llm_provider or DisabledLLMProvider()
         self.budget_tracker = budget_tracker or AnalystBudgetTracker()
@@ -1582,10 +1584,12 @@ class AnalystOrchestrator:
         self.market_db_path = Path(market_db_path) if market_db_path is not None else None
         self.local_corporate_enabled = bool(local_corporate_enabled)
         self.corporate_db_path = Path(corporate_db_path) if corporate_db_path is not None else None
+        self.corporate_rag_index_dir = Path(corporate_rag_index_dir) if corporate_rag_index_dir is not None else None
         self.local_regulatory_enabled = bool(local_regulatory_enabled)
         self.regulatory_db_path = Path(regulatory_db_path) if regulatory_db_path is not None else None
         self.regulatory_rag_index_dir = Path(regulatory_rag_index_dir) if regulatory_rag_index_dir is not None else None
         self.warehouse_db_path = Path(warehouse_db_path) if warehouse_db_path is not None else None
+        self.local_ops_enabled = bool(local_ops_enabled)
         self._rag_cache: tuple[tuple[int, int, str], HybridRetriever] | None = None
 
     def _get_rag_retriever(
@@ -1717,7 +1721,49 @@ class AnalystOrchestrator:
         rag_mode: str | None = None,
         rag_top_k: int | None = None,
         rag_source_types: list[str] | None = None,
+        llm_provider_override: LLMProvider | None = None,
     ) -> AnalystResponse:
+        if llm_provider_override is not None:
+            delegate = AnalystOrchestrator(
+                llm_provider=llm_provider_override,
+                budget_tracker=self.budget_tracker,
+                sql_timeout_seconds=self.sql_timeout_seconds,
+                sql_max_rows=self.sql_max_rows,
+                sql_memory_limit=self.sql_memory_limit,
+                sql_max_concurrency=self.sql_max_concurrency,
+                rag_retriever=self.rag_retriever,
+                rag_index_dir=self.rag_index_dir,
+                rag_retrieval_mode=self.rag_retrieval_mode,
+                rag_embedding_backend=self.rag_embedding_backend,
+                rag_embedding_model=self.rag_embedding_model,
+                rag_embedding_device=self.rag_embedding_device,
+                rag_top_k=self.rag_top_k,
+                rag_bm25_candidates=self.rag_bm25_candidates,
+                rag_vector_candidates=self.rag_vector_candidates,
+                rag_rrf_k=self.rag_rrf_k,
+                local_market_enabled=self.local_market_enabled,
+                market_db_path=self.market_db_path,
+                local_corporate_enabled=self.local_corporate_enabled,
+                corporate_db_path=self.corporate_db_path,
+                corporate_rag_index_dir=self.corporate_rag_index_dir,
+                local_regulatory_enabled=self.local_regulatory_enabled,
+                regulatory_db_path=self.regulatory_db_path,
+                regulatory_rag_index_dir=self.regulatory_rag_index_dir,
+                warehouse_db_path=self.warehouse_db_path,
+                local_ops_enabled=self.local_ops_enabled,
+            )
+            return delegate.answer(
+                question,
+                db=db,
+                db_path=db_path,
+                industry_id=industry_id,
+                preferred_scope_group=preferred_scope_group,
+                preferred_period_id=preferred_period_id,
+                allow_llm_synthesis=allow_llm_synthesis,
+                rag_mode=rag_mode,
+                rag_top_k=rag_top_k,
+                rag_source_types=rag_source_types,
+            )
         started = time.perf_counter()
 
         # Verify DB read-only invariant upfront (also catches writable handles in tests!)
@@ -2213,7 +2259,13 @@ class AnalystOrchestrator:
                 )
                 is_corp, corp_entities = is_corporate_question(clean_q, corp_svc)
                 if is_corp:
-                    corp_out = answer_corporate_question(clean_q, corp_entities, service=corp_svc)
+                    corp_out = answer_corporate_question(
+                        clean_q,
+                        corp_entities,
+                        service=corp_svc,
+                        corporate_index_dir=self.corporate_rag_index_dir,
+                        base_index_dir=self.rag_index_dir,
+                    )
                     return AnalystResponse(
                         status=corp_out["status"],
                         question=clean_q,
@@ -2232,6 +2284,8 @@ class AnalystOrchestrator:
                             arguments=corp_out["arguments"],
                             wrapped_functions=corp_out["wrapped_functions"],
                         ),
+                        retrieved_evidence=list(corp_out.get("retrieved_evidence") or []),
+                        citations=list(corp_out.get("citations") or []),
                         diagnostics=corp_out["diagnostics"],
                         limitations=corp_out["limitations"],
                         execution_ms=round((time.perf_counter() - started) * 1000.0, 2),
@@ -2279,6 +2333,8 @@ class AnalystOrchestrator:
                             arguments=reg_out["arguments"],
                             wrapped_functions=reg_out["wrapped_functions"],
                         ),
+                        retrieved_evidence=list(reg_out.get("retrieved_evidence") or []),
+                        citations=list(reg_out.get("citations") or []),
                         diagnostics=reg_out["diagnostics"],
                         limitations=reg_out["limitations"],
                         execution_ms=round((time.perf_counter() - started) * 1000.0, 2),
@@ -2286,6 +2342,66 @@ class AnalystOrchestrator:
                         catalog_version=catalog.catalog_version,
                         llm_telemetry=_base_telemetry(fallback_used=True),
                     )
+
+        if self.local_ops_enabled and re.search(
+            r"\b(?:which\s+providers?\s+are|provider\s+health|stale\s+providers?|awaiting\s+publication|unavailable\s+providers?|dataset\s+freshness|data\s+freshness|scheduler\s+status|ops\s+status)\b",
+            clean_q,
+            re.IGNORECASE,
+        ):
+            from quantour.ops.freshness import compute_unified_freshness
+            from quantour.ops.registry import build_provider_catalog
+            from quantour.ops.jobs import OpsStore
+
+            fresh = compute_unified_freshness(
+                fundamentals_db=db.db_path,
+                market_db=self.market_db_path,
+                corporate_db=self.corporate_db_path,
+                regulatory_db=self.regulatory_db_path,
+                is_public_mode=not self.local_market_enabled and not self.local_ops_enabled,
+            )
+            cat_entries = build_provider_catalog()
+            health_map = OpsStore().list_provider_health()
+            rows = [
+                {
+                    "provider_id": pid,
+                    "domain": entry.domain,
+                    "enabled": entry.enabled,
+                    "status": (health_map.get(pid) or {}).get("operational_status") or entry.health_status,
+                    "note": (health_map.get(pid) or {}).get("last_error") or entry.status_note or entry.publication_cadence,
+                }
+                for pid, entry in sorted(cat_entries.items())
+            ]
+            flagged_ds = [
+                f"{d['display_name']}: {d['freshness_status']} ({d['delay_cause']})"
+                for d in fresh["datasets"]
+                if d.get("freshness_status") in {"stale", "delayed", "unavailable", "awaiting_publication", "error", "disabled"}
+            ]
+            blocked_p = [f"{r['provider_id']}={r['status']}" for r in rows if r["status"] in {"blocked", "unconfigured", "disabled", "failed", "degraded"}]
+            return AnalystResponse(
+                status="answered",
+                question=clean_q,
+                resolved_intent="deterministic_insights",
+                interpretation=(
+                    f"Evaluated {len(rows)} registered providers and {len(fresh['datasets'])} dataset slices. "
+                    + (f"Blocked/disabled/unconfigured providers: {', '.join(blocked_p)}. " if blocked_p else "No blocked/failed providers recorded. ")
+                    + (f"Dataset freshness notices: {'; '.join(flagged_ds[:6])}." if flagged_ds else "All active datasets are current.")
+                ),
+                results=rows,
+                columns=["provider_id", "domain", "enabled", "status", "note"],
+                row_count=len(rows),
+                methodology="Unified provider catalog and source-cadence-aware freshness engine (`quantour.ops.freshness`).",
+                tool_invocation=AnalystToolTrace(
+                    execution_path="analytical_tool",
+                    tool_name="get_platform_operations_freshness",
+                    arguments={},
+                    wrapped_functions=["quantour.ops.freshness.compute_unified_freshness", "quantour.ops.registry.build_provider_catalog"],
+                ),
+                limitations=["Status reflects local warehouse/ops state and configured provider restrictions (e.g., BSE HTTP 403 manual import only, FBIL reCAPTCHA via RBI mirror)."],
+                execution_ms=round((time.perf_counter() - started) * 1000.0, 2),
+                dataset_version=catalog.dataset_version,
+                catalog_version=catalog.catalog_version,
+                llm_telemetry=_base_telemetry(fallback_used=True),
+            )
 
         # 2. Semantic entity/metric/period resolution + context hint validation + unsupported checks
         if preferred_period_id is not None and catalog.get_period(preferred_period_id) is None:

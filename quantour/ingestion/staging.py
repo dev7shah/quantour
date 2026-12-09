@@ -15,9 +15,10 @@ from quantour.core.normalization import build_observation_id, normalize_value_wi
 from quantour.core.validation import partition_observations, validate_observations
 from quantour.ingestion.licensing import classify_source_license
 from quantour.ingestion.registry import IngestionRegistry, MetricMappingRule, normalize_provider_unit
+from quantour.ops.paths import default_staging_ledger_path
 from quantour.providers.cache import Acquisition
 
-DEFAULT_LEDGER_PATH = Path("data/provider_cache/staging/ingestion_ledger.db")
+DEFAULT_LEDGER_PATH = default_staging_ledger_path()
 
 
 def _utc_now_iso() -> str:
@@ -293,6 +294,19 @@ class IngestionLedger:
         sql = f"SELECT * FROM staged_observations {where} ORDER BY created_at ASC, staged_id ASC"
         with self.connect() as conn:
             return [dict(row) for row in conn.execute(sql, params).fetchall()]
+
+    def review_counts_by_batch(self) -> dict[str, int]:
+        """Count pending reviews by batch, including batches with no decisions left."""
+        with self.connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT batch_id,
+                       COUNT(*) FILTER (WHERE approval_status = 'pending' AND promotion_status = 'unpromoted')
+                FROM staged_observations
+                GROUP BY batch_id
+                """
+            ).fetchall()
+        return {batch_id: count for batch_id, count in rows}
 
     def fetch_status_summary(self) -> dict[str, Any]:
         with self.connect() as conn:

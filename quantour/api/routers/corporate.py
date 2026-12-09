@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
 from quantour.api.config import ApiSettings, get_settings
-from quantour.api.routers.local_market import _LOOPBACK_HOSTS, _is_loopback_url
+from quantour.api.routers.local_market import is_loopback_request
 from quantour.api.schemas_corporate import (
     CorporateActionsResponse,
     CorporateAnnouncementsResponse,
@@ -37,21 +37,14 @@ local_router = APIRouter(prefix="/local/corporate", tags=["Local Corporate Acqui
 
 
 def _is_loopback_request(request: Request) -> bool:
-    origin = request.headers.get("origin")
-    forwarded = any(name == "forwarded" or name.startswith("x-forwarded-") for name in request.headers)
-    return bool(
-        request.client is not None
-        and request.client.host in _LOOPBACK_HOSTS
-        and _is_loopback_url(str(request.url))
-        and not forwarded
-        and (origin is None or _is_loopback_url(origin))
-    )
+    settings = getattr(request.app.state, "settings", None) or get_settings()
+    return is_loopback_request(request, settings)
 
 
 def require_local_corporate(request: Request, response: Response) -> None:
     """Enforce local mode, loopback client/Host/Origin, zero proxy headers for mutating corporate endpoints."""
-    settings = get_settings()
-    if settings.deployment_mode != "local" or not _is_loopback_request(request):
+    settings = getattr(request.app.state, "settings", None) or get_settings()
+    if settings.deployment_mode != "local" or not is_loopback_request(request, settings):
         raise HTTPException(
             status_code=404,
             detail="Corporate acquisition/import endpoints are available only on the local Quantour server.",
@@ -64,7 +57,7 @@ def _allow_market_cache(request: Request) -> bool:
     return bool(
         settings.deployment_mode == "local"
         and settings.local_market_enabled
-        and _is_loopback_request(request)
+        and is_loopback_request(request, settings)
     )
 
 
@@ -74,11 +67,18 @@ def _mark_private_if_market(response: Response, svc: CorporateService) -> None:
 
 
 def _get_service(request: Request, *, read_only: bool = True) -> CorporateService:
+    settings: ApiSettings = getattr(request.app.state, "settings", None) or get_settings()
     allow_market = _allow_market_cache(request)
     attr = f"corporate_service_{'ro' if read_only else 'rw'}_{'mkt' if allow_market else 'nomkt'}"
     svc = getattr(request.app.state, attr, None)
     if svc is None:
-        svc = CorporateService(read_only=read_only, allow_market_cache=allow_market)
+        from quantour.corporate.storage import CorporateStore
+
+        svc = CorporateService(
+            store=CorporateStore(db_path=settings.corporate_db_path, read_only=read_only),
+            read_only=read_only,
+            allow_market_cache=allow_market,
+        )
         setattr(request.app.state, attr, svc)
     return svc
 
@@ -378,16 +378,20 @@ async def list_corporate_documents(
 
 @router.get("/documents/search", response_model=CorporateDocumentSearchResponse, summary="Semantic BM25 search across corporate filings and base RAG documents")
 async def search_corporate_documents_endpoint(
+    request: Request,
     q: str = Query(min_length=2),
     entity_id: str | None = None,
     reporting_period: str | None = None,
     top_k: int = Query(default=6, ge=1, le=20),
 ) -> CorporateDocumentSearchResponse:
+    settings: ApiSettings = getattr(request.app.state, "settings", None) or get_settings()
     payload = await asyncio.to_thread(
         search_corporate_and_base_rag,
         q,
         entity_key=entity_id,
         reporting_period=reporting_period,
+        corporate_index_dir=settings.corporate_rag_index_dir,
+        base_index_dir=settings.rag_index_dir,
         top_k=top_k,
     )
     return CorporateDocumentSearchResponse.model_validate(payload)

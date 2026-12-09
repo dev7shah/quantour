@@ -13,13 +13,10 @@ from typing import Any
 import pandas as pd
 
 from quantour.core.database import QuantourDatabase, validate_readonly_sql
+from quantour.ops.paths import default_fundamentals_db_path, resolve_repo_root
 
-_REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_DB_PATH: Path = (
-    (_REPO_ROOT / "data" / "processed" / "quantour.duckdb")
-    if (_REPO_ROOT / "pyproject.toml").exists()
-    else (Path("data") / "processed" / "quantour.duckdb")
-)
+_REPO_ROOT = resolve_repo_root() or Path(__file__).resolve().parents[2]
+DEFAULT_DB_PATH: Path = default_fundamentals_db_path()
 
 FilterValue = str | Sequence[str] | None
 DbHandleOrPath = QuantourDatabase | str | Path | None

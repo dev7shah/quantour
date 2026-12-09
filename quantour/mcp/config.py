@@ -12,9 +12,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from quantour.api.utils import sanitize_json_value
 from quantour.core.database import QuantourDatabase
 from quantour.core.sql_queries import DEFAULT_DB_PATH, open_analytics_db
+from quantour.ops.paths import default_rag_index_dir, default_rag_processed_dir
 
-DEFAULT_RAG_INDEX_DIR = Path("data/rag/index")
-DEFAULT_RAG_PROCESSED_DIR = Path("data/rag/processed")
+DEFAULT_RAG_INDEX_DIR = default_rag_index_dir()
+DEFAULT_RAG_PROCESSED_DIR = default_rag_processed_dir()
 
 _SAFE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$")
 _SENSITIVE_KEY_TOKENS = ("api_key", "secret", "token", "password", "credential", "private_key")
@@ -72,9 +73,35 @@ class QuantourMCPConfig(BaseModel):
     rag_embedding_backend: Literal["auto", "sentence_transformers", "hash", "disabled"] = "sentence_transformers"
     rag_embedding_model: str = "BAAI/bge-small-en-v1.5"
     rag_embedding_device: Literal["auto", "cpu", "cuda"] = "cpu"
+    market_db_path: Path | None = None
+    corporate_db_path: Path | None = None
+    corporate_index_dir: Path | None = None
+    regulatory_db_path: Path | None = None
+    regulatory_rag_dir: Path | None = None
+    ops_db_path: Path | None = None
     max_result_rows: int = Field(default=100, ge=1, le=250)
     max_passages: int = Field(default=10, ge=1, le=12)
     allow_live_llm: Literal[False] = False
+
+    @field_validator(
+        "market_db_path",
+        "corporate_db_path",
+        "corporate_index_dir",
+        "regulatory_db_path",
+        "regulatory_rag_dir",
+        "ops_db_path",
+        mode="before",
+    )
+    @classmethod
+    def _coerce_optional_path(cls, value: Any) -> Path | None:
+        if value is None:
+            return None
+        raw = str(value).strip()
+        if not raw:
+            return None
+        if "\x00" in raw:
+            raise ValueError("Configured storage path must not contain null bytes.")
+        return Path(raw)
 
     @field_validator("db_path", "rag_index_dir", "rag_processed_dir", mode="before")
     @classmethod

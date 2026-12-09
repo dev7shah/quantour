@@ -36,7 +36,7 @@ Every calculation is computed on demand from read-only DuckDB views (`v_analytic
 | **Swagger UI** | `GET /docs` | `quantour/api/main.py` (`docs_url="/docs"`) |
 | **ReDoc UI** | `GET /redoc` | `quantour/api/main.py` (`redoc_url="/redoc"`) |
 | **Live OpenAPI 3.1 Schema** | `GET /openapi.json` | `quantour/api/main.py` (`openapi_url="/openapi.json"`) |
-| **Committed OpenAPI Snapshot** | `quantour/api/openapi.json` | 43 paths, 125 component schemas across 10 OpenAPI tags (`app.openapi()`) |
+| **Committed OpenAPI Snapshot** | `quantour/api/openapi.json` | `113` paths (default local config; `96` in explicit `deployment_mode=public` and `125` with `local_market_enabled=true` in `openapi.local_market.json`) across `16` OpenAPI tags |
 
 ### Launching the API Locally
 
@@ -1240,4 +1240,39 @@ Mounted **only** when `deployment_mode == "local"`, guarded by `require_local_re
 | `POST /api/v1/local/regulatory/sync` | `RegulatorySyncRequest` | Trigger incremental or historical backfill across RBI & TRAI datasets (+ optional BM25 doc indexing). |
 | `POST /api/v1/local/regulatory/import` | `RegulatoryManualImportRequest` | Ingest authorized CSV/JSON regulatory or FBIL reference observations transparently. |
 | `POST /api/v1/local/regulatory/process-docs` | `limit` query (`1..200`) | Download missing RBI/TRAI PDFs, verify SHA-256, extract narrative text, and rebuild `data/rag/regulatory_index/`. |
+
+---
+
+## 19. Part 4 Unified Operations, Capabilities, Search, Briefings & Loopback Automation (`/api/v1/system/*`, `/api/v1/search`, `/api/v1/operations/*`, `/api/v1/local/operations/*`)
+
+Implemented in [`quantour/api/routers/operations.py`](../quantour/api/routers/operations.py), unifying operational control (`quantour_ops.db`), unified cross-source search, deterministic unified briefings, and loopback BYOK LLM connectivity testing. OpenAPI snapshots updated to `quantour/api/openapi.json` (`113` paths / `113` operations) and `quantour/api/openapi.local_market.json` (`125` paths / `126` operations).
+
+### Read-Only Cross-Mode Endpoints
+
+| Method & Path | Query / Body | Purpose |
+|---|---|---|
+| `GET /api/v1/system/capabilities` | — | Authoritative runtime flags (`deployment_mode`, `deployment_policy`, `loopback_request`, `local_market_enabled`, `local_corporate_enabled`, `local_regulatory_enabled`, `local_ops_enabled`, `byok_supported`, `llm_provider`, `llm_enabled`, `rag_retrieval_mode`). |
+| `GET /api/v1/search` | `q`, `domain`, `limit` | Unified search across companies, metrics, markets, corporate events, regulatory series, and BM25 document chunks, plus scope disambiguation notices. |
+| `GET /api/v1/operations/overview` | — | Consolidated freshness summary, dataset versions, provider counts, storage buckets, and cross-store record counts. |
+| `GET /api/v1/operations/freshness` | — | Domain-by-domain freshness matrix with explicit delay cause attribution (`none`, `local_processing_delay`, `source_publication_delay`, `deployment_snapshot_delay`). |
+| `GET /api/v1/operations/providers` | `category` (optional) | Unified `17`-provider catalog with host allowlists, schedules, health status, consecutive errors, and cooldowns. |
+| `GET /api/v1/operations/versions` | `refresh_manifest` | Dataset version registry across `fundamentals_warehouse`, `market_dataset`, `corporate_events`, `regulatory_observations`, `rag_core`, `rag_corporate`, `rag_regulatory`, and `deployment_bundle`. |
+| `GET /api/v1/operations/briefings/catalog` | — | Unified 6-preset Part 4 briefing catalog. |
+| `POST /api/v1/operations/briefings/generate` | `UnifiedBriefingRequest` (`briefing_id`, `company_id`, `as_of_date`, `format`) | Deterministic evidence-backed cross-source briefings (Daily Intelligence, Weekly Banking/Telecom, Earnings, Macro, Company Research). |
+
+### Local-Only Mutating Control Endpoints (`/api/v1/local/operations/*`)
+Mounted **only** when `deployment_mode == "local"`, guarded by strict loopback verification (returning `404` in public mode or non-loopback requests):
+
+| Method & Path | Request Model / Purpose |
+|---|---|
+| `GET /api/v1/local/operations/jobs` | Inspect persisted job queue (`ops_jobs`) across states and priorities. |
+| `POST /api/v1/local/operations/sync` | `LocalSyncRequest` — plan (`dry_run=true`, leaving queue untouched) or run incremental synchronization (`category`, `provider_id`, `company_id`). |
+| `POST /api/v1/local/operations/backfill` | `LocalBackfillRequest` — launch or dry-run resumable low-priority backfills with explicit lookback bounds (`years`/`months`). |
+| `POST /api/v1/local/operations/jobs/{job_id}/retry` & `.../cancel` | Retry failed/interrupted/cancelled jobs or request graceful cancellation. |
+| `GET /api/v1/local/operations/review-queue` | Inspect staged fundamental candidates, corporate review-needed releases (`extracted_needs_review` / `staged_needs_review` / conflicts), and regulatory quarantined rows. |
+| `POST /api/v1/local/operations/review-queue/action` | `ReviewActionRequest` — approve (with optional `promote`), or reject staged fundamental observations with audit reason. |
+| `POST /api/v1/local/operations/documents/process-pending` | Process newly downloaded/pending corporate and regulatory documents and refresh RAG indexes incrementally. |
+| `POST /api/v1/local/operations/backup` | Trigger consistent DuckDB + SQLite verified backup (`backup_manifest.json`). |
+| `POST /api/v1/local/operations/llm/test-connection` | `LocalLLMTestRequest` + ephemeral loopback `X-Quantour-LLM-*` / `X-Quantour-Ollama-Url` headers — verify Gemini, Groq, or Ollama connectivity without writing credentials to disk or logs. |
+
 

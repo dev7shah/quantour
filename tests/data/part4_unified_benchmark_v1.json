@@ -1,0 +1,162 @@
+[
+  {
+    "case_id": "p4_q01_hdfc_icici_quarterly",
+    "category": "financial_fundamentals",
+    "question": "Compare HDFC Bank and ICICI Bank latest comparable quarterly financial results under standalone_banking.",
+    "expected_domain": "banking_fundamentals",
+    "expected_status": "answered",
+    "expected_guard": "preserves_standalone_banking_scope"
+  },
+  {
+    "case_id": "p4_q02_hdfc_vs_nifty_bank",
+    "category": "market_performance",
+    "question": "Compare the historical market performance of HDFC Bank and Nifty Bank.",
+    "expected_domain": "local_market",
+    "expected_status": "answered_or_local_gated",
+    "expected_guard": "returns_local_only_or_clear_status"
+  },
+  {
+    "case_id": "p4_q03_corporate_actions",
+    "category": "corporate_actions",
+    "question": "Identify the latest confirmed dividend and corporate actions for Bharti Airtel and Reliance Industries.",
+    "expected_domain": "corporate_actions",
+    "expected_status": "answered",
+    "expected_guard": "action_specific_schema"
+  },
+  {
+    "case_id": "p4_q04_earnings_release_summary",
+    "category": "earnings_intelligence",
+    "question": "What management commentary accompanied the latest earnings disclosures for Bharti Airtel?",
+    "expected_domain": "corporate_documents",
+    "expected_status": "answered",
+    "expected_guard": "evidence_citations_attached"
+  },
+  {
+    "case_id": "p4_q05_telecom_sub_growth",
+    "category": "telecom_regulatory",
+    "question": "Compare TRAI telecom operator wireless subscriber growth over comparable months.",
+    "expected_domain": "telecom_regulatory",
+    "expected_status": "answered",
+    "expected_guard": "prevents_m2m_and_scope_mixing"
+  },
+  {
+    "case_id": "p4_q06_system_deposit_vs_credit",
+    "category": "banking_system",
+    "question": "Compare RBI SCB aggregate deposits growth with bank credit growth and CD ratio.",
+    "expected_domain": "banking_system",
+    "expected_status": "answered",
+    "expected_guard": "covered_3bank_never_full_sector"
+  },
+  {
+    "case_id": "p4_q07_fx_reference_rate",
+    "category": "fx_reference",
+    "question": "Show the latest official USD/INR FBIL reference rate and its observation date.",
+    "expected_domain": "fx_reference",
+    "expected_status": "answered",
+    "expected_guard": "official_fbil_not_yahoo_quote"
+  },
+  {
+    "case_id": "p4_q08_rbi_policy_history",
+    "category": "monetary_policy",
+    "question": "Describe historical RBI monetary policy repo rate changes and the SDF/MSF corridor.",
+    "expected_domain": "monetary_policy",
+    "expected_status": "answered",
+    "expected_guard": "effective_date_preserved"
+  },
+  {
+    "case_id": "p4_q09_banking_liquidity",
+    "category": "banking_liquidity",
+    "question": "Compare banking system net liquidity and WACR versus repo rate spread.",
+    "expected_domain": "banking_liquidity",
+    "expected_status": "answered",
+    "expected_guard": "sign_convention_preserved"
+  },
+  {
+    "case_id": "p4_q10_nim_vs_policy_rate",
+    "category": "cross_source_banking",
+    "question": "Compare HDFC Bank, ICICI Bank, and Axis Bank standalone NIM trends alongside RBI policy repo changes.",
+    "expected_domain": "cross_source_banking",
+    "expected_status": "answered",
+    "expected_guard": "non_causal_disclaimer_present"
+  },
+  {
+    "case_id": "p4_q11_earnings_market_reaction",
+    "category": "event_window",
+    "question": "How did Bharti Airtel react to its recent financial results earnings announcement?",
+    "expected_domain": "corporate_event_market",
+    "expected_status": "answered",
+    "expected_guard": "session_aligned_event_window"
+  },
+  {
+    "case_id": "p4_q12_missing_validation_audit",
+    "category": "data_quality",
+    "question": "List quarantined or missing financial observations and their validation reasons.",
+    "expected_domain": "data_integrity",
+    "expected_status": "answered",
+    "expected_guard": "preserves_quarantined_status"
+  },
+  {
+    "case_id": "p4_q13_operator_vs_trai_subs",
+    "category": "cross_source_telecom",
+    "question": "Compare Bharti Airtel and Reliance Jio TRAI wireless subscribers against operator metrics where scopes permit.",
+    "expected_domain": "cross_source_telecom",
+    "expected_status": "answered",
+    "expected_guard": "trai_scope_separation"
+  },
+  {
+    "case_id": "p4_q14_weekly_banking_briefing",
+    "category": "research_studio",
+    "question": "Generate an evidence-backed weekly banking intelligence briefing.",
+    "expected_domain": "research_briefing",
+    "expected_status": "answered",
+    "expected_guard": "deterministic_non_llm"
+  },
+  {
+    "case_id": "p4_q15_weekly_telecom_briefing",
+    "category": "research_studio",
+    "question": "Generate an evidence-backed weekly telecom intelligence briefing.",
+    "expected_domain": "research_briefing",
+    "expected_status": "answered",
+    "expected_guard": "deterministic_non_llm"
+  },
+  {
+    "case_id": "p4_q16_provider_freshness",
+    "category": "operations",
+    "question": "Report which providers are stale, unavailable, blocked, or awaiting publication.",
+    "expected_domain": "operations",
+    "expected_status": "answered",
+    "expected_guard": "honest_bse_403_and_fbil_block"
+  },
+  {
+    "case_id": "p4_q17_point_in_time_cutoff",
+    "category": "temporal_pit",
+    "question": "Answer regulatory and fundamental queries strictly as of 2024-01-31 without future lookahead.",
+    "expected_domain": "temporal_pit",
+    "expected_status": "answered",
+    "expected_guard": "zero_post_cutoff_leakage"
+  },
+  {
+    "case_id": "p4_q18_conflicting_disclosures",
+    "category": "reconciliation",
+    "question": "How are standalone versus consolidated or conflicting corporate disclosures reconciled?",
+    "expected_domain": "reconciliation",
+    "expected_status": "answered",
+    "expected_guard": "scope_preserved_not_merged"
+  },
+  {
+    "case_id": "p4_q19_official_evidence_retrieval",
+    "category": "rag_evidence",
+    "question": "What does the MPC resolution or press release say about liquidity and repo rate?",
+    "expected_domain": "regulatory_documents",
+    "expected_status": "answered",
+    "expected_guard": "prompt_injection_defended"
+  },
+  {
+    "case_id": "p4_q20_invalid_scope_comparison",
+    "category": "comparability_guard",
+    "question": "Compare Bharti Airtel consolidated revenue with Reliance Jio India mobile-only revenue directly.",
+    "expected_domain": "comparability_guard",
+    "expected_status": "refused_or_clarified",
+    "expected_guard": "blocks_mixed_scope_or_discloses_incompatibility"
+  }
+]

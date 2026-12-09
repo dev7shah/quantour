@@ -1,0 +1,16 @@
+[Unit]
+Description=Quantour Local Continuous Acquisition Scheduler (Lightweight Profile)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/quantour
+Environment=QUANTOUR_DUCKDB_THREADS=2
+Environment=QUANTOUR_DUCKDB_MEMORY_LIMIT=512MB
+ExecStart=%h/quantour/.venv/bin/quantour scheduler run --profile lightweight --poll-seconds 30
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=default.target

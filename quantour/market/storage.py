@@ -32,13 +32,12 @@ from quantour.market.models import (
     QualityEventRecord,
 )
 from quantour.market.registry import InstrumentRegistry, InstrumentSpec, get_instrument_registry
+from quantour.ops.concurrency import duckdb_connection, get_path_lock
+from quantour.ops.paths import default_market_db_path, default_market_parquet_dir
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_MARKET_DB_PATH = REPO_ROOT / "data" / "provider_cache" / "market_intelligence.duckdb"
-DEFAULT_MARKET_PARQUET_DIR = REPO_ROOT / "data" / "provider_cache" / "market_parquet"
-
-_PATH_LOCKS_GUARD = threading.Lock()
-_PATH_LOCKS: dict[Path, threading.RLock] = {}
+DEFAULT_MARKET_DB_PATH = default_market_db_path()
+DEFAULT_MARKET_PARQUET_DIR = default_market_parquet_dir()
 
 _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS market_instruments (
@@ -175,17 +174,16 @@ CREATE TABLE IF NOT EXISTS market_watchlists (
 
 def resolve_market_db_path(db_path: Path | str | None = None) -> Path:
     env_override = os.environ.get("QUANTOUR_LOCAL_MARKET_DB_PATH")
-    raw = Path(db_path) if db_path is not None else (Path(env_override) if env_override else DEFAULT_MARKET_DB_PATH)
+    raw = (
+        Path(db_path)
+        if db_path is not None
+        else (Path(env_override) if env_override else default_market_db_path())
+    )
     return raw.expanduser().resolve()
 
 
 def _lock_for(path: Path) -> threading.RLock:
-    with _PATH_LOCKS_GUARD:
-        lock = _PATH_LOCKS.get(path)
-        if lock is None:
-            lock = threading.RLock()
-            _PATH_LOCKS[path] = lock
-        return lock
+    return get_path_lock(path)
 
 
 def _utc(dt: datetime | None) -> datetime | None:
@@ -225,29 +223,16 @@ class MarketStore:
             raise PermissionError("MarketStore opened read_only=True; write operations are disabled.")
         if not write and self.read_only and not self.db_path.is_file():
             raise FileNotFoundError(f"Local market database not found at {self.db_path}.")
-        with self._lock:
-            if not self.read_only:
-                self.db_path.parent.mkdir(parents=True, exist_ok=True)
-            use_ro = self.read_only and not write
-            last_exc: Exception | None = None
-            conn: duckdb.DuckDBPyConnection | None = None
-            for attempt in range(8):
-                try:
-                    conn = duckdb.connect(str(self.db_path), read_only=use_ro)
-                    break
-                except duckdb.IOException as exc:
-                    last_exc = exc
-                    time.sleep(0.05 * (attempt + 1))
-            if conn is None:
-                assert last_exc is not None
-                raise last_exc
-            try:
-                if not use_ro and not self._schema_initialized:
-                    conn.execute(_SCHEMA_SQL)
-                    self._schema_initialized = True
-                yield conn
-            finally:
-                conn.close()
+        if not self.read_only and not self.db_path.is_file():
+            with duckdb_connection(self.db_path, read_only=False, retries=8) as init_conn:
+                init_conn.execute(_SCHEMA_SQL)
+                self._schema_initialized = True
+        use_ro = self.read_only or (not write and self.db_path.is_file())
+        with duckdb_connection(self.db_path, read_only=use_ro, retries=8) as conn:
+            if not use_ro and not self._schema_initialized:
+                conn.execute(_SCHEMA_SQL)
+                self._schema_initialized = True
+            yield conn
 
     def initialize(self, registry: InstrumentRegistry | None = None) -> None:
         with self._connect(write=True):
@@ -495,7 +480,7 @@ class MarketStore:
             )
             conn.register("_stage_candles", candle_df)
             try:
-                conn.execute(
+                written = conn.execute(
                     """
                     INSERT INTO market_candles (
                         symbol, instrument_id, interval, timestamp_utc, timestamp_exchange,
@@ -542,7 +527,7 @@ class MarketStore:
                     WHERE market_candles.acquired_at_utc IS NULL
                        OR COALESCE(excluded.acquired_at_utc, market_candles.acquired_at_utc) >= market_candles.acquired_at_utc
                     """
-                )
+                ).fetchone()
             finally:
                 conn.unregister("_stage_candles")
             # Finalized candles ALWAYS take precedence over provisional candles:
@@ -597,7 +582,7 @@ class MarketStore:
                     """,
                     [sym, inst_id, iv, earliest, latest, n_final or 0, n_prov or 0, now],
                 )
-        return len(candles)
+        return int(written[0]) if written else 0
 
     def record_quality_events(self, events: list[QualityEventRecord]) -> int:
         if self.read_only:

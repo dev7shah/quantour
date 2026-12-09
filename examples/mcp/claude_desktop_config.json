@@ -1,20 +1,14 @@
 {
   "mcpServers": {
     "quantour": {
-      "command": "/path/to/quantour/.venv/bin/quantour-mcp",
+      "command": "quantour-mcp",
       "args": [
-        "--transport",
-        "stdio",
-        "--db-path",
-        "/path/to/quantour/data/processed/quantour.duckdb",
-        "--rag-index-dir",
-        "/path/to/quantour/data/rag/index",
+        "--all",
         "--rag-mode",
         "bm25_only"
       ],
       "env": {
-        "TOKENIZERS_PARALLELISM": "false",
-        "HF_HUB_DISABLE_PROGRESS_BARS": "1"
+        "QUANTOUR_DATA_DIR": "/path/to/quantour/data"
       }
     }
   }

@@ -447,6 +447,7 @@ def process_earnings_releases(
             "evaluated": 0,
             "updated": 0,
             "xbrl_staged": 0,
+            "staging_batch_ids": [],
             "verified_in_warehouse": 0,
             "statuses": {},
         }
@@ -496,6 +497,7 @@ def process_earnings_releases(
 
     updated_releases: list[EarningsReleaseRecord] = []
     updated_docs = []
+    staging_batch_ids: set[str] = set()
     xbrl_staged_cnt = 0
     verified_wh_cnt = 0
     status_counts: dict[str, int] = {}
@@ -608,6 +610,8 @@ def process_earnings_releases(
                     )
                     parsed = stage_out["parsed"]
                     st_info = stage_out.get("staging") or {}
+                    if st_info.get("batch_id"):
+                        staging_batch_ids.add(st_info["batch_id"])
                     rec_info = stage_out.get("reconciliation") or {}
                     batch_rec = rec_info.get("batch_reconciliation") or {}
                     wh_cmp = _compare_xbrl_to_warehouse(parsed, wh_metrics)
@@ -739,6 +743,7 @@ def process_earnings_releases(
         "evaluated": len(candidates),
         "updated": len(updated_releases),
         "xbrl_staged": xbrl_staged_cnt,
+        "staging_batch_ids": sorted(staging_batch_ids),
         "verified_in_warehouse": verified_wh_cnt,
         "statuses": status_counts,
     }

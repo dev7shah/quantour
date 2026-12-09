@@ -19,14 +19,13 @@ from quantour.regulatory.models import (
     RegulatoryObservationRecord,
     RegulatorySeriesSpec,
 )
+from quantour.ops.concurrency import duckdb_connection, get_path_lock
+from quantour.ops.paths import default_regulatory_cache_dir, default_regulatory_db_path
 from quantour.regulatory.registry import RegulatoryRegistry, get_regulatory_registry
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_REGULATORY_DB_PATH = REPO_ROOT / "data" / "provider_cache" / "regulatory_intelligence.duckdb"
-DEFAULT_REGULATORY_DOCS_DIR = REPO_ROOT / "data" / "provider_cache" / "regulatory_docs"
-
-_LOCK_GUARD = threading.Lock()
-_PATH_LOCKS: dict[Path, threading.RLock] = {}
+DEFAULT_REGULATORY_DB_PATH = default_regulatory_db_path()
+DEFAULT_REGULATORY_DOCS_DIR = default_regulatory_cache_dir() / "docs"
 
 _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS regulatory_series (
@@ -223,17 +222,11 @@ def resolve_regulatory_db_path(explicit: Path | str | None = None) -> Path:
     env_val = os.getenv("QUANTOUR_REGULATORY_DB_PATH")
     if env_val:
         return Path(env_val)
-    return DEFAULT_REGULATORY_DB_PATH
+    return default_regulatory_db_path()
 
 
 def _lock_for(db_path: Path) -> threading.RLock:
-    resolved = db_path.resolve()
-    with _LOCK_GUARD:
-        lock = _PATH_LOCKS.get(resolved)
-        if lock is None:
-            lock = threading.RLock()
-            _PATH_LOCKS[resolved] = lock
-        return lock
+    return get_path_lock(db_path)
 
 
 class RegulatoryStore:
@@ -258,35 +251,18 @@ class RegulatoryStore:
     def _connect(self, *, write: bool = False) -> Iterator[duckdb.DuckDBPyConnection]:
         if write and self.read_only:
             raise PermissionError("RegulatoryStore is opened read-only; write rejected.")
-        lock = _lock_for(self.db_path)
-        with lock:
-            if write:
-                self.db_path.parent.mkdir(parents=True, exist_ok=True)
-            conn: duckdb.DuckDBPyConnection | None = None
-            last_err: Exception | None = None
-            for attempt in range(6):
-                try:
-                    conn = duckdb.connect(
-                        str(self.db_path),
-                        read_only=(not write) and self.read_only,
-                    )
-                    break
-                except duckdb.IOException as exc:
-                    last_err = exc
-                    if "lock" in str(exc).lower() and attempt < 5:
-                        time.sleep(0.15 * (attempt + 1))
-                        continue
-                    raise
-            if conn is None:
-                raise RuntimeError(f"Failed to open regulatory DuckDB at {self.db_path}: {last_err}")
-            try:
-                if write and not self._schema_ready:
-                    conn.execute(_SCHEMA_SQL)
-                    self._ensure_revision_columns(conn)
-                    self._schema_ready = True
-                yield conn
-            finally:
-                conn.close()
+        if not self.read_only and not self.db_path.is_file():
+            with duckdb_connection(self.db_path, read_only=False, retries=8) as init_conn:
+                init_conn.execute(_SCHEMA_SQL)
+                self._ensure_revision_columns(init_conn)
+                self._schema_ready = True
+        use_ro = self.read_only or (not write and self.db_path.is_file())
+        with duckdb_connection(self.db_path, read_only=use_ro, retries=8) as conn:
+            if not use_ro and not self._schema_ready:
+                conn.execute(_SCHEMA_SQL)
+                self._ensure_revision_columns(conn)
+                self._schema_ready = True
+            yield conn
 
     @staticmethod
     def _ensure_revision_columns(conn: duckdb.DuckDBPyConnection) -> None:

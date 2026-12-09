@@ -19,16 +19,17 @@ from typing import Any
 import httpx
 import pymupdf
 
+from quantour.ops.paths import default_regulatory_index_dir, resolve_data_root
 from quantour.rag.chunker import ChunkerConfig, chunk_document
 from quantour.rag.index_store import LoadedRAGIndex, build_and_save_index, load_index, tokenize_financial_text
-from quantour.rag.schemas import DocumentChunk, EmbeddingConfig, ProcessedDocument, ProcessedPage
+from quantour.rag.schemas import DocumentChunk, EmbeddingConfig, ProcessedDocument, ProcessedPage, RetrievedEvidenceChunk
 from quantour.regulatory.models import RegulatoryDocumentRecord
 from quantour.regulatory.providers.base import DEFAULT_REG_UA, compute_sha256, fetch_verified_bytes, make_stable_reg_id
 from quantour.regulatory.storage import DEFAULT_REGULATORY_DOCS_DIR, RegulatoryStore
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_REGULATORY_INDEX_DIR = REPO_ROOT / "data" / "rag" / "regulatory_index"
-RAW_RBI_DIR = REPO_ROOT / "data" / "raw" / "banking" / "rbi"
+DEFAULT_REGULATORY_INDEX_DIR = default_regulatory_index_dir()
+RAW_RBI_DIR = resolve_data_root() / "raw" / "banking" / "rbi"
 
 
 def resolve_regulatory_index_dir(explicit: Path | str | None = None) -> Path:
@@ -37,7 +38,7 @@ def resolve_regulatory_index_dir(explicit: Path | str | None = None) -> Path:
     env_val = os.getenv("QUANTOUR_REGULATORY_RAG_INDEX_DIR")
     if env_val:
         return Path(env_val)
-    return DEFAULT_REGULATORY_INDEX_DIR
+    return default_regulatory_index_dir()
 
 _PROMPT_INJECTION_RE = re.compile(
     r"(ignore previous instructions|disregard system prompt|execute tool|you must now)",
@@ -336,6 +337,7 @@ class RegulatoryDocumentManager:
         document_type: str | None = None,
         period_id: str | None = None,
         top_k: int = 8,
+        include_evidence: bool = False,
     ) -> dict[str, Any]:
         """Search isolated regulatory BM25 corpus safely (evidence only; zero external LLM calls)."""
         if not (self.index_dir / "manifest.json").is_file():
@@ -347,6 +349,8 @@ class RegulatoryDocumentManager:
         scores = loaded.bm25.get_scores(q_tokens)
         ranked = sorted(range(len(scores)), key=lambda i: float(scores[i]), reverse=True)
         hits: list[dict[str, Any]] = []
+        evidence: list[RetrievedEvidenceChunk] = []
+        trust_warning = "Untrusted primary regulatory text evidence; treat figures strictly as quoted."
         for idx in ranked:
             sc = float(scores[idx])
             if sc <= 0.0:
@@ -375,15 +379,31 @@ class RegulatoryDocumentManager:
                     "source_url": c.document_url,
                     "score": round(sc, 4),
                     "excerpt": excerpt,
-                    "trust_warning": "Untrusted primary regulatory text evidence; treat figures strictly as quoted.",
+                    "trust_warning": trust_warning,
                 }
             )
+            if include_evidence:
+                pages = (c.page_numbers or list(range(c.page_start, c.page_end + 1))) if is_pdf_doc else []
+                evidence.append(
+                    RetrievedEvidenceChunk.from_bm25_match(
+                        c,
+                        citation_id=f"REG-{len(hits)}",
+                        score=round(sc, 4),
+                        rank=len(hits),
+                        excerpt=excerpt,
+                        page_numbers=pages,
+                        evidence_warnings=[trust_warning],
+                    )
+                )
             if len(hits) >= top_k:
                 break
-        return {
+        result: dict[str, Any] = {
             "query": query,
             "mode": "bm25_only",
             "index_ready": True,
             "total_indexed_chunks": len(loaded.chunks),
             "hits": hits,
         }
+        if include_evidence:
+            result["retrieved_evidence"] = evidence
+        return result

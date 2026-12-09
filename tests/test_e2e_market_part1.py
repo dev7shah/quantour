@@ -97,6 +97,7 @@ EXPECTED_MCP_FUNDAMENTAL_TOOLS: set[str] = {
 }
 
 EXPECTED_MCP_MARKET_TOOLS: set[str] = {
+    "get_market_overview_tool",
     "list_market_instruments",
     "get_local_market_snapshot",
     "get_market_history",

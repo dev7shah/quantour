@@ -592,6 +592,7 @@ export function fetchAnalystSuggestions(
 export function postAnalystAsk(
   payload: AnalystAskRequest,
   signal?: AbortSignal,
+  extraHeaders?: Record<string, string>,
 ): Promise<AnalystAskResponse> {
   return apiFetch<AnalystAskResponse>("/api/v1/analyst/ask", {
     signal,
@@ -599,6 +600,7 @@ export function postAnalystAsk(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...(extraHeaders ?? {}),
       },
       body: JSON.stringify(payload),
     },

@@ -63,6 +63,7 @@ jobs:
             tests/test_terminal.py \
             tests/test_corporate_intelligence.py \
             tests/test_regulatory_intelligence.py \
+            tests/test_part4_unified.py \
             -m "not live_source" \
             -v
 
@@ -177,6 +178,21 @@ jobs:
           doc = json.load(sys.stdin)
           assert doc.get("index_ready") is True and doc.get("total_indexed_chunks", 0) > 0, doc
           '
+            curl --fail --silent --show-error http://127.0.0.1:18000/api/v1/system/capabilities | python -c '
+          import json, sys
+          cap = json.load(sys.stdin)
+          assert cap["deployment_mode"] == "public"
+          assert cap["local_ops_enabled"] is False
+          assert cap["byok_supported"] is False
+          assert cap["llm_provider"] == "disabled"
+          '
+            curl --fail --silent --show-error "http://127.0.0.1:18000/api/v1/search?q=HDFC" | python -c '
+          import json, sys
+          sr = json.load(sys.stdin)
+          assert sr["total_matches"] > 0
+          '
+            code=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:18000/api/v1/local/operations/jobs)
+            test "$code" = "404"
             docker rm -f "$container" >/dev/null
             trap - EXIT
           done

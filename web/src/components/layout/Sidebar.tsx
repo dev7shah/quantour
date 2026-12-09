@@ -16,7 +16,7 @@ const sections = [
     ["/analyst", "AI Analyst"], ["/intelligence", "Insights"], ["/reports", "Reports"],
   ] },
   { label: "Data", links: [
-    ["/evidence", "Sources"], ["/integrity", "Data quality"], ["/evaluation-lab", "AI evaluation"],
+    ["/evidence", "Sources"], ["/integrity", "Data quality"], ["/operations", "Operations"], ["/evaluation-lab", "AI evaluation"],
   ] },
 ] as const;
 

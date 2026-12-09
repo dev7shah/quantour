@@ -271,6 +271,54 @@ class RetrievedEvidenceChunk(BaseModel):
     text: str
     evidence_warnings: list[str] = Field(default_factory=list)
 
+    @classmethod
+    def from_bm25_match(
+        cls,
+        chunk: DocumentChunk,
+        *,
+        citation_id: str,
+        score: float,
+        rank: int,
+        excerpt: str,
+        page_numbers: list[int],
+        evidence_warnings: list[str] | None = None,
+    ) -> "RetrievedEvidenceChunk":
+        pages = sorted(set(page_numbers))
+        if len(pages) == 1:
+            page_label = f"p.{pages[0]}"
+        elif pages:
+            page_label = "pp." + ", ".join(map(str, pages))
+        else:
+            page_label = "document"
+        return cls(
+            citation_id=citation_id,
+            chunk_id=chunk.chunk_id,
+            source_id=chunk.source_id,
+            title=chunk.document_title,
+            document_url=chunk.document_url,
+            publisher=chunk.publisher,
+            company_id=chunk.company_id,
+            company_name=chunk.company_name,
+            reporting_period=chunk.reporting_period,
+            publication_date=chunk.publication_date,
+            reporting_scope=chunk.reporting_scope,
+            reporting_scope_confidence=chunk.reporting_scope_confidence,
+            section_heading=chunk.section_heading,
+            document_type=chunk.document_type,
+            chunk_type=chunk.chunk_type,
+            page_numbers=pages,
+            page_range_label=page_label,
+            extraction_quality_status=chunk.extraction_quality_status,
+            contains_forward_looking=chunk.contains_forward_looking,
+            is_management_commentary=chunk.is_management_commentary,
+            bm25_score=score,
+            bm25_rank=rank,
+            rrf_score=0.0,  # This search ranks by BM25 alone.
+            excerpt=excerpt,
+            text=chunk.text,
+            evidence_warnings=evidence_warnings or [],
+        )
+
 
 class RetrievalConflict(BaseModel):
     """Structured conflict or temporal-tension flag across retrieved passages."""

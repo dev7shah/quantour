@@ -234,3 +234,18 @@ Managed by [`quantour/regulatory/storage.py`](../quantour/regulatory/storage.py)
 | `regulatory_acquisition_runs` | `run_id`, `operation`, `provider_id`, `category`, `status`, `observations_upserted`, `revisions_recorded`, `events_upserted`, `documents_registered`, `started_at_utc`, `finished_at_utc`, `error_message`, `details_json` | Execution ledger distinguishing `completed`, `partial`, `failed`, and `manual_import` synchronization runs. |
 | `regulatory_acquisition_cursors` | `provider_id`, `category`, `cursor_date`, `cursor_timestamp_utc`, `last_success_utc`, `last_error`, `records_total` | High-watermark state updated only when dataset acquisition succeeds cleanly without failures (`partial_failure` preserves prior cursor). |
 | `regulatory_quality_events` | `quality_event_id`, `series_id`, `category`, `provider_id`, `severity`, `event_type`, `message`, `details_json` | Non-destructive validation and structural-break findings (`needs_review`, sign-convention alerts, methodology shifts). |
+
+---
+
+## 8. Part 4 Operations & Scheduler Ledger (`data/provider_cache/ops/quantour_ops.db`)
+
+Managed by [`quantour/ops/jobs.py`](../quantour/ops/jobs.py) (`OpsStore`) using SQLite WAL mode to coordinate persistent scheduling, single-writer leases, and manifest tracking across all isolated DuckDB stores:
+
+| Table | Key Columns | Purpose |
+|---|---|---|
+| `ops_jobs` | `job_id`, `job_type`, `provider_id`, `priority`, `state`, `attempt_count`, `lease_owner`, `lease_expires_at_utc`, `last_heartbeat_utc`, `outputs_persisted`, `validation_verified`, `idempotency_key` | Durable execution queue & state machine (`pending`, `scheduled`, `queued`, `running`, `waiting_dependency`, `waiting_publication`, `rate_limited`, `retrying`, `partially_successful`, `completed`, `failed`, `cancelled`, `interrupted`, `requires_review`). |
+| `ops_schedules` | `schedule_id`, `job_type`, `provider_id`, `interval_seconds`, `enabled`, `last_scheduled_utc`, `last_run_utc`, `next_run_utc`, `misfire_count` | Persistent high-water marks and misfire tracking for source-aware recurring polling. |
+| `ops_provider_health` | `provider_id`, `operational_status`, `consecutive_failures`, `last_latency_ms`, `last_http_status`, `cooldown_until_utc`, `records_total` | Live operational health across all `17` registered providers (including documented `blocked` statuses). |
+| `ops_dataset_manifests` | `manifest_id`, `generated_at_utc`, `aggregate_version`, `status`, `manifest_json` | Versioned snapshots pinning compatible versions of fundamentals, market, corporate, regulatory, RAG indexes, and deployment bundle artifacts. |
+| `ops_audit_log` | `audit_id`, `recorded_at_utc`, `actor`, `action`, `target_id`, `from_state`, `to_state`, `details_json` | Append-only audit trail covering job transitions, scheduler actions, and operator review adjudications. |
+

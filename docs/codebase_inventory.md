@@ -1,6 +1,6 @@
-# Quantour Codebase Inventory & Artifact Audit
+# Quantour Codebase Inventory & Artifact Audit (Parts 1–4)
 
-This inventory separates **source code**, **tests**, **documentation**, **generated schemas**, **lockfiles**, **notebook code vs saved outputs**, **local datasets/indexes**, and **potentially redundant or bloated artifacts** measured directly from the repository (`368` workspace repository files prior to saving this inventory report: `353` tracked in `HEAD` + `15` Phase 11 files).
+This inventory separates **source code**, **tests**, **documentation**, **generated schemas**, **lockfiles**, **notebook code vs saved outputs**, **local datasets/indexes**, and **potentially redundant or bloated artifacts** measured directly from the repository (`506` workspace files: `465` tracked in `HEAD` + `41` untracked non-ignored files after Part 4 completion).
 
 ---
 
@@ -8,45 +8,38 @@ This inventory separates **source code**, **tests**, **documentation**, **genera
 
 | Path / Artifact | Disk Usage (`du -sh`) | Git Status | Notes |
 |---|---:|---|---|
-| **Entire Working Tree (`.`)** | **`3.7 GB`** | Mixed | Dominated by `.venv` (`2.0 GB`) and `web/node_modules` + `web/.next` (`1.35 GB`) |
-| `.venv/` | `2.0 GB` | Git-ignored | Local Python 3.14 virtualenv incl. PyTorch, `sentence-transformers`, `faiss-cpu`, `jupyter` |
+| **Entire Working Tree (`.`)** | **`4.9 GB`** | Mixed | Dominated by `.venv` (`2.0 GB`), `web/.next` (`1002 MB`), `web/node_modules` (`624 MB`), and local `data/` (`1.1 GB`) |
+| `.venv/` | `2.0 GB` | Git-ignored | Local Python 3.14 virtualenv incl. PyTorch, `sentence-transformers`, `faiss-cpu`, `jupyter`, `textual` |
 | `web/node_modules/` | `624 MB` | Git-ignored | Locked npm packages (`web/package-lock.json`) |
-| `web/.next/` | `729 MB` | Git-ignored | Next.js production build & Webpack cache |
-| `.git/` | `97 MB` | VCS Store | Includes 2 earlier commits referencing historical NSE XBRL XMLs |
-| `data/` (total local workspace) | `252 MB` | Partially tracked | Only manifests, RBI `.xlsx`, eval summaries & flagship report JSONs tracked |
-| `data/raw/` | `167 MB` | Partially tracked | Mostly git-ignored PDFs & local NSE XBRL XMLs + tracked RBI workbooks (`xlsx`) |
-| `data/rag/` (`index/`: `26 MB`) | `51 MB` | Git-ignored | Offline processed corpus (`5,433` chunks in `chunks.jsonl`, `8.4 MB` FAISS index) |
-| `data/processed/quantour.duckdb` | `13 MB` | Git-ignored | Analytical DuckDB warehouse (`12,595,200` bytes); reproducible via `quantour ingest` |
-| `data/provider_cache/` | `5.6 MB` | Git-ignored | Phase 9.5/9.6 SEC EDGAR / NSE / yfinance raw cache + SQLite staging ledger |
+| `web/.next/` | `1002 MB` | Git-ignored | Next.js production build & Webpack cache (`14` App Router pages) |
+| `.git/` | `121 MB` | VCS Store | Git object store |
+| `data/` (total local workspace) | `1.1 GB` | Partially tracked | Manifests, RBI `.xlsx`, eval summaries & flagship report JSONs tracked; caches/DBs git-ignored |
+| `data/raw/` | `205 MB` | Partially tracked | Git-ignored PDFs & local NSE XBRL XMLs + tracked RBI workbooks (`xlsx`) |
+| `data/rag/` | `67 MB` | Git-ignored | Offline processed core (`5,925` chunks + FAISS), corporate (`651` chunks BM25), and regulatory (`2,613` chunks BM25) indexes |
+| `data/processed/quantour.duckdb` | `7.3 MB` | Git-ignored | Analytical DuckDB warehouse (`914` obs, `DB_SHA=5b3279ae26ba9c0b`); reproducible via `quantour ingest` |
+| `data/provider_cache/` | `818 MB` | Git-ignored | Isolated Market (`1,189,808` candles), Corporate (`2,833` announcements), Regulatory (`15,242` obs), SQLite staging (`9,129` staged obs) & Ops ledger |
 | `data/reports/` | `4.9 MB` | Tracked | Persisted JSON, HTML, Markdown & CSV briefings |
 | `data/evaluation/` | `1.4 MB` | Tracked | Phase 7 Telecom & Phase 9 Banking benchmark result JSONs |
-| `docs/` | `17 MB` | Tracked | Documentation + `18` verified UI screenshots (`docs/screenshots/`) |
-| `quantour/` | `6.7 MB` | Tracked | Python backend source package |
-| `notebooks/` | `1.7 MB` | Tracked | `12` Jupyter notebooks (`1,666,694` bytes total incl. saved outputs) |
+| `docs/` | `17 MB` | Tracked | `35` Markdown guides + `18` verified UI screenshots (`docs/screenshots/`) |
+| `quantour/` | `12 MB` | Tracked | Python backend source package (`184` files, incl. `19` modules in `quantour/ops/`) |
+| `notebooks/` | `1.7 MB` | Tracked | `12` Jupyter notebooks |
 
 ---
 
 ## 2. Source Code, Tests & Artifacts (By File Category)
 
-| Category | Files | Code Lines | Blank Lines | Comment Lines | Total Lines | Disk Bytes |
-|---|---:|---:|---:|---:|---:|---:|
-| **Backend Python Source (`quantour/**/*.py`)** | `104` | `59,058` | `5,237` | `544` | `64,839` | `2,753,717` |
-| **Backend Tests (`tests/test_*.py` + helpers)** | `32` | `12,463` | `1,524` | `415` | `14,402` | `615,472` |
-| **Frontend Source (`web/src/**/*.{ts,tsx}`, excl. generated schema/snapshot)** | `66` | `22,579` | `1,288` | `173` | `24,040` | `865,609` |
-| **Frontend CSS (`web/src/**/*.css`)** | `1` | `115` | `17` | `1` | `133` | `3,172` |
-| **Frontend Tests (`web/tests/**` & `*.test.ts`)** | `2` | `744` | `142` | `49` | `935` | `35,600` |
-| **Documentation (`**/*.md`)** | `31` | `4,479` | `1,485` | `795` | `6,759` | `609,510` |
-| **Configs, Templates, Docker & CI (`yaml`/`toml`/`json`/`j2`/`env`)** | `24` | `2,310` | `175` | `89` | `2,574` | `83,030` |
-| **Test Data Fixtures (`tests/data/*.json`)** | `3` | `5,982` | `0` | `0` | `5,982` | `230,509` |
-| **Generated Schemas & Fallback (`openapi.json`, `openapi.generated.ts`, `static_overview_snapshot.json`)** | `3` | `38,629` | `1` | `3,435` | `42,065` | `1,535,020` |
-| **Dependency Lockfiles (`uv.lock`, `web/package-lock.json`)** | `2` | `13,600` | `215` | `0` | `13,815` | `1,299,375` |
-| **Jupyter Notebooks (`notebooks/*.ipynb`, code + md cells)** | `12` | `1,717` | `0` | `501` | `2,218` | `1,666,694` |
-| **Reports & Eval Data Artifacts (`data/reports/**`, `data/evaluation/**`)** | `30` | `136,769` | `0` | `0` | `137,092` | `6,356,935` |
-| **Tracked Raw/Processed Datasets (`data/` CSV/YAML/XLSX)** | `16` | `3,635` | `0` | `0` | `3,635` | `824,501` |
-| **Binary Assets & Screenshots (`docs/screenshots/`, RBI `.xlsx`, etc.)** | `42` | `—` | `—` | `—` | `—` | `16,804,676` |
+| Category | Files | Total Lines | Disk Bytes | Notes |
+|---|---:|---:|---:|---|
+| **Backend Python Source (`quantour/**/*.py`)** | `184` | `102,622` | `4,445,318` | `443` classes, `1,933` functions/methods (`quantour/ops/`: `19` files, `5,751` lines) |
+| **Backend Tests (`tests/**/*.py`)** | `38` | `22,212` | `978,958` | Core, API contract, Terminal, Market, Corporate, Regulatory & Part 4 Ops suites |
+| **Frontend Source (`web/src/**/*.{ts,tsx}`, authored)** | `83` | `31,231` | `1,157,871` | `14` App Router pages + unified workspace layout & Global Search |
+| **Frontend Tests (`web/tests/**` & `*.test.ts`)** | `7` | `2,303` | `96,955` | Vitest unit tests + Playwright E2E specs |
+| **Documentation (`**/*.md`)** | `43` | `8,695` | `815,503` | `README.md`, `35` guides in `docs/`, `reports/` & config docs |
+| **Generated Schemas & Fallback (`openapi*.json`, `openapi*.generated.ts`, `static_overview_snapshot.json`)** | `5` | `91,880` | `3,171,158` | Synced public (`113` paths) and local-market (`125` paths) OpenAPI schemas & TS clients |
+| **Jupyter Notebooks (`notebooks/*.ipynb`)** | `12` | `—` | `1,666,694` | `12` showcase notebooks across Phases 1–9 |
+| **Other Tracked Assets, Configs, Lockfiles, Reports & Data** | `134` | `156,453` | `25,705,003` | `config/quantour.yaml`, `examples/services/`, `data/reports/**`, `data/evaluation/**`, screenshots, RBI `.xlsx`, YAML specs |
 
-- **Backend AST Structure (`quantour/**/*.py`)**: `306` classes, `1,016` functions/methods across `104` Python files (`315` total functions in `tests/*.py`).
-- **SQL Footprint Note**: Dedicated `.sql` files = `0`; parameterized analytical SQL DDL, views (`v_analytics_observations`, `v_comparable_peer_groups`, `v_observation_audit`, `v_source_provenance`), and read-only queries are embedded inside Python strings (`quantour/core/database.py`, `quantour/core/sql_queries.py`, `quantour/intelligence/text_to_sql.py`).
+- **SQL Footprint Note**: Parameterized analytical SQL DDL, views (`v_analytics_observations`, `v_comparable_peer_groups`, `v_observation_audit`, `v_source_provenance`), and isolated Market/Corporate/Regulatory/Ops queries are embedded in Python modules (`quantour/core/database.py`, `quantour/core/sql_queries.py`, `quantour/intelligence/text_to_sql.py`, `quantour/market/storage.py`, `quantour/corporate/storage.py`, `quantour/regulatory/storage.py`, `quantour/ops/jobs.py`).
 
 ---
 
@@ -72,29 +65,27 @@ This inventory separates **source code**, **tests**, **documentation**, **genera
 
 ## 4. Largest Source Modules
 
-### Largest Backend Modules (`quantour/` & `tests/`)
-1. `quantour/reports/orchestrator.py` — `3,352` code lines (`3,571` total)
-2. `quantour/intelligence/analyst.py` — `2,622` code lines (`2,788` total)
-3. `quantour/analytics/engine.py` — `2,503` code lines (`2,673` total)
-4. `quantour/evaluation/metrics.py` — `2,104` code lines (`2,336` total)
-5. `quantour/api/routers/analytics.py` — `1,873` code lines (`2,008` total)
-6. `quantour/mcp/service.py` — `1,760` code lines (`1,878` total)
-7. `quantour/intelligence/tools.py` — `1,736` code lines (`1,864` total)
-8. `quantour/industries/telecom/analytics.py` — `1,719` code lines (`1,848` total)
-9. `quantour/evaluation/benchmark_builder.py` — `1,652` code lines (`1,697` total)
-10. `tests/test_universal_ingestion.py` — `1,538` code lines (`1,740` total)
+### Largest Backend Modules (`quantour/`)
+1. `quantour/reports/orchestrator.py` — `3,583` total lines
+2. `quantour/intelligence/analyst.py` — `3,147` total lines
+3. `quantour/analytics/engine.py` — `2,673` total lines
+4. `quantour/evaluation/metrics.py` — `2,336` total lines
+5. `quantour/api/routers/analytics.py` — `2,314` total lines
+6. `quantour/ingestion/licensing.py` — `2,224` total lines
+7. `quantour/api/schemas.py` — `1,903` total lines
+8. `quantour/mcp/service.py` — `1,885` total lines
+9. `quantour/intelligence/tools.py` — `1,867` total lines
 
-### Largest Frontend Modules (`web/src/`)
-1. `web/src/app/companies/page.tsx` — `1,437` code lines (`1,507` total)
-2. `web/src/app/evidence/page.tsx` — `1,399` code lines (`1,465` total)
-3. `web/src/app/integrity/page.tsx` — `1,256` code lines (`1,300` total)
-4. `web/src/app/benchmarking/page.tsx` — `1,187` code lines (`1,237` total)
-5. `web/src/app/evaluation-lab/page.tsx` — `1,052` code lines (`1,094` total)
-6. `web/src/app/page.tsx` — `1,049` code lines (`1,094` total)
-7. `web/src/components/banking/BankingOverviewView.tsx` — `892` code lines (`932` total)
-8. `web/src/app/intelligence/page.tsx` — `848` code lines (`908` total)
-9. `web/src/lib/api/queries.ts` — `733` code lines (`809` total)
-10. `web/src/lib/api/client.ts` — `695` code lines (`783` total)
+### Largest Frontend Modules (`web/src/`, authored)
+1. `web/src/app/companies/page.tsx` — `1,555` total lines
+2. `web/src/app/evidence/page.tsx` — `1,462` total lines
+3. `web/src/app/markets/page.tsx` — `1,417` total lines
+4. `web/src/app/integrity/page.tsx` — `1,288` total lines
+5. `web/src/app/benchmarking/page.tsx` — `1,243` total lines
+6. `web/src/app/evaluation-lab/page.tsx` — `1,094` total lines
+7. `web/src/app/corporate/page.tsx` — `997` total lines
+8. `web/src/app/intelligence/page.tsx` — `908` total lines
+9. `web/src/app/page.tsx` — `862` total lines
 
 ---
 

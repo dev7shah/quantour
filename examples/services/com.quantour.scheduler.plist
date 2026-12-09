@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.quantour.scheduler</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/YOUR_USER/quantour/.venv/bin/quantour</string>
+        <string>scheduler</string>
+        <string>run</string>
+        <string>--profile</string>
+        <string>lightweight</string>
+        <string>--poll-seconds</string>
+        <string>30</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>/Users/YOUR_USER/quantour</string>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>StandardOutPath</key>
+    <string>/Users/YOUR_USER/quantour/data/ops/logs/launchd.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/YOUR_USER/quantour/data/ops/logs/launchd.err.log</string>
+</dict>
+</plist>
