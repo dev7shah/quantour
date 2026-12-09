@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 const sections = [
   { label: "Markets", links: [
-    ["/", "Overview"], ["/markets", "Market Watch"], ["/benchmarking", "Compare peers"], ["/companies", "Companies"],
+    ["/", "Overview"], ["/markets", "Market Watch"], ["/corporate", "Corporate"], ["/macro", "Macro & RBI"], ["/regulatory", "Banking & TRAI"], ["/benchmarking", "Compare peers"], ["/companies", "Companies"],
   ] },
   { label: "Research", links: [
     ["/analyst", "AI Analyst"], ["/intelligence", "Insights"], ["/reports", "Reports"],

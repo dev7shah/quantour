@@ -1,0 +1,193 @@
+version: "1.0.0"
+
+providers:
+  nse_corporate:
+    provider_id: nse_corporate
+    display_name: NSE India Corporate Disclosures & Filings
+    official_source: National Stock Exchange of India (nseindia.com / nsearchives.nseindia.com)
+    enabled: true
+    auth_required: false
+    acquisition_methods:
+      - nse_corporate_announcements_api
+      - nse_integrated_filing_results_api
+      - nse_corporates_financial_results_api
+      - nse_annual_reports_api
+      - nse_corporate_actions_api
+      - nse_board_meetings_api
+      - nse_event_calendar_api
+      - nse_archives_attachment_download
+    allowed_hosts:
+      - www.nseindia.com
+      - nseindia.com
+      - www.nseindia.in
+      - nseindia.in
+      - nsearchives.nseindia.com
+      - nsearchives.nseindia.in
+      - archives.nseindia.com
+    supported_capabilities:
+      discover_announcements: supported
+      retrieve_metadata: supported
+      resolve_attachments: supported
+      historical_backfill: supported
+      detect_revisions: supported
+      retrieve_earnings: supported
+      retrieve_corporate_actions: supported
+      retrieve_calendar: supported
+      health_check: supported
+    rate_limit_rps: 2.0
+    timeout_seconds: 15
+    max_retries: 3
+    historical_coverage: 24+ months announcements & actions; multi-year integrated/quarterly XBRL & 5+ yr annual reports
+    license_class: exchange_restricted
+    restricted: true
+    redistribution_verified: false
+    deployment_eligible: false
+    source_attribution: National Stock Exchange of India (NSE Archives & Disclosures)
+    notes: >-
+      Verified HTTP 200 JSON endpoints for announcements, integrated filings, annual reports, corporate actions,
+      and board meetings plus PDF/XBRL archive downloads on nsearchives. Note `/api/quote-equity` returns HTTP 403
+      and is NOT relied on.
+
+  bse_corporate:
+    provider_id: bse_corporate
+    display_name: BSE India Corporate Disclosures (Restricted / Import Supported)
+    official_source: BSE Limited (bseindia.com / api.bseindia.com)
+    enabled: true
+    auth_required: false
+    acquisition_methods:
+      - official_document_links
+      - authorized_manual_csv_json_import
+    allowed_hosts:
+      - www.bseindia.com
+      - api.bseindia.com
+    supported_capabilities:
+      discover_announcements: blocked_403
+      retrieve_metadata: manual_import_only
+      resolve_attachments: manual_import_only
+      historical_backfill: manual_import_only
+      detect_revisions: manual_import_only
+      retrieve_earnings: manual_import_only
+      retrieve_corporate_actions: blocked_403
+      retrieve_calendar: manual_import_only
+      health_check: supported
+    rate_limit_rps: 1.0
+    timeout_seconds: 12
+    max_retries: 1
+    historical_coverage: Authorized user-imported BSE CSV/JSON exports and official bseindia.com attachment references
+    license_class: exchange_restricted
+    restricted: true
+    redistribution_verified: false
+    deployment_eligible: false
+    source_attribution: BSE Limited (Official Export / Manual Import)
+    notes: >-
+      Direct automated HTTP requests to api.bseindia.com consistently return HTTP 403 Access Denied (WAF/edge access control).
+      Quantour NEVER bypasses this check and instead explicitly exposes blocked status + an authorized manual import workflow.
+
+  official_ir:
+    provider_id: official_ir
+    display_name: Official Company Investor Relations Portals
+    official_source: Issuer IR Pages & Official Document Manifests
+    enabled: true
+    auth_required: false
+    acquisition_methods:
+      - allowlisted_ir_page_discovery
+      - verified_source_manifest
+      - manual_ir_document_registration
+    allowed_hosts:
+      - www.airtel.in
+      - assets.airtel.in
+      - www.ril.com
+      - rilstaticasset.akamaized.net
+      - www.jio.com
+      - myjiostatic.cdn.jio.com
+      - www.myvi.in
+      - www.hdfc.bank.in
+      - www.hdfcbank.com
+      - www.icici.bank.in
+      - www.icicibank.com
+      - www.axis.bank.in
+      - www.axisbank.com
+    supported_capabilities:
+      discover_announcements: partial
+      retrieve_metadata: supported
+      resolve_attachments: supported
+      historical_backfill: supported
+      detect_revisions: supported
+      retrieve_earnings: supported
+      retrieve_corporate_actions: unsupported
+      retrieve_calendar: partial
+      health_check: supported
+    rate_limit_rps: 2.0
+    timeout_seconds: 15
+    max_retries: 3
+    historical_coverage: Q1 FY26-Q2 FY27+ presentations, press releases, quarterly reports, and transcripts across covered issuers
+    license_class: public_unverified_redistribution
+    restricted: true
+    redistribution_verified: false
+    deployment_eligible: false
+    source_attribution: Official Issuer Investor Relations Portals (airtel.in, ril.com, jio.com, myvi.in, hdfc.bank.in, icici.bank.in, axis.bank.in)
+    notes: Discovers direct document links strictly on allowlisted issuer CDN/IR hosts plus existing source manifests.
+
+  sec_edgar:
+    provider_id: sec_edgar
+    display_name: SEC EDGAR Corporate Filings
+    official_source: U.S. Securities and Exchange Commission (data.sec.gov / sec.gov)
+    enabled: true
+    auth_required: false
+    acquisition_methods:
+      - sec_submissions_json_api
+      - sec_companyfacts_json_api
+    allowed_hosts:
+      - data.sec.gov
+      - www.sec.gov
+      - sec.gov
+    supported_capabilities:
+      discover_announcements: supported
+      retrieve_metadata: supported
+      resolve_attachments: supported
+      historical_backfill: supported
+      detect_revisions: supported
+      retrieve_earnings: supported
+      retrieve_corporate_actions: unsupported
+      retrieve_calendar: unsupported
+      health_check: supported
+    rate_limit_rps: 5.0
+    timeout_seconds: 20
+    max_retries: 3
+    historical_coverage: Full recent Form 6-K and Form 20-F submissions for SEC-reporting Indian ADR issuers (HDFC Bank, ICICI Bank)
+    license_class: public_statutory
+    restricted: false
+    redistribution_verified: true
+    deployment_eligible: true
+    source_attribution: SEC EDGAR (17 U.S.C. 105 Public Domain Statutory Filings)
+    notes: Requires compliant User-Agent header (`QUANTOUR_SEC_USER_AGENT`) identifying application and contact email.
+
+  yahoo_actions:
+    provider_id: yahoo_actions
+    display_name: Yahoo Finance Corporate Actions & Consensus Calendar
+    official_source: Yahoo Finance (via local yfinance library)
+    enabled: true
+    auth_required: false
+    acquisition_methods:
+      - local_yfinance_actions_calendar
+    allowed_hosts: []
+    supported_capabilities:
+      discover_announcements: unsupported
+      retrieve_metadata: unsupported
+      resolve_attachments: unsupported
+      historical_backfill: partial
+      detect_revisions: unsupported
+      retrieve_earnings: unsupported
+      retrieve_corporate_actions: supported
+      retrieve_calendar: partial
+      health_check: supported
+    rate_limit_rps: 2.0
+    timeout_seconds: 15
+    max_retries: 2
+    historical_coverage: Multi-decade dividend & split series plus tentative upcoming earnings estimates
+    license_class: unofficial_restricted
+    restricted: true
+    redistribution_verified: false
+    deployment_eligible: false
+    source_attribution: Yahoo Finance (Local cross-verification only; calendar dates tagged estimated)
+    notes: Local-only supplementary cross-verification; upcoming earnings dates are explicitly tagged estimated/tentative.

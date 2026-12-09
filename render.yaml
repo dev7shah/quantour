@@ -24,6 +24,10 @@ services:
         value: /app/data/public_bundle/quantour_public.duckdb
       - key: QUANTOUR_RAG_INDEX_DIR
         value: /app/data/public_bundle/rag/index
+      - key: QUANTOUR_REGULATORY_DB_PATH
+        value: /app/data/public_bundle/regulatory_public.duckdb
+      - key: QUANTOUR_REGULATORY_RAG_INDEX_DIR
+        value: /app/data/public_bundle/rag/regulatory_index
       - key: QUANTOUR_RAW_DIR
         value: /app/data/public_bundle/raw
       - key: QUANTOUR_REPORTS_DIR

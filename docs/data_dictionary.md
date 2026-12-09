@@ -195,3 +195,42 @@ Managed by [`quantour/market/storage.py`](../quantour/market/storage.py) (`Marke
 | `market_acquisition_runs` | `run_id` | Operational audit ledger across `quote_refresh`, `history_backfill`, `snapshot`, `stream_flush`, and `parquet_export`. |
 | `market_data_quality_events` | `event_id` | Non-destructive anomaly flags (`ohlc_bounds_violation`, `duplicate_timestamp`, `missing_intraday_bars`, `stale_open_session_quote`, `potential_split_discontinuity`, etc.). |
 | `market_watchlists` | `watchlist_id` | Local user watchlist customizations (`symbols_json`). |
+
+---
+
+## 6. Isolated Local Corporate Intelligence Schema (`data/provider_cache/corporate_intelligence.duckdb`)
+
+Managed by [`quantour/corporate/storage.py`](../quantour/corporate/storage.py) (`CorporateStore`), completely isolated from `data/processed/quantour.duckdb` (`914` audited observations) and `data/provider_cache/market_intelligence.duckdb` (`1,189,808` market candles). Document binaries live in `data/provider_cache/corporate/docs/` and `data/provider_cache/corporate/xbrl/`, and Part 2 BM25 RAG chunks sit separately in `data/rag/corporate_index/`.
+
+| Table | Primary Key | Purpose |
+|---|---|---|
+| `corporate_entities` | `entity_id` | Registry of covered telecom & banking entities (`airtel`, `reliance`, `jio`, `rjil`, `vi`, `hdfc`, `icici`, `axis`), exchange codes, ISIN/historical ISINs, CIN, SEC CIK, scopes, and Part 1 `market_symbol` links. |
+| `entity_relationships` | `relationship_id` | Parent-subsidiary, operating-unit, and historical reporting-proxy links (`Reliance Industries -> Jio Platforms -> Reliance Jio Infocomm`). |
+| `entity_identity_revisions` | `revision_id` | Security identifier split/listing history (e.g., ISIN changes for HDFC/ICICI/Axis banks and Jio Platforms Oct 2026 NSE/BSE listing). |
+| `corporate_announcements` | `announcement_id` | Raw provider disclosures (`nse_corporate`, `official_ir`, `sec_edgar`, manual `bse_corporate` imports) with original/normalized titles, exchange IST + UTC timestamps, classification rule versions, attachment refs, and raw JSON. |
+| `corporate_events` | `event_id` | Deduplicated canonical disclosure events reconciling cross-exchange duplicates and filing revisions (`reconciliation_confidence`, `source_count`, `dedup_match_reason`, `event_group_id`). |
+| `corporate_event_sources` | `(event_id, announcement_id)` | Provenance bridge linking every canonical event back to each underlying provider announcement and match confidence. |
+| `earnings_releases` | `release_id` | Quarterly earnings releases partitioned strictly by `reporting_scope` (`standalone`, `consolidated`, `digital_services_jpl`, etc.) and Indian financial year/quarter. |
+| `earnings_calendar` | `calendar_event_id` | Unified board meeting, earnings release, AGM, and IR calendar distinguishing exchange-confirmed vs. tentative third-party dates. |
+| `corporate_actions` | `action_id` | Validated and reconciled dividends, splits, bonus/rights issues, buybacks, and demergers with ex/record/payment dates, `validation_status`, `validation_notes`, and cross-provider `source_references`. |
+| `source_documents` | `document_id` | Multi-format attachment metadata & lifecycle tracker (`discovered -> downloaded -> extracted -> chunked -> indexed` or `registered`/`skipped`/`failed`) preserving SHA-256 checksums, page counts, `has_page_numbers`, and supersession links. |
+| `disclosure_acquisition_runs` | `run_id` | Audit ledger for `incremental_sync`, `backfill`, and authorized manual `bse_import` / `register_ir` operations. |
+| `disclosure_acquisition_cursors` | `(provider, entity_id, dataset)` | High-watermark cursor tracking enabling resumable overlapping incremental syncs (`last_success_utc`, `records_total`). |
+| `corporate_data_quality_events` | `event_id` | Non-destructive parser/classification/provider diagnostics (`entity_id`, `provider`, `severity`, `details_json`). |
+
+---
+
+## 7. Isolated Local Regulatory & Macroeconomic Schema (`data/provider_cache/regulatory_intelligence.duckdb`)
+
+Managed by [`quantour/regulatory/storage.py`](../quantour/regulatory/storage.py) (`RegulatoryStore`), completely isolated from `data/processed/quantour.duckdb` (`914` audited observations across `133` sources), `data/provider_cache/market_intelligence.duckdb`, and `data/provider_cache/corporate_intelligence.duckdb`. Regulatory documents and BM25 passages live separately in `data/provider_cache/regulatory/` and `data/rag/regulatory_index/`.
+
+| Table | Key Columns Verified | Purpose |
+|---|---|---|
+| `regulatory_series` | `series_id`, `official_series_id`, `category`, `sub_category`, `institution`, `provider_id`, `observation_frequency`, `expected_publication_frequency`, `original_unit`, `canonical_unit`, `unit_scale`, `stock_or_flow`, `sign_convention`, `hierarchy_parent_id`, `hierarchy_level`, `is_rollup_parent`, `methodology_version`, `deployment_eligible` | Configuration-driven metadata registry (`113` series loaded from `series_registry.yaml`), separating observation frequency from publication cadence and encoding hierarchy/unit/sign rules. |
+| `regulatory_observations` | `observation_id`, `series_id`, `category`, `observation_date`, `period_id`, `entity_scope`, `operator_id`, `geography_id`, `access_technology`, `reporting_scope`, `original_value`, `canonical_value`, `scaling_factor`, `sign_convention`, `publication_date`, `methodology_version`, `revision_number`, `revision_status`, `is_latest_revision`, `validation_status`, `quarantine_reason`, `checksum_sha256` | Normalized time-series observations with raw-to-canonical provenance (`JPY/INR` normalized per `1 JPY` from RBI `INR per 100 JPY`), explicit `publication_date` for point-in-time (`as_of_date`) lookahead protection, scope isolation (`mobile_only`, `wireless_total`, `rural_wireless`), and non-destructive quarantine tracking. |
+| `regulatory_observation_revisions` | `revision_id`, `observation_id`, `series_id`, `observation_date`, `reporting_scope`, `operator_id`, `previous_value`, `new_value`, `revision_number`, `revision_reason` | Append-only audit trail recording value changes whenever subsequent official publications revise earlier regulatory figures. |
+| `monetary_policy_events` | `event_id`, `meeting_reference`, `event_type`, `policy_instrument`, `announcement_date`, `effective_date`, `previous_rate`, `new_rate`, `change_bps`, `stance`, `confirmation_status`, `title`, `source_url`, `pdf_url`, `document_id`, `checksum_sha256` | Effective-date rate changes, MPC resolutions, Governor statements, and MPC minutes separated from corporate announcement tables. |
+| `regulatory_documents` | `document_id`, `provider`, `institution`, `category`, `document_type`, `title`, `period_id`, `publication_date`, `source_url`, `local_path`, `sha256`, `file_size_bytes`, `page_count`, `lifecycle_status`, `methodology_version` | Tracks RBI MPC PDFs/HTML and TRAI Monthly/QPIR PDFs (`discovered -> extracted -> indexed`), deduplicated by SHA-256 and indexed solely into `data/rag/regulatory_index/`. |
+| `regulatory_acquisition_runs` | `run_id`, `operation`, `provider_id`, `category`, `status`, `observations_upserted`, `revisions_recorded`, `events_upserted`, `documents_registered`, `started_at_utc`, `finished_at_utc`, `error_message`, `details_json` | Execution ledger distinguishing `completed`, `partial`, `failed`, and `manual_import` synchronization runs. |
+| `regulatory_acquisition_cursors` | `provider_id`, `category`, `cursor_date`, `cursor_timestamp_utc`, `last_success_utc`, `last_error`, `records_total` | High-watermark state updated only when dataset acquisition succeeds cleanly without failures (`partial_failure` preserves prior cursor). |
+| `regulatory_quality_events` | `quality_event_id`, `series_id`, `category`, `provider_id`, `severity`, `event_type`, `message`, `details_json` | Non-destructive validation and structural-break findings (`needs_review`, sign-convention alerts, methodology shifts). |

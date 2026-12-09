@@ -175,10 +175,12 @@ def add_ingestion_commands(subparsers: argparse._SubParsersAction) -> None:
 
     bnd = subparsers.add_parser(
         "build-public-bundle",
-        help="Build public deployment bundle across DuckDB, BM25 RAG index, RBI workbooks, reports, eval, and static fallback",
+        help="Build public deployment bundle across DuckDB, BM25 RAG index, Part 3 regulatory cache, RBI workbooks, reports, eval, and static fallback",
     )
     bnd.add_argument("--source-db", required=True)
     bnd.add_argument("--output-dir", required=True)
+    bnd.add_argument("--regulatory-db", default="data/provider_cache/regulatory_intelligence.duckdb")
+    bnd.add_argument("--regulatory-rag-dir", default="data/rag/regulatory_index")
     bnd.add_argument("--static-overview-out", default=None)
     bnd.add_argument(
         "--policy",
@@ -382,6 +384,8 @@ def _run_ingestion_command(args: argparse.Namespace) -> int:
         res = build_public_deployment_bundle(
             Path(args.source_db),
             Path(args.output_dir),
+            source_regulatory_db_path=Path(args.regulatory_db) if args.regulatory_db else None,
+            source_regulatory_rag_dir=Path(args.regulatory_rag_dir) if args.regulatory_rag_dir else None,
             static_overview_out=Path(args.static_overview_out) if args.static_overview_out else None,
             include_synthetic_demo_if_empty=args.synthetic_demo_if_empty,
             fail_if_empty=args.fail_if_empty,

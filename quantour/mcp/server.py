@@ -59,6 +59,8 @@ def create_mcp_server(
     host: str = "127.0.0.1",
     port: int = 8765,
     local_market: bool = False,
+    local_corporate: bool = False,
+    local_regulatory: bool = False,
 ) -> FastMCP:
     """Instantiate and register Quantour's read-only typed MCP tools and resources."""
     cfg = config or QuantourMCPConfig()
@@ -405,6 +407,10 @@ def create_mcp_server(
 
     if local_market:
         _register_market_tools(mcp)
+    if local_corporate:
+        _register_corporate_tools(mcp)
+    if local_regulatory:
+        _register_regulatory_tools(mcp)
 
     return mcp
 
@@ -584,11 +590,350 @@ def _register_market_tools(mcp: FastMCP) -> None:
         return redact_sensitive_fields(svc.status())
 
 
-def serve_stdio(config: QuantourMCPConfig | None = None, *, local_market: bool = False) -> None:
+def _register_corporate_tools(mcp: FastMCP) -> None:
+    """Register read-only Corporate Intelligence (Part 2) MCP tools."""
+
+    def _csvc():
+        from quantour.corporate.service import CorporateService
+
+        return CorporateService(read_only=True)
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def get_corporate_entities(industry: str | None = None, listed_only: bool = False) -> dict[str, Any]:
+        """List covered corporate entities, identifiers (NSE/BSE/ISIN/CIN/CIK), relationships, and disclosure counts."""
+        svc = _csvc()
+        items = svc.list_entities(industry=industry, listed_only=listed_only)
+        return redact_sensitive_fields({"total": len(items), "items": items})
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def list_corporate_announcements(
+        entity_id: str | None = None,
+        category: str | None = None,
+        provider: str | None = None,
+        search: str | None = None,
+        limit: int = 25,
+    ) -> dict[str, Any]:
+        """Query raw corporate exchange/IR/EDGAR announcements with normalized categories and provenance."""
+        svc = _csvc()
+        return redact_sensitive_fields(
+            svc.list_announcements(
+                entity_key=entity_id,
+                category=category,
+                provider=provider,
+                search=search,
+                limit=max(1, min(limit, 100)),
+            )
+        )
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def list_corporate_events(
+        entity_id: str | None = None,
+        category: str | None = None,
+        materiality: str | None = None,
+        search: str | None = None,
+        limit: int = 25,
+    ) -> dict[str, Any]:
+        """List deduplicated canonical corporate events with multi-provider reconciliation counts."""
+        svc = _csvc()
+        return redact_sensitive_fields(
+            svc.list_events(
+                entity_key=entity_id,
+                category=category,
+                materiality=materiality,
+                search=search,
+                limit=max(1, min(limit, 100)),
+            )
+        )
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def get_corporate_event_detail(event_id: str) -> dict[str, Any]:
+        """Retrieve complete details, raw linked source announcements, and documents for a single canonical corporate event."""
+        svc = _csvc()
+        try:
+            return redact_sensitive_fields(svc.get_event_detail(event_id))
+        except KeyError as exc:
+            raise ToolError(str(exc)) from exc
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def get_earnings_calendar(
+        entity_id: str | None = None,
+        industry: str | None = None,
+        upcoming_only: bool = False,
+        limit: int = 40,
+    ) -> dict[str, Any]:
+        """Return confirmed exchange board-meeting dates, completed results dates, and tentative schedules."""
+        from quantour.corporate.earnings import build_earnings_calendar
+
+        svc = _csvc()
+        return redact_sensitive_fields(
+            build_earnings_calendar(
+                svc,
+                entity_key=entity_id,
+                industry=industry,
+                upcoming_only=upcoming_only,
+                limit=max(1, min(limit, 100)),
+            )
+        )
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def get_earnings_digest(entity_id: str, reporting_scope: str | None = None) -> dict[str, Any]:
+        """Return earnings release scopes, fundamental QoQ/YoY KPI deltas, revisions, and RAG citations."""
+        from quantour.corporate.earnings import build_earnings_digest
+
+        svc = _csvc()
+        try:
+            return redact_sensitive_fields(
+                build_earnings_digest(svc, entity_id, reporting_scope=reporting_scope)
+            )
+        except KeyError as exc:
+            raise ToolError(str(exc)) from exc
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def list_corporate_actions(
+        entity_id: str | None = None,
+        action_type: str | None = None,
+        upcoming_only: bool = False,
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        """List validated corporate actions (dividends, stock splits, bonus/rights issues, buybacks, demergers)."""
+        svc = _csvc()
+        items = [
+            a.model_dump(mode="json")
+            for a in svc.list_actions(
+                entity_key=entity_id,
+                action_type=action_type,
+                upcoming_only=upcoming_only,
+                limit=max(1, min(limit, 100)),
+            )
+        ]
+        return redact_sensitive_fields({"total": len(items), "items": items})
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def get_corporate_action_analytics(entity_id: str) -> dict[str, Any]:
+        """Compute dividend timeline, trailing 12M DPS, frequency, splits/bonuses, and trailing yield."""
+        svc = _csvc()
+        try:
+            return redact_sensitive_fields(svc.get_action_analytics(entity_id))
+        except KeyError as exc:
+            raise ToolError(str(exc)) from exc
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def get_event_market_reactions(
+        entity_id: str,
+        category: str | None = None,
+        limit: int = 20,
+    ) -> dict[str, Any]:
+        """Compute deterministic pre/post-disclosure return windows (T0..T+10), relative volume, and benchmark excess returns."""
+        from quantour.corporate.event_market import analyze_entity_event_reactions
+
+        svc = _csvc()
+        try:
+            return redact_sensitive_fields(
+                analyze_entity_event_reactions(
+                    svc,
+                    entity_id,
+                    category=category,
+                    limit=max(1, min(limit, 50)),
+                )
+            )
+        except KeyError as exc:
+            raise ToolError(str(exc)) from exc
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def search_corporate_documents(
+        query: str,
+        entity_id: str | None = None,
+        reporting_period: str | None = None,
+        top_k: int = 6,
+    ) -> dict[str, Any]:
+        """Semantic BM25 search across indexed corporate disclosures and baseline filings."""
+        from quantour.corporate.documents import search_corporate_and_base_rag
+
+        return redact_sensitive_fields(
+            search_corporate_and_base_rag(
+                query,
+                entity_key=entity_id,
+                reporting_period=reporting_period,
+                top_k=max(1, min(top_k, 15)),
+            )
+        )
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def get_corporate_coverage_status() -> dict[str, Any]:
+        """Inspect Corporate Intelligence DuckDB counts, provider health/403 status, and document indexing coverage."""
+        svc = _csvc()
+        return redact_sensitive_fields(
+            {
+                "providers": [p.model_dump(mode="json") for p in svc.health_status(live_probe=False)],
+                "coverage": svc.coverage_summary(),
+            }
+        )
+
+
+def _register_regulatory_tools(mcp: FastMCP) -> None:
+    """Register read-only Regulatory & Macroeconomic Intelligence (Part 3) MCP tools."""
+
+    def _rsvc():
+        from quantour.regulatory.service import RegulatoryService
+
+        return RegulatoryService(read_only=True, allow_market_cache=False)
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def get_regulatory_overview(as_of_date: str | None = None) -> dict[str, Any]:
+        """Inspect RBI & TRAI regulatory intelligence counts, dataset freshness states, provider health, and macro headlines."""
+        from datetime import date
+
+        svc = _rsvc()
+        as_of = date.fromisoformat(as_of_date) if as_of_date else None
+        return redact_sensitive_fields(svc.get_overview(as_of_date=as_of))
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def query_regulatory_series(
+        series_id: str,
+        target_frequency: str | None = None,
+        rate_method: Literal["period_end", "average"] = "period_end",
+        operator_id: str | None = None,
+        reporting_scope: str | None = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        as_of_date: str | None = None,
+        limit: int = 200,
+    ) -> dict[str, Any]:
+        """Query observations and stock/flow-safe temporal alignment for one registered RBI/TRAI regulatory series."""
+        from datetime import date
+
+        svc = _rsvc()
+        try:
+            return redact_sensitive_fields(
+                svc.get_series_observations(
+                    series_id=series_id,
+                    target_frequency=target_frequency,
+                    rate_method=rate_method,
+                    operator_id=operator_id,
+                    reporting_scope=reporting_scope,
+                    start_date=date.fromisoformat(start_date) if start_date else None,
+                    end_date=date.fromisoformat(end_date) if end_date else None,
+                    as_of_date=date.fromisoformat(as_of_date) if as_of_date else None,
+                    limit=max(1, min(limit, 1000)),
+                )
+            )
+        except KeyError as exc:
+            raise ToolError(str(exc)) from exc
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def get_fx_reference_rates(
+        series_id: str = "fx_usd_inr_ref",
+        as_of_date: str | None = None,
+    ) -> dict[str, Any]:
+        """Retrieve official FBIL/RBI FX reference rates, changes, volatility, normalized comparisons, and MPC windows."""
+        from datetime import date
+
+        svc = _rsvc()
+        try:
+            data = svc.get_fx_analytics(
+                series_id=series_id,
+                as_of_date=date.fromisoformat(as_of_date) if as_of_date else None,
+            )
+            return redact_sensitive_fields({**data, "series": data.get("series", [])[-120:]})
+        except KeyError as exc:
+            raise ToolError(str(exc)) from exc
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def get_monetary_policy_and_liquidity(as_of_date: str | None = None) -> dict[str, Any]:
+        """Retrieve RBI effective policy rates, LAF corridor, MPC events, MMO liquidity regime, and WACR/TREPS spreads."""
+        from datetime import date
+
+        svc = _rsvc()
+        as_of = date.fromisoformat(as_of_date) if as_of_date else None
+        return redact_sensitive_fields(
+            {
+                "monetary_policy": svc.get_monetary_policy_analytics(as_of_date=as_of),
+                "liquidity": svc.get_liquidity_analytics(as_of_date=as_of),
+            }
+        )
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def get_gsec_yield_curve(as_of_date: str | None = None) -> dict[str, Any]:
+        """Retrieve SGL G-Sec yield curve (without interpolated fabrication), FBIL 10Y par yield, and T-Bill cutoffs."""
+        from datetime import date
+
+        svc = _rsvc()
+        return redact_sensitive_fields(svc.get_yield_analytics(as_of_date=date.fromisoformat(as_of_date) if as_of_date else None))
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def get_banking_system_health(as_of_date: str | None = None) -> dict[str, Any]:
+        """Retrieve SCB aggregate deposits, bank credit, CD ratio, M3/reserves, and HDFC/ICICI/Axis comparative shares."""
+        from datetime import date
+
+        svc = _rsvc()
+        as_of = date.fromisoformat(as_of_date) if as_of_date else None
+        return redact_sensitive_fields(
+            {
+                "banking_system": svc.get_banking_system_analytics(as_of_date=as_of),
+                "monetary_and_reserves": svc.get_monetary_aggregates_analytics(as_of_date=as_of),
+            }
+        )
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def get_sectoral_credit_breakdown(as_of_date: str | None = None) -> dict[str, Any]:
+        """Retrieve RBI hierarchical sectoral deployment of non-food credit without parent/child double counting."""
+        from datetime import date
+
+        svc = _rsvc()
+        return redact_sensitive_fields(svc.get_sectoral_credit_analytics(as_of_date=date.fromisoformat(as_of_date) if as_of_date else None))
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def get_telecom_regulatory_summary(as_of_date: str | None = None) -> dict[str, Any]:
+        """Retrieve scope-segregated TRAI monthly wireless/mobile-only/FWA/VLR trends, gated HHI, and QPIR metrics."""
+        from datetime import date
+
+        svc = _rsvc()
+        return redact_sensitive_fields(svc.get_telecom_regulatory_analytics(as_of_date=date.fromisoformat(as_of_date) if as_of_date else None))
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def search_regulatory_documents(
+        query: str,
+        institution: str | None = None,
+        period_id: str | None = None,
+        top_k: int = 6,
+    ) -> dict[str, Any]:
+        """BM25 search across indexed RBI MPC statements/minutes and TRAI monthly/quarterly releases."""
+        svc = _rsvc()
+        return redact_sensitive_fields(
+            svc.search_documents(query, institution=institution, period_id=period_id, top_k=max(1, min(top_k, 15)))
+        )
+
+    @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
+    def generate_regulatory_report_tool(
+        report_type: str = "rbi_monetary_policy_liquidity_report",
+        format: Literal["markdown", "json"] = "markdown",
+    ) -> dict[str, Any]:
+        """Generate a deterministic Part 3 RBI/TRAI research briefing in Markdown and structured JSON."""
+        from quantour.regulatory.reports import generate_regulatory_report
+
+        svc = _rsvc()
+        try:
+            return redact_sensitive_fields(generate_regulatory_report(svc, report_type, format=format))
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+
+
+def serve_stdio(
+    config: QuantourMCPConfig | None = None,
+    *,
+    local_market: bool = False,
+    local_corporate: bool = False,
+    local_regulatory: bool = False,
+) -> None:
     """Run Quantour MCP server over stdio with stdout kept strictly clean for JSON-RPC."""
     configure_stdio_runtime_env()
     logging.basicConfig(stream=sys.stderr, level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
-    server = create_mcp_server(config=config, local_market=local_market)
+    server = create_mcp_server(
+        config=config,
+        local_market=local_market,
+        local_corporate=local_corporate,
+        local_regulatory=local_regulatory,
+    )
     server.run(transport="stdio")
 
 
@@ -634,6 +979,8 @@ def add_mcp_arguments(parser: argparse.ArgumentParser) -> None:
         help="Local port when using streamable-http transport",
     )
     parser.add_argument("--local-market", action="store_true", help="Enable personal Yahoo market data over local stdio")
+    parser.add_argument("--corporate", action="store_true", help="Enable Part 2 Corporate Intelligence read-only tools")
+    parser.add_argument("--regulatory", action="store_true", help="Enable Part 3 Regulatory & Macroeconomic Intelligence tools")
 
 
 def run_mcp_cli(args: argparse.Namespace) -> int:
@@ -643,8 +990,10 @@ def run_mcp_cli(args: argparse.Namespace) -> int:
             "Public non-loopback binding is disabled in Phase 10 without authenticated deployment; use --host 127.0.0.1."
         )
     local_market = getattr(args, "local_market", False)
-    if local_market and args.transport != "stdio":
-        raise ValueError("Local market data requires the stdio transport.")
+    local_corporate = getattr(args, "corporate", False)
+    local_regulatory = getattr(args, "regulatory", False)
+    if (local_market or local_corporate) and args.transport != "stdio":
+        raise ValueError("Local market and corporate data modes require the stdio transport.")
     rag_idx = Path(args.rag_index_dir)
     rag_proc = rag_idx.parent / "processed"
     cfg = QuantourMCPConfig(
@@ -655,10 +1004,20 @@ def run_mcp_cli(args: argparse.Namespace) -> int:
         rag_embedding_device=args.device,
     )
     if args.transport == "stdio":
-        serve_stdio(cfg, local_market=local_market)
+        serve_stdio(
+            cfg,
+            local_market=local_market,
+            local_corporate=local_corporate,
+            local_regulatory=local_regulatory,
+        )
         return 0
     logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    server = create_mcp_server(cfg, host=args.host, port=args.port)
+    server = create_mcp_server(
+        cfg,
+        host=args.host,
+        port=args.port,
+        local_regulatory=local_regulatory,
+    )
     try:
         server.run(transport="streamable-http", host=args.host, port=args.port)
     except TypeError:  # pragma: no cover - fallback for mcp v1 FastMCP

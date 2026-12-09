@@ -20,6 +20,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     QUANTOUR_STRUCTURED_LOGS=true \
     QUANTOUR_DB_PATH=/app/data/public_bundle/quantour_public.duckdb \
     QUANTOUR_RAG_INDEX_DIR=/app/data/public_bundle/rag/index \
+    QUANTOUR_REGULATORY_DB_PATH=/app/data/public_bundle/regulatory_public.duckdb \
+    QUANTOUR_REGULATORY_RAG_INDEX_DIR=/app/data/public_bundle/rag/regulatory_index \
     QUANTOUR_RAW_DIR=/app/data/public_bundle/raw \
     QUANTOUR_REPORTS_DIR=/app/data/public_bundle/reports \
     QUANTOUR_EVALUATION_BENCHMARK_PATH=/app/data/public_bundle/evaluation/golden_benchmark_v1.json \
@@ -45,9 +47,14 @@ RUN --mount=type=bind,target=/build-input \
         1) fallback=--fail-if-empty ;; \
         *) echo 'QUANTOUR_REQUIRE_REAL_DATA must be 0 or 1' >&2; exit 1 ;; \
     esac; \
+    if [ "$QUANTOUR_REQUIRE_REAL_DATA" = "1" ] && [ "$QUANTOUR_DEPLOYMENT_POLICY" = "owner_full_data" ]; then \
+        test -f data/provider_cache/regulatory_intelligence.duckdb || { echo 'Missing data/provider_cache/regulatory_intelligence.duckdb for real owner_full_data build' >&2; exit 1; }; \
+    fi; \
     quantour build-public-bundle \
       --source-db data/processed/quantour.duckdb \
       --output-dir /app/data/public_bundle \
+      --regulatory-db data/provider_cache/regulatory_intelligence.duckdb \
+      --regulatory-rag-dir data/rag/regulatory_index \
       --policy "$QUANTOUR_DEPLOYMENT_POLICY" \
       "$fallback"
 

@@ -1003,6 +1003,703 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/corporate/entities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List covered corporate entities, IDs, relationships & stats */
+        get: operations["list_corporate_entities_api_v1_corporate_entities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/corporate/entities/{entity_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get complete entity profile, identity history, events, actions, and releases */
+        get: operations["get_corporate_entity_api_v1_corporate_entities__entity_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/corporate/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Query raw exchange/IR/EDGAR announcements */
+        get: operations["list_corporate_announcements_api_v1_corporate_announcements_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/corporate/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Query deduplicated canonical corporate events */
+        get: operations["list_corporate_events_api_v1_corporate_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/corporate/events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get single canonical corporate event with all source links & market reaction */
+        get: operations["get_corporate_event_detail_api_v1_corporate_events__event_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/corporate/earnings-calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Unified earnings, board meeting, AGM & IR calendar */
+        get: operations["get_corporate_earnings_calendar_api_v1_corporate_earnings_calendar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/corporate/earnings-releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List quarterly standalone & consolidated earnings releases */
+        get: operations["list_corporate_earnings_releases_api_v1_corporate_earnings_releases_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/corporate/earnings-digest/{entity_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get earnings digest combining fundamentals, QoQ/YoY changes & RAG evidence */
+        get: operations["get_corporate_earnings_digest_api_v1_corporate_earnings_digest__entity_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/corporate/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List corporate actions (dividends, splits, bonus, rights, buybacks, demergers) */
+        get: operations["list_corporate_actions_api_v1_corporate_actions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/corporate/actions/{entity_id}/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compute dividend history, trailing 12M DPS, splits/bonuses, and trailing yield */
+        get: operations["get_corporate_action_analytics_api_v1_corporate_actions__entity_id__analytics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/corporate/market-reactions/{entity_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Event-window market reactions (prev close, t0..t+10, rel volume, benchmark excess) & chart markers */
+        get: operations["get_corporate_market_reactions_api_v1_corporate_market_reactions__entity_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/corporate/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List discovered, downloaded, chunked, and indexed corporate documents */
+        get: operations["list_corporate_documents_api_v1_corporate_documents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/corporate/documents/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Semantic BM25 search across corporate filings and base RAG documents */
+        get: operations["search_corporate_documents_endpoint_api_v1_corporate_documents_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/corporate/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Corporate database telemetry, entity counts, provider cursors, runs, and quality events */
+        get: operations["get_corporate_coverage_api_v1_corporate_coverage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/corporate/providers/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Provider capabilities, HTTP 403 blocks, and acquisition coverage */
+        get: operations["get_corporate_providers_status_api_v1_corporate_providers_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/corporate/reports/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Corporate Intelligence Research Studio report templates */
+        get: operations["list_corporate_report_presets_api_v1_corporate_reports_templates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/corporate/reports/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate deterministic Corporate Intelligence briefing (Markdown + JSON) */
+        post: operations["generate_corporate_report_endpoint_api_v1_corporate_reports_generate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/local/corporate/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Local-only incremental sync for a single entity */
+        post: operations["local_corporate_sync_api_v1_local_corporate_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/local/corporate/backfill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Local-only historical multi-entity backfill */
+        post: operations["local_corporate_backfill_api_v1_local_corporate_backfill_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/local/corporate/import-bse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Local-only authorized manual BSE announcement/action import */
+        post: operations["local_corporate_import_bse_api_v1_local_corporate_import_bse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/local/corporate/process-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Local-only document download, SHA-256 verification, extraction, and RAG update */
+        post: operations["local_corporate_process_documents_api_v1_local_corporate_process_documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/regulatory/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Unified RBI & TRAI regulatory intelligence overview */
+        get: operations["get_regulatory_overview_api_v1_regulatory_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/regulatory/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List registered regulatory & macroeconomic time series definitions */
+        get: operations["list_regulatory_series_api_v1_regulatory_series_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/regulatory/series/{series_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Query observations and temporal alignment for one regulatory series */
+        get: operations["get_regulatory_series_data_api_v1_regulatory_series__series_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/regulatory/freshness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect publication cadence freshness states and provider health */
+        get: operations["get_regulatory_freshness_api_v1_regulatory_freshness_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/regulatory/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List acquired RBI MPC and TRAI regulatory PDFs & lifecycle status */
+        get: operations["list_regulatory_documents_api_v1_regulatory_documents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/regulatory/documents/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** BM25 retrieval over indexed RBI policy and TRAI regulatory documents */
+        get: operations["search_regulatory_documents_api_v1_regulatory_documents_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/regulatory/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List deterministic Part 3 regulatory & macroeconomic report templates */
+        get: operations["list_regulatory_reports_api_v1_regulatory_reports_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/regulatory/reports/{report_type}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Generate deterministic Part 3 report (JSON + Markdown) */
+        get: operations["get_regulatory_report_api_v1_regulatory_reports__report_type__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/macro/fx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Official FBIL/RBI reference exchange rate analytics (INR/USD, EUR, GBP, JPY, AED) */
+        get: operations["get_macro_fx_api_v1_macro_fx_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/macro/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RBI Monetary Policy rates, LAF corridor, MPC events, and covered bank NIM context */
+        get: operations["get_macro_policy_api_v1_macro_policy_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/macro/liquidity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RBI Banking System Liquidity (MMO) and overnight money market spreads */
+        get: operations["get_macro_liquidity_api_v1_macro_liquidity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/macro/yields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RBI G-Sec SGL yield curve, FBIL 10Y par yield, and T-Bill auction cutoffs */
+        get: operations["get_macro_yields_api_v1_macro_yields_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/macro/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RBI monetary aggregates (M0/M3), FX reserves, and NSO/DPIIT macro indicators */
+        get: operations["get_macro_context_api_v1_macro_context_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/banking/system": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** RBI Scheduled Commercial Bank system deposits, credit, CD ratio, and covered bank share */
+        get: operations["get_banking_system_api_v1_banking_system_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/banking/sectoral-credit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hierarchical RBI Sectoral Deployment of Bank Credit (SIBC & HBS) */
+        get: operations["get_sectoral_credit_api_v1_banking_sectoral_credit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/telecom/regulatory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** TRAI monthly & quarterly telecom regulatory intelligence */
+        get: operations["get_telecom_regulatory_api_v1_telecom_regulatory_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/telecom/subscribers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** TRAI monthly telecom subscriber & operator market share analytics */
+        get: operations["get_telecom_regulatory_api_v1_telecom_subscribers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/local/regulatory/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run local RBI/TRAI acquisition sync or backfill */
+        post: operations["local_regulatory_sync_api_v1_local_regulatory_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/local/regulatory/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import authorized regulatory CSV/JSON payload */
+        post: operations["local_regulatory_import_api_v1_local_regulatory_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/local/regulatory/process-docs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download, extract, and BM25-index pending regulatory documents */
+        post: operations["local_process_regulatory_docs_api_v1_local_regulatory_process_docs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/local/market": {
         parameters: {
             query?: never;
@@ -1761,6 +2458,29 @@ export interface components {
             read_only: boolean;
             /** @description Key API entrypoints. */
             links: components["schemas"]["ApiRootLinksModel"];
+        };
+        /** AttachmentRef */
+        AttachmentRef: {
+            /** Url */
+            url?: string | null;
+            /** Local Path */
+            local_path?: string | null;
+            /**
+             * File Format
+             * @default pdf
+             */
+            file_format: string;
+            /** File Size Bytes */
+            file_size_bytes?: number | null;
+            /** Sha256 */
+            sha256?: string | null;
+            /** Title */
+            title?: string | null;
+            /**
+             * Attachment Kind
+             * @default primary
+             */
+            attachment_kind: string;
         };
         /**
          * BankingMetricBundleModel
@@ -2540,6 +3260,520 @@ export interface components {
             /** Limitations */
             limitations?: string[];
         };
+        /** CorporateActionRecord */
+        CorporateActionRecord: {
+            /** Action Id */
+            action_id: string;
+            /** Entity Id */
+            entity_id: string;
+            /** Company Id */
+            company_id: string;
+            /** Instrument Id */
+            instrument_id?: string | null;
+            /**
+             * Action Type
+             * @enum {string}
+             */
+            action_type: "interim_dividend" | "final_dividend" | "special_dividend" | "dividend" | "stock_split" | "reverse_split" | "bonus_issue" | "rights_issue" | "buyback" | "merger" | "demerger" | "capital_reduction" | "identifier_change" | "other";
+            /** Original Description */
+            original_description: string;
+            /** Announcement Date */
+            announcement_date?: string | null;
+            /** Ex Date */
+            ex_date?: string | null;
+            /** Record Date */
+            record_date?: string | null;
+            /** Effective Date */
+            effective_date?: string | null;
+            /** Payment Date */
+            payment_date?: string | null;
+            /** Dividend Amount */
+            dividend_amount?: number | null;
+            /** Dividend Currency */
+            dividend_currency?: string | null;
+            /** Face Value */
+            face_value?: number | null;
+            /** Split Numerator */
+            split_numerator?: number | null;
+            /** Split Denominator */
+            split_denominator?: number | null;
+            /** Bonus Ratio */
+            bonus_ratio?: string | null;
+            /** Rights Ratio */
+            rights_ratio?: string | null;
+            /** Rights Subscription Price */
+            rights_subscription_price?: number | null;
+            /** Buyback Price */
+            buyback_price?: number | null;
+            /** Buyback Method */
+            buyback_method?: string | null;
+            /** Source References */
+            source_references?: {
+                [key: string]: unknown;
+            }[];
+            /** Primary Provider */
+            primary_provider: string;
+            /**
+             * Confirmation Status
+             * @default confirmed
+             * @enum {string}
+             */
+            confirmation_status: "confirmed" | "tentative" | "estimated" | "completed" | "rescheduled" | "cancelled" | "unavailable";
+            /**
+             * Revision Status
+             * @default original
+             * @enum {string}
+             */
+            revision_status: "original" | "revised" | "cancelled";
+            /**
+             * Validation Status
+             * @default valid
+             * @enum {string}
+             */
+            validation_status: "valid" | "warning" | "quarantined";
+            /** Validation Notes */
+            validation_notes?: string[];
+        };
+        /** CorporateActionsResponse */
+        CorporateActionsResponse: {
+            /** Total */
+            total: number;
+            /** Items */
+            items: components["schemas"]["CorporateActionRecord"][];
+        };
+        /** CorporateAnnouncementRecord */
+        CorporateAnnouncementRecord: {
+            /** Announcement Id */
+            announcement_id: string;
+            /** Entity Id */
+            entity_id: string;
+            /** Company Id */
+            company_id: string;
+            /** Instrument Id */
+            instrument_id?: string | null;
+            /** Provider */
+            provider: string;
+            /** Exchange */
+            exchange: string;
+            /** Original Source Id */
+            original_source_id: string;
+            /** Original Title */
+            original_title: string;
+            /** Normalized Title */
+            normalized_title: string;
+            /** Original Category */
+            original_category: string;
+            /**
+             * Normalized Category
+             * @enum {string}
+             */
+            normalized_category: "financial_results" | "earnings_release" | "earnings_call" | "investor_presentation" | "annual_report" | "board_meeting" | "board_outcome" | "governance" | "management_change" | "acquisition" | "divestiture" | "merger" | "financing" | "credit_rating" | "dividend" | "stock_split" | "bonus_issue" | "rights_issue" | "buyback" | "shareholding" | "regulatory" | "litigation" | "operational_update" | "material_disclosure" | "other";
+            /** Multi Label Categories */
+            multi_label_categories?: ("financial_results" | "earnings_release" | "earnings_call" | "investor_presentation" | "annual_report" | "board_meeting" | "board_outcome" | "governance" | "management_change" | "acquisition" | "divestiture" | "merger" | "financing" | "credit_rating" | "dividend" | "stock_split" | "bonus_issue" | "rights_issue" | "buyback" | "shareholding" | "regulatory" | "litigation" | "operational_update" | "material_disclosure" | "other")[];
+            /**
+             * Classification Status
+             * @default classified
+             * @enum {string}
+             */
+            classification_status: "classified" | "multi_label" | "unresolved";
+            /**
+             * Classification Rule Version
+             * @default 1.0.0
+             */
+            classification_rule_version: string;
+            /**
+             * Publication Timestamp Utc
+             * Format: date-time
+             */
+            publication_timestamp_utc: string;
+            /** Publication Timestamp Exchange */
+            publication_timestamp_exchange: string;
+            /**
+             * Source Timezone
+             * @default Asia/Kolkata
+             */
+            source_timezone: string;
+            /** Event Date */
+            event_date?: string | null;
+            /**
+             * First Discovered At Utc
+             * Format: date-time
+             */
+            first_discovered_at_utc: string;
+            /**
+             * Acquired At Utc
+             * Format: date-time
+             */
+            acquired_at_utc: string;
+            /**
+             * Last Updated At Utc
+             * Format: date-time
+             */
+            last_updated_at_utc: string;
+            /** Original Description */
+            original_description?: string | null;
+            /** Source Url */
+            source_url?: string | null;
+            /**
+             * Attachment Count
+             * @default 0
+             */
+            attachment_count: number;
+            /** Attachments */
+            attachments?: components["schemas"]["AttachmentRef"][];
+            /** Document Hashes */
+            document_hashes?: string[];
+            /**
+             * Language
+             * @default en
+             */
+            language: string;
+            /** Reporting Period */
+            reporting_period?: string | null;
+            /** Reporting Scope */
+            reporting_scope?: string | null;
+            /**
+             * Materiality
+             * @default material_disclosure
+             * @enum {string}
+             */
+            materiality: "financial_results" | "major_capital_restructuring" | "material_acquisition_or_divestiture" | "significant_regulatory_disclosure" | "corporate_action" | "governance_change" | "material_disclosure" | "routine_administrative" | "unresolved";
+            /**
+             * Materiality Note
+             * @default Rule-based Quantour classification; not an official regulatory assessment.
+             */
+            materiality_note: string;
+            /**
+             * Revision Status
+             * @default original
+             */
+            revision_status: string;
+            /** Related Announcement Ids */
+            related_announcement_ids?: string[];
+            /** Canonical Event Id */
+            canonical_event_id?: string | null;
+            /**
+             * Processing Status
+             * @default discovered
+             */
+            processing_status: string;
+            /**
+             * Acquisition Status
+             * @default acquired
+             */
+            acquisition_status: string;
+            /**
+             * Validation Status
+             * @default validated
+             */
+            validation_status: string;
+            /** Raw Payload */
+            raw_payload?: {
+                [key: string]: unknown;
+            };
+        };
+        /** CorporateAnnouncementsResponse */
+        CorporateAnnouncementsResponse: {
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Items */
+            items: components["schemas"]["CorporateAnnouncementRecord"][];
+        };
+        /** CorporateBackfillRequest */
+        CorporateBackfillRequest: {
+            /** Entity Ids */
+            entity_ids?: string[] | null;
+            /** Providers */
+            providers?: string[] | null;
+            /**
+             * Lookback Months
+             * @default 24
+             */
+            lookback_months: number;
+            /**
+             * Annual Report Years
+             * @default 5
+             */
+            annual_report_years: number;
+        };
+        /** CorporateBseImportRequest */
+        CorporateBseImportRequest: {
+            /**
+             * Kind
+             * @default announcements
+             */
+            kind: string;
+            /** Default Entity Id */
+            default_entity_id?: string | null;
+            /** Rows */
+            rows: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** CorporateCalendarResponse */
+        CorporateCalendarResponse: {
+            /** Total */
+            total: number;
+            /** Upcoming Count */
+            upcoming_count: number;
+            /** Confirmed Count */
+            confirmed_count: number;
+            /** Tentative Count */
+            tentative_count: number;
+            /** Methodology Note */
+            methodology_note: string;
+            /** Items */
+            items: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** CorporateDocumentRecord */
+        CorporateDocumentRecord: {
+            /** Document Id */
+            document_id: string;
+            /** Entity Id */
+            entity_id: string;
+            /** Company Id */
+            company_id: string;
+            /** Provider */
+            provider: string;
+            /** Document Type */
+            document_type: string;
+            /**
+             * File Format
+             * @enum {string}
+             */
+            file_format: "pdf" | "xbrl" | "xml" | "html" | "xlsx" | "csv" | "txt";
+            /** Title */
+            title: string;
+            /** Source Url */
+            source_url?: string | null;
+            /** Local Path */
+            local_path?: string | null;
+            /** Sha256 */
+            sha256?: string | null;
+            /** File Size Bytes */
+            file_size_bytes?: number | null;
+            /** Page Count */
+            page_count?: number | null;
+            /**
+             * Has Page Numbers
+             * @default false
+             */
+            has_page_numbers: boolean;
+            /** Publication Date */
+            publication_date?: string | null;
+            /** Reporting Period */
+            reporting_period?: string | null;
+            /** Reporting Scope */
+            reporting_scope?: string | null;
+            /** Corporate Event Id */
+            corporate_event_id?: string | null;
+            /** Announcement Id */
+            announcement_id?: string | null;
+            /**
+             * Lifecycle Status
+             * @default discovered
+             * @enum {string}
+             */
+            lifecycle_status: "discovered" | "registered" | "download_pending" | "downloaded" | "checksum_verified" | "extraction_pending" | "extracted" | "metadata_validated" | "chunked" | "indexed" | "failed" | "quarantined" | "superseded";
+            /**
+             * Chunk Count
+             * @default 0
+             */
+            chunk_count: number;
+            /** Supersedes Document Id */
+            supersedes_document_id?: string | null;
+            /** Error Message */
+            error_message?: string | null;
+            /** Acquired At Utc */
+            acquired_at_utc?: string | null;
+            /** Processed At Utc */
+            processed_at_utc?: string | null;
+        };
+        /** CorporateDocumentSearchResponse */
+        CorporateDocumentSearchResponse: {
+            /** Query */
+            query: string;
+            /** Entity Id */
+            entity_id?: string | null;
+            /** Citation Count */
+            citation_count: number;
+            /** Citations */
+            citations?: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** CorporateDocumentsResponse */
+        CorporateDocumentsResponse: {
+            /** Total */
+            total: number;
+            /** Items */
+            items: components["schemas"]["CorporateDocumentRecord"][];
+        };
+        /** CorporateEarningsReleasesResponse */
+        CorporateEarningsReleasesResponse: {
+            /** Total */
+            total: number;
+            /** Items */
+            items: components["schemas"]["EarningsReleaseRecord"][];
+        };
+        /** CorporateEntitiesResponse */
+        CorporateEntitiesResponse: {
+            /** Total */
+            total: number;
+            /** Items */
+            items: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** CorporateEventDetailResponse */
+        CorporateEventDetailResponse: {
+            event: components["schemas"]["CorporateEventRecord"];
+            /** Sources */
+            sources: components["schemas"]["CorporateAnnouncementRecord"][];
+            /** Documents */
+            documents: components["schemas"]["CorporateDocumentRecord"][];
+            /** Market Reaction */
+            market_reaction?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** CorporateEventRecord */
+        CorporateEventRecord: {
+            /** Event Id */
+            event_id: string;
+            /** Entity Id */
+            entity_id: string;
+            /** Company Id */
+            company_id: string;
+            /** Instrument Id */
+            instrument_id?: string | null;
+            /** Event Type */
+            event_type: string;
+            /**
+             * Primary Category
+             * @enum {string}
+             */
+            primary_category: "financial_results" | "earnings_release" | "earnings_call" | "investor_presentation" | "annual_report" | "board_meeting" | "board_outcome" | "governance" | "management_change" | "acquisition" | "divestiture" | "merger" | "financing" | "credit_rating" | "dividend" | "stock_split" | "bonus_issue" | "rights_issue" | "buyback" | "shareholding" | "regulatory" | "litigation" | "operational_update" | "material_disclosure" | "other";
+            /** Categories */
+            categories?: ("financial_results" | "earnings_release" | "earnings_call" | "investor_presentation" | "annual_report" | "board_meeting" | "board_outcome" | "governance" | "management_change" | "acquisition" | "divestiture" | "merger" | "financing" | "credit_rating" | "dividend" | "stock_split" | "bonus_issue" | "rights_issue" | "buyback" | "shareholding" | "regulatory" | "litigation" | "operational_update" | "material_disclosure" | "other")[];
+            /**
+             * Materiality
+             * @enum {string}
+             */
+            materiality: "financial_results" | "major_capital_restructuring" | "material_acquisition_or_divestiture" | "significant_regulatory_disclosure" | "corporate_action" | "governance_change" | "material_disclosure" | "routine_administrative" | "unresolved";
+            /** Canonical Title */
+            canonical_title: string;
+            /**
+             * Publication Timestamp Utc
+             * Format: date-time
+             */
+            publication_timestamp_utc: string;
+            /** Publication Timestamp Exchange */
+            publication_timestamp_exchange: string;
+            /** Event Date */
+            event_date?: string | null;
+            /** Reporting Period */
+            reporting_period?: string | null;
+            /** Reporting Scope */
+            reporting_scope?: string | null;
+            /**
+             * Reconciliation Confidence
+             * @default 1
+             */
+            reconciliation_confidence: number;
+            /**
+             * Review Status
+             * @default auto_reconciled
+             * @enum {string}
+             */
+            review_status: "auto_reconciled" | "needs_review" | "verified";
+            /**
+             * Source Count
+             * @default 1
+             */
+            source_count: number;
+            /** Providers */
+            providers?: string[];
+            /**
+             * Dedup Match Reason
+             * @default primary_discovery
+             */
+            dedup_match_reason: string;
+            /** Event Group Id */
+            event_group_id?: string | null;
+            /** Primary Source Url */
+            primary_source_url?: string | null;
+            /**
+             * Attachment Count
+             * @default 0
+             */
+            attachment_count: number;
+        };
+        /** CorporateEventsResponse */
+        CorporateEventsResponse: {
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Items */
+            items: components["schemas"]["CorporateEventRecord"][];
+        };
+        /** CorporateProcessDocsRequest */
+        CorporateProcessDocsRequest: {
+            /** Entity Id */
+            entity_id?: string | null;
+            /** Document Types */
+            document_types?: string[] | null;
+            /**
+             * Limit
+             * @default 10
+             */
+            limit: number;
+            /**
+             * Download Missing
+             * @default true
+             */
+            download_missing: boolean;
+            /**
+             * Rebuild Rag
+             * @default true
+             */
+            rebuild_rag: boolean;
+        };
+        /** CorporateProvidersStatusResponse */
+        CorporateProvidersStatusResponse: {
+            /** Providers */
+            providers: components["schemas"]["ProviderHealthStatus"][];
+            /** Coverage */
+            coverage: {
+                [key: string]: unknown;
+            };
+        };
+        /** CorporateSyncRequest */
+        CorporateSyncRequest: {
+            /** Entity Id */
+            entity_id: string;
+            /** Providers */
+            providers?: string[] | null;
+            /**
+             * Lookback Days
+             * @default 90
+             */
+            lookback_days: number;
+            /**
+             * Include Annual Reports
+             * @default true
+             */
+            include_annual_reports: boolean;
+        };
         /** CorrelationMatrixEntry */
         CorrelationMatrixEntry: {
             /** Symbol A */
@@ -2825,6 +4059,70 @@ export interface components {
                     [key: string]: string | number | boolean | (string | number | boolean | null)[] | null;
                 } | null;
             };
+        };
+        /** EarningsReleaseRecord */
+        EarningsReleaseRecord: {
+            /** Release Id */
+            release_id: string;
+            /** Entity Id */
+            entity_id: string;
+            /** Company Id */
+            company_id: string;
+            /** Financial Year */
+            financial_year: string;
+            /** Fiscal Quarter */
+            fiscal_quarter: string;
+            /** Calendar Period */
+            calendar_period: string;
+            /** Period Start */
+            period_start?: string | null;
+            /** Period End */
+            period_end?: string | null;
+            /** Announcement Date */
+            announcement_date?: string | null;
+            /** Publication Timestamp Utc */
+            publication_timestamp_utc?: string | null;
+            /** Reporting Scope */
+            reporting_scope: string;
+            /**
+             * Audit Status
+             * @default unknown
+             * @enum {string}
+             */
+            audit_status: "audited" | "unaudited" | "limited_review" | "unknown";
+            /** Accounting Standard */
+            accounting_standard: string;
+            /** Associated Announcement Ids */
+            associated_announcement_ids?: string[];
+            /** Associated Document Ids */
+            associated_document_ids?: string[];
+            /**
+             * Extraction Status
+             * @default discovered
+             */
+            extraction_status: string;
+            /**
+             * Ingestion Status
+             * @default pending
+             */
+            ingestion_status: string;
+            /**
+             * Rag Indexing Status
+             * @default pending
+             */
+            rag_indexing_status: string;
+            /** Source Provenance */
+            source_provenance?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Revision Status
+             * @default original
+             * @enum {string}
+             */
+            revision_status: "original" | "revised";
+            /** Prior Release Id */
+            prior_release_id?: string | null;
         };
         /**
          * EvaluationBenchmarkMetaResponse
@@ -5004,6 +6302,29 @@ export interface components {
             /** Completeness Pct */
             completeness_pct: number;
         };
+        /** ProviderHealthStatus */
+        ProviderHealthStatus: {
+            /** Provider Id */
+            provider_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "healthy" | "blocked_403" | "degraded" | "disabled" | "unconfigured" | "manual_only";
+            /** Http Status */
+            http_status?: number | null;
+            /**
+             * Checked At Utc
+             * Format: date-time
+             */
+            checked_at_utc: string;
+            /** Message */
+            message: string;
+            /** Capabilities */
+            capabilities?: {
+                [key: string]: "supported" | "partial" | "manual_import_only" | "blocked_403" | "unsupported";
+            };
+        };
         /**
          * ProviderQuoteRecord
          * @description Comprehensive market quote distinguishing provider-reported fields from Quantour-derived fields.
@@ -5481,6 +6802,37 @@ export interface components {
              * @description Cached DuckDB dataset fingerprint.
              */
             dataset_version: string;
+        };
+        /** RegulatoryManualImportRequest */
+        RegulatoryManualImportRequest: {
+            /** Payload Text */
+            payload_text: string;
+            /**
+             * Source Url
+             * @default manual://authorized_rbi_fbil_import
+             */
+            source_url: string;
+            /**
+             * Provider Id
+             * @default manual_import
+             */
+            provider_id: string;
+        };
+        /** RegulatorySyncRequest */
+        RegulatorySyncRequest: {
+            /** Categories */
+            categories?: string[] | null;
+            /**
+             * Mode
+             * @default incremental
+             * @enum {string}
+             */
+            mode: "incremental" | "backfill";
+            /**
+             * Process Docs
+             * @default true
+             */
+            process_docs: boolean;
         };
         /**
          * ReportArtifact
@@ -8871,6 +10223,1375 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_corporate_entities_api_v1_corporate_entities_get: {
+        parameters: {
+            query?: {
+                industry?: string | null;
+                listed_only?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateEntitiesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_corporate_entity_api_v1_corporate_entities__entity_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_corporate_announcements_api_v1_corporate_announcements_get: {
+        parameters: {
+            query?: {
+                entity_id?: string | null;
+                industry?: string | null;
+                category?: string | null;
+                provider?: string | null;
+                materiality?: string | null;
+                start_date?: string | null;
+                end_date?: string | null;
+                search?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateAnnouncementsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_corporate_events_api_v1_corporate_events_get: {
+        parameters: {
+            query?: {
+                entity_id?: string | null;
+                industry?: string | null;
+                category?: string | null;
+                provider?: string | null;
+                materiality?: string | null;
+                reporting_period?: string | null;
+                start_date?: string | null;
+                end_date?: string | null;
+                search?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateEventsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_corporate_event_detail_api_v1_corporate_events__event_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateEventDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_corporate_earnings_calendar_api_v1_corporate_earnings_calendar_get: {
+        parameters: {
+            query?: {
+                entity_id?: string | null;
+                industry?: string | null;
+                upcoming_only?: boolean;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateCalendarResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_corporate_earnings_releases_api_v1_corporate_earnings_releases_get: {
+        parameters: {
+            query?: {
+                entity_id?: string | null;
+                reporting_period?: string | null;
+                reporting_scope?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateEarningsReleasesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_corporate_earnings_digest_api_v1_corporate_earnings_digest__entity_id__get: {
+        parameters: {
+            query?: {
+                reporting_scope?: string | null;
+            };
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_corporate_actions_api_v1_corporate_actions_get: {
+        parameters: {
+            query?: {
+                entity_id?: string | null;
+                action_type?: string | null;
+                start_date?: string | null;
+                end_date?: string | null;
+                upcoming_only?: boolean;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateActionsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_corporate_action_analytics_api_v1_corporate_actions__entity_id__analytics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_corporate_market_reactions_api_v1_corporate_market_reactions__entity_id__get: {
+        parameters: {
+            query?: {
+                category?: string | null;
+                materiality?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_corporate_documents_api_v1_corporate_documents_get: {
+        parameters: {
+            query?: {
+                entity_id?: string | null;
+                lifecycle_status?: string | null;
+                provider?: string | null;
+                reporting_period?: string | null;
+                document_type?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateDocumentsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_corporate_documents_endpoint_api_v1_corporate_documents_search_get: {
+        parameters: {
+            query: {
+                q: string;
+                entity_id?: string | null;
+                reporting_period?: string | null;
+                top_k?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateDocumentSearchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_corporate_coverage_api_v1_corporate_coverage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    get_corporate_providers_status_api_v1_corporate_providers_status_get: {
+        parameters: {
+            query?: {
+                live_probe?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorporateProvidersStatusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_corporate_report_presets_api_v1_corporate_reports_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    generate_corporate_report_endpoint_api_v1_corporate_reports_generate_post: {
+        parameters: {
+            query: {
+                report_type: "corporate_earnings_digest" | "corporate_action_summary" | "disclosure_event_timeline_report" | "company_event_study_summary" | "disclosure_coverage_and_health_report";
+                entity_id?: string | null;
+                reporting_scope?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    local_corporate_sync_api_v1_local_corporate_sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorporateSyncRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    local_corporate_backfill_api_v1_local_corporate_backfill_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorporateBackfillRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    local_corporate_import_bse_api_v1_local_corporate_import_bse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorporateBseImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    local_corporate_process_documents_api_v1_local_corporate_process_documents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorporateProcessDocsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_regulatory_overview_api_v1_regulatory_overview_get: {
+        parameters: {
+            query?: {
+                as_of_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_regulatory_series_api_v1_regulatory_series_get: {
+        parameters: {
+            query?: {
+                category?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_regulatory_series_data_api_v1_regulatory_series__series_id__get: {
+        parameters: {
+            query?: {
+                target_frequency?: string | null;
+                rate_method?: "period_end" | "average";
+                operator_id?: string | null;
+                reporting_scope?: string | null;
+                start_date?: string | null;
+                end_date?: string | null;
+                as_of_date?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                series_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_regulatory_freshness_api_v1_regulatory_freshness_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    list_regulatory_documents_api_v1_regulatory_documents_get: {
+        parameters: {
+            query?: {
+                category?: string | null;
+                provider?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_regulatory_documents_api_v1_regulatory_documents_search_get: {
+        parameters: {
+            query: {
+                q: string;
+                institution?: string | null;
+                document_type?: string | null;
+                period_id?: string | null;
+                top_k?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_regulatory_reports_api_v1_regulatory_reports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    get_regulatory_report_api_v1_regulatory_reports__report_type__get: {
+        parameters: {
+            query?: {
+                format?: "markdown" | "json";
+            };
+            header?: never;
+            path: {
+                report_type: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_macro_fx_api_v1_macro_fx_get: {
+        parameters: {
+            query?: {
+                series_id?: string;
+                start_date?: string | null;
+                end_date?: string | null;
+                as_of_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_macro_policy_api_v1_macro_policy_get: {
+        parameters: {
+            query?: {
+                as_of_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_macro_liquidity_api_v1_macro_liquidity_get: {
+        parameters: {
+            query?: {
+                as_of_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_macro_yields_api_v1_macro_yields_get: {
+        parameters: {
+            query?: {
+                as_of_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_macro_context_api_v1_macro_context_get: {
+        parameters: {
+            query?: {
+                as_of_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_banking_system_api_v1_banking_system_get: {
+        parameters: {
+            query?: {
+                as_of_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sectoral_credit_api_v1_banking_sectoral_credit_get: {
+        parameters: {
+            query?: {
+                as_of_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_telecom_regulatory_api_v1_telecom_regulatory_get: {
+        parameters: {
+            query?: {
+                as_of_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_telecom_regulatory_api_v1_telecom_subscribers_get: {
+        parameters: {
+            query?: {
+                as_of_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    local_regulatory_sync_api_v1_local_regulatory_sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegulatorySyncRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    local_regulatory_import_api_v1_local_regulatory_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegulatoryManualImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    local_process_regulatory_docs_api_v1_local_regulatory_process_docs_post: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */

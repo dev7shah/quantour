@@ -61,6 +61,9 @@ jobs:
             tests/test_universal_ingestion.py \
             tests/test_phase11_deployment.py \
             tests/test_terminal.py \
+            tests/test_corporate_intelligence.py \
+            tests/test_regulatory_intelligence.py \
+            -m "not live_source" \
             -v
 
   frontend-ci:
@@ -153,6 +156,26 @@ jobs:
           import json, sys
           rag = json.load(sys.stdin)
           assert rag["bm25_ready"] and rag["dataset_version_match"]
+          '
+            curl --fail --silent --show-error http://127.0.0.1:18000/api/v1/regulatory/overview | python -c '
+          import json, sys
+          reg = json.load(sys.stdin)
+          cnt = reg["coverage"]["counts"]
+          assert cnt["series_registered"] >= 100, cnt
+          assert cnt["observations_total"] > 0, cnt
+          assert cnt["observations_valid"] > 0, cnt
+          assert cnt["policy_events"] > 0, cnt
+          assert cnt["documents"] > 0, cnt
+          '
+            curl --fail --silent --show-error http://127.0.0.1:18000/api/v1/macro/fx | python -c '
+          import json, sys
+          fx = json.load(sys.stdin)
+          assert fx.get("latest", {}).get("rate", 0) > 0, fx
+          '
+            curl --fail --silent --show-error "http://127.0.0.1:18000/api/v1/regulatory/documents/search?q=Repo+Rate" | python -c '
+          import json, sys
+          doc = json.load(sys.stdin)
+          assert doc.get("index_ready") is True and doc.get("total_indexed_chunks", 0) > 0, doc
           '
             docker rm -f "$container" >/dev/null
             trap - EXIT

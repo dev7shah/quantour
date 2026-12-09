@@ -70,3 +70,36 @@ The API exposes Market Watch on loopback in local mode. The public app and MCP H
 | NSE | The existing Phase 9 catalog identified **12** HDFC XBRL filings. The September 2026 standalone instance produced **2** distinct `InterestEarned` facts with quarterly and half-year duration contexts. This experiment used the previously acquired official XML and verified its catalog checksum. |
 
 Offline replay checks the same cache keys, checksums, and parsed records. To replay the NSE experiment use the same catalog path and selections with `--offline`. No experiment adds a new industry to Quantour.
+
+## Part 2 Corporate Intelligence Providers (`quantour corporate`)
+
+Part 2 extends provider ingestion in [`quantour/corporate/providers/`](../quantour/corporate/providers/) into isolated `data/provider_cache/corporate_intelligence.duckdb` and `data/provider_cache/corporate/` without altering `data/processed/quantour.duckdb`:
+
+| Provider (`provider_id`) | Implementation | Scope & Honest Status |
+|---|---|---|
+| `nse_corporate` | [`nse.py`](../quantour/corporate/providers/nse.py) | NSE equity announcements, board-meeting event calendar, financial results/integrated XBRL filings, annual reports (`fromYr`/`toYr`), and corporate actions across listed NSE equities (`BHARTIARTL`, `RELIANCE`, `JPL`, `IDEA`, `HDFCBANK`, `ICICIBANK`, `AXISBANK`). Note: `/api/quote-equity` remains `HTTP 403` blocked cleanly while corporate disclosure APIs operate directly. |
+| `bse_corporate` | [`bse.py`](../quantour/corporate/providers/bse.py) | Detects and reports BSE `api.bseindia.com` `HTTP 403 Access Denied` (`status="blocked_403"`) with zero WAF evasion; provides schema-validated authorized manual CSV/JSON import via `quantour corporate import-bse` or `POST /api/v1/local/corporate/import-bse`. |
+| `official_ir` | [`ir.py`](../quantour/corporate/providers/ir.py) | Stdlib HTML anchor crawler restricted by `providers.yaml` hostname allowlists (`airtel.in`, `ril.com`, `jio.com`, `myvi.in`, `hdfc.bank.in`, `icici.bank.in`, `axis.bank.in`), URL-decodes filenames safely, clamps out-of-range dates, syncs `source_manifest.json`, and supports manual IR file registration (`quantour corporate register-ir`). |
+| `sec_edgar` | [`edgar.py`](../quantour/corporate/providers/edgar.py) | Wraps Quantour's verified `EdgarProvider.submissions` for ADR/foreign private issuers carrying an explicit CIK (`hdfc`: `0001144967`, `icici`: `0001103838`); reports `status="unconfigured"` until `QUANTOUR_SEC_USER_AGENT` is declared. |
+| `yahoo_actions` | [`yahoo_actions.py`](../quantour/corporate/providers/yahoo_actions.py) | Cross-checks dividend per-share amounts, stock splits, and tentative third-party earnings dates against `market_symbol` (`JPL.NS`, `RELIANCE.NS`, etc.), clearly subordinate to primary exchange circulars. |
+
+For security, every URL download enforces hostname allowlists (`assert_allowed_url`, blocking SSRF/loopback hosts), every XML/XBRL file rejects DTD/ENTITY declarations (`validate_xml_no_dtd`), and `data/provider_cache/` remains excluded from Git tracking.
+
+---
+
+## Part 3 Regulatory & Macroeconomic Providers (`quantour regulatory`)
+
+Part 3 extends acquisition into [`quantour/regulatory/providers/`](../quantour/regulatory/providers/) backed by [`regulatory_intelligence.duckdb`](data_dictionary.md#7-isolated-local-regulatory--macroeconomic-schema-dataprovider_cacheregulatory_intelligenceduckdb), strict host allowlists (`rbi.org.in`, `rbidocs.rbi.org.in`, `trai.gov.in`, `fbil.org.in` for validation only), and complete separation from `quantour.duckdb`:
+
+| Provider (`provider_id`) | Module | Official Scope & Honest Limitations |
+|---|---|---|
+| `rbi_fx` | [`rbi.py`](../quantour/regulatory/providers/rbi.py) | Official daily FBIL/RBI reference rates (`USD`, `EUR`, `GBP`, `JPY`, `AED`) from RBI `ReferenceRateArchive.aspx` (Apr 2022–present) plus RBI HBS Table 223 historical XLSX. Normalizes `INR per 100 JPY` to `INR per 1 JPY` (`unit_scale=0.01`). Distinct from Part 1 indicative Yahoo `USDINR=X`. |
+| `fbil_reference_rate` | [`registry.py`](../quantour/regulatory/registry.py) | Reported honestly as `status="blocked"`: `fbil.org.in` is a client-rendered SPA gated by Google reCAPTCHA and is never scraped or bypassed. Official FBIL rates are sourced via RBI `ReferenceRateArchive.aspx`, `HBS Table 223`, `WSS Table 5`, or authorized CSV/JSON manual imports (`quantour regulatory import`). |
+| `rbi_policy` | [`rbi.py`](../quantour/regulatory/providers/rbi.py) | Effective-date policy corridor (`Policy Repo`, `SDF`, `MSF`, `Reverse Repo`, `Bank Rate`, `CRR`, `SLR`) from RBI HBS Table 40 + WSS Table 5, plus MPC resolutions, Governor statements, and MPC minutes from `Annualpolicy.aspx`. |
+| `rbi_liquidity` | [`rbi.py`](../quantour/regulatory/providers/rbi.py) | Daily Money Market Operations (`MMO`) press releases and HBS Tables `174`/`175`/`225` tracking LAF/SDF/MSF/VRR/VRRR, Net Liquidity (`Sec F` `-`=injection / `+`=absorption preserved faithfully alongside `Sec I` `+`=surplus), `WACR`, `TREPS`, Market Repo, and OMO transactions. |
+| `rbi_yields` | [`rbi.py`](../quantour/regulatory/providers/rbi.py) | HBS Table 178 secondary-market SGL G-Sec yields (`1Y`–`30Y` observed points only, no fabricated curve interpolation), WSS Table 5 `FBIL 10Y Par Yield` and `91D`/`182D`/`364D` T-Bill cutoffs, and G-Sec/T-Bill auction releases. |
+| `rbi_wss` / `rbi_banking` | [`rbi.py`](../quantour/regulatory/providers/rbi.py) | Weekly Statistical Supplement (`WSS Tables 2T, 4T, 5T, 6T, 7T`) & HBS Tables `165`, `167`, `215` for Scheduled Commercial Bank (`SCB`) aggregate/demand/time deposits, food/non-food credit, investments, `M0`/`M3`, currency in circulation, and FX reserves (`Total`, `FCA`, `Gold`, `SDR`, `IMF RTP`). |
+| `rbi_sectoral` | [`rbi.py`](../quantour/regulatory/providers/rbi.py) | Monthly Sectoral Deployment of Bank Credit (`SIBC` XLSX releases) + HBS Tables `168`/`169` preserving parent-to-child hierarchy (`L0` Total Non-Food -> `L1` Broad Sectors -> `L2` Subsectors including Telecommunications & Housing Loans) with memo/percentage rows excluded. |
+| `rbi_macro` | [`rbi.py`](../quantour/regulatory/providers/rbi.py) | Official MoSPI/DPIIT/DGCI&S secondary macro indicators republished via RBI HBS (`CPI` 2012 vs 2024 isolated, `WPI`, `IIP`, `GDP`, Merchandise Exports/Imports/Trade Balance). |
+| `trai_monthly` | [`trai.py`](../quantour/regulatory/providers/trai.py) | Official TRAI monthly telecom subscription press releases via paginated Drupal listings (`Connection: close`), extracting National Wireless/Mobile-Only/Wireline/Broadband/5G FWA/UBR FWA/VLR/Teledensity + operator `Annexure I–III` via `PyMuPDF`, tagging `fwa_split_2025_v2` (`>= 2025-04`) and `dec2025_airtel_m2m_v3` (`>= 2025-12`). |
+| `trai_qpir` | [`trai.py`](../quantour/regulatory/providers/trai.py) | TRAI Quarterly Performance Indicators Reports (`QPIR`) extracting national sector Gross Revenue (`GR`), Adjusted Gross Revenue (`AGR`), and regulatory blended ARPU cleanly separated from company-reported standalone IR metrics. |

@@ -1,0 +1,2365 @@
+# Quantour Part 3 Unified Regulatory & Macroeconomic Series Registry
+# Adding a new regulatory series requires defining it here with source provenance and validation bounds.
+
+defaults:
+  seasonal_adjustment: unadjusted
+  license_class: official_public_regulatory
+  deployment_eligible: true
+
+series:
+  # =========================================================================
+  # 1. FOREIGN EXCHANGE REFERENCE RATES (FBIL / RBI Reference Rate Archive)
+  # =========================================================================
+  - series_id: fx_usd_inr_ref
+    official_series_id: RBI_FBIL_USD_INR
+    display_name: USD/INR Official Reference Rate
+    description: Official daily INR per 1 US Dollar reference rate (FBIL disseminated, RBI Reference Rate Archive). Note higher INR/USD means INR depreciation.
+    category: fx
+    sub_category: reference_rate
+    institution: Financial Benchmarks India Pvt. Ltd. / Reserve Bank of India
+    provider_id: rbi_fx
+    observation_frequency: daily
+    expected_publication_frequency: daily
+    original_unit: INR_PER_1_USD
+    canonical_unit: INR_PER_1_USD
+    currency: INR
+    reporting_scope: official_daily_reference_rate
+    aggregation_semantics: period_end
+    stock_or_flow: price
+    sign_convention: INR per 1 unit of USD (increase = INR depreciation vs USD)
+    historical_coverage: 2021-present via HBS Table 223 & ReferenceRateArchive
+    expected_lag_days: 3
+    source_url: https://www.rbi.org.in/Scripts/ReferenceRateArchive.aspx
+    validation_rules: {min_value: 20.0, max_value: 200.0, max_daily_pct_jump: 10.0}
+
+  - series_id: fx_eur_inr_ref
+    official_series_id: RBI_FBIL_EUR_INR
+    display_name: EUR/INR Official Reference Rate
+    description: Official daily INR per 1 Euro reference rate.
+    category: fx
+    sub_category: reference_rate
+    institution: Financial Benchmarks India Pvt. Ltd. / Reserve Bank of India
+    provider_id: rbi_fx
+    observation_frequency: daily
+    expected_publication_frequency: daily
+    original_unit: INR_PER_1_EUR
+    canonical_unit: INR_PER_1_EUR
+    currency: INR
+    reporting_scope: official_daily_reference_rate
+    aggregation_semantics: period_end
+    stock_or_flow: price
+    sign_convention: INR per 1 unit of EUR
+    historical_coverage: 2021-present via HBS Table 223 & ReferenceRateArchive
+    expected_lag_days: 3
+    source_url: https://www.rbi.org.in/Scripts/ReferenceRateArchive.aspx
+    validation_rules: {min_value: 20.0, max_value: 250.0, max_daily_pct_jump: 10.0}
+
+  - series_id: fx_gbp_inr_ref
+    official_series_id: RBI_FBIL_GBP_INR
+    display_name: GBP/INR Official Reference Rate
+    description: Official daily INR per 1 Pound Sterling reference rate.
+    category: fx
+    sub_category: reference_rate
+    institution: Financial Benchmarks India Pvt. Ltd. / Reserve Bank of India
+    provider_id: rbi_fx
+    observation_frequency: daily
+    expected_publication_frequency: daily
+    original_unit: INR_PER_1_GBP
+    canonical_unit: INR_PER_1_GBP
+    currency: INR
+    reporting_scope: official_daily_reference_rate
+    aggregation_semantics: period_end
+    stock_or_flow: price
+    sign_convention: INR per 1 unit of GBP
+    historical_coverage: 2021-present via HBS Table 223 & ReferenceRateArchive
+    expected_lag_days: 3
+    source_url: https://www.rbi.org.in/Scripts/ReferenceRateArchive.aspx
+    validation_rules: {min_value: 20.0, max_value: 300.0, max_daily_pct_jump: 10.0}
+
+  - series_id: fx_jpy_inr_ref
+    official_series_id: RBI_FBIL_JPY_100_INR
+    display_name: JPY/INR Official Reference Rate (Normalized Per 1 JPY)
+    description: Official daily Japanese Yen reference rate originally published per 100 JPY and normalized cleanly to INR per 1 JPY without reciprocal errors.
+    category: fx
+    sub_category: reference_rate
+    institution: Financial Benchmarks India Pvt. Ltd. / Reserve Bank of India
+    provider_id: rbi_fx
+    observation_frequency: daily
+    expected_publication_frequency: daily
+    original_unit: INR_PER_100_JPY
+    canonical_unit: INR_PER_1_JPY
+    unit_scale: 0.01
+    currency: INR
+    reporting_scope: official_daily_reference_rate
+    aggregation_semantics: period_end
+    stock_or_flow: price
+    sign_convention: Original INR per 100 JPY scaled x0.01 to canonical INR per 1 JPY
+    historical_coverage: 2021-present via HBS Table 223 & ReferenceRateArchive
+    expected_lag_days: 3
+    source_url: https://www.rbi.org.in/Scripts/ReferenceRateArchive.aspx
+    validation_rules: {min_value: 0.1, max_value: 5.0, max_daily_pct_jump: 10.0}
+
+  - series_id: fx_aed_inr_ref
+    official_series_id: RBI_FBIL_AED_INR
+    display_name: AED/INR Official Reference Rate
+    description: Official daily INR per 1 UAE Dirham reference rate (published in RBI archive after AED addition).
+    category: fx
+    sub_category: reference_rate
+    institution: Financial Benchmarks India Pvt. Ltd. / Reserve Bank of India
+    provider_id: rbi_fx
+    observation_frequency: daily
+    expected_publication_frequency: daily
+    original_unit: INR_PER_1_AED
+    canonical_unit: INR_PER_1_AED
+    currency: INR
+    reporting_scope: official_daily_reference_rate
+    aggregation_semantics: period_end
+    stock_or_flow: price
+    sign_convention: INR per 1 unit of AED
+    historical_coverage: Available from archive date of inclusion
+    expected_lag_days: 3
+    source_url: https://www.rbi.org.in/Scripts/ReferenceRateArchive.aspx
+    validation_rules: {min_value: 5.0, max_value: 60.0, max_daily_pct_jump: 10.0}
+
+  # =========================================================================
+  # 2. RBI MONETARY POLICY RATES & RESERVE REQUIREMENTS
+  # =========================================================================
+  - series_id: policy_repo_rate
+    official_series_id: RBI_HBS40_REPO
+    display_name: Policy Repo Rate (LAF)
+    description: Reserve Bank of India Liquidity Adjustment Facility (LAF) Policy Repo Rate.
+    category: monetary_policy
+    sub_category: policy_rate
+    institution: Reserve Bank of India
+    provider_id: rbi_policy
+    observation_frequency: event_driven
+    expected_publication_frequency: event_driven
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: monetary_policy_effective_rate
+    aggregation_semantics: period_end
+    stock_or_flow: rate
+    historical_coverage: 2008-present via HBS Table 40 & WSS Table 5
+    expected_lag_days: 65
+    source_url: https://www.rbi.org.in/Scripts/AnnualPublications.aspx?head=Handbook+of+Statistics+on+Indian+Economy
+    validation_rules: {min_value: 0.0, max_value: 25.0}
+
+  - series_id: sdf_rate
+    official_series_id: RBI_HBS40_SDF
+    display_name: Standing Deposit Facility (SDF) Rate
+    description: Floor of the LAF corridor (introduced April 2022 replacing Fixed Reverse Repo as corridor floor).
+    category: monetary_policy
+    sub_category: policy_rate
+    institution: Reserve Bank of India
+    provider_id: rbi_policy
+    observation_frequency: event_driven
+    expected_publication_frequency: event_driven
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: monetary_policy_effective_rate
+    aggregation_semantics: period_end
+    stock_or_flow: rate
+    historical_coverage: April 2022-present (SDF introduced Apr 8, 2022)
+    expected_lag_days: 65
+    methodology_version: post_apr2022_sdf_corridor
+    source_url: https://www.rbi.org.in/Scripts/AnnualPublications.aspx?head=Handbook+of+Statistics+on+Indian+Economy
+    validation_rules: {min_value: 0.0, max_value: 25.0}
+
+  - series_id: msf_rate
+    official_series_id: RBI_HBS40_MSF
+    display_name: Marginal Standing Facility (MSF) Rate
+    description: Upper bound of the LAF policy corridor for overnight emergency borrowing against SLR securities.
+    category: monetary_policy
+    sub_category: policy_rate
+    institution: Reserve Bank of India
+    provider_id: rbi_policy
+    observation_frequency: event_driven
+    expected_publication_frequency: event_driven
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: monetary_policy_effective_rate
+    aggregation_semantics: period_end
+    stock_or_flow: rate
+    historical_coverage: 2011-present via HBS Table 40 & WSS Table 5
+    expected_lag_days: 65
+    source_url: https://www.rbi.org.in/Scripts/AnnualPublications.aspx?head=Handbook+of+Statistics+on+Indian+Economy
+    validation_rules: {min_value: 0.0, max_value: 25.0}
+
+  - series_id: reverse_repo_rate
+    official_series_id: RBI_HBS40_REV_REPO
+    display_name: Fixed Reverse Repo Rate
+    description: Fixed-rate reverse repo absorption rate under LAF.
+    category: monetary_policy
+    sub_category: policy_rate
+    institution: Reserve Bank of India
+    provider_id: rbi_policy
+    observation_frequency: event_driven
+    expected_publication_frequency: event_driven
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: monetary_policy_effective_rate
+    aggregation_semantics: period_end
+    stock_or_flow: rate
+    historical_coverage: 2008-present via HBS Table 40 & WSS Table 5
+    expected_lag_days: 65
+    source_url: https://www.rbi.org.in/Scripts/AnnualPublications.aspx?head=Handbook+of+Statistics+on+Indian+Economy
+    validation_rules: {min_value: 0.0, max_value: 25.0}
+
+  - series_id: bank_rate
+    official_series_id: RBI_HBS40_BANK_RATE
+    display_name: RBI Bank Rate
+    description: Standard discount/penalty rate aligned with MSF rate under the current monetary framework.
+    category: monetary_policy
+    sub_category: policy_rate
+    institution: Reserve Bank of India
+    provider_id: rbi_policy
+    observation_frequency: event_driven
+    expected_publication_frequency: event_driven
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: monetary_policy_effective_rate
+    aggregation_semantics: period_end
+    stock_or_flow: rate
+    expected_lag_days: 65
+    source_url: https://www.rbi.org.in/Scripts/AnnualPublications.aspx?head=Handbook+of+Statistics+on+Indian+Economy
+    validation_rules: {min_value: 0.0, max_value: 25.0}
+
+  - series_id: crr_ratio
+    official_series_id: RBI_HBS40_CRR
+    display_name: Cash Reserve Ratio (CRR)
+    description: Statutory share of Scheduled Commercial Banks NDTL required as non-interest cash balances with RBI.
+    category: monetary_policy
+    sub_category: reserve_requirement
+    institution: Reserve Bank of India
+    provider_id: rbi_policy
+    observation_frequency: event_driven
+    expected_publication_frequency: event_driven
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: scheduled_commercial_banks_ndtl
+    aggregation_semantics: period_end
+    stock_or_flow: ratio
+    expected_lag_days: 65
+    source_url: https://www.rbi.org.in/Scripts/AnnualPublications.aspx?head=Handbook+of+Statistics+on+Indian+Economy
+    validation_rules: {min_value: 0.0, max_value: 20.0}
+
+  - series_id: slr_ratio
+    official_series_id: RBI_HBS40_SLR
+    display_name: Statutory Liquidity Ratio (SLR)
+    description: Statutory share of Scheduled Commercial Banks NDTL maintained in liquid/approved government securities.
+    category: monetary_policy
+    sub_category: reserve_requirement
+    institution: Reserve Bank of India
+    provider_id: rbi_policy
+    observation_frequency: event_driven
+    expected_publication_frequency: event_driven
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: scheduled_commercial_banks_ndtl
+    aggregation_semantics: period_end
+    stock_or_flow: ratio
+    expected_lag_days: 65
+    source_url: https://www.rbi.org.in/Scripts/AnnualPublications.aspx?head=Handbook+of+Statistics+on+Indian+Economy
+    validation_rules: {min_value: 0.0, max_value: 40.0}
+
+  # =========================================================================
+  # 3. BANKING SYSTEM LIQUIDITY & MONEY MARKET RATES (RBI MMO / HBS)
+  # =========================================================================
+  - series_id: net_liquidity_outstanding
+    official_series_id: RBI_MMO_NET_LIQ_F
+    display_name: Net Banking System Liquidity Injected (Outstanding + Today)
+    description: "RBI Press Release Table Section F ('Net liquidity injected from outstanding including today's operations'). Preserves RBI sign convention: positive (+) = net injection/system deficit; negative (-) = net absorption/system surplus."
+    category: liquidity
+    sub_category: system_liquidity
+    institution: Reserve Bank of India
+    provider_id: rbi_liquidity
+    observation_frequency: daily
+    expected_publication_frequency: daily
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_laf_slf_system_outstanding
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    sign_convention: "RBI native convention: (+) = liquidity injected by RBI (system deficit); (-) = liquidity absorbed by RBI (system surplus)"
+    expected_lag_days: 3
+    source_url: https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx
+    validation_rules: {min_value: -2000000.0, max_value: 2000000.0}
+
+  - series_id: net_liquidity_todays_ops
+    official_series_id: RBI_MMO_NET_LIQ_C5
+    display_name: Net Liquidity Injected from Today's LAF Operations
+    description: RBI Press Release Table Section C.5 intraday net injection (+) / absorption (-) across Fixed/VRR/VRRR/MSF/SDF.
+    category: liquidity
+    sub_category: system_liquidity
+    institution: Reserve Bank of India
+    provider_id: rbi_liquidity
+    observation_frequency: daily
+    expected_publication_frequency: daily
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_laf_todays_flow
+    aggregation_semantics: sum
+    stock_or_flow: flow
+    sign_convention: "RBI native convention: (+) = net injection; (-) = net absorption"
+    expected_lag_days: 3
+    source_url: https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx
+    validation_rules: {min_value: -1500000.0, max_value: 1500000.0}
+
+  - series_id: sdf_absorption_balance
+    official_series_id: RBI_MMO_SDF_BAL
+    display_name: Standing Deposit Facility (SDF) Liquidity Absorbed
+    description: Overnight bank funds absorbed by RBI under SDF.
+    category: liquidity
+    sub_category: laf_instrument
+    institution: Reserve Bank of India
+    provider_id: rbi_liquidity
+    observation_frequency: daily
+    expected_publication_frequency: daily
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sdf_operations
+    aggregation_semantics: period_end
+    stock_or_flow: flow
+    sign_convention: Non-negative absorption volume (INR Crore)
+    expected_lag_days: 3
+    source_url: https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: msf_injection_amount
+    official_series_id: RBI_MMO_MSF_BAL
+    display_name: Marginal Standing Facility (MSF) Liquidity Injected
+    description: Overnight funds borrowed by banks from RBI under MSF.
+    category: liquidity
+    sub_category: laf_instrument
+    institution: Reserve Bank of India
+    provider_id: rbi_liquidity
+    observation_frequency: daily
+    expected_publication_frequency: daily
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_msf_operations
+    aggregation_semantics: period_end
+    stock_or_flow: flow
+    sign_convention: Non-negative injection volume (INR Crore)
+    expected_lag_days: 3
+    source_url: https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: vrr_repo_injection_amount
+    official_series_id: RBI_MMO_VRR
+    display_name: Variable Rate Repo (VRR) / Repo Injection
+    description: Liquidity injected via RBI Repo / VRR operations.
+    category: liquidity
+    sub_category: laf_instrument
+    institution: Reserve Bank of India
+    provider_id: rbi_liquidity
+    observation_frequency: daily
+    expected_publication_frequency: daily
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_vrr_operations
+    aggregation_semantics: period_end
+    stock_or_flow: flow
+    expected_lag_days: 3
+    source_url: https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: vrrr_reverse_repo_amount
+    official_series_id: RBI_MMO_VRRR
+    display_name: Variable Rate Reverse Repo (VRRR) Absorption
+    description: Liquidity absorbed via RBI Reverse Repo / VRRR operations.
+    category: liquidity
+    sub_category: laf_instrument
+    institution: Reserve Bank of India
+    provider_id: rbi_liquidity
+    observation_frequency: daily
+    expected_publication_frequency: daily
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_vrrr_operations
+    aggregation_semantics: period_end
+    stock_or_flow: flow
+    expected_lag_days: 3
+    source_url: https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: net_durable_liquidity
+    official_series_id: RBI_MMO_DURABLE_I
+    display_name: Net Durable Liquidity Surplus (+)/Deficit (-)
+    description: System durable liquidity before government cash balance adjustments (Section I of RBI MMO).
+    category: liquidity
+    sub_category: durable_liquidity
+    institution: Reserve Bank of India
+    provider_id: rbi_liquidity
+    observation_frequency: weekly
+    expected_publication_frequency: daily
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_durable_liquidity
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    sign_convention: (+) = durable surplus; (-) = durable deficit
+    expected_lag_days: 10
+    source_url: https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx
+    validation_rules: {min_value: -3000000.0, max_value: 3000000.0}
+
+  - series_id: scb_cash_with_rbi
+    official_series_id: RBI_MMO_CASH_G1
+    display_name: SCB Cash Balances Held with RBI
+    description: Actual daily Scheduled Commercial Bank cash balances maintained with RBI (Section G(i)).
+    category: liquidity
+    sub_category: reserves
+    institution: Reserve Bank of India
+    provider_id: rbi_liquidity
+    observation_frequency: daily
+    expected_publication_frequency: daily
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: scheduled_commercial_banks_reserves
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    expected_lag_days: 3
+    source_url: https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: govt_surplus_cash_balance
+    official_series_id: RBI_MMO_GOI_CASH_H
+    display_name: Government of India Surplus Cash Balance with RBI
+    description: Centre's cash surplus balance held with RBI (Section H of MMO Press Release).
+    category: liquidity
+    sub_category: government_cash
+    institution: Reserve Bank of India
+    provider_id: rbi_liquidity
+    observation_frequency: daily
+    expected_publication_frequency: daily
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: government_of_india_cash_balance
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    expected_lag_days: 3
+    source_url: https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx
+    validation_rules: {min_value: -500000.0}
+
+  - series_id: omo_net_purchase_monthly
+    official_series_id: RBI_HBS175_OMO_NET
+    display_name: Monthly RBI Net OMO Purchases (+) / Sales (-)
+    description: Reserve Bank of India monthly Open Market Operations net outright purchases (+) or sales (-).
+    category: liquidity
+    sub_category: central_bank_operations
+    institution: Reserve Bank of India
+    provider_id: rbi_liquidity
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_omo_outright_monthly
+    aggregation_semantics: sum
+    stock_or_flow: flow
+    sign_convention: (+) = net OMO purchases/liquidity injection; (-) = net OMO sales/absorption
+    expected_lag_days: 45
+    source_url: https://www.rbi.org.in/Scripts/AnnualPublications.aspx?head=Handbook+of+Statistics+on+Indian+Economy
+    validation_rules: {min_value: -1000000.0, max_value: 1000000.0}
+
+  - series_id: wacr_call_rate
+    official_series_id: RBI_WACR_DAILY
+    display_name: Weighted Average Call Rate (WACR)
+    description: Operational target rate of RBI's monetary policy framework (uncollateralized overnight interbank call money weighted average rate).
+    category: money_market
+    sub_category: overnight_rate
+    institution: Reserve Bank of India / CCIL
+    provider_id: rbi_liquidity
+    observation_frequency: daily
+    expected_publication_frequency: daily
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: overnight_call_money_segment
+    aggregation_semantics: period_end
+    stock_or_flow: rate
+    expected_lag_days: 3
+    source_url: https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx
+    validation_rules: {min_value: 0.0, max_value: 25.0}
+
+  - series_id: treps_overnight_rate
+    official_series_id: RBI_MMO_TREPS_RATE
+    display_name: Triparty Repo (TREPS) Weighted Average Rate
+    description: Collateralized triparty overnight repo weighted average rate from RBI MMO / CCIL.
+    category: money_market
+    sub_category: overnight_rate
+    institution: Reserve Bank of India / CCIL
+    provider_id: rbi_liquidity
+    observation_frequency: daily
+    expected_publication_frequency: daily
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: overnight_treps_segment
+    aggregation_semantics: period_end
+    stock_or_flow: rate
+    expected_lag_days: 3
+    source_url: https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx
+    validation_rules: {min_value: 0.0, max_value: 25.0}
+
+  - series_id: market_repo_overnight_rate
+    official_series_id: RBI_MMO_REPO_RATE
+    display_name: Overnight Market Repo Weighted Average Rate
+    description: Bilateral/basket market repo overnight weighted average rate from RBI MMO.
+    category: money_market
+    sub_category: overnight_rate
+    institution: Reserve Bank of India / CCIL
+    provider_id: rbi_liquidity
+    observation_frequency: daily
+    expected_publication_frequency: daily
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: overnight_market_repo_segment
+    aggregation_semantics: period_end
+    stock_or_flow: rate
+    expected_lag_days: 3
+    source_url: https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx
+    validation_rules: {min_value: 0.0, max_value: 25.0}
+
+  - series_id: call_money_volume
+    official_series_id: RBI_MMO_CALL_VOL
+    display_name: Overnight Call Money Volume (One Leg)
+    description: Daily one-leg turnover in the uncollateralized call money segment.
+    category: money_market
+    sub_category: overnight_volume
+    institution: Reserve Bank of India
+    provider_id: rbi_liquidity
+    observation_frequency: daily
+    expected_publication_frequency: daily
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: overnight_call_money_segment
+    aggregation_semantics: sum
+    stock_or_flow: flow
+    expected_lag_days: 3
+    source_url: https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: treps_overnight_volume
+    official_series_id: RBI_MMO_TREPS_VOL
+    display_name: Overnight Triparty Repo (TREPS) Volume (One Leg)
+    description: Daily one-leg turnover in the Triparty Repo overnight segment.
+    category: money_market
+    sub_category: overnight_volume
+    institution: Reserve Bank of India / CCIL
+    provider_id: rbi_liquidity
+    observation_frequency: daily
+    expected_publication_frequency: daily
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: overnight_treps_segment
+    aggregation_semantics: sum
+    stock_or_flow: flow
+    expected_lag_days: 3
+    source_url: https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx
+    validation_rules: {min_value: 0.0}
+
+  # =========================================================================
+  # 4. GOVERNMENT SECURITIES & TREASURY BILL YIELDS
+  # =========================================================================
+  - series_id: tbill_91d_yield
+    official_series_id: RBI_WSS_TBILL_91D
+    display_name: 91-Day Treasury Bill Yield
+    description: Primary auction / WSS weekly 91-Day GoI Treasury Bill yield (distinguished from SGL secondary residual yields).
+    category: yields
+    sub_category: treasury_bill
+    institution: Reserve Bank of India
+    provider_id: rbi_yields
+    observation_frequency: weekly
+    expected_publication_frequency: weekly
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: primary_auction_cutoff_yield
+    aggregation_semantics: period_end
+    stock_or_flow: rate
+    expected_lag_days: 10
+    source_url: https://www.rbi.org.in/Scripts/WSSViewDetail.aspx?TYPE=Section&PARAM1=4
+    validation_rules: {min_value: 0.0, max_value: 20.0}
+
+  - series_id: tbill_182d_yield
+    official_series_id: RBI_WSS_TBILL_182D
+    display_name: 182-Day Treasury Bill Yield
+    description: Primary auction / WSS weekly 182-Day GoI Treasury Bill yield.
+    category: yields
+    sub_category: treasury_bill
+    institution: Reserve Bank of India
+    provider_id: rbi_yields
+    observation_frequency: weekly
+    expected_publication_frequency: weekly
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: primary_auction_cutoff_yield
+    aggregation_semantics: period_end
+    stock_or_flow: rate
+    expected_lag_days: 10
+    source_url: https://www.rbi.org.in/Scripts/WSSViewDetail.aspx?TYPE=Section&PARAM1=4
+    validation_rules: {min_value: 0.0, max_value: 20.0}
+
+  - series_id: tbill_364d_yield
+    official_series_id: RBI_WSS_TBILL_364D
+    display_name: 364-Day Treasury Bill Yield
+    description: Primary auction / WSS weekly 364-Day GoI Treasury Bill yield.
+    category: yields
+    sub_category: treasury_bill
+    institution: Reserve Bank of India
+    provider_id: rbi_yields
+    observation_frequency: weekly
+    expected_publication_frequency: weekly
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: primary_auction_cutoff_yield
+    aggregation_semantics: period_end
+    stock_or_flow: rate
+    expected_lag_days: 10
+    source_url: https://www.rbi.org.in/Scripts/WSSViewDetail.aspx?TYPE=Section&PARAM1=4
+    validation_rules: {min_value: 0.0, max_value: 20.0}
+
+  - series_id: gsec_1y_sgl_yield
+    official_series_id: RBI_HBS178_GSEC_1Y
+    display_name: 1-Year G-Sec Secondary SGL Yield
+    description: Month-end SGL transaction yield on Central Government dated securities (1-year residual maturity).
+    category: yields
+    sub_category: gsec_curve
+    institution: Reserve Bank of India
+    provider_id: rbi_yields
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: secondary_sgl_month_end_yield
+    aggregation_semantics: period_end
+    stock_or_flow: rate
+    expected_lag_days: 45
+    source_url: https://www.rbi.org.in/Scripts/AnnualPublications.aspx?head=Handbook+of+Statistics+on+Indian+Economy
+    validation_rules: {min_value: 0.0, max_value: 20.0}
+
+  - series_id: gsec_2y_sgl_yield
+    official_series_id: RBI_HBS178_GSEC_2Y
+    display_name: 2-Year G-Sec Secondary SGL Yield
+    description: Month-end SGL transaction yield on 2-year Government dated securities.
+    category: yields
+    sub_category: gsec_curve
+    institution: Reserve Bank of India
+    provider_id: rbi_yields
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: secondary_sgl_month_end_yield
+    aggregation_semantics: period_end
+    stock_or_flow: rate
+    expected_lag_days: 45
+    source_url: https://www.rbi.org.in/Scripts/AnnualPublications.aspx?head=Handbook+of+Statistics+on+Indian+Economy
+    validation_rules: {min_value: 0.0, max_value: 20.0}
+
+  - series_id: gsec_5y_sgl_yield
+    official_series_id: RBI_HBS178_GSEC_5Y
+    display_name: 5-Year G-Sec Secondary SGL Yield
+    description: Month-end SGL transaction yield on 5-year Government dated securities.
+    category: yields
+    sub_category: gsec_curve
+    institution: Reserve Bank of India
+    provider_id: rbi_yields
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: secondary_sgl_month_end_yield
+    aggregation_semantics: period_end
+    stock_or_flow: rate
+    expected_lag_days: 45
+    source_url: https://www.rbi.org.in/Scripts/AnnualPublications.aspx?head=Handbook+of+Statistics+on+Indian+Economy
+    validation_rules: {min_value: 0.0, max_value: 20.0}
+
+  - series_id: gsec_10y_par_yield
+    official_series_id: RBI_WSS_GSEC_10Y_FBIL
+    display_name: 10-Year Benchmark G-Sec Par Yield (FBIL / RBI WSS)
+    description: Weekly 10-Year Government of India benchmark par yield disseminated in RBI WSS Table 5 (attributed to FBIL).
+    category: yields
+    sub_category: gsec_benchmark
+    institution: Financial Benchmarks India Pvt. Ltd. / Reserve Bank of India
+    provider_id: rbi_yields
+    observation_frequency: weekly
+    expected_publication_frequency: weekly
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: secondary_fbil_par_yield
+    aggregation_semantics: period_end
+    stock_or_flow: rate
+    expected_lag_days: 10
+    source_url: https://www.rbi.org.in/Scripts/WSSViewDetail.aspx?TYPE=Section&PARAM1=4
+    validation_rules: {min_value: 0.0, max_value: 20.0}
+
+  - series_id: gsec_10y_sgl_yield
+    official_series_id: RBI_HBS178_GSEC_10Y
+    display_name: 10-Year G-Sec Secondary SGL Yield
+    description: Month-end SGL transaction yield on 10-year Government dated securities (historical HBS Table 178).
+    category: yields
+    sub_category: gsec_curve
+    institution: Reserve Bank of India
+    provider_id: rbi_yields
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: secondary_sgl_month_end_yield
+    aggregation_semantics: period_end
+    stock_or_flow: rate
+    expected_lag_days: 45
+    source_url: https://www.rbi.org.in/Scripts/AnnualPublications.aspx?head=Handbook+of+Statistics+on+Indian+Economy
+    validation_rules: {min_value: 0.0, max_value: 20.0}
+
+  - series_id: gsec_15y_sgl_yield
+    official_series_id: RBI_HBS178_GSEC_15Y
+    display_name: 15-Year G-Sec Secondary SGL Yield
+    description: Month-end SGL transaction yield on 15-year Government dated securities.
+    category: yields
+    sub_category: gsec_curve
+    institution: Reserve Bank of India
+    provider_id: rbi_yields
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: secondary_sgl_month_end_yield
+    aggregation_semantics: period_end
+    stock_or_flow: rate
+    expected_lag_days: 45
+    source_url: https://www.rbi.org.in/Scripts/AnnualPublications.aspx?head=Handbook+of+Statistics+on+Indian+Economy
+    validation_rules: {min_value: 0.0, max_value: 20.0}
+
+  - series_id: gsec_30y_sgl_yield
+    official_series_id: RBI_HBS178_GSEC_30Y
+    display_name: 30-Year G-Sec Secondary SGL Yield
+    description: Month-end SGL transaction yield on 30-year Government dated securities.
+    category: yields
+    sub_category: gsec_curve
+    institution: Reserve Bank of India
+    provider_id: rbi_yields
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: secondary_sgl_month_end_yield
+    aggregation_semantics: period_end
+    stock_or_flow: rate
+    expected_lag_days: 45
+    source_url: https://www.rbi.org.in/Scripts/AnnualPublications.aspx?head=Handbook+of+Statistics+on+Indian+Economy
+    validation_rules: {min_value: 0.0, max_value: 20.0}
+
+  # =========================================================================
+  # 5. BANKING SYSTEM DEPOSITS, CREDIT & RATIOS (RBI WSS T4/T5 & HBS 167/212)
+  # =========================================================================
+  - series_id: scb_aggregate_deposits
+    official_series_id: RBI_SCB_AGG_DEPOSITS
+    display_name: Scheduled Commercial Banks Aggregate Deposits
+    description: Outstanding Aggregate Deposits of Scheduled Commercial Banks (Demand + Time Deposits). Point-in-time balance-sheet stock; never summed across periods.
+    category: banking_system
+    sub_category: deposits
+    institution: Reserve Bank of India
+    provider_id: rbi_banking
+    observation_frequency: fortnightly
+    expected_publication_frequency: fortnightly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: scheduled_commercial_banks_india
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    is_rollup_parent: true
+    expected_lag_days: 21
+    source_url: https://www.rbi.org.in/Scripts/WSSViewDetail.aspx?TYPE=Section&PARAM1=3
+    validation_rules: {min_value: 0.0}
+
+  - series_id: scb_demand_deposits
+    official_series_id: RBI_SCB_DEMAND_DEPOSITS
+    display_name: Scheduled Commercial Banks Demand Deposits
+    description: Demand deposit liabilities of Scheduled Commercial Banks.
+    category: banking_system
+    sub_category: deposits
+    institution: Reserve Bank of India
+    provider_id: rbi_banking
+    observation_frequency: fortnightly
+    expected_publication_frequency: fortnightly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: scheduled_commercial_banks_india
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: scb_aggregate_deposits
+    hierarchy_level: 1
+    expected_lag_days: 21
+    source_url: https://www.rbi.org.in/Scripts/WSSViewDetail.aspx?TYPE=Section&PARAM1=3
+    validation_rules: {min_value: 0.0}
+
+  - series_id: scb_time_deposits
+    official_series_id: RBI_SCB_TIME_DEPOSITS
+    display_name: Scheduled Commercial Banks Time Deposits
+    description: Term/time deposit liabilities of Scheduled Commercial Banks.
+    category: banking_system
+    sub_category: deposits
+    institution: Reserve Bank of India
+    provider_id: rbi_banking
+    observation_frequency: fortnightly
+    expected_publication_frequency: fortnightly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: scheduled_commercial_banks_india
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: scb_aggregate_deposits
+    hierarchy_level: 1
+    expected_lag_days: 21
+    source_url: https://www.rbi.org.in/Scripts/WSSViewDetail.aspx?TYPE=Section&PARAM1=3
+    validation_rules: {min_value: 0.0}
+
+  - series_id: scb_bank_credit
+    official_series_id: RBI_SCB_BANK_CREDIT
+    display_name: Scheduled Commercial Banks Total Bank Credit
+    description: Total loans, cash credits, overdrafts, and bills discounted/purchased by Scheduled Commercial Banks (Food + Non-food Credit).
+    category: banking_system
+    sub_category: credit
+    institution: Reserve Bank of India
+    provider_id: rbi_banking
+    observation_frequency: fortnightly
+    expected_publication_frequency: fortnightly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: scheduled_commercial_banks_india
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    is_rollup_parent: true
+    expected_lag_days: 21
+    source_url: https://www.rbi.org.in/Scripts/WSSViewDetail.aspx?TYPE=Section&PARAM1=3
+    validation_rules: {min_value: 0.0}
+
+  - series_id: scb_food_credit
+    official_series_id: RBI_SCB_FOOD_CREDIT
+    display_name: Scheduled Commercial Banks Food Credit
+    description: Credit extended for public food procurement operations by Scheduled Commercial Banks.
+    category: banking_system
+    sub_category: credit
+    institution: Reserve Bank of India
+    provider_id: rbi_banking
+    observation_frequency: fortnightly
+    expected_publication_frequency: fortnightly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: scheduled_commercial_banks_india
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: scb_bank_credit
+    hierarchy_level: 1
+    expected_lag_days: 21
+    source_url: https://www.rbi.org.in/Scripts/WSSViewDetail.aspx?TYPE=Section&PARAM1=3
+    validation_rules: {min_value: 0.0}
+
+  - series_id: scb_non_food_credit
+    official_series_id: RBI_SCB_NON_FOOD_CREDIT
+    display_name: Scheduled Commercial Banks Non-Food Credit
+    description: Commercial bank credit excluding public food procurement credit.
+    category: banking_system
+    sub_category: credit
+    institution: Reserve Bank of India
+    provider_id: rbi_banking
+    observation_frequency: fortnightly
+    expected_publication_frequency: fortnightly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: scheduled_commercial_banks_india
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: scb_bank_credit
+    hierarchy_level: 1
+    expected_lag_days: 21
+    source_url: https://www.rbi.org.in/Scripts/WSSViewDetail.aspx?TYPE=Section&PARAM1=3
+    validation_rules: {min_value: 0.0}
+
+  - series_id: scb_investments_gsec
+    official_series_id: RBI_SCB_INV_GSEC
+    display_name: Scheduled Commercial Banks Investments in Government Securities
+    description: SCB SLR investments in Central and State Government securities (WSS Table 4 Item 5.1).
+    category: banking_system
+    sub_category: assets
+    institution: Reserve Bank of India
+    provider_id: rbi_banking
+    observation_frequency: fortnightly
+    expected_publication_frequency: fortnightly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: scheduled_commercial_banks_india
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    expected_lag_days: 21
+    source_url: https://www.rbi.org.in/Scripts/WSSViewDetail.aspx?TYPE=Section&PARAM1=3
+    validation_rules: {min_value: 0.0}
+
+  - series_id: scb_cash_balances
+    official_series_id: RBI_SCB_CASH_RBI
+    display_name: SCB Cash in Hand & Balances with RBI
+    description: Liquid cash assets held by Scheduled Commercial Banks (WSS Table 4 Item 3).
+    category: banking_system
+    sub_category: assets
+    institution: Reserve Bank of India
+    provider_id: rbi_banking
+    observation_frequency: fortnightly
+    expected_publication_frequency: fortnightly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: scheduled_commercial_banks_india
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    expected_lag_days: 21
+    source_url: https://www.rbi.org.in/Scripts/WSSViewDetail.aspx?TYPE=Section&PARAM1=3
+    validation_rules: {min_value: 0.0}
+
+  - series_id: scb_cd_ratio
+    official_series_id: RBI_SCB_CD_RATIO
+    display_name: Scheduled Commercial Banks Credit-Deposit Ratio
+    description: Official RBI ratio of Total Bank Credit to Aggregate Deposits for Scheduled Commercial Banks (%).
+    category: banking_system
+    sub_category: ratios
+    institution: Reserve Bank of India
+    provider_id: rbi_banking
+    observation_frequency: fortnightly
+    expected_publication_frequency: fortnightly
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: scheduled_commercial_banks_india
+    aggregation_semantics: period_end
+    stock_or_flow: ratio
+    expected_lag_days: 21
+    source_url: https://www.rbi.org.in/Scripts/WSSViewDetail.aspx?TYPE=Section&PARAM1=4
+    validation_rules: {min_value: 20.0, max_value: 150.0}
+
+  # =========================================================================
+  # 6. SECTORAL DEPLOYMENT OF BANK CREDIT (SIBC XLSX & HBS 168/169)
+  #    Strict parent -> child hierarchy (never sum parents + children)
+  # =========================================================================
+  - series_id: sectoral_gross_bank_credit
+    official_series_id: RBI_SIBC_GROSS_CREDIT
+    display_name: Sectoral Deployment - Total Gross Bank Credit
+    description: Surveyed commercial banks total bank credit (Food + Non-Food).
+    category: sectoral_credit
+    sub_category: aggregate
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_level: 0
+    is_rollup_parent: true
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_non_food_credit
+    official_series_id: RBI_SIBC_NON_FOOD_CREDIT
+    display_name: Sectoral Deployment - Non-Food Credit
+    description: Total sectoral Non-Food Bank Credit (Agriculture + Industry + Services + Personal Loans).
+    category: sectoral_credit
+    sub_category: aggregate
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_gross_bank_credit
+    hierarchy_level: 1
+    is_rollup_parent: true
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_agriculture
+    official_series_id: RBI_SIBC_AGRI
+    display_name: Sectoral Credit - Agriculture & Allied Activities
+    description: Gross bank credit deployed to Agriculture & Allied Activities.
+    category: sectoral_credit
+    sub_category: broad_sector
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_non_food_credit
+    hierarchy_level: 2
+    is_rollup_parent: false
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_industry
+    official_series_id: RBI_SIBC_INDUSTRY
+    display_name: Sectoral Credit - Industry Total
+    description: Gross bank credit deployed to Industry (Micro & Small + Medium + Large).
+    category: sectoral_credit
+    sub_category: broad_sector
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_non_food_credit
+    hierarchy_level: 2
+    is_rollup_parent: true
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_industry_micro_small
+    official_series_id: RBI_SIBC_IND_MSME_SMALL
+    display_name: Industrial Credit - Micro & Small Enterprises
+    category: sectoral_credit
+    sub_category: industrial_size
+    description: Bank credit to Micro and Small industrial enterprises.
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_industry
+    hierarchy_level: 3
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_industry_medium
+    official_series_id: RBI_SIBC_IND_MEDIUM
+    display_name: Industrial Credit - Medium Enterprises
+    description: Bank credit to Medium industrial enterprises.
+    category: sectoral_credit
+    sub_category: industrial_size
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_industry
+    hierarchy_level: 3
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_industry_large
+    official_series_id: RBI_SIBC_IND_LARGE
+    display_name: Industrial Credit - Large Industry
+    description: Bank credit to Large industrial borrowers.
+    category: sectoral_credit
+    sub_category: industrial_size
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_industry
+    hierarchy_level: 3
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_industry_infrastructure
+    official_series_id: RBI_SIBC_INFRA
+    display_name: Industrial Credit - Infrastructure
+    description: Bank credit to Infrastructure sector (Power, Telecom, Roads, Ports, etc.).
+    category: sectoral_credit
+    sub_category: industrial_subsector
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_industry
+    hierarchy_level: 3
+    is_rollup_parent: true
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_industry_telecom
+    official_series_id: RBI_SIBC_TELECOM
+    display_name: Industrial Credit - Telecommunications
+    description: Banking system credit to the Telecommunications sector (system aggregate; does not directly equal borrowing of individual listed telcos).
+    category: sectoral_credit
+    sub_category: industrial_infra_child
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_industry_infrastructure
+    hierarchy_level: 4
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_industry_power
+    official_series_id: RBI_SIBC_POWER
+    display_name: Industrial Credit - Power
+    description: Banking system credit deployed to Power infrastructure.
+    category: sectoral_credit
+    sub_category: industrial_infra_child
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_industry_infrastructure
+    hierarchy_level: 4
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_industry_roads
+    official_series_id: RBI_SIBC_ROADS
+    display_name: Industrial Credit - Roads
+    description: Banking system credit deployed to Roads infrastructure.
+    category: sectoral_credit
+    sub_category: industrial_infra_child
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_industry_infrastructure
+    hierarchy_level: 4
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_industry_metals
+    official_series_id: RBI_SIBC_METALS
+    display_name: Industrial Credit - Basic Metal & Metal Products
+    description: Banking system credit to Basic Metals sector.
+    category: sectoral_credit
+    sub_category: industrial_subsector
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_industry
+    hierarchy_level: 3
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_industry_chemicals
+    official_series_id: RBI_SIBC_CHEMICALS
+    display_name: Industrial Credit - Chemicals & Chemical Products
+    description: Banking system credit to Chemicals sector.
+    category: sectoral_credit
+    sub_category: industrial_subsector
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_industry
+    hierarchy_level: 3
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_industry_engineering
+    official_series_id: RBI_SIBC_ENGINEERING
+    display_name: Industrial Credit - All Engineering
+    description: Banking system credit to Engineering industry.
+    category: sectoral_credit
+    sub_category: industrial_subsector
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_industry
+    hierarchy_level: 3
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_industry_textiles
+    official_series_id: RBI_SIBC_TEXTILES
+    display_name: Industrial Credit - Textiles
+    description: Banking system credit to Textiles industry.
+    category: sectoral_credit
+    sub_category: industrial_subsector
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_industry
+    hierarchy_level: 3
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_industry_construction
+    official_series_id: RBI_SIBC_CONSTRUCTION
+    display_name: Industrial Credit - Construction
+    description: Banking system credit to Construction industry.
+    category: sectoral_credit
+    sub_category: industrial_subsector
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_industry
+    hierarchy_level: 3
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_services
+    official_series_id: RBI_SIBC_SERVICES
+    display_name: Sectoral Credit - Services Total
+    description: Gross bank credit deployed to Services (Trade, Transport, CRE, NBFCs, etc.).
+    category: sectoral_credit
+    sub_category: broad_sector
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_non_food_credit
+    hierarchy_level: 2
+    is_rollup_parent: true
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_services_trade
+    official_series_id: RBI_SIBC_TRADE
+    display_name: Services Credit - Trade
+    description: Bank credit deployed to Wholesale and Retail Trade.
+    category: sectoral_credit
+    sub_category: services_subsector
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_services
+    hierarchy_level: 3
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_services_transport
+    official_series_id: RBI_SIBC_TRANSPORT
+    display_name: Services Credit - Transport Operators
+    description: Bank credit deployed to Transport Operators.
+    category: sectoral_credit
+    sub_category: services_subsector
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_services
+    hierarchy_level: 3
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_services_cre
+    official_series_id: RBI_SIBC_CRE
+    display_name: Services Credit - Commercial Real Estate
+    description: Bank credit deployed to Commercial Real Estate.
+    category: sectoral_credit
+    sub_category: services_subsector
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_services
+    hierarchy_level: 3
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_services_nbfc
+    official_series_id: RBI_SIBC_NBFC
+    display_name: Services Credit - Non-Banking Financial Companies (NBFCs)
+    description: Bank credit deployed to NBFCs.
+    category: sectoral_credit
+    sub_category: services_subsector
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_services
+    hierarchy_level: 3
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_personal_loans
+    official_series_id: RBI_SIBC_PERSONAL
+    display_name: Sectoral Credit - Personal Loans Total
+    description: Gross bank credit deployed to Personal / Retail Loans.
+    category: sectoral_credit
+    sub_category: broad_sector
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_non_food_credit
+    hierarchy_level: 2
+    is_rollup_parent: true
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_personal_housing
+    official_series_id: RBI_SIBC_HOUSING
+    display_name: Personal Loans - Housing (incl. Priority Sector)
+    description: Bank credit deployed to Housing Loans.
+    category: sectoral_credit
+    sub_category: personal_subsector
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_personal_loans
+    hierarchy_level: 3
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_personal_vehicle
+    official_series_id: RBI_SIBC_VEHICLE
+    display_name: Personal Loans - Vehicle Loans
+    description: Bank credit deployed to Vehicle Loans.
+    category: sectoral_credit
+    sub_category: personal_subsector
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_personal_loans
+    hierarchy_level: 3
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_personal_education
+    official_series_id: RBI_SIBC_EDUCATION
+    display_name: Personal Loans - Education
+    description: Bank credit deployed to Education Loans.
+    category: sectoral_credit
+    sub_category: personal_subsector
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_personal_loans
+    hierarchy_level: 3
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_personal_credit_cards
+    official_series_id: RBI_SIBC_CARDS
+    display_name: Personal Loans - Credit Card Outstanding
+    description: Bank credit card receivables outstanding.
+    category: sectoral_credit
+    sub_category: personal_subsector
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_personal_loans
+    hierarchy_level: 3
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_personal_gold
+    official_series_id: RBI_SIBC_GOLD
+    display_name: Personal Loans - Loans Against Gold Jewellery
+    description: Retail loans secured against gold jewellery.
+    category: sectoral_credit
+    sub_category: personal_subsector
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_personal_loans
+    hierarchy_level: 3
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  - series_id: sectoral_personal_durables
+    official_series_id: RBI_SIBC_DURABLES
+    display_name: Personal Loans - Consumer Durables
+    description: Bank credit deployed to Consumer Durables.
+    category: sectoral_credit
+    sub_category: personal_subsector
+    institution: Reserve Bank of India
+    provider_id: rbi_sectoral
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: rbi_sectoral_survey_selected_scbs
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: sectoral_personal_loans
+    hierarchy_level: 3
+    expected_lag_days: 40
+    source_url: https://www.rbi.org.in/Scripts/Data_Sectoral_Deployment.aspx
+    validation_rules: {min_value: 0.0}
+
+  # =========================================================================
+  # 7. MONETARY AGGREGATES & FOREIGN EXCHANGE RESERVES (WSS T2/T6/T7 & HBS)
+  # =========================================================================
+  - series_id: broad_money_m3
+    official_series_id: RBI_M3
+    display_name: Broad Money (M3)
+    description: India Broad Money stock M3 (Currency with Public + Demand Deposits + Time Deposits + Other Deposits with RBI).
+    category: monetary_aggregates
+    sub_category: money_stock
+    institution: Reserve Bank of India
+    provider_id: rbi_banking
+    observation_frequency: fortnightly
+    expected_publication_frequency: weekly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: india_monetary_stock_m3
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    is_rollup_parent: true
+    expected_lag_days: 21
+    source_url: https://www.rbi.org.in/Scripts/WSSViewDetail.aspx?TYPE=Section&PARAM1=7
+    validation_rules: {min_value: 0.0}
+
+  - series_id: currency_with_public
+    official_series_id: RBI_CURRENCY_PUBLIC
+    display_name: Currency with the Public
+    description: Notes and coins held by the non-bank public (Currency in Circulation minus Cash with Banks).
+    category: monetary_aggregates
+    sub_category: money_stock
+    institution: Reserve Bank of India
+    provider_id: rbi_banking
+    observation_frequency: fortnightly
+    expected_publication_frequency: weekly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: india_monetary_stock_m3
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: broad_money_m3
+    hierarchy_level: 1
+    expected_lag_days: 21
+    source_url: https://www.rbi.org.in/Scripts/WSSViewDetail.aspx?TYPE=Section&PARAM1=7
+    validation_rules: {min_value: 0.0}
+
+  - series_id: currency_in_circulation
+    official_series_id: RBI_CIC
+    display_name: Currency in Circulation
+    description: Total notes and coins in circulation issued by RBI/GoI (component of Reserve Money M0).
+    category: monetary_aggregates
+    sub_category: reserve_money
+    institution: Reserve Bank of India
+    provider_id: rbi_banking
+    observation_frequency: weekly
+    expected_publication_frequency: weekly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: india_reserve_money_m0
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: reserve_money_m0
+    hierarchy_level: 1
+    expected_lag_days: 14
+    source_url: https://www.rbi.org.in/Scripts/WSSViewDetail.aspx?TYPE=Section&PARAM1=8
+    validation_rules: {min_value: 0.0}
+
+  - series_id: reserve_money_m0
+    official_series_id: RBI_RESERVE_MONEY_M0
+    display_name: Reserve Money (M0)
+    description: Monetary base M0 (Currency in Circulation + Bankers' Deposits with RBI + Other Deposits with RBI).
+    category: monetary_aggregates
+    sub_category: reserve_money
+    institution: Reserve Bank of India
+    provider_id: rbi_banking
+    observation_frequency: weekly
+    expected_publication_frequency: weekly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: india_reserve_money_m0
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    is_rollup_parent: true
+    expected_lag_days: 14
+    source_url: https://www.rbi.org.in/Scripts/WSSViewDetail.aspx?TYPE=Section&PARAM1=8
+    validation_rules: {min_value: 0.0}
+
+  - series_id: fx_reserves_total_usd
+    official_series_id: RBI_WSS_FXRES_TOTAL_USD
+    display_name: Foreign Exchange Reserves - Total (USD Million)
+    description: Official Foreign Exchange Reserves (Foreign Currency Assets + Gold + SDRs + IMF Reserve Position).
+    category: monetary_aggregates
+    sub_category: fx_reserves
+    institution: Reserve Bank of India
+    provider_id: rbi_banking
+    observation_frequency: weekly
+    expected_publication_frequency: weekly
+    original_unit: USD_MILLION
+    canonical_unit: USD_MILLION
+    currency: USD
+    reporting_scope: india_official_fx_reserves
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    is_rollup_parent: true
+    expected_lag_days: 14
+    source_url: https://www.rbi.org.in/Scripts/WSSViewDetail.aspx?TYPE=Section&PARAM1=2
+    validation_rules: {min_value: 0.0}
+
+  - series_id: fx_reserves_fca_usd
+    official_series_id: RBI_WSS_FXRES_FCA_USD
+    display_name: Foreign Currency Assets (USD Million)
+    description: Foreign Currency Assets component of RBI Foreign Exchange Reserves.
+    category: monetary_aggregates
+    sub_category: fx_reserves
+    institution: Reserve Bank of India
+    provider_id: rbi_banking
+    observation_frequency: weekly
+    expected_publication_frequency: weekly
+    original_unit: USD_MILLION
+    canonical_unit: USD_MILLION
+    currency: USD
+    reporting_scope: india_official_fx_reserves
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: fx_reserves_total_usd
+    hierarchy_level: 1
+    expected_lag_days: 14
+    source_url: https://www.rbi.org.in/Scripts/WSSViewDetail.aspx?TYPE=Section&PARAM1=2
+    validation_rules: {min_value: 0.0}
+
+  - series_id: fx_reserves_gold_usd
+    official_series_id: RBI_WSS_FXRES_GOLD_USD
+    display_name: Gold Reserves (USD Million)
+    description: Gold component of RBI Foreign Exchange Reserves.
+    category: monetary_aggregates
+    sub_category: fx_reserves
+    institution: Reserve Bank of India
+    provider_id: rbi_banking
+    observation_frequency: weekly
+    expected_publication_frequency: weekly
+    original_unit: USD_MILLION
+    canonical_unit: USD_MILLION
+    currency: USD
+    reporting_scope: india_official_fx_reserves
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: fx_reserves_total_usd
+    hierarchy_level: 1
+    expected_lag_days: 14
+    source_url: https://www.rbi.org.in/Scripts/WSSViewDetail.aspx?TYPE=Section&PARAM1=2
+    validation_rules: {min_value: 0.0}
+
+  - series_id: fx_reserves_sdr_usd
+    official_series_id: RBI_WSS_FXRES_SDR_USD
+    display_name: SDR Holdings (USD Million)
+    description: Special Drawing Rights component of RBI Foreign Exchange Reserves.
+    category: monetary_aggregates
+    sub_category: fx_reserves
+    institution: Reserve Bank of India
+    provider_id: rbi_banking
+    observation_frequency: weekly
+    expected_publication_frequency: weekly
+    original_unit: USD_MILLION
+    canonical_unit: USD_MILLION
+    currency: USD
+    reporting_scope: india_official_fx_reserves
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: fx_reserves_total_usd
+    hierarchy_level: 1
+    expected_lag_days: 14
+    source_url: https://www.rbi.org.in/Scripts/WSSViewDetail.aspx?TYPE=Section&PARAM1=2
+    validation_rules: {min_value: 0.0}
+
+  - series_id: fx_reserves_imf_usd
+    official_series_id: RBI_WSS_FXRES_IMF_USD
+    display_name: Reserve Position in the IMF (USD Million)
+    description: Reserve tranche position in the IMF component of RBI FX Reserves.
+    category: monetary_aggregates
+    sub_category: fx_reserves
+    institution: Reserve Bank of India
+    provider_id: rbi_banking
+    observation_frequency: weekly
+    expected_publication_frequency: weekly
+    original_unit: USD_MILLION
+    canonical_unit: USD_MILLION
+    currency: USD
+    reporting_scope: india_official_fx_reserves
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    hierarchy_parent_id: fx_reserves_total_usd
+    hierarchy_level: 1
+    expected_lag_days: 14
+    source_url: https://www.rbi.org.in/Scripts/WSSViewDetail.aspx?TYPE=Section&PARAM1=2
+    validation_rules: {min_value: 0.0}
+
+  # =========================================================================
+  # 8. SECONDARY MACRO CONTEXT (CPI / WPI / IIP / GDP / TRADE via HBS)
+  #    Attributed cleanly to original publishing institutions
+  # =========================================================================
+  - series_id: cpi_combined_index
+    official_series_id: MOSPI_CPI_COMBINED_INDEX
+    display_name: Consumer Price Index - Combined (All-India)
+    description: Official monthly All-India Consumer Price Index (Combined Rural+Urban) republished in RBI HBS Table 163.
+    category: macro_context
+    sub_category: inflation
+    institution: Ministry of Statistics and Programme Implementation (MoSPI / NSO) via RBI HBS
+    provider_id: rbi_macro
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INDEX_POINTS
+    canonical_unit: INDEX_POINTS
+    reporting_scope: all_india_cpi_combined
+    aggregation_semantics: period_end
+    stock_or_flow: index
+    expected_lag_days: 45
+    source_url: https://www.rbi.org.in/Scripts/AnnualPublications.aspx?head=Handbook+of+Statistics+on+Indian+Economy
+    validation_rules: {min_value: 50.0, max_value: 1000.0}
+
+  - series_id: wpi_all_commodities_index
+    official_series_id: DPIIT_WPI_ALL_INDEX
+    display_name: Wholesale Price Index - All Commodities
+    description: Official monthly Wholesale Price Index (Office of Economic Adviser, DPIIT) via RBI HBS Table 162.
+    category: macro_context
+    sub_category: inflation
+    institution: Office of Economic Adviser, DPIIT (via RBI HBS)
+    provider_id: rbi_macro
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INDEX_POINTS
+    canonical_unit: INDEX_POINTS
+    reporting_scope: all_india_wpi_2011_12
+    aggregation_semantics: period_end
+    stock_or_flow: index
+    expected_lag_days: 45
+    source_url: https://www.rbi.org.in/Scripts/AnnualPublications.aspx?head=Handbook+of+Statistics+on+Indian+Economy
+    validation_rules: {min_value: 50.0, max_value: 1000.0}
+
+  - series_id: iip_general_index
+    official_series_id: MOSPI_IIP_GENERAL_INDEX
+    display_name: Index of Industrial Production - General
+    description: Official monthly IIP General Index (MoSPI) republished in RBI HBS Table 159.
+    category: macro_context
+    sub_category: industrial_output
+    institution: Ministry of Statistics and Programme Implementation (MoSPI / NSO) via RBI HBS
+    provider_id: rbi_macro
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: INDEX_POINTS
+    canonical_unit: INDEX_POINTS
+    reporting_scope: all_india_iip_general
+    aggregation_semantics: period_end
+    stock_or_flow: index
+    expected_lag_days: 50
+    source_url: https://www.rbi.org.in/Scripts/AnnualPublications.aspx?head=Handbook+of+Statistics+on+Indian+Economy
+    validation_rules: {min_value: 50.0, max_value: 1000.0}
+
+  - series_id: gdp_real_quarterly
+    official_series_id: MOSPI_GDP_CONSTANT_PRICES
+    display_name: Quarterly GDP at Constant Prices
+    description: Quarterly Real Gross Domestic Product of India (MoSPI / NSO) via RBI HBS Table 158.
+    category: macro_context
+    sub_category: national_accounts
+    institution: Ministry of Statistics and Programme Implementation (MoSPI / NSO) via RBI HBS
+    provider_id: rbi_macro
+    observation_frequency: quarterly
+    expected_publication_frequency: quarterly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: all_india_gdp_constant_prices
+    aggregation_semantics: sum
+    stock_or_flow: flow
+    expected_lag_days: 70
+    source_url: https://www.rbi.org.in/Scripts/AnnualPublications.aspx?head=Handbook+of+Statistics+on+Indian+Economy
+    validation_rules: {min_value: 0.0}
+
+  - series_id: merchandise_exports_usd
+    official_series_id: DGCIS_EXPORTS_USD
+    display_name: Monthly Merchandise Exports (USD Million)
+    description: Monthly India merchandise exports in USD (DGCI&S) via RBI HBS Table 191.
+    category: macro_context
+    sub_category: external_trade
+    institution: DGCI&S / Ministry of Commerce (via RBI HBS)
+    provider_id: rbi_macro
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: USD_MILLION
+    canonical_unit: USD_MILLION
+    currency: USD
+    reporting_scope: all_india_merchandise_trade
+    aggregation_semantics: sum
+    stock_or_flow: flow
+    expected_lag_days: 45
+    source_url: https://www.rbi.org.in/Scripts/AnnualPublications.aspx?head=Handbook+of+Statistics+on+Indian+Economy
+    validation_rules: {min_value: 0.0}
+
+  - series_id: merchandise_imports_usd
+    official_series_id: DGCIS_IMPORTS_USD
+    display_name: Monthly Merchandise Imports (USD Million)
+    description: Monthly India merchandise imports in USD (DGCI&S) via RBI HBS Table 191.
+    category: macro_context
+    sub_category: external_trade
+    institution: DGCI&S / Ministry of Commerce (via RBI HBS)
+    provider_id: rbi_macro
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: USD_MILLION
+    canonical_unit: USD_MILLION
+    currency: USD
+    reporting_scope: all_india_merchandise_trade
+    aggregation_semantics: sum
+    stock_or_flow: flow
+    expected_lag_days: 45
+    source_url: https://www.rbi.org.in/Scripts/AnnualPublications.aspx?head=Handbook+of+Statistics+on+Indian+Economy
+    validation_rules: {min_value: 0.0}
+
+  # =========================================================================
+  # 9. TRAI TELECOM REGULATORY SERIES (Monthly Press Releases & Quarterly QPIR)
+  # =========================================================================
+  - series_id: trai_total_telephone_subs
+    official_series_id: TRAI_MONTHLY_TOTAL_TELEPHONE
+    display_name: Total Telephone Subscribers (Wireless + Wireline)
+    description: Total registered Indian telephone subscriber base (Wireless + Wireline) from TRAI monthly subscription releases.
+    category: telecom_regulatory
+    sub_category: national_subscribers
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_monthly
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: MILLION_SUBSCRIBERS
+    canonical_unit: MILLION_SUBSCRIBERS
+    reporting_scope: trai_national_total_telephone
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    expected_lag_days: 55
+    source_url: https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports
+    validation_rules: {min_value: 500.0, max_value: 3000.0}
+
+  - series_id: trai_wireless_subs
+    official_series_id: TRAI_MONTHLY_WIRELESS
+    display_name: Total Wireless Subscribers (Mobile + FWA)
+    description: Registered wireless subscribers (includes Mobile + 5G/UBR FWA; operator breakdown respects scope differences).
+    category: telecom_regulatory
+    sub_category: wireless_subscribers
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_monthly
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: MILLION_SUBSCRIBERS
+    canonical_unit: MILLION_SUBSCRIBERS
+    reporting_scope: trai_regulatory_wireless
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    expected_lag_days: 55
+    source_url: https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports
+    validation_rules: {min_value: 500.0, max_value: 3000.0}
+
+  - series_id: trai_mobile_only_subs
+    official_series_id: TRAI_MONTHLY_MOBILE_ONLY
+    display_name: Wireless Mobile-Only Subscribers (Excl. FWA)
+    description: Mobile-only wireless subscribers excluding Fixed Wireless Access (5G FWA & UBR FWA). Distinct from total wireless after TRAI's 2025 FWA split.
+    category: telecom_regulatory
+    sub_category: wireless_mobile_only
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_monthly
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: MILLION_SUBSCRIBERS
+    canonical_unit: MILLION_SUBSCRIBERS
+    reporting_scope: trai_regulatory_mobile
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    expected_lag_days: 55
+    source_url: https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports
+    validation_rules: {min_value: 500.0, max_value: 3000.0}
+
+  - series_id: trai_wireline_subs
+    official_series_id: TRAI_MONTHLY_WIRELINE
+    display_name: Wireline Telephone Subscribers
+    description: Registered fixed-line wireline telephone subscribers from TRAI monthly subscription releases.
+    category: telecom_regulatory
+    sub_category: wireline
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_monthly
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: MILLION_SUBSCRIBERS
+    canonical_unit: MILLION_SUBSCRIBERS
+    reporting_scope: trai_regulatory_wireline
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    expected_lag_days: 55
+    source_url: https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports
+    validation_rules: {min_value: 10.0, max_value: 500.0}
+
+  - series_id: trai_broadband_total_subs
+    official_series_id: TRAI_MONTHLY_BROADBAND_TOTAL
+    display_name: Total Broadband Subscribers (Wired + Wireless)
+    description: Total Indian broadband subscribers across wired and wireless technologies.
+    category: telecom_regulatory
+    sub_category: broadband
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_monthly
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: MILLION_SUBSCRIBERS
+    canonical_unit: MILLION_SUBSCRIBERS
+    reporting_scope: trai_regulatory_broadband_total
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    expected_lag_days: 55
+    source_url: https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports
+    validation_rules: {min_value: 300.0, max_value: 3000.0}
+
+  - series_id: trai_broadband_wired_subs
+    official_series_id: TRAI_MONTHLY_BROADBAND_WIRED
+    display_name: Wired Broadband Subscribers
+    description: Fixed wired broadband subscribers from TRAI monthly releases.
+    category: telecom_regulatory
+    sub_category: broadband
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_monthly
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: MILLION_SUBSCRIBERS
+    canonical_unit: MILLION_SUBSCRIBERS
+    reporting_scope: trai_regulatory_broadband_wired
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    expected_lag_days: 55
+    source_url: https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports
+    validation_rules: {min_value: 5.0, max_value: 500.0}
+
+  - series_id: trai_broadband_wireless_subs
+    official_series_id: TRAI_MONTHLY_BROADBAND_WIRELESS
+    display_name: Wireless Broadband Subscribers (Mobile Devices & Dongles + FWA)
+    description: Wireless broadband subscriber base from TRAI monthly subscription releases.
+    category: telecom_regulatory
+    sub_category: broadband
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_monthly
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: MILLION_SUBSCRIBERS
+    canonical_unit: MILLION_SUBSCRIBERS
+    reporting_scope: trai_regulatory_broadband_wireless
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    expected_lag_days: 55
+    source_url: https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports
+    validation_rules: {min_value: 200.0, max_value: 3000.0}
+
+  - series_id: trai_fwa_5g_subs
+    official_series_id: TRAI_MONTHLY_5G_FWA
+    display_name: Fixed Wireless Access (5G FWA) Subscribers
+    description: Licensed 5G Fixed Wireless Access subscribers introduced separately by TRAI from 2025 onward.
+    category: telecom_regulatory
+    sub_category: fwa
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_monthly
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: MILLION_SUBSCRIBERS
+    canonical_unit: MILLION_SUBSCRIBERS
+    reporting_scope: trai_regulatory_fwa_5g
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    expected_lag_days: 55
+    source_url: https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports
+    validation_rules: {min_value: 0.0, max_value: 500.0}
+
+  - series_id: trai_fwa_ubr_subs
+    official_series_id: TRAI_MONTHLY_UBR_FWA
+    display_name: Unlicensed Band Radio (UBR) FWA Subscribers
+    description: Unlicensed Band Radio Fixed Wireless Access subscribers reported in TRAI monthly releases.
+    category: telecom_regulatory
+    sub_category: fwa
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_monthly
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: MILLION_SUBSCRIBERS
+    canonical_unit: MILLION_SUBSCRIBERS
+    reporting_scope: trai_regulatory_fwa_ubr
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    expected_lag_days: 55
+    source_url: https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports
+    validation_rules: {min_value: 0.0, max_value: 500.0}
+
+  - series_id: trai_active_vlr_subs
+    official_series_id: TRAI_MONTHLY_ACTIVE_VLR_SUBS
+    display_name: Active Wireless Subscribers (Peak VLR)
+    description: Visitor Location Register (Peak VLR) active wireless subscribers on peak VLR date of month.
+    category: telecom_regulatory
+    sub_category: active_vlr
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_monthly
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: MILLION_SUBSCRIBERS
+    canonical_unit: MILLION_SUBSCRIBERS
+    reporting_scope: trai_regulatory_active_vlr
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    expected_lag_days: 55
+    source_url: https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports
+    validation_rules: {min_value: 400.0, max_value: 3000.0}
+
+  - series_id: trai_active_vlr_pct
+    official_series_id: TRAI_MONTHLY_ACTIVE_VLR_PCT
+    display_name: Active Wireless Subscribers Ratio (% of HLR)
+    description: Proportion of Visitor Location Register (Peak VLR) active subscribers relative to total wireless/mobile HLR subscribers (%).
+    category: telecom_regulatory
+    sub_category: active_vlr
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_monthly
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: trai_regulatory_active_vlr
+    aggregation_semantics: period_end
+    stock_or_flow: ratio
+    expected_lag_days: 55
+    source_url: https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports
+    validation_rules: {min_value: 0.0, max_value: 110.0}
+
+  - series_id: trai_rural_wireless_subs
+    official_series_id: TRAI_MONTHLY_RURAL_WIRELESS
+    display_name: Rural Wireless Subscribers
+    description: Wireless subscribers in rural areas from TRAI monthly subscription releases.
+    category: telecom_regulatory
+    sub_category: rural_urban
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_monthly
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: MILLION_SUBSCRIBERS
+    canonical_unit: MILLION_SUBSCRIBERS
+    geographic_scope: India-Rural
+    reporting_scope: trai_regulatory_rural_wireless
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    expected_lag_days: 55
+    source_url: https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports
+    validation_rules: {min_value: 200.0, max_value: 2000.0}
+
+  - series_id: trai_urban_wireless_subs
+    official_series_id: TRAI_MONTHLY_URBAN_WIRELESS
+    display_name: Urban Wireless Subscribers
+    description: Wireless subscribers in urban areas from TRAI monthly subscription releases.
+    category: telecom_regulatory
+    sub_category: rural_urban
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_monthly
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: MILLION_SUBSCRIBERS
+    canonical_unit: MILLION_SUBSCRIBERS
+    geographic_scope: India-Urban
+    reporting_scope: trai_regulatory_urban_wireless
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    expected_lag_days: 55
+    source_url: https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports
+    validation_rules: {min_value: 200.0, max_value: 2000.0}
+
+  - series_id: trai_teledensity_total
+    official_series_id: TRAI_MONTHLY_TELEDENSITY
+    display_name: Overall Teledensity (%)
+    description: Total telephone connections per 100 population across India.
+    category: telecom_regulatory
+    sub_category: teledensity
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_monthly
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: trai_national_total_telephone
+    aggregation_semantics: period_end
+    stock_or_flow: ratio
+    expected_lag_days: 55
+    source_url: https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports
+    validation_rules: {min_value: 30.0, max_value: 200.0}
+
+  - series_id: trai_teledensity_rural
+    official_series_id: TRAI_MONTHLY_TELEDENSITY_RURAL
+    display_name: Rural Teledensity (%)
+    description: Telephone connections per 100 rural population.
+    category: telecom_regulatory
+    sub_category: teledensity
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_monthly
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    geographic_scope: India-Rural
+    reporting_scope: trai_regulatory_rural_telephone
+    aggregation_semantics: period_end
+    stock_or_flow: ratio
+    expected_lag_days: 55
+    source_url: https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports
+    validation_rules: {min_value: 20.0, max_value: 150.0}
+
+  - series_id: trai_teledensity_urban
+    official_series_id: TRAI_MONTHLY_TELEDENSITY_URBAN
+    display_name: Urban Teledensity (%)
+    description: Telephone connections per 100 urban population.
+    category: telecom_regulatory
+    sub_category: teledensity
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_monthly
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    geographic_scope: India-Urban
+    reporting_scope: trai_regulatory_urban_telephone
+    aggregation_semantics: period_end
+    stock_or_flow: ratio
+    expected_lag_days: 55
+    source_url: https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports
+    validation_rules: {min_value: 50.0, max_value: 250.0}
+
+  - series_id: trai_mnp_requests_cumulative
+    official_series_id: TRAI_MONTHLY_MNP_CUMULATIVE
+    display_name: Mobile Number Portability (MNP) Cumulative Requests
+    description: Cumulative MNP porting requests submitted across India since MNP launch (Million).
+    category: telecom_regulatory
+    sub_category: mnp
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_monthly
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: MILLION_REQUESTS
+    canonical_unit: MILLION_REQUESTS
+    reporting_scope: trai_national_mnp
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    expected_lag_days: 55
+    source_url: https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports
+    validation_rules: {min_value: 100.0, max_value: 5000.0}
+
+  - series_id: trai_operator_wireless_subs
+    official_series_id: TRAI_OP_WIRELESS_SUBS
+    display_name: Operator-Level Wireless Subscribers (Monthly / Quarterly)
+    description: Operator-wise wireless subscriber base (`jio`, `airtel`, `vi`, `bsnl`, `mtnl`) segregated cleanly by reporting scope (`trai_regulatory_wireless`, `trai_regulatory_mobile`, `trai_regulatory_rural_wireless`).
+    category: telecom_regulatory
+    sub_category: operator_subscribers
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_monthly
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: MILLION_SUBSCRIBERS
+    canonical_unit: MILLION_SUBSCRIBERS
+    reporting_scope: trai_operator_level
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    expected_lag_days: 55
+    source_url: https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports
+    validation_rules: {min_value: 0.0, max_value: 1500.0}
+
+  - series_id: trai_operator_market_share
+    official_series_id: TRAI_OP_MARKET_SHARE
+    display_name: Operator Wireless Market Share (%)
+    description: TRAI-reported operator wireless market share (%) under validated full-market denominator.
+    category: telecom_regulatory
+    sub_category: operator_market_share
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_monthly
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: trai_operator_level
+    aggregation_semantics: period_end
+    stock_or_flow: ratio
+    expected_lag_days: 55
+    source_url: https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports
+    validation_rules: {min_value: 0.0, max_value: 100.0}
+
+  - series_id: trai_operator_wireline_subs
+    official_series_id: TRAI_OP_WIRELINE_SUBS
+    display_name: Operator-Level Wireline Subscribers
+    description: Operator-wise wireline subscriber base (`jio`, `airtel`, `bsnl`, `mtnl`, `tata`, `vi`, etc.).
+    category: telecom_regulatory
+    sub_category: operator_wireline
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_monthly
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: MILLION_SUBSCRIBERS
+    canonical_unit: MILLION_SUBSCRIBERS
+    reporting_scope: trai_regulatory_wireline
+    aggregation_semantics: period_end
+    stock_or_flow: stock
+    expected_lag_days: 55
+    source_url: https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports
+    validation_rules: {min_value: 0.0, max_value: 500.0}
+
+  - series_id: trai_operator_active_vlr_pct
+    official_series_id: TRAI_OP_VLR_PCT
+    display_name: Operator Active VLR Subscriber Proportion (%)
+    description: Peak VLR active proportion (%) of operator HLR registered subscribers.
+    category: telecom_regulatory
+    sub_category: operator_vlr
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_monthly
+    observation_frequency: monthly
+    expected_publication_frequency: monthly
+    original_unit: PERCENT
+    canonical_unit: PERCENT
+    reporting_scope: trai_regulatory_active_vlr
+    aggregation_semantics: period_end
+    stock_or_flow: ratio
+    expected_lag_days: 55
+    source_url: https://www.trai.gov.in/release-publication/reports/telecom-subscriptions-reports
+    validation_rules: {min_value: 0.0, max_value: 250.0}
+
+  - series_id: trai_qpir_gross_revenue
+    official_series_id: TRAI_QPIR_GROSS_REVENUE
+    display_name: Telecom Sector Quarterly Gross Revenue
+    description: National Telecom Access Services quarterly Gross Revenue from TRAI QPIR (INR Crore; sector aggregate, not individual operator breakdown).
+    category: telecom_regulatory
+    sub_category: qpir_financials
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_qpir
+    observation_frequency: quarterly
+    expected_publication_frequency: quarterly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: trai_qpir_national_sector_financials
+    aggregation_semantics: sum
+    stock_or_flow: flow
+    expected_lag_days: 90
+    source_url: https://www.trai.gov.in/release-publication/reports/performance-indicators-reports
+    validation_rules: {min_value: 0.0}
+
+  - series_id: trai_qpir_agr
+    official_series_id: TRAI_QPIR_AGR
+    display_name: Telecom Sector Quarterly Adjusted Gross Revenue (AGR)
+    description: National Telecom Access Services quarterly Adjusted Gross Revenue (AGR) from TRAI QPIR (INR Crore).
+    category: telecom_regulatory
+    sub_category: qpir_financials
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_qpir
+    observation_frequency: quarterly
+    expected_publication_frequency: quarterly
+    original_unit: INR_CRORE
+    canonical_unit: INR_CRORE
+    currency: INR
+    reporting_scope: trai_qpir_national_sector_financials
+    aggregation_semantics: sum
+    stock_or_flow: flow
+    expected_lag_days: 90
+    source_url: https://www.trai.gov.in/release-publication/reports/performance-indicators-reports
+    validation_rules: {min_value: 0.0}
+
+  - series_id: trai_qpir_regulatory_arpu
+    official_series_id: TRAI_QPIR_WIRELESS_ARPU
+    display_name: Regulatory Blended Wireless ARPU (TRAI QPIR)
+    description: Industry-wide monthly ARPU for Wireless (GSM/LTE) services reported by TRAI in QPIR (`INR_PER_USER_MONTH`). Distinct from company-reported subscriber ARPU.
+    category: telecom_regulatory
+    sub_category: qpir_financials
+    institution: Telecom Regulatory Authority of India (TRAI)
+    provider_id: trai_qpir
+    observation_frequency: quarterly
+    expected_publication_frequency: quarterly
+    original_unit: INR_PER_USER_MONTH
+    canonical_unit: INR_PER_USER_MONTH
+    currency: INR
+    reporting_scope: trai_qpir_national_wireless_arpu
+    aggregation_semantics: period_end
+    stock_or_flow: ratio
+    expected_lag_days: 90
+    source_url: https://www.trai.gov.in/release-publication/reports/performance-indicators-reports
+    validation_rules: {min_value: 0.0, max_value: 1000.0}

@@ -1166,3 +1166,78 @@ Mounted strictly when `deployment_mode == "local"` AND `local_market_enabled=Tru
 | `POST /api/v1/local/market/refresh` | `MarketRefreshResponse` / `MarketRefreshRequest` | Trigger quote refresh and/or multi-interval historical backfill (+ optional Parquet export). |
 | `POST /api/v1/local/market/stream` | `MarketStreamControlResponse` / `MarketStreamControlRequest` | Start, stop, or inspect the local WebSocket stream manager (`action`: `"start" \| "stop" \| "status"`). |
 
+---
+
+## 17. Corporate Intelligence Endpoints (`Part 2` — `/api/v1/corporate/*` & Loopback `/api/v1/local/corporate/*`)
+
+Implemented in [`quantour/api/routers/corporate.py`](../quantour/api/routers/corporate.py) (`schemas_corporate.py`), backed by isolated `data/provider_cache/corporate_intelligence.duckdb` (`CorporateService`) and `data/rag/corporate_index/`.
+
+### Read-Only Analytical & Report Endpoints (`/api/v1/corporate/*`)
+Mounted on the versioned `/api/v1` router cleanly (`open` read-only DuckDB connection per service instance):
+
+| Method & Path | Response / Summary | Purpose |
+|---|---|---|
+| `GET /api/v1/corporate/entities` | `CorporateEntitiesResponse` | List all 8 covered entities (`airtel`, `reliance`, `jio`, `rjil`, `vi`, `hdfc`, `icici`, `axis`) with NSE/BSE/ISIN/CIN/CIK & summary counts. |
+| `GET /api/v1/corporate/entities/{entity_id}` | Dict profile | Identity history, parent/subsidiary/operating-unit relationships, recent events, actions, and releases. |
+| `GET /api/v1/corporate/announcements` | `CorporateAnnouncementsResponse` | Filter raw exchange/IR/EDGAR announcements (`entity_id`, `industry`, `category`, `provider`, `materiality`, date range, `search`, pagination). |
+| `GET /api/v1/corporate/events` | `CorporateEventsResponse` | Query deduplicated canonical corporate events with `source_count`, `providers`, and `dedup_match_reason`. |
+| `GET /api/v1/corporate/events/{event_id}` | `CorporateEventDetailResponse` | Single canonical event with linked source announcements, provenance URLs/hashes, and single-event Part 1 market reaction. |
+| `GET /api/v1/corporate/earnings-calendar` | `CorporateCalendarResponse` | Unified board meeting / earnings release / AGM calendar distinguishing `confirmed` vs. `tentative` vs. `completed` statuses. |
+| `GET /api/v1/corporate/earnings-releases` | `CorporateEarningsReleasesResponse` | Quarterly releases partitioned strictly by `reporting_scope` (`standalone` vs. `consolidated` / `digital_services_jpl`). |
+| `GET /api/v1/corporate/earnings-digest/{entity_id}` | Dict digest | Quarterly scopes, fundamental QoQ/YoY deltas (`quantour.duckdb` read-only lookup), revisions, significant updates, and RAG evidence citations. |
+| `GET /api/v1/corporate/actions` | `CorporateActionsResponse` | Filter validated dividends, splits, bonus/rights issues, buybacks, and demergers (`validation_status`, `source_references`). |
+| `GET /api/v1/corporate/actions/{entity_id}/analytics` | Dict analytics | Trailing 12M DPS, dividend frequency, split/bonus timeline, and trailing yield (using Part 1 `MarketService` without double-adjusting). |
+| `GET /api/v1/corporate/market-reactions/{entity_id}` | Dict event study | Disclosure effective session mapping, `T0/T+1/T+3/T+5/T+10` returns, 20D relative volume, benchmark excess returns (`^NSEBANK`/`^NSEI`), and `/markets` chart markers. |
+| `GET /api/v1/corporate/documents` | `CorporateDocumentsResponse` | Track documents across `discovered`, `downloaded`, `extracted`, `chunked`, `indexed`, `registered`, `skipped`, and `failed`. |
+| `GET /api/v1/corporate/documents/search` | `CorporateDocumentSearchResponse` | Lexical BM25 retrieval across `data/rag/corporate_index/` and Quantour's baseline index (`has_page_numbers`, sanitization). |
+| `GET /api/v1/corporate/coverage` | Dict telemetry | Entity/provider counts, cursor watermarks, acquisition runs, and `corporate_data_quality_events`. |
+| `GET /api/v1/corporate/providers/status` | `CorporateProvidersStatusResponse` | Provider capabilities, explicit `blocked_403` / `unconfigured` health, and database coverage summary. |
+| `GET /api/v1/corporate/reports/templates` | `{total, templates}` | List the 5 Part 2 Corporate Research report presets cleanly separate from Phase 8 templates. |
+| `POST /api/v1/corporate/reports/generate` | Structured Markdown + JSON report | Generate `corporate_earnings_digest`, `corporate_action_summary`, `disclosure_event_timeline_report`, `company_event_study_summary`, or `disclosure_coverage_and_health_report`. |
+
+### Local-Only Mutating Acquisition Endpoints (`/api/v1/local/corporate/*`)
+Mounted **only** when `deployment_mode == "local"`, guarded by `require_local_corporate` (strict loopback IP, Host, Origin, and zero `forwarded` / `x-forwarded-*` headers; unmounted `404` in `public` mode):
+
+| Method & Path | Request Model | Purpose |
+|---|---|---|
+| `POST /api/v1/local/corporate/sync` | `CorporateSyncRequest` | Trigger incremental multi-provider sync (`nse_corporate`, `official_ir`, `yahoo_actions`, `sec_edgar`) for a single entity. |
+| `POST /api/v1/local/corporate/backfill` | `CorporateBackfillRequest` | Trigger bounded historical multi-entity disclosure and annual-report backfill. |
+| `POST /api/v1/local/corporate/import-bse` | `CorporateBseImportRequest` | Ingest authorized manual BSE disclosure or corporate-action CSV/JSON rows transparently. |
+| `POST /api/v1/local/corporate/process-documents` | `CorporateProcessDocsRequest` | Download, SHA-256 verify, extract PDF/XBRL/HTML/XLSX/CSV text, and rebuild `data/rag/corporate_index/`. |
+
+---
+
+## 18. Regulatory & Macroeconomic Intelligence Endpoints (`Part 3` — `/api/v1/macro/*`, `/api/v1/regulatory/*`, `/api/v1/banking/*`, `/api/v1/telecom/regulatory`, & Loopback `/api/v1/local/regulatory/*`)
+
+Implemented in [`quantour/api/routers/regulatory.py`](../quantour/api/routers/regulatory.py), backed by isolated `data/provider_cache/regulatory_intelligence.duckdb` (`RegulatoryService`) and `data/rag/regulatory_index/` (BM25-only). OpenAPI snapshots: `quantour/api/openapi.json` (`93` paths) and `quantour/api/openapi.local_market.json` (`105` paths).
+
+### Read-Only Analytical & Regulatory Document Endpoints
+
+| Method & Path | Query Params / Summary | Purpose |
+|---|---|---|
+| `GET /api/v1/regulatory/overview` | `as_of_date` | Unified RBI & TRAI macro/regulatory overview, dataset counts, cadence freshness matrix, and provider health (`fx`, `policy`, `liquidity`, `yields`, `banking`, `sectoral`, `reserves`, `telecom`). |
+| `GET /api/v1/regulatory/series` | `category` (optional) | List registered regulatory time-series contracts from `series_registry.yaml`. |
+| `GET /api/v1/regulatory/series/{series_id}` | `target_frequency`, `rate_method` (`period_end` \| `average`), `operator_id`, `reporting_scope`, `start_date`, `end_date`, `as_of_date`, `limit` (`1..5000`) | Query series observations with point-in-time `as_of_date` filtering and stock/flow-safe temporal resampling. |
+| `GET /api/v1/regulatory/freshness` | — | Cadence-aware dataset freshness states, provider health (`status="blocked"` documented for direct `fbil.org.in`), quality findings, and observation revisions. |
+| `GET /api/v1/regulatory/documents` | `category`, `provider`, `limit` (`1..500`) | List registered RBI MPC statements/minutes and TRAI Monthly/QPIR PDFs with SHA-256 checksums and lifecycle status. |
+| `GET /api/v1/regulatory/documents/search` | `q`, `institution`, `document_type`, `period_id`, `top_k` (`1..20`) | Lexical BM25 search over `data/rag/regulatory_index/` with prompt-injection neutralization. |
+| `GET /api/v1/regulatory/reports` | — | List all 6 deterministic Part 3 report presets (`REGULATORY_REPORT_SPECS`). |
+| `GET /api/v1/regulatory/reports/{report_type}` | `format` (`markdown` \| `json`) | Generate deterministic Markdown + structured JSON report (`rbi_monetary_policy_liquidity_report`, `india_banking_system_health_report`, `sectoral_credit_deployment_report`, `trai_monthly_telecom_regulatory_report`, `fx_macro_environment_report`, `bank_margin_vs_policy_rate_study`). |
+| `GET /api/v1/macro/fx` | `series_id` (`fx_usd_inr_ref`, `fx_eur_inr_ref`, `fx_gbp_inr_ref`, `fx_jpy_inr_ref`, `fx_aed_inr_ref`), `start_date`, `end_date`, `as_of_date` | Official FBIL/RBI reference FX analytics, daily/1W/1M/YTD changes, volatility, normalized comparisons, and MPC event windows. |
+| `GET /api/v1/macro/policy` | `as_of_date` | Effective policy rates (`Repo`, `SDF`, `MSF`, `Reverse Repo`, `CRR`, `SLR`), corridor width, MPC timeline, and HDFC/ICICI/Axis standalone NIM comparison. |
+| `GET /api/v1/macro/liquidity` | `as_of_date` | Daily MMO Net Liquidity (`Sec F` sign convention), VRR/VRRR/SDF/MSF components, OMO, and `WACR`/`TREPS`/Market Repo spreads vs Repo. |
+| `GET /api/v1/macro/yields` | `as_of_date` | SGL secondary-market G-Sec yield curve (actual maturities only, zero fabricated interpolation), FBIL `10Y` Par Yield, and `91D`/`182D`/`364D` T-Bill cutoffs. |
+| `GET /api/v1/macro/context` | `as_of_date` | RBI monetary aggregates (`M0`/`M3`), FX reserves composition, and secondary NSO/DPIIT macro indicators (`CPI`, `WPI`, `IIP`, `GDP`, Trade). |
+| `GET /api/v1/banking/system` | `as_of_date` | SCB aggregate/demand/time deposits, credit, CD ratio, investments, and covered peer bank standalone shares vs system aggregates. |
+| `GET /api/v1/banking/sectoral-credit` | `as_of_date` | Hierarchical non-food sectoral credit (`L0`/`L1`/`L2`, parent+child rollup safeguard) across Agriculture, Industry/Telecom, Services/NBFC, and Personal/Housing Loans. |
+| `GET /api/v1/telecom/subscribers` & `GET /api/v1/telecom/regulatory` | `as_of_date` | Scope-segregated TRAI monthly wireless/mobile-only/wireline/FWA/VLR/rural indicators, full-market gated HHI, `2025-04`/`2025-12` methodology breaks, and QPIR sector GR/AGR/ARPU. |
+
+### Local-Only Mutating Acquisition Endpoints (`/api/v1/local/regulatory/*`)
+Mounted **only** when `deployment_mode == "local"`, guarded by `require_local_regulatory` (strict loopback IP, Host, Origin, zero `forwarded`/`x-forwarded-*` headers; HTTP `404` in public mode or non-loopback requests):
+
+| Method & Path | Request Model | Purpose |
+|---|---|---|
+| `POST /api/v1/local/regulatory/sync` | `RegulatorySyncRequest` | Trigger incremental or historical backfill across RBI & TRAI datasets (+ optional BM25 doc indexing). |
+| `POST /api/v1/local/regulatory/import` | `RegulatoryManualImportRequest` | Ingest authorized CSV/JSON regulatory or FBIL reference observations transparently. |
+| `POST /api/v1/local/regulatory/process-docs` | `limit` query (`1..200`) | Download missing RBI/TRAI PDFs, verify SHA-256, extract narrative text, and rebuild `data/rag/regulatory_index/`. |
+

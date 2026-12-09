@@ -25,7 +25,7 @@ from quantour.terminal.present import (
     value_with_unit,
 )
 
-VIEWS = ("markets", "peers", "filings", "analyst", "reports", "quality", "evaluation", "watch")
+VIEWS = ("markets", "peers", "filings", "analyst", "reports", "quality", "evaluation", "watch", "corporate", "regulatory")
 DEFAULT_METRIC = {"telecom": "arpu", "banking": "net_interest_margin"}
 SHORT_METRIC = {"arpu": "ARPU", "net_interest_margin": "Net interest margin"}
 PRIMARY_SCOPE = {"telecom": "india_operator_reported", "banking": "banking_standalone"}
@@ -216,6 +216,66 @@ class QuantourTerminal(App[None]):
                     yield Static(id="watch-indicators", classes="pane")
                     yield Static(id="watch-compare", classes="pane")
                     yield DataTable(id="watch-table", cursor_type="row", zebra_stripes=True)
+            with TabPane("Corporate", id="corporate"):
+                with VerticalScroll():
+                    with Horizontal(classes="input-row"):
+                        yield Select(
+                            [
+                                ("All Entities", "all"),
+                                ("Bharti Airtel (airtel)", "airtel"),
+                                ("Jio Platforms (jio)", "jio"),
+                                ("Reliance Industries (reliance)", "reliance"),
+                                ("Vodafone Idea (vi)", "vi"),
+                                ("HDFC Bank (hdfc)", "hdfc"),
+                                ("ICICI Bank (icici)", "icici"),
+                                ("Axis Bank (axis)", "axis"),
+                            ],
+                            value="hdfc",
+                            allow_blank=False,
+                            id="corp-entity",
+                        )
+                        yield Select(
+                            [
+                                ("Disclosure Feed", "feed"),
+                                ("Actions & Yield", "actions"),
+                                ("Earnings & Calendar", "earnings"),
+                                ("Event Reactions", "reactions"),
+                                ("Documents & RAG", "documents"),
+                                ("Providers & BSE 403", "coverage"),
+                            ],
+                            value="feed",
+                            allow_blank=False,
+                            id="corp-section",
+                        )
+                        yield Input(placeholder="Filter / search corporate docs…", max_length=300, id="corp-query")
+                        yield Button("Go", id="corp-go", variant="primary")
+                    yield Static(id="corp-summary", classes="pane")
+                    yield DataTable(id="corp-table", cursor_type="row", zebra_stripes=True)
+                    yield Static(id="corp-detail", classes="pane")
+            with TabPane("Macro & Reg", id="regulatory"):
+                with VerticalScroll():
+                    with Horizontal(classes="input-row"):
+                        yield Select(
+                            [
+                                ("FX Reference Rates (FBIL/RBI)", "fx"),
+                                ("Monetary Policy & NIM", "policy"),
+                                ("System Liquidity & Overnight", "liquidity"),
+                                ("G-Sec Yield Curve & T-Bills", "yields"),
+                                ("Banking System & Reserves", "banking"),
+                                ("Sectoral Bank Credit", "sectoral"),
+                                ("TRAI Monthly & QPIR Telecom", "telecom"),
+                                ("Regulatory Docs & Search", "documents"),
+                                ("Dataset Freshness & Audit", "freshness"),
+                            ],
+                            value="fx",
+                            allow_blank=False,
+                            id="reg-section",
+                        )
+                        yield Input(placeholder="Search regulatory PDFs / enter series filter…", max_length=300, id="reg-query")
+                        yield Button("Go", id="reg-go", variant="primary")
+                    yield Static(id="reg-summary", classes="pane")
+                    yield DataTable(id="reg-table", cursor_type="row", zebra_stripes=True)
+                    yield Static(id="reg-detail", classes="pane")
         yield Static("Connecting…", id="status")
         yield Footer()
 
@@ -232,12 +292,18 @@ class QuantourTerminal(App[None]):
             self.refresh_active_watch()
 
     def set_status(self, message: str, *, error: bool = False) -> None:
+        if not self.is_running or not self.query("#status"):
+            return
         self.query_one("#status", Static).update(Text(message, style="#ff8d92" if error else ""))
 
     def show(self, widget: str, title: str, content: Text | str) -> None:
+        if not self.is_running or not self.query(f"#{widget}"):
+            return
         panel(self.query_one(f"#{widget}", Static), title, content)
 
     def grid(self, name: str, title: str, heads: tuple, rows=(), *, keys=None) -> None:
+        if not self.is_running or not self.query(f"#{name}"):
+            return
         widget = self.query_one(f"#{name}", DataTable)
         widget.border_title = title
         table(widget, heads, rows, keys=keys)
@@ -369,8 +435,11 @@ class QuantourTerminal(App[None]):
     @on(TabbedContent.TabActivated)
     def tab_changed(self) -> None:
         self.workers.cancel_group(self, "research")
-        watching = self.query_one("#workspaces", TabbedContent).active == "watch"
-        self.query_one("#filters", Horizontal).display = not watching
+        active = self.query_one("#workspaces", TabbedContent).active
+        watching = active == "watch"
+        corporate_mode = active == "corporate"
+        regulatory_mode = active == "regulatory"
+        self.query_one("#filters", Horizontal).display = not (watching or corporate_mode or regulatory_mode)
         if watching:
             self.workers.cancel_group(self, "view")
             self.refresh_active_watch()
@@ -385,8 +454,11 @@ class QuantourTerminal(App[None]):
             tabs.active = name
 
     def action_reload(self) -> None:
-        if self.query_one("#workspaces", TabbedContent).active == "watch":
+        active = self.query_one("#workspaces", TabbedContent).active
+        if active == "watch":
             self.refresh_active_watch()
+        elif active in {"corporate", "regulatory"}:
+            self.load_view()
         else:
             self.connect()
 
@@ -605,7 +677,7 @@ class QuantourTerminal(App[None]):
         views = {
             "markets": self.load_markets, "peers": self.load_peers, "filings": self.load_filings,
             "analyst": self.load_analyst, "reports": self.load_reports, "quality": self.load_quality,
-            "evaluation": self.load_evaluation,
+            "evaluation": self.load_evaluation, "corporate": self.load_corporate, "regulatory": self.load_regulatory,
         }
         view = self.query_one(f"#{active}", TabPane)
         self.set_status(f"Loading {active} · {selected.industry} · {selected.period}…")
@@ -1013,6 +1085,249 @@ class QuantourTerminal(App[None]):
                   ("Case", "System", "Result", "Question"),
                   ((r.get("case_id"), r.get("system_id"), "Pass" if r.get("passed") else "Fail",
                     r.get("question")) for r in cases["items"]))
+
+    @on(Select.Changed, "#corp-entity, #corp-section")
+    @on(Button.Pressed, "#corp-go")
+    @on(Input.Submitted, "#corp-query")
+    def corporate_filter_changed(self) -> None:
+        if self.query_one("#workspaces", TabbedContent).active == "corporate":
+            self.load_view()
+
+    @on(DataTable.RowSelected, "#corp-table")
+    def corporate_row_selected(self, event: DataTable.RowSelected) -> None:
+        key = event.row_key.value
+        if key and str(key).startswith("ev_"):
+            self.open_corporate_event(str(key))
+
+    @work(exclusive=True, group="research")
+    async def open_corporate_event(self, event_id: str) -> None:
+        try:
+            detail = await self.request(f"corporate/events/{event_id}")
+        except RequestFailed as exc:
+            self.show("corp-detail", "Event Detail", str(exc))
+            return
+        ev = detail["event"]
+        out = Text(f"{ev['canonical_title']}\n", style="bold")
+        out.append(f"{ev['entity_id'].upper()}  ·  {ev['primary_category']}  ·  {ev['materiality']}  ·  {ev['publication_timestamp_exchange']}\n", style="#92a9c3")
+        for s in detail.get("sources", [])[:5]:
+            out.append(f"\n• [{s['provider']}] {s['original_title']} ({s['publication_timestamp_exchange']})")
+        rx = detail.get("market_reaction")
+        if rx and rx.get("data_available"):
+            out.append(f"\n\nMarket reaction: T0={rx.get('t0_return_pct')}%  T+5={rx.get('t5_return_pct')}%  Excess={rx.get('excess_t5_return_pct')}%")
+        self.show("corp-detail", "Selected Event & Sources", out)
+
+    async def load_corporate(self, _selected: Selection) -> None:
+        ent_val = self.select("corp-entity")
+        sec_val = self.select("corp-section")
+        entity_id = None if not isinstance(ent_val, str) or ent_val == "all" else ent_val
+        sec = sec_val if isinstance(sec_val, str) else "feed"
+        query_txt = self.query_one("#corp-query", Input).value.strip()
+
+        if sec == "feed":
+            params: dict[str, Any] = {"limit": 30}
+            if entity_id:
+                params["entity_id"] = entity_id
+            if query_txt:
+                params["search"] = query_txt
+            data = await self.request("corporate/events", params)
+            items = data.get("items", [])
+            self.show("corp-summary", f"Corporate Disclosures ({data.get('total', 0)} canonical events)",
+                      f"Entity: {entity_id or 'All'}  ·  Deduplicated multi-provider timeline. Select any row below for source links.")
+            self.grid("corp-table", "Canonical Events",
+                      ("Date", "Entity", "Category", "Materiality", "Headline", "Src"),
+                      ((e.get("event_date") or e["publication_timestamp_utc"][:10], e["entity_id"].upper(),
+                        e["primary_category"], e["materiality"], e["canonical_title"][:72], e["source_count"]) for e in items),
+                      keys=[e["event_id"] for e in items])
+            self.show("corp-detail", "Event Detail", "Select a row to view linked source filings and market reactions.")
+            return
+
+        target_ent = entity_id or "hdfc"
+        if sec == "actions":
+            ana = await self.request(f"corporate/actions/{target_ent}/analytics")
+            divs = ana.get("dividend_timeline", [])
+            sb = ana.get("splits_and_bonuses", [])
+            self.show("corp-summary", f"{target_ent.upper()} · Corporate Actions & Yield",
+                      f"Dividends: {ana.get('dividend_count')}  ·  Trailing 12M DPS: {ana.get('trailing_12m_dps')} {ana.get('dividend_currency') or ''}  ·  Freq: {ana.get('dividend_frequency')}  ·  Trailing Yield: {ana.get('trailing_dividend_yield_pct')}%")
+            self.grid("corp-table", "Dividend Timeline",
+                      ("Ex-Date", "Type", "Amount", "Provider", "Status", "Description"),
+                      ((d.get("ex_date") or "—", d["action_type"], d["dividend_amount"], d["provider"], d["validation_status"], d["description"][:60]) for d in divs))
+            detail_lines = "\n".join(f"• {s.get('ex_date')}: {s.get('description')}" for s in sb) or "No splits or bonus issues recorded."
+            self.show("corp-detail", "Splits & Bonuses", f"{detail_lines}\n\n{ana.get('yield_note', '')}")
+            return
+
+        if sec == "earnings":
+            cal, rel = await asyncio.gather(
+                self.request("corporate/earnings-calendar", {"entity_id": target_ent, "limit": 25}),
+                self.request("corporate/earnings-releases", {"entity_id": target_ent, "limit": 20}),
+            )
+            self.show("corp-summary", f"{target_ent.upper()} · Calendar ({cal.get('total')}) & Releases ({rel.get('total')})",
+                      cal.get("methodology_note", ""))
+            self.grid("corp-table", "Earnings Calendar",
+                      ("Date", "Type", "Status", "Source", "Title"),
+                      ((c["scheduled_date"], c["event_type"], c["effective_status"], c["announcement_source"], c["title"][:68]) for c in cal.get("items", [])))
+            rel_txt = "\n".join(f"• {r['calendar_period']} ({r['reporting_scope']}, {r['audit_status']}) announced {r.get('announcement_date')}" for r in rel.get("items", [])[:10])
+            self.show("corp-detail", "Standalone vs Consolidated Releases", rel_txt or "No quarterly releases logged.")
+            return
+
+        if sec == "reactions":
+            rx = await self.request(f"corporate/market-reactions/{target_ent}", {"limit": 20})
+            self.show("corp-summary", f"{rx.get('display_name')} ({rx.get('market_symbol')}) · Benchmark {rx.get('benchmark_symbol')}",
+                      rx.get("attribution_note", ""))
+            self.grid("corp-table", "Event-Window Market Reactions",
+                      ("Session", "Category", "T0%", "T+1%", "T+5%", "Ex T+5%", "VolX", "Event"),
+                      ((r["effective_session_date"], r["primary_category"],
+                        r.get("t0_return_pct") if r.get("t0_return_pct") is not None else "—",
+                        r.get("t1_return_pct") if r.get("t1_return_pct") is not None else "—",
+                        r.get("t5_return_pct") if r.get("t5_return_pct") is not None else "—",
+                        r.get("excess_t5_return_pct") if r.get("excess_t5_return_pct") is not None else "—",
+                        r.get("relative_volume_t0") if r.get("relative_volume_t0") is not None else "—",
+                        r["canonical_title"][:48]) for r in rx.get("reactions", [])))
+            self.show("corp-detail", "Event-Study Note", rx.get("attribution_note", ""))
+            return
+
+        if sec == "documents":
+            if query_txt:
+                res = await self.request("corporate/documents/search", {"q": query_txt, "entity_id": entity_id, "top_k": 10})
+                cits = res.get("citations", [])
+                self.show("corp-summary", f"Corporate Document RAG Search ({len(cits)} matches)", f"Query: {query_txt}")
+                self.grid("corp-table", "Matching Citations",
+                          ("Citation", "Index", "Entity", "Score", "Title"),
+                          ((c["citation_id"], c["source_index"], c["entity_id"], c["score"], c["title"][:60]) for c in cits))
+                self.show("corp-detail", "Top Excerpts", "\n\n".join(f"[{c['citation_id']}] {c['title']}: {c['excerpt'][:240]}" for c in cits[:3]) or "No matches.")
+            else:
+                docs = await self.request("corporate/documents", {"entity_id": entity_id, "limit": 25})
+                items = docs.get("items", [])
+                self.show("corp-summary", f"Corporate Document Repository ({docs.get('total', 0)} docs)", "Enter a query above and click Go to search RAG chunks.")
+                self.grid("corp-table", "Discovered / Indexed Documents",
+                          ("Date", "Fmt", "Type", "Status", "Chunks", "Title"),
+                          ((d.get("publication_date") or "—", d["file_format"], d["document_type"], d["lifecycle_status"], d["chunk_count"], d["title"][:56]) for d in items))
+                self.show("corp-detail", "Document Hint", "PDFs preserve page numbers; XML/XBRL/HTML preserve section provenance.")
+            return
+
+        st = await self.request("corporate/providers/status", {"live_probe": "false"})
+        cov = st.get("coverage", {})
+        c = cov.get("counts", {})
+        self.show("corp-summary", "Corporate Providers & Coverage",
+                  f"Entities={c.get('entities')}  Announcements={c.get('announcements')}  Events={c.get('events')}  Duplicates={c.get('duplicates_reconciled')}  Actions={c.get('corporate_actions')}  Docs={c.get('documents_indexed')}/{c.get('documents_total')}")
+        self.grid("corp-table", "Provider Health Matrix",
+                  ("Provider", "Status", "HTTP", "Message"),
+                  ((p["provider_id"], p["status"], p.get("http_status") or "—", p["message"][:72]) for p in st.get("providers", [])))
+        self.show("corp-detail", "Entity Counts", "\n".join(f"• {r['display_name']}: {r['announcements']} ann, {r['events']} ev, {r['actions']} act" for r in cov.get("by_entity", [])))
+
+    @on(Select.Changed, "#reg-section")
+    @on(Button.Pressed, "#reg-go")
+    @on(Input.Submitted, "#reg-query")
+    def regulatory_filter_changed(self) -> None:
+        if self.query_one("#workspaces", TabbedContent).active == "regulatory":
+            self.load_view()
+
+    async def load_regulatory(self, _selected: Selection) -> None:
+        sec_val = self.select("reg-section")
+        sec = sec_val if isinstance(sec_val, str) else "fx"
+        q = self.query_one("#reg-query", Input).value.strip()
+
+        if sec == "fx":
+            fx = await self.request("macro/fx")
+            lat = fx.get("latest") or {}
+            self.show("reg-summary", fx.get("display_name") or "FX Reference Rate",
+                      f"Latest={lat.get('rate')} ({lat.get('date')})  │  1D={lat.get('daily_change_pct')}%  1M={lat.get('monthly_change_pct')}%  YTD={lat.get('ytd_change_pct')}%  AnnVol={lat.get('annualized_volatility_pct')}%")
+            self.grid("reg-table", "Recent Official FX Sessions",
+                      ("Date", "Rate", "Unit"),
+                      ((r["date"], r["value"], fx.get("canonical_unit")) for r in (fx.get("series") or [])[-30:][::-1]))
+            self.show("reg-detail", "Convention & Attribution", f"{fx.get('source_attribution', '')}\n{fx.get('direction_note', '')}")
+            return
+
+        if sec == "policy":
+            pol = await self.request("macro/policy")
+            cor = pol.get("corridor") or {}
+            self.show("reg-summary", "RBI Monetary Policy Corridor",
+                      f"Repo={cor.get('repo_rate')}%  │  SDF={cor.get('sdf_floor_rate')}%  │  MSF={cor.get('msf_ceiling_rate')}%  │  Width={cor.get('corridor_width_bps')} bps")
+            self.grid("reg-table", "MPC Resolutions & Policy Events",
+                      ("Effective", "Type", "Bps", "Title"),
+                      ((e["effective_date"], e["event_type"], e.get("change_bps") if e.get("change_bps") is not None else "—", e["title"][:68]) for e in (pol.get("events") or [])[:25]))
+            self.show("reg-detail", "Bank NIM Comparability", pol.get("comparability_note", ""))
+            return
+
+        if sec == "liquidity":
+            liq = await self.request("macro/liquidity")
+            hl = liq.get("headline_liquidity") or {}
+            sp = liq.get("money_market_spreads") or {}
+            self.show("reg-summary", "System Liquidity & Overnight Rates",
+                      f"Net Liq={hl.get('latest_net_liquidity_cr')} Cr ({hl.get('regime_label')})  │  WACR={sp.get('wacr_pct')}% ({sp.get('wacr_minus_repo_bps')} bps)  TREPS={sp.get('treps_pct')}%")
+            self.grid("reg-table", "Daily Net Liquidity (RBI MMO Sec F)",
+                      ("Date", "Net Liquidity (INR Cr)"),
+                      ((r["date"], r["value"]) for r in (liq.get("series", {}).get("net_liquidity_outstanding") or [])[-30:][::-1]))
+            self.show("reg-detail", "Sign Convention", hl.get("sign_convention", ""))
+            return
+
+        if sec == "yields":
+            ylds = await self.request("macro/yields")
+            bm = ylds.get("latest_benchmarks") or {}
+            self.show("reg-summary", "SGL G-Sec Yield Curve & T-Bills",
+                      f"10Y FBIL Par={(bm.get('gsec_10y_par_yield_fbil') or {}).get('value')}%  │  91D Cutoff={(bm.get('tbill_91d_auction_cutoff') or {}).get('value')}%  │  10Y-91D={bm.get('spread_10y_minus_91d_bps')} bps")
+            self.grid("reg-table", "Observed Yield Curve Tenors (No Interpolation)",
+                      ("Tenor", "Yield %", "Date", "Scope"),
+                      ((p["label"], p.get("yield_pct") if p.get("yield_pct") is not None else "—", p.get("as_of_date") or "—", p["reporting_scope"]) for p in ylds.get("yield_curve_sgl", [])))
+            self.show("reg-detail", "Methodology Note", ylds.get("methodology_note", ""))
+            return
+
+        if sec == "banking":
+            bnk = await self.request("banking/system")
+            lat = bnk.get("latest") or {}
+            self.show("reg-summary", "Scheduled Commercial Bank System",
+                      f"Deposits=₹{(lat.get('scb_aggregate_deposits') or {}).get('value')} Cr  │  Credit=₹{(lat.get('scb_bank_credit') or {}).get('value')} Cr  │  CD={(lat.get('scb_cd_ratio') or {}).get('value')}%")
+            self.grid("reg-table", "Covered Peer Banks vs SCB System",
+                      ("Bank", "Period", "Deposits Cr", "% SCB Dep", "Advances Cr", "CD %"),
+                      ((b["company_id"].upper(), b.get("period_id") or "—", b.get("standalone_deposits_cr") or "—", b.get("approx_share_of_scb_deposits_pct") or "—", b.get("standalone_advances_cr") or "—", b.get("standalone_cd_ratio_pct") or "—") for b in bnk.get("covered_banks_vs_system", [])))
+            self.show("reg-detail", "Scope Note", (bnk.get("covered_3bank_summary") or {}).get("accounting_compatibility_note", ""))
+            return
+
+        if sec == "sectoral":
+            sc = await self.request("banking/sectoral-credit")
+            self.show("reg-summary", f"Sectoral Credit Deployment ({sc.get('as_of_date')})",
+                      f"Non-Food Credit: ₹{sc.get('non_food_credit_cr')} Crore")
+            self.grid("reg-table", "Hierarchical Non-Food Sectors",
+                      ("Level", "Category", "INR Cr", "Share%", "YoY%"),
+                      ((f"L{c['hierarchy_level']}", c["display_name"], c["value_cr"], c.get("share_of_non_food_credit_pct") or "—", c.get("yoy_growth_pct") or "—") for c in sc.get("categories", [])))
+            self.show("reg-detail", "Hierarchy Safeguard", sc.get("hierarchy_warning", ""))
+            return
+
+        if sec == "telecom":
+            tel = await self.request("telecom/regulatory")
+            nat = tel.get("national") or {}
+            self.show("reg-summary", "TRAI Monthly & QPIR Telecom",
+                      f"Wireless={(nat.get('trai_wireless_subs') or {}).get('value')}M  MobileOnly={(nat.get('trai_mobile_only_subs') or {}).get('value')}M  5G-FWA={(nat.get('trai_fwa_5g_subs') or {}).get('value')}M  HHI={(tel.get('market_concentration') or {}).get('hhi_index')}")
+            self.grid("reg-table", "Operator Subscribers & VLR",
+                      ("Operator", "Period", "Subs (M)", "MoM +M", "Share%", "VLR%", "Status"),
+                      ((o["operator_id"].upper(), o["period_id"], o.get("wireless_mobile_subs_mn") or "—", o.get("mom_net_add_mn") or "—", o.get("market_share_pct") or "—", o.get("active_vlr_pct") or "—", o["revision_status"]) for o in tel.get("operators", [])))
+            self.show("reg-detail", "Scope & Methodology Breaks", tel.get("scope_guardrail", ""))
+            return
+
+        if sec == "documents":
+            if q:
+                res = await self.request("regulatory/documents/search", {"q": q, "top_k": 8})
+                hits = res.get("hits") or []
+                self.show("reg-summary", f"Regulatory Doc Search ({len(hits)} hits)", f"Mode: {res.get('mode')}  ·  Query: {q}")
+                self.grid("reg-table", "Matching Passages",
+                          ("Institution", "Period", "Pg", "Score", "Title"),
+                          ((h["institution"], h["period_id"], h.get("page_number") or "—", h["score"], h["title"][:60]) for h in hits))
+                self.show("reg-detail", "Evidence Excerpts", "\n\n".join(f"[{h['period_id']}] {h['excerpt'][:220]}" for h in hits[:3]) or "No matches.")
+            else:
+                docs = await self.request("regulatory/documents", {"limit": 25})
+                items = docs.get("items") or []
+                self.show("reg-summary", f"Regulatory Document Repository ({docs.get('total', 0)} docs)", "Enter a query above and press Enter/Go to search BM25 regulatory chunks.")
+                self.grid("reg-table", "Registered Official Documents",
+                          ("PubDate", "Provider", "Type", "Status", "Title"),
+                          ((d.get("publication_date") or "—", d["provider"], d["document_type"], d["lifecycle_status"], d["title"][:56]) for d in items))
+                self.show("reg-detail", "RAG Isolation", "BM25 index is stored in data/rag/regulatory_index/ separately from corporate/baseline indices.")
+            return
+
+        fr = await self.request("regulatory/freshness")
+        self.show("reg-summary", "Dataset Freshness & Provider Health", "Publication cadences differ across daily FX, fortnightly WSS, and monthly TRAI reports.")
+        self.grid("reg-table", "Cadence Freshness Matrix",
+                  ("Category", "Cadence", "Latest", "Obs", "State"),
+                  ((f["category"], f["expected_publication_frequency"], f.get("latest_observation_date") or "—", f["observation_count"], f["freshness_state"]) for f in fr.get("freshness", [])))
+        self.show("reg-detail", "Provider Limitations", "\n".join(f"• {p['provider_id']} ({p['status']}): {p.get('limitations', '')}" for p in fr.get("provider_health", [])))
 
 
 def percent(value: float | None) -> str:

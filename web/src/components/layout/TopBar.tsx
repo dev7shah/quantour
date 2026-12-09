@@ -67,7 +67,8 @@ interface TopBarProps {
 }
 
 export function TopBar({ onOpenMobileNav }: TopBarProps) {
-  const marketWatch = usePathname() === "/markets";
+  const pathname = usePathname();
+  const marketWatch = pathname === "/markets" || pathname === "/corporate";
   const {
     industryId,
     periodId,

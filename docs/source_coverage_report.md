@@ -13,7 +13,58 @@ The December 7 local refresh increased validated coverage from **747 to 857 obse
 
 The **TRAI mobile only** and **TRAI rural wireless** scopes and HDFC’s as-filed quarterly ROA are available in the terminal, web dashboard, and MCP. Use national TRAI wireless for market concentration. Banking-system aggregates provide macro context. Group balance-sheet gaps require the corresponding bank's consolidated disclosure. [MCP metric and scope IDs](mcp_server_guide.md#verified-telecom-and-banking-series), [RBI statistical releases](https://www.rbi.org.in/Scripts/Pr_DataRelease.aspx?SectionID=354)
 
-The original assessment follows for historical reference.
+---
+
+## Part 2 Corporate Intelligence Live Coverage (`corporate_intelligence.duckdb`)
+
+Live local Part 2 synchronization (`quantour corporate backfill --lookback-months 24`) populates `data/provider_cache/corporate_intelligence.duckdb` without mutating `data/processed/quantour.duckdb` (`914` audited observations across `133` sources) or `data/rag/index` (`5,925` chunks):
+
+- **Aggregate Inventory (`8` Entities)**: `2,833` raw announcements, `2,807` deduplicated canonical events (`26` duplicates reconciled, preserving strict standalone vs. consolidated event isolation), `88` quarterly earnings releases (`42` `verified_in_warehouse`, `24` `extracted_needs_review`, `4` `staged_needs_review`, `17` `skipped_non_financial`, `1` `restatement_or_conflict_needs_review`; `0` pending), `544` earnings/board/AGM calendar entries, `106` validated/reconciled corporate actions, and `3,080` tracked document records (`12` indexed across `651` chunks in `data/rag/corporate_index/`, `119` registered, `2,949` discovered).
+- **Per-Entity Live Counts**:
+
+| Entity (`entity_id`) | Announcements | Events | Actions | Earnings Releases | Latest Disclosure (UTC) |
+|---|---:|---:|---:|---:|---|
+| `airtel` | 562 | 556 | 20 | 14 | `2026-12-07T17:45:40Z` |
+| `axis` | 527 | 520 | 19 | 12 | `2026-12-08T13:34:28Z` |
+| `hdfc` | 403 | 396 | 21 | 15 | `2026-12-07T17:52:07Z` |
+| `icici` | 566 | 564 | 20 | 15 | `2026-12-08T05:31:37Z` |
+| `jio` (`JPL`) | 27 | 27 | 0 | 2 | `2026-12-02T17:11:47Z` |
+| `reliance` | 422 | 421 | 20 | 16 | `2026-12-01T10:53:50Z` |
+| `rjil` | 13 | 13 | 0 | 0 | `2026-10-29T18:30:00Z` |
+| `vi` | 313 | 310 | 6 | 14 | `2026-12-04T10:16:27Z` |
+
+- **Transparent Provider Gaps & Honesty**:
+  - **BSE Corporate API (`bse_corporate`)**: Direct requests to `api.bseindia.com` returned **`HTTP 403 Access Denied`** (`status="blocked_403"`). No WAF bypass or scraping workaround is used; authorized CSV/JSON exports are ingestible via `quantour corporate import-bse` or `POST /api/v1/local/corporate/import-bse`.
+  - **SEC EDGAR (`sec_edgar`)**: Covers ADR filers with explicit CIKs (`hdfc`: `0001144967`, `icici`: `0001103838`); reports `unconfigured` unless `QUANTOUR_SEC_USER_AGENT` is set.
+  - **Jio Platforms (`jio`) Corporate Actions**: `0` dividend/split actions recorded post Oct 2026 listing; yields remain `null`.
+
+---
+
+## Part 3 Regulatory & Macroeconomic Live Coverage (`regulatory_intelligence.duckdb`)
+
+Live local Part 3 backfill populates `data/provider_cache/regulatory_intelligence.duckdb` and BM25 index `data/rag/regulatory_index/` completely separate from `data/processed/quantour.duckdb` (`914` observations across `133` sources) and `data/rag/index` (`5,925` chunks):
+
+- **Aggregate Inventory (`113` Registered Series)**: **`15,242`** observations (`15,240` `valid`, **`2` `needs_review`** for the `Dec 2025` Airtel M2M consolidation break, **`0` `quarantined`**), **`65`** MPC/policy events, **`113`** registered official documents (`2,613` indexed narrative BM25 chunks across `110` extracted sources in `data/rag/regulatory_index/`), and **`85`** preserved observation revisions.
+- **Category-Level Coverage (Directly Verified Live Cache)**:
+
+| Category | Series | Observations | Earliest Date | Latest Date | Latest Pub Date | Notes |
+|---|---:|---:|---|---|---| --- |
+| `fx` | 5 | 4,720 | `2022-04-12` | `2026-12-09` | `2026-12-09` | Official FBIL/RBI reference rates (`USD`, `EUR`, `GBP`, `AED`, and `JPY` scaled per `1 JPY`). |
+| `monetary_policy` | 7 | 1,251 | `2008-04-26` | `2026-11-27` | `2026-12-04` | Effective-date policy corridor (`Repo`, `SDF`, `MSF`, `Reverse Repo`, `Bank Rate`, `CRR`, `SLR`) + `65` MPC events. |
+| `liquidity` | 10 | 871 | `2022-04-30` | `2026-12-08` | `2026-12-09` | Daily MMO & HBS (`Sec F` `-`=injection/`+`=absorption sign fidelity preserved). |
+| `money_market` | 5 | 832 | `2023-12-08` | `2026-12-08` | `2026-12-09` | Daily `WACR`, `TREPS`, Market Repo rates & volumes vs Repo corridor. |
+| `yields` | 10 | 1,134 | `2021-04-30` | `2026-11-27` | `2026-12-04` | SGL secondary G-Sec points (no curve interpolation) + FBIL `10Y` par + T-Bill auction cutoffs. |
+| `banking_system` | 9 | 1,085 | `2022-01-31` | `2026-11-15` | `2026-11-27` | SCB deposits, credit, investments & CD ratio (`WSS` + `HBS`). |
+| `monetary_aggregates` | 9 | 1,403 | `2022-04-30` | `2026-11-27` | `2026-12-04` | `M0`, `M3`, currency in circulation & FX reserves (`FCA`, `Gold`, `SDR`, `IMF RTP`). |
+| `sectoral_credit` | 28 | 2,482 | `2019-01-18` | `2026-10-31` | `2026-10-31` | Hierarchical `L0`–`L2` (`SIBC` + `HBS 168/169`) non-food sectoral credit (`0` parent+child double counting). |
+| `macro_context` | 6 | 206 | `2022-06-30` | `2026-06-30` | `2026-06-30` | `CPI` (2012 vs 2024 isolated), `WPI`, `IIP`, `GDP`, and Merchandise Trade (`HBS`). |
+| `telecom_regulatory` | 24 | 1,258 | `2021-03-31` | `2026-10-31` | `2026-12-01` | **`42`** TRAI monthly releases (`2023-03`–`2026-10`) + **`23`** quarterly QPIRs (`2021-Q1`–`2026-Q3`, `77` GR/AGR/ARPU obs + Dec-25 break). |
+
+- **Transparent Provider Gaps & Honesty**:
+  - **Direct `fbil.org.in` Portal (`fbil_reference_rate`)**: Gated by Google reCAPTCHA (`status="blocked"`). Zero anti-bot bypass is attempted; RBI's official `ReferenceRateArchive.aspx` (`Apr 2022`–present) & `HBS Table 223` + `quantour regulatory import` supply verified coverage.
+  - **TRAI Dec 2025 (`PR_No.19/2026`) & Feb 2026 (`PR_No.46/2026`)**: `PR_No.19/2026` was published as an image-only scan without selectable text (`text_lens == 0`), and `PR_No.46/2026` has severe OCR corruption on page headers; Dec 2025 operator wireless totals and the Airtel `+71.72M` M2M structural break (`466.46M`, `37.06%`) are recovered verbatim from TRAI's selectable-text `2025-Q4_TRAI_QPIR.pdf` Table 1.11 (`revision_status="methodology_break"`).
+
+The original Phase 1–3 assessment follows for historical reference.
 
 **Industry:** Indian Telecommunications (`telecom`)  
 **Scope Window:** 6 Quarterly Reporting Periods (`2025-Q2` / `Q1_FY26` through `2026-Q3` / `Q2_FY27`, ended June 30, 2025 to September 30, 2026)  

@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse
 from quantour.api.config import ApiSettings, get_settings
 from quantour.api.errors import register_exception_handlers
 from quantour.api.public_bundle import require_public_bundle
-from quantour.api.routers import analyst, analytics, catalog, evaluation, evidence, intelligence, local_market, quality, rag, reports, system
+from quantour.api.routers import analyst, analytics, catalog, corporate, evaluation, evidence, intelligence, local_market, quality, rag, regulatory, reports, system
 from quantour.api.schemas import ApiRootLinksModel, ApiRootResponse
 from quantour.providers.market import MarketFeed
 
@@ -86,6 +86,22 @@ OPENAPI_TAGS = [
     {
         "name": "Research Reports",
         "description": "Automated Phase 8 research briefing generation, claim verification, human review governance, and multi-format exports.",
+    },
+    {
+        "name": "Corporate Intelligence",
+        "description": "Part 2 corporate disclosure discovery, deduplicated canonical events, corporate actions, earnings calendar, event-window reactions, and corporate RAG.",
+    },
+    {
+        "name": "Local Corporate Acquisition",
+        "description": "Loopback-guarded local corporate sync, historical backfill, manual BSE CSV/JSON import, and document RAG processing.",
+    },
+    {
+        "name": "Regulatory & Macroeconomic Intelligence",
+        "description": "Part 3 RBI & TRAI official macroeconomic series, FX reference rates, monetary policy corridor, liquidity, yields, banking system, sectoral credit, and monthly telecom stats.",
+    },
+    {
+        "name": "Local Regulatory Acquisition",
+        "description": "Loopback-guarded local RBI/TRAI sync, historical backfill, authorized manual imports, and regulatory RAG indexing.",
     },
 ]
 
@@ -231,6 +247,12 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     application.include_router(rag.router, prefix=prefix)
     application.include_router(evaluation.router, prefix=prefix)
     application.include_router(reports.router, prefix=prefix)
+    application.include_router(corporate.router, prefix=prefix)
+    if active_settings.deployment_mode == "local":
+        application.include_router(corporate.local_router, prefix=prefix)
+    application.include_router(regulatory.router, prefix=prefix)
+    if active_settings.deployment_mode == "local":
+        application.include_router(regulatory.local_router, prefix=prefix)
     if active_settings.deployment_mode == "local" and active_settings.local_market_enabled:
         application.state.local_market = MarketFeed()
         application.include_router(local_market.router, prefix=prefix)

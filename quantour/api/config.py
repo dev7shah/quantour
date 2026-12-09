@@ -16,6 +16,8 @@ from quantour.core.public_bundle import (
     PUBLIC_RAG_INDEX,
     PUBLIC_RAG_PROCESSED,
     PUBLIC_RAW_DIR,
+    PUBLIC_REGULATORY_DB,
+    PUBLIC_REGULATORY_RAG_INDEX,
     PUBLIC_REPORTS_DIR,
 )
 
@@ -288,6 +290,14 @@ class ApiSettings(BaseSettings):
         default=False,
         description="Enable optional writing of generated report JSONs into reports_dir (disabled by default for free read-only hosts).",
     )
+    regulatory_db_path: Path = Field(
+        default=Path("data/provider_cache/regulatory_intelligence.duckdb"),
+        description="Path to the Part 3 Regulatory & Macroeconomic DuckDB database.",
+    )
+    regulatory_rag_index_dir: Path = Field(
+        default=Path("data/rag/regulatory_index"),
+        description="Directory containing isolated Part 3 Regulatory BM25 RAG index artifacts.",
+    )
 
     @field_validator("llm_provider", mode="before")
     @classmethod
@@ -316,6 +326,8 @@ class ApiSettings(BaseSettings):
         "evaluation_benchmark_path",
         "evaluation_results_path",
         "reports_dir",
+        "regulatory_db_path",
+        "regulatory_rag_index_dir",
         mode="before",
     )
     @classmethod
@@ -329,6 +341,8 @@ class ApiSettings(BaseSettings):
             "evaluation_benchmark_path": Path("tests/data/golden_benchmark_v1.json"),
             "evaluation_results_path": Path("data/evaluation/phase7_benchmark_results.json"),
             "reports_dir": Path("data/reports"),
+            "regulatory_db_path": Path("data/provider_cache/regulatory_intelligence.duckdb"),
+            "regulatory_rag_index_dir": Path("data/rag/regulatory_index"),
         }
         if value is None or (isinstance(value, str) and not value.strip()):
             return _resolve_repo_relative_path(defaults[info.field_name])
@@ -447,8 +461,17 @@ class ApiSettings(BaseSettings):
                     self.evaluation_benchmark_path = root / PUBLIC_EVALUATION_DIR / "golden_benchmark_v1.json"
                 if "evaluation_results_path" not in self.model_fields_set:
                     self.evaluation_results_path = root / PUBLIC_EVALUATION_DIR / "phase7_benchmark_results.json"
-            elif self.deployment_policy == "strict_licensing" and "raw_dir" not in self.model_fields_set:
-                self.raw_dir = self.db_path.parent / "_public_no_raw"
+                if "regulatory_db_path" not in self.model_fields_set:
+                    self.regulatory_db_path = root / PUBLIC_REGULATORY_DB
+                if "regulatory_rag_index_dir" not in self.model_fields_set:
+                    self.regulatory_rag_index_dir = root / PUBLIC_REGULATORY_RAG_INDEX
+            else:
+                if "raw_dir" not in self.model_fields_set and self.deployment_policy == "strict_licensing":
+                    self.raw_dir = self.db_path.parent / "_public_no_raw"
+                if "regulatory_db_path" not in self.model_fields_set:
+                    self.regulatory_db_path = self.db_path.parent / "_public_no_regulatory.duckdb"
+                if "regulatory_rag_index_dir" not in self.model_fields_set:
+                    self.regulatory_rag_index_dir = self.db_path.parent / "_public_no_regulatory_rag"
             if self.environment == "production" and "structured_logs" not in self.model_fields_set:
                 self.structured_logs = True
         return self

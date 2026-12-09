@@ -1530,6 +1530,22 @@ export default function CompaniesPage() {
       </div>
 
       {/* Diagnostics & Limitations */}
+      <Card className="border-[#E2E8F0]">
+        <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+          <div>
+            <CardTitle className="text-sm">
+              Part 2 Corporate Disclosures, Actions & Earnings Calendar
+            </CardTitle>
+            <CardDescription>
+              Explore real-time NSE filings, dividend/split history, event-window market reactions, and indexed document RAG passages for {getCompanyName(companyId)}.
+            </CardDescription>
+          </div>
+          <Button asChild variant="outline" size="xs">
+            <Link href="/corporate">Open Corporate Workspace</Link>
+          </Button>
+        </CardHeader>
+      </Card>
+
       <DiagnosticsPanel
         diagnostics={allDiagnostics}
         limitations={allLimitations}

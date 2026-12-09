@@ -1555,6 +1555,12 @@ class AnalystOrchestrator:
         rag_rrf_k: int = 60,
         local_market_enabled: bool = False,
         market_db_path: str | Path | None = None,
+        local_corporate_enabled: bool = True,
+        corporate_db_path: str | Path | None = None,
+        local_regulatory_enabled: bool = True,
+        regulatory_db_path: str | Path | None = None,
+        regulatory_rag_index_dir: str | Path | None = None,
+        warehouse_db_path: str | Path | None = None,
     ) -> None:
         self.llm_provider: LLMProvider = llm_provider or DisabledLLMProvider()
         self.budget_tracker = budget_tracker or AnalystBudgetTracker()
@@ -1574,6 +1580,12 @@ class AnalystOrchestrator:
         self.rag_rrf_k = max(1, int(rag_rrf_k))
         self.local_market_enabled = bool(local_market_enabled)
         self.market_db_path = Path(market_db_path) if market_db_path is not None else None
+        self.local_corporate_enabled = bool(local_corporate_enabled)
+        self.corporate_db_path = Path(corporate_db_path) if corporate_db_path is not None else None
+        self.local_regulatory_enabled = bool(local_regulatory_enabled)
+        self.regulatory_db_path = Path(regulatory_db_path) if regulatory_db_path is not None else None
+        self.regulatory_rag_index_dir = Path(regulatory_rag_index_dir) if regulatory_rag_index_dir is not None else None
+        self.warehouse_db_path = Path(warehouse_db_path) if warehouse_db_path is not None else None
         self._rag_cache: tuple[tuple[int, int, str], HybridRetriever] | None = None
 
     def _get_rag_retriever(
@@ -2181,6 +2193,99 @@ class AnalystOrchestrator:
                     catalog_version=catalog.catalog_version,
                     llm_telemetry=_base_telemetry(fallback_used=True),
                 )
+
+        if self.local_corporate_enabled and not (
+            _INVESTMENT_ADVICE_RE.search(clean_q) or _FORECAST_COMMAND_RE.search(clean_q)
+        ):
+            from quantour.corporate.service import CorporateService
+            from quantour.corporate.storage import CorporateStore
+            from quantour.intelligence.corporate_analyst import (
+                answer_corporate_question,
+                is_corporate_question,
+            )
+
+            corp_store = CorporateStore(db_path=self.corporate_db_path, read_only=True)
+            if corp_store.exists():
+                corp_svc = CorporateService(
+                    store=corp_store,
+                    read_only=True,
+                    allow_market_cache=self.local_market_enabled,
+                )
+                is_corp, corp_entities = is_corporate_question(clean_q, corp_svc)
+                if is_corp:
+                    corp_out = answer_corporate_question(clean_q, corp_entities, service=corp_svc)
+                    return AnalystResponse(
+                        status=corp_out["status"],
+                        question=clean_q,
+                        resolved_intent="historical_lookup",
+                        interpretation=corp_out["interpretation"],
+                        results=corp_out["results"],
+                        columns=corp_out["columns"],
+                        row_count=len(corp_out["results"]),
+                        units=corp_out["units"],
+                        methodology=corp_out["methodology"],
+                        formula=corp_out.get("formula"),
+                        executed_sql=None,
+                        tool_invocation=AnalystToolTrace(
+                            execution_path="analytical_tool",
+                            tool_name=corp_out["tool_name"],
+                            arguments=corp_out["arguments"],
+                            wrapped_functions=corp_out["wrapped_functions"],
+                        ),
+                        diagnostics=corp_out["diagnostics"],
+                        limitations=corp_out["limitations"],
+                        execution_ms=round((time.perf_counter() - started) * 1000.0, 2),
+                        dataset_version=catalog.dataset_version,
+                        catalog_version=catalog.catalog_version,
+                        llm_telemetry=_base_telemetry(fallback_used=True),
+                    )
+
+        if self.local_regulatory_enabled and not (
+            _INVESTMENT_ADVICE_RE.search(clean_q) or _FORECAST_COMMAND_RE.search(clean_q)
+        ):
+            from quantour.intelligence.regulatory_analyst import (
+                answer_regulatory_question,
+                is_regulatory_question,
+            )
+            from quantour.regulatory.service import RegulatoryService
+            from quantour.regulatory.storage import RegulatoryStore
+
+            reg_store = RegulatoryStore(db_path=self.regulatory_db_path, read_only=True)
+            if reg_store.exists():
+                reg_svc = RegulatoryService(
+                    store=reg_store,
+                    warehouse_db_path=self.warehouse_db_path,
+                    index_dir=self.regulatory_rag_index_dir,
+                    read_only=True,
+                    allow_market_cache=self.local_market_enabled,
+                )
+                if is_regulatory_question(clean_q, reg_svc):
+                    reg_out = answer_regulatory_question(clean_q, service=reg_svc)
+                    return AnalystResponse(
+                        status=reg_out["status"],
+                        question=clean_q,
+                        resolved_intent="historical_lookup",
+                        interpretation=reg_out["interpretation"],
+                        results=reg_out["results"],
+                        columns=reg_out["columns"],
+                        row_count=len(reg_out["results"]),
+                        units=reg_out["units"] if isinstance(reg_out.get("units"), list) else ([str(reg_out["units"])] if reg_out.get("units") else []),
+                        methodology=reg_out["methodology"],
+                        formula=None,
+                        executed_sql=None,
+                        tool_invocation=AnalystToolTrace(
+                            execution_path="analytical_tool",
+                            tool_name=reg_out["tool_name"],
+                            arguments=reg_out["arguments"],
+                            wrapped_functions=reg_out["wrapped_functions"],
+                        ),
+                        diagnostics=reg_out["diagnostics"],
+                        limitations=reg_out["limitations"],
+                        execution_ms=round((time.perf_counter() - started) * 1000.0, 2),
+                        dataset_version=catalog.dataset_version,
+                        catalog_version=catalog.catalog_version,
+                        llm_telemetry=_base_telemetry(fallback_used=True),
+                    )
 
         # 2. Semantic entity/metric/period resolution + context hint validation + unsupported checks
         if preferred_period_id is not None and catalog.get_period(preferred_period_id) is None:

@@ -333,6 +333,19 @@ def ask_analyst(
         settings.deployment_mode == "local" and settings.local_market_enabled and is_loopback
     )
 
+    from quantour.api.public_bundle import read_public_manifest
+
+    manifest = read_public_manifest(settings) if settings.deployment_mode == "public" else None
+    allow_synth_reg = bool(
+        isinstance(manifest, dict)
+        and manifest.get("regulatory_data_origin") == "synthetic_demo"
+        and manifest.get("data_origin") == "synthetic_demo"
+    )
+    reg_allowed = bool(
+        settings.deployment_mode == "local"
+        or settings.deployment_policy == "owner_full_data"
+        or allow_synth_reg
+    )
     provider = _get_llm_provider(request, settings)
     cached_retriever, _ = get_cached_retriever(request, settings, db)
     orchestrator = AnalystOrchestrator(
@@ -353,6 +366,15 @@ def ask_analyst(
         rag_vector_candidates=settings.rag_vector_candidates,
         rag_rrf_k=settings.rag_rrf_k,
         local_market_enabled=local_market_allowed,
+        local_corporate_enabled=bool(settings.deployment_mode == "local" and is_loopback),
+        local_regulatory_enabled=reg_allowed,
+        warehouse_db_path=db.db_path,
+        regulatory_db_path=(
+            settings.regulatory_db_path if reg_allowed else settings.db_path.parent / "_public_no_regulatory.duckdb"
+        ),
+        regulatory_rag_index_dir=(
+            settings.regulatory_rag_index_dir if reg_allowed else settings.db_path.parent / "_public_no_regulatory_rag"
+        ),
     )
     resp = orchestrator.answer(
         payload.question,

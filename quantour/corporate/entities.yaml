@@ -1,0 +1,370 @@
+version: "1.0.0"
+notes: >-
+  Corporate entity, listing security, subsidiary, and reporting-proxy registry for Quantour.
+  Every identifier (NSE symbol, BSE code, ISIN, CIN, SEC CIK) was directly observed in
+  official exchange XBRLs, SEBI Reg 33 filings, SEC EDGAR submissions, or issuer PDFs.
+  Missing identifiers are explicitly left null rather than guessed.
+
+entities:
+  - entity_id: airtel
+    company_id: airtel
+    fundamental_company_id: airtel
+    legal_name: Bharti Airtel Limited
+    display_name: Bharti Airtel
+    entity_kind: listed_company
+    nse_symbol: BHARTIARTL
+    bse_code: "532454"
+    isin: INE397D01024
+    historical_isins: []
+    cin: null
+    sec_cik: null
+    industry: telecom
+    subindustry: Integrated Telecommunications Services
+    official_website: https://www.airtel.in
+    ir_website: https://www.airtel.in/about-bharti/equity/results
+    ir_feeds:
+      - https://www.airtel.in/about-bharti/equity/results
+      - https://www.airtel.in/about-bharti/equity/shares
+    financial_year_end: March 31
+    reporting_currency: INR
+    accounting_standard: Ind AS
+    available_scopes:
+      - india_mobile
+      - consolidated_group
+      - cash_ebitda_pre_indas116
+      - trai_regulatory_wireless
+    listing_status: listed_nse_bse
+    instrument_id: bharti_airtel_nse
+    market_symbol: BHARTIARTL.NS
+    aliases:
+      - airtel
+      - bharti
+      - bharti airtel
+      - bhartiartl
+    source_attribution: NSE Integrated Filings (XBRl INE397D01024 / 532454), Bharti Airtel IR Portal
+
+  - entity_id: reliance
+    company_id: reliance
+    fundamental_company_id: null
+    legal_name: Reliance Industries Limited
+    display_name: Reliance Industries
+    entity_kind: parent_company
+    nse_symbol: RELIANCE
+    bse_code: "500325"
+    isin: INE002A01018
+    historical_isins: []
+    cin: L17110MH1973PLC019786
+    sec_cik: null
+    industry: telecom
+    subindustry: Diversified Conglomerate & Digital Services Parent
+    official_website: https://www.ril.com
+    ir_website: https://www.ril.com/investors/financial-reporting
+    ir_feeds:
+      - https://www.ril.com/investors/financial-reporting
+      - https://www.ril.com/investors/events-presentations
+    financial_year_end: March 31
+    reporting_currency: INR
+    accounting_standard: Ind AS
+    available_scopes:
+      - consolidated_parent
+      - digital_services_segment
+    listing_status: listed_nse_bse
+    instrument_id: reliance_nse
+    market_symbol: RELIANCE.NS
+    aliases:
+      - reliance
+      - ril
+      - reliance industries
+      - reliance industries limited
+    notes: >-
+      Ultimate listed parent company of Jio Platforms Limited (JPL). Publishes conglomerate media
+      releases containing Digital Services / Jio Platforms segment reporting used historically for Q1 FY26-Q1 FY27.
+    source_attribution: NSE Integrated Filings (RELIANCE / 500325 / INE002A01018), RIL Media Releases (CIN L17110MH1973PLC019786)
+
+  - entity_id: jio
+    company_id: jio
+    fundamental_company_id: jio
+    legal_name: Jio Platforms Limited
+    display_name: Jio Platforms
+    entity_kind: listed_company
+    nse_symbol: JPL
+    bse_code: "545004"
+    isin: INE0BJO01010
+    historical_isins: []
+    cin: null
+    sec_cik: null
+    industry: telecom
+    subindustry: Digital Services & Wireless Parent Subsidiary
+    official_website: https://www.jio.com
+    ir_website: https://www.jio.com/about/investor-relations/financials/financials-results/
+    ir_feeds:
+      - https://www.jio.com/about/investor-relations/financials/financials-results/
+      - https://www.jio.com/en-in/investor-relations
+    financial_year_end: March 31
+    reporting_currency: INR
+    accounting_standard: Ind AS
+    available_scopes:
+      - digital_services_jpl
+      - jpl_consolidated
+      - jpl_standalone
+    listing_status: listed_nse_bse
+    instrument_id: jio_platforms_nse
+    market_symbol: JPL.NS
+    aliases:
+      - jio
+      - jpl
+      - jio platforms
+      - jio platforms limited
+    notes: >-
+      Listed subsidiary of Reliance Industries Limited (NSE: JPL, BSE: 545004, ISIN: INE0BJO01010; listed Oct 2026)
+      and parent of operating telco Reliance Jio Infocomm Limited (RJIL). Links both pre-IPO RIL Digital Services
+      segment records (`jio`) and post-listing JPL SEBI Reg 33 filings.
+    source_attribution: NSE Integrated Filings (JPL / 545004 / INE0BJO01010), Jio Platforms Investor Relations
+
+  - entity_id: rjil
+    company_id: rjil
+    fundamental_company_id: jio
+    legal_name: Reliance Jio Infocomm Limited
+    display_name: Reliance Jio Infocomm
+    entity_kind: operating_company
+    nse_symbol: null
+    bse_code: null
+    isin: null
+    historical_isins: []
+    cin: null
+    sec_cik: null
+    industry: telecom
+    subindustry: Wireless & Wireline Telecom Licensee (TRAI Reporting Entity)
+    official_website: https://www.jio.com
+    ir_website: https://www.jio.com/about/investor-relations/financials/financials-results/
+    ir_feeds: []
+    financial_year_end: March 31
+    reporting_currency: INR
+    accounting_standard: Ind AS
+    available_scopes:
+      - rjil_standalone
+      - trai_regulatory_wireless
+    listing_status: unlisted_operating_subsidiary
+    instrument_id: null
+    market_symbol: null
+    aliases:
+      - rjil
+      - reliance jio infocomm
+      - reliance jio
+    notes: >-
+      Unlisted wholly-owned operating telecom subsidiary of Jio Platforms Limited. Reports statutory
+      wireless subscribers and gross/adjusted revenue separately from JPL consolidated digital services.
+    source_attribution: TRAI Performance Indicators Reports, Jio Platforms / RIL Financial Releases
+
+  - entity_id: vi
+    company_id: vi
+    fundamental_company_id: vi
+    legal_name: Vodafone Idea Limited
+    display_name: Vodafone Idea
+    entity_kind: listed_company
+    nse_symbol: IDEA
+    bse_code: "532822"
+    isin: INE669E01016
+    historical_isins: []
+    cin: L32100GJ1996PLC030976
+    sec_cik: null
+    industry: telecom
+    subindustry: Wireless Telecommunications Services
+    official_website: https://www.myvi.in
+    ir_website: https://www.myvi.in/investors/quarterly-reports
+    ir_feeds:
+      - https://www.myvi.in/investors/quarterly-reports
+      - https://www.myvi.in/investors/press-releases
+    financial_year_end: March 31
+    reporting_currency: INR
+    accounting_standard: Ind AS
+    available_scopes:
+      - consolidated_india
+      - standalone_india
+      - cash_ebitda_pre_indas116
+      - trai_regulatory_wireless
+    listing_status: listed_nse_bse
+    instrument_id: vodafone_idea_nse
+    market_symbol: IDEA.NS
+    aliases:
+      - vi
+      - vodafone idea
+      - vil
+      - idea
+    source_attribution: NSE Integrated Filings (IDEA / 532822 / INE669E01016), Vi IR Reports (CIN L32100GJ1996PLC030976)
+
+  - entity_id: hdfc
+    company_id: hdfc
+    fundamental_company_id: hdfc
+    legal_name: HDFC Bank Limited
+    display_name: HDFC Bank
+    entity_kind: listed_company
+    nse_symbol: HDFCBANK
+    bse_code: "500180"
+    isin: INE040A01034
+    historical_isins:
+      - INE040A01018
+    cin: L65920MH1994PLC080618
+    sec_cik: "0001144967"
+    industry: banking
+    subindustry: Private Sector Scheduled Commercial Bank
+    official_website: https://www.hdfcbank.com
+    ir_website: https://www.hdfc.bank.in/about-us/investor-relations/financial-results
+    ir_feeds:
+      - https://www.hdfc.bank.in/about-us/investor-relations/financial-results
+    financial_year_end: March 31
+    reporting_currency: INR
+    accounting_standard: Indian GAAP (RBI)
+    available_scopes:
+      - hdfc_standalone
+      - banking_consolidated
+    listing_status: listed_nse_bse_nyse_adr
+    instrument_id: hdfc_bank_nse
+    market_symbol: HDFCBANK.NS
+    aliases:
+      - hdfc
+      - hdfc bank
+      - hdfcbank
+      - hdb
+    source_attribution: NSE SEBI Reg 33 XBRL (500180 / INE040A01034 / historical INE040A01018), Bank Releases (CIN L65920MH1994PLC080618), SEC EDGAR (CIK 0001144967)
+
+  - entity_id: icici
+    company_id: icici
+    fundamental_company_id: icici
+    legal_name: ICICI Bank Limited
+    display_name: ICICI Bank
+    entity_kind: listed_company
+    nse_symbol: ICICIBANK
+    bse_code: "532174"
+    isin: INE090A01021
+    historical_isins:
+      - INE090A01013
+    cin: L65190GJ1994PLC021012
+    sec_cik: "0001103838"
+    industry: banking
+    subindustry: Private Sector Scheduled Commercial Bank
+    official_website: https://www.icicibank.com
+    ir_website: https://www.icici.bank.in/about-us/qfr
+    ir_feeds:
+      - https://www.icici.bank.in/about-us/qfr
+    financial_year_end: March 31
+    reporting_currency: INR
+    accounting_standard: Indian GAAP (RBI)
+    available_scopes:
+      - icici_standalone
+      - banking_consolidated
+    listing_status: listed_nse_bse_nyse_adr
+    instrument_id: icici_bank_nse
+    market_symbol: ICICIBANK.NS
+    aliases:
+      - icici
+      - icici bank
+      - icicibank
+      - ibn
+    source_attribution: NSE SEBI Reg 33 XBRL (532174 / INE090A01021 / historical INE090A01013), Bank Releases (CIN L65190GJ1994PLC021012), SEC EDGAR (CIK 0001103838)
+
+  - entity_id: axis
+    company_id: axis
+    fundamental_company_id: axis
+    legal_name: Axis Bank Limited
+    display_name: Axis Bank
+    entity_kind: listed_company
+    nse_symbol: AXISBANK
+    bse_code: "532215"
+    isin: INE238A01034
+    historical_isins:
+      - INE238A01026
+    cin: L65110GJ1993PLC020769
+    sec_cik: null
+    industry: banking
+    subindustry: Private Sector Scheduled Commercial Bank
+    official_website: https://www.axisbank.com
+    ir_website: https://www.axis.bank.in/shareholders-corner/other-information/quarterly-results
+    ir_feeds:
+      - https://www.axis.bank.in/shareholders-corner/other-information/quarterly-results
+    financial_year_end: March 31
+    reporting_currency: INR
+    accounting_standard: Indian GAAP (RBI)
+    available_scopes:
+      - axis_standalone
+      - banking_consolidated
+    listing_status: listed_nse_bse
+    instrument_id: axis_bank_nse
+    market_symbol: AXISBANK.NS
+    aliases:
+      - axis
+      - axis bank
+      - axisbank
+    source_attribution: NSE SEBI Reg 33 XBRL (532215 / INE238A01034 / historical INE238A01026), Bank Releases (CIN L65110GJ1993PLC020769)
+
+relationships:
+  - relationship_id: rel_reliance_parent_jio
+    source_entity_id: reliance
+    target_entity_id: jio
+    relationship_type: parent_of
+    ownership_note: Reliance Industries Limited is the listed parent conglomerate owning Jio Platforms Limited.
+    effective_from: "2019-10-25"
+    source_attribution: RIL Media Releases & Jio Platforms Limited SEBI Filings
+
+  - relationship_id: rel_jio_subsidiary_reliance
+    source_entity_id: jio
+    target_entity_id: reliance
+    relationship_type: subsidiary_of
+    ownership_note: Jio Platforms Limited listed independently on NSE/BSE in Oct 2026 while remaining a subsidiary of RIL.
+    effective_from: "2026-10-01"
+    source_attribution: NSE Listing & Integrated Filing Records (JPL / INE0BJO01010)
+
+  - relationship_id: rel_jio_parent_rjil
+    source_entity_id: jio
+    target_entity_id: rjil
+    relationship_type: parent_of
+    ownership_note: Jio Platforms Limited holds operating wireless subsidiary Reliance Jio Infocomm Limited.
+    effective_from: "2019-10-25"
+    source_attribution: Jio Platforms Presentations & RIL Media Releases
+
+  - relationship_id: rel_rjil_operating_jio
+    source_entity_id: rjil
+    target_entity_id: jio
+    relationship_type: operating_unit_of
+    ownership_note: Reliance Jio Infocomm Limited is the operating telecom licensee (TRAI regulatory scope) consolidated inside Jio Platforms Limited.
+    effective_from: "2019-10-25"
+    source_attribution: TRAI Reports & Jio Platforms Consolidated Reporting
+
+  - relationship_id: rel_reliance_proxy_jio_pre_ipo
+    source_entity_id: reliance
+    target_entity_id: jio
+    relationship_type: reporting_proxy_for
+    ownership_note: Pre-Oct 2026 Digital Services reporting was disclosed inside Reliance Industries segment releases before JPL standalone listing.
+    effective_from: "2025-04-01"
+    effective_to: "2026-10-15"
+    source_attribution: RIL Quarterly Media Releases Q1 FY26 - Q1 FY27
+
+identity_history:
+  - revision_id: rev_hdfc_isin_split
+    entity_id: hdfc
+    field_name: isin
+    old_value: INE040A01018
+    new_value: INE040A01034
+    effective_date: "2019-09-19"
+    source_attribution: NSE Corporate Actions & SEBI Reg 33 XBRLs
+  - revision_id: rev_icici_isin_split
+    entity_id: icici
+    field_name: isin
+    old_value: INE090A01013
+    new_value: INE090A01021
+    effective_date: "2014-12-04"
+    source_attribution: NSE Corporate Actions & SEBI Reg 33 XBRLs
+  - revision_id: rev_axis_isin_split
+    entity_id: axis
+    field_name: isin
+    old_value: INE238A01026
+    new_value: INE238A01034
+    effective_date: "2014-07-28"
+    source_attribution: NSE Corporate Actions & SEBI Reg 33 XBRLs
+  - revision_id: rev_jio_listing_transition
+    entity_id: jio
+    field_name: listing_status
+    old_value: unlisted_parent_segment
+    new_value: listed_nse_bse
+    effective_date: "2026-10-29"
+    source_attribution: NSE Listed Security JPL (INE0BJO01010) & BSE Scrip 545004

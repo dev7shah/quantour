@@ -24,6 +24,8 @@ data/processed/*.duckdb.wal
 data/rag/processed/
 data/rag/cache/
 data/rag/index/
+data/rag/corporate_index/
+data/rag/regulatory_index/
 data/provider_cache/
 data/public_bundle/
 

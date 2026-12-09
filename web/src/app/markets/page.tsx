@@ -70,6 +70,10 @@ import {
   updateMarketWatchlist,
   useLocalMarketBrowser,
 } from "@/lib/localMarket";
+import {
+  type CorporateMarketReactionsResponse,
+  fetchCorporateMarketReactions,
+} from "@/lib/corporate";
 
 type WorkspaceTab = "overview" | "watchlist" | "detail" | "compare" | "diagnostics";
 
@@ -109,6 +113,9 @@ export default function MarketsPage() {
   const [candlesData, setCandlesData] = useState<MarketCandlesResponse | null>(null);
   const [indicatorsData, setIndicatorsData] =
     useState<MarketIndicatorsResponse | null>(null);
+  const [eventMarkersData, setEventMarkersData] =
+    useState<CorporateMarketReactionsResponse | null>(null);
+  const [showEventMarkers, setShowEventMarkers] = useState<boolean>(true);
   const [oscillator, setOscillator] = useState<"rsi" | "macd">("rsi");
   const [overlays, setOverlays] = useState({
     sma20: true,
@@ -194,6 +201,25 @@ export default function MarketsPage() {
         if (signal?.aborted) return;
         setCandlesData(cRes);
         setIndicatorsData(iRes);
+        const corpMap: Record<string, string> = {
+          "HDFCBANK.NS": "hdfc",
+          "ICICIBANK.NS": "icici",
+          "AXISBANK.NS": "axis",
+          "BHARTIARTL.NS": "airtel",
+          "RELIANCE.NS": "reliance",
+          "IDEA.NS": "vi",
+          "JPL.NS": "jio",
+        };
+        const corpKey = corpMap[selectedSymbol];
+        if (corpKey) {
+          fetchCorporateMarketReactions(corpKey, { limit: 8 })
+            .then((rx) => {
+              if (!signal?.aborted) setEventMarkersData(rx);
+            })
+            .catch(() => {});
+        } else {
+          setEventMarkersData(null);
+        }
         setErrorBanner(null);
       } catch (err) {
         if (signal?.aborted) return;
@@ -1054,6 +1080,48 @@ export default function MarketsPage() {
           </div>
           {indicatorsData?.disclaimer && (
             <p className="text-[11px] text-[#64748B]">{indicatorsData.disclaimer}</p>
+          )}
+          {eventMarkersData && eventMarkersData.chart_markers.length > 0 && (
+            <Card className="border-[#E2E8F0]">
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <div>
+                  <CardTitle className="text-sm">
+                    Corporate Event Window Markers ({eventMarkersData.display_name})
+                  </CardTitle>
+                  <CardDescription className="text-[11px]">
+                    {eventMarkersData.attribution_note}
+                  </CardDescription>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setShowEventMarkers((v) => !v)}
+                >
+                  {showEventMarkers ? "Hide Markers" : "Show Markers"}
+                </Button>
+              </CardHeader>
+              {showEventMarkers && (
+                <CardContent className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+                  {eventMarkersData.chart_markers.slice(0, 8).map((m) => (
+                    <div key={m.event_id} className="rounded border border-slate-200 bg-slate-50/70 p-2">
+                      <div className="flex items-center justify-between font-mono text-[11px] text-slate-600">
+                        <span>{m.time}</span>
+                        <span>
+                          {m.t0_return_pct !== null && m.t0_return_pct !== undefined
+                            ? `T0 ${m.t0_return_pct >= 0 ? "+" : ""}${m.t0_return_pct.toFixed(2)}%`
+                            : m.category}
+                        </span>
+                      </div>
+                      <div className="mt-1 font-medium text-slate-900 line-clamp-2">{m.title}</div>
+                      <div className="mt-0.5 text-[10px] text-slate-500">
+                        {m.category} · {m.materiality}
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              )}
+            </Card>
           )}
         </TabsContent>
 

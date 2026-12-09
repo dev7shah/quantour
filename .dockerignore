@@ -9,6 +9,9 @@ data/*
 !data/processed/
 data/processed/*
 !data/processed/quantour.duckdb
+!data/provider_cache/
+data/provider_cache/*
+!data/provider_cache/regulatory_intelligence.duckdb
 !data/rag/
 data/rag/*
 !data/rag/index/
@@ -16,6 +19,11 @@ data/rag/index/*
 !data/rag/index/manifest.json
 !data/rag/index/chunks.jsonl
 !data/rag/index/chunk_mapping.json
+!data/rag/regulatory_index/
+data/rag/regulatory_index/*
+!data/rag/regulatory_index/manifest.json
+!data/rag/regulatory_index/chunks.jsonl
+!data/rag/regulatory_index/chunk_mapping.json
 !data/raw/
 data/raw/*
 !data/raw/banking/

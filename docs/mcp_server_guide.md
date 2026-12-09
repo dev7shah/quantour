@@ -163,6 +163,30 @@ For personal Yahoo Finance Market Intelligence (`--local-market`, restricted to 
 
 ---
 
+## 4.6 Corporate Intelligence Tools (`--corporate`, Part 2 Opt-In Stdio)
+
+Passing `--corporate` alongside stdio transport exposes 11 read-only Corporate Intelligence tools querying isolated `data/provider_cache/corporate_intelligence.duckdb` and `data/rag/corporate_index/` without mutating `data/processed/quantour.duckdb` (`streamable-http` rejects `--corporate`, preserving the clean 11-tool remote/default contract):
+
+```bash
+.venv/bin/quantour-mcp --db-path data/processed/quantour.duckdb --rag-mode bm25_only --corporate
+```
+
+- `get_corporate_entities` — Covered entities, NSE/BSE/ISIN/CIN/CIK identifiers, corporate parent/subsidiary relationships, and per-entity disclosure counts.
+- `list_corporate_announcements` — Filter raw exchange/IR/EDGAR announcements by `entity_id`, `category`, `provider`, `search`, and `limit`.
+- `list_corporate_events` — Query deduplicated canonical corporate events with provenance source counts and categories.
+- `get_corporate_event_detail` — Full canonical event record plus linked source announcements, SHA-256 metadata, and single-event market reaction.
+- `get_earnings_calendar` — Unified board meeting, earnings release, AGM, and IR calendar distinguishing exchange-confirmed dates from tentative third-party dates.
+- `get_earnings_digest` — Entity earnings digest combining quarterly release scopes (`standalone` vs. `consolidated`), fundamental QoQ/YoY deltas, disclosure revisions, and RAG citations.
+- `list_corporate_actions` — Validated corporate actions (dividends, stock splits, bonus/rights issues, buybacks, demergers).
+- `get_corporate_action_analytics` — Dividend timeline, trailing 12M DPS, payment frequency, split/bonus history, and trailing dividend yield (no double-adjustment).
+- `get_event_market_reactions` — Pre/post-disclosure return windows (`T0..T+10`), 20-day relative volume, benchmark excess return (`^NSEBANK` / `^NSEI`), and non-causal disclosure note.
+- `search_corporate_documents` — Lexical BM25 retrieval across `data/rag/corporate_index/` and Quantour's baseline index with `has_page_numbers` accuracy and passage sanitization.
+- `get_corporate_coverage_status` — Entity/provider database counts, cursor freshness, and explicit provider health status (including BSE HTTP `403` `blocked_403`).
+
+[Corporate Intelligence guide](corporate_intelligence_guide.md) · [Earnings & XBRL guide](earnings_ingestion_guide.md) · [Corporate action methodology](corporate_action_methodology.md)
+
+---
+
 ## 5. Security, Read-Only & Comparability Boundaries
 
 Implemented in [`quantour/mcp/config.py`](../quantour/mcp/config.py), [`quantour/mcp/server.py`](../quantour/mcp/server.py), and [`quantour/mcp/service.py`](../quantour/mcp/service.py):
@@ -256,3 +280,26 @@ Use these filters with `query_historical_observations`. Its results include the 
 - **Local Warehouse & RAG Artifacts Required**: `data/processed/quantour.duckdb` must exist locally for all analytics tools and resources. `search_financial_documents` (and RAG citations inside `generate_deterministic_report`) requires a matching `data/rag/index/manifest.json` (`dataset_version` aligned with live DuckDB).
 - **`bm25_only` vs. Dense Embedding Tradeoff**: `--rag-mode bm25_only` avoids importing PyTorch/`sentence-transformers` (`BAAI/bge-small-en-v1.5`), giving fast offline startup and low memory usage at the cost of lexical-only matching without FAISS semantic vector recall. `--rag-mode auto` uses hybrid BM25 + FAISS when `[rag]` extras and `faiss.index` are available and falls back to `bm25_only` otherwise.
 - **Local-Only HTTP Transport**: Phase 10 rejects non-loopback `--host` binding on `streamable-http`; remote multi-user access requires external TLS, OAuth/JWT auth, and rate limiting.
+
+---
+
+## 9. Opt-In Regulatory & Macroeconomic MCP Tools (`--regulatory`, Part 3)
+
+By default, `quantour-mcp` and `create_mcp_server()` expose strictly the **11 baseline tools** and **10 resources** documented above so existing client contracts remain unchanged. Passing `--regulatory` (or `create_mcp_server(local_regulatory=True)`) additionally registers **10 read-only Part 3 regulatory & macroeconomic tools** backed by isolated `data/provider_cache/regulatory_intelligence.duckdb` and `data/rag/regulatory_index/` (with zero mutating sync/import tools exposed over MCP):
+
+```bash
+.venv/bin/quantour-mcp --transport stdio --rag-mode bm25_only --regulatory
+```
+
+| Part 3 MCP Tool | Purpose |
+|---|---|
+| `get_regulatory_overview` | RBI & TRAI counts, dataset cadence freshness states, provider health, and headline snapshots (`as_of_date`). |
+| `query_regulatory_series` | Query any registered `series_id` with point-in-time `as_of_date`, `reporting_scope`, `operator_id`, and stock/flow-safe resampling. |
+| `get_fx_reference_rates` | Official FBIL/RBI FX reference rates, changes, realized volatility, comparisons, and MPC event windows. |
+| `get_monetary_policy_and_liquidity` | Effective policy corridor (`Repo`/`SDF`/`MSF`), MPC events, MMO net liquidity regime (`Sec F`), and `WACR`/`TREPS` spreads. |
+| `get_gsec_yield_curve` | Observed SGL secondary-market G-Sec curve (zero interpolated points), `10Y` FBIL par yield, and T-Bill cutoffs. |
+| `get_banking_system_health` | SCB aggregate deposits, bank credit, CD ratio, `M0`/`M3`/FX reserves, and HDFC/ICICI/Axis comparative shares. |
+| `get_sectoral_credit_breakdown` | Hierarchical non-food sectoral credit allocation (`Agriculture`, `Industry`/`Telecom`, `Services`/`NBFC`, `Personal`/`Housing`) without parent+child double counting. |
+| `get_telecom_regulatory_summary` | Scope-segregated TRAI monthly wireless/mobile-only/wireline/FWA/VLR metrics, gated HHI, methodology break markers, and QPIR revenue/ARPU. |
+| `search_regulatory_documents` | Lexical BM25 search across indexed RBI MPC PDFs and TRAI releases with prompt-injection sanitization. |
+| `generate_regulatory_report_tool` | Generate any of the 6 deterministic Part 3 research reports in Markdown and JSON (`format="markdown"` \| `"json"`). |

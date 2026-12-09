@@ -14,6 +14,8 @@ from quantour.core.public_bundle import (
     PUBLIC_DB,
     PUBLIC_RAG_INDEX,
     PUBLIC_RAG_PROCESSED,
+    PUBLIC_REGULATORY_DB,
+    PUBLIC_REGULATORY_RAG_INDEX,
     public_file_sha256,
 )
 
@@ -40,7 +42,9 @@ def _verify_manifest(manifest: Path, expected_policy: str) -> None:
         "synthetic_demo",
     ):
         raise ValueError("Expected a deployable bundle manifest")
-    if expected_policy == "strict_licensing" and data_origin == "owner_full_data":
+    if expected_policy == "strict_licensing" and (
+        data_origin == "owner_full_data" or payload.get("regulatory_data_origin") == "owner_full_data"
+    ):
         raise ValueError("Strict licensing mode cannot serve an owner_full_data bundle")
     expected = payload.get("artifact_sha256")
     if not isinstance(expected, dict) or set(expected) != {
@@ -113,6 +117,24 @@ def require_public_bundle(settings: ApiSettings = Depends(get_settings)) -> None
                 raise ValueError("Unapproved data present in deployment bundle")
         manifest = root / manifest.name
         _verify_manifest(manifest, settings.deployment_policy)
+        payload = _read_public_json(manifest, _file_key(manifest))
+        if settings.deployment_policy == "strict_licensing":
+            reg_is_synth = (
+                isinstance(payload, dict)
+                and payload.get("regulatory_data_origin") == "synthetic_demo"
+                and payload.get("data_origin") == "synthetic_demo"
+            )
+            if not reg_is_synth:
+                for reg_rel in (PUBLIC_REGULATORY_DB, Path(f"{PUBLIC_REGULATORY_DB}.wal"), PUBLIC_REGULATORY_RAG_INDEX):
+                    reg_path = root / reg_rel
+                    if reg_path.exists() or reg_path.is_symlink():
+                        raise ValueError("Unapproved regulatory artifact present under strict_licensing policy")
+        elif (
+            settings.deployment_policy == "owner_full_data"
+            and isinstance(payload, dict)
+            and payload.get("regulatory_data_origin") in ("owner_full_data", "synthetic_demo")
+        ):
+            pass
     except (OSError, ValueError, RuntimeError) as exc:
         raise QuantourApiError(
             "The public deployment bundle is unavailable or failed integrity verification.",

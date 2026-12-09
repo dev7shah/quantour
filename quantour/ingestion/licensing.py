@@ -33,6 +33,8 @@ from quantour.core.public_bundle import (
     PUBLIC_RAG_INDEX,
     PUBLIC_RAG_PROCESSED,
     PUBLIC_RAW_DIR,
+    PUBLIC_REGULATORY_DB,
+    PUBLIC_REGULATORY_RAG_INDEX,
     PUBLIC_REPORTS,
     PUBLIC_REPORTS_DIR,
     public_file_sha256,
@@ -939,6 +941,10 @@ class PublicDeploymentBundleResult:
     rbi_workbooks_included: int = 0
     strict_eligible_observations: int = 0
     unresolved_licensing_observations_included: int = 0
+    regulatory_observations_included: int = 0
+    regulatory_rag_chunks_included: int = 0
+    regulatory_data_origin: str = "absent"
+    is_synthetic_regulatory: bool = False
 
 
 def _build_explicit_synthetic_demo_db(output_db_path: Path) -> tuple[int, dict[str, int]]:
@@ -1269,6 +1275,491 @@ def _build_synthetic_report_presets(
     return reports
 
 
+def _build_explicit_synthetic_regulatory_bundle(
+    reg_db_out: Path,
+    reg_rag_out: Path,
+) -> tuple[int, int]:
+    """Populate an explicitly labelled SYNTHETIC_DEMO Part 3 regulatory DB & BM25 RAG index for clean public builds."""
+    from datetime import date, timedelta
+    from quantour.rag.index_store import build_and_save_index
+    from quantour.rag.schemas import ChunkerConfig, DocumentChunk, EmbeddingConfig
+    from quantour.regulatory.models import (
+        MonetaryPolicyEventRecord,
+        RegulatoryDocumentRecord,
+        RegulatoryObservationRecord,
+    )
+    from quantour.regulatory.providers.base import make_stable_reg_id
+    from quantour.regulatory.registry import get_regulatory_registry
+    from quantour.regulatory.storage import RegulatoryStore
+
+    registry = get_regulatory_registry()
+    store = RegulatoryStore(db_path=reg_db_out, read_only=False, registry=registry)
+    store.ensure_initialized()
+
+    meta_warn = {
+        "is_synthetic_demo": True,
+        "warning": "SYNTHETIC DEMONSTRATION DATA — NOT OFFICIAL RBI/FBIL/TRAI STATISTICS.",
+    }
+    now = datetime.now(timezone.utc)
+    obs: list[RegulatoryObservationRecord] = []
+
+    def _add_obs(
+        sid: str,
+        obs_d: date,
+        orig_val: float,
+        *,
+        operator_id: str | None = None,
+        scope_override: str | None = None,
+        pub_d: date | None = None,
+    ) -> None:
+        spec = registry.require(sid)
+        scope = scope_override or spec.reporting_scope
+        period_str = f"{obs_d.year:04d}-{obs_d.month:02d}" if spec.observation_frequency in {"monthly", "quarterly"} else obs_d.isoformat()
+        oid = make_stable_reg_id("synthreg", sid, obs_d.isoformat(), scope, operator_id or "")
+        obs.append(
+            RegulatoryObservationRecord(
+                observation_id=oid,
+                series_id=sid,
+                category=spec.category,
+                observation_date=obs_d,
+                period_id=period_str,
+                observation_frequency=spec.observation_frequency,
+                entity_scope=spec.geographic_scope if operator_id is None else f"operator:{operator_id}",
+                operator_id=operator_id,
+                geography_id=spec.geographic_scope,
+                reporting_scope=scope,
+                original_value=float(orig_val),
+                canonical_value=round(float(orig_val) * float(spec.unit_scale), 6),
+                original_unit=spec.original_unit,
+                canonical_unit=spec.canonical_unit,
+                scaling_factor=float(spec.unit_scale),
+                sign_convention=spec.sign_convention,
+                publication_date=pub_d or obs_d,
+                acquired_at_utc=now,
+                source_institution="Quantour Synthetic Regulatory Demo",
+                source_provider="synthetic_demo",
+                source_url="synthetic://quantour/regulatory_demo",
+                methodology_version="synthetic_demo_v1",
+                table_reference="SYNTHETIC_DEMO",
+                validation_status="valid",
+                metadata=dict(meta_warn),
+            )
+        )
+
+    # 25 weekday FX sessions spanning Nov-Dec 2026
+    fx_start = date(2026, 10, 26)
+    day_idx = 0
+    for step in range(42):
+        d = fx_start + timedelta(days=step)
+        if d.weekday() >= 5:
+            continue
+        _add_obs("fx_usd_inr_ref", d, round(91.10 + (day_idx * 0.04), 4))
+        _add_obs("fx_eur_inr_ref", d, round(98.40 + (day_idx * 0.03), 4))
+        _add_obs("fx_gbp_inr_ref", d, round(115.20 + (day_idx * 0.05), 4))
+        _add_obs("fx_jpy_inr_ref", d, round(59.60 + (day_idx * 0.02), 4))
+        day_idx += 1
+
+    # Policy rates & MPC events (spaced so T0 and T+5 exist after Nov 10 MPC decision)
+    for d_pol, repo, sdf, msf in (
+        (date(2026, 6, 5), 5.50, 5.25, 5.75),
+        (date(2026, 11, 10), 5.25, 5.00, 5.50),
+    ):
+        _add_obs("policy_repo_rate", d_pol, repo)
+        _add_obs("sdf_rate", d_pol, sdf)
+        _add_obs("msf_rate", d_pol, msf)
+        _add_obs("bank_rate", d_pol, msf)
+        _add_obs("crr_ratio", d_pol, 4.0)
+        _add_obs("slr_ratio", d_pol, 18.0)
+
+    store.upsert_policy_events(
+        [
+            MonetaryPolicyEventRecord(
+                event_id="synth_mpc_2026_11",
+                meeting_reference="SYNTHETIC MPC 2026-11",
+                event_type="mpc_resolution",
+                policy_instrument="Policy Repo Rate",
+                announcement_date=date(2026, 11, 10),
+                effective_date=date(2026, 11, 10),
+                previous_rate=5.50,
+                new_rate=5.25,
+                change_bps=-25.0,
+                stance="Neutral",
+                confirmation_status="completed",
+                title="SYNTHETIC DEMO: MPC Resolution — Repo Rate Adjusted to 5.25%",
+                summary="Synthetic demonstration MPC decision for clean container smoke validation.",
+                source_institution="Quantour Synthetic Regulatory Demo",
+                source_url="synthetic://quantour/regulatory_demo/mpc",
+                acquired_at_utc=now,
+                metadata=dict(meta_warn),
+            ),
+            MonetaryPolicyEventRecord(
+                event_id="synth_mpc_2026_06",
+                meeting_reference="SYNTHETIC MPC 2026-06",
+                event_type="policy_rate_change",
+                policy_instrument="Policy Repo Rate",
+                announcement_date=date(2026, 6, 5),
+                effective_date=date(2026, 6, 5),
+                previous_rate=6.00,
+                new_rate=5.50,
+                change_bps=-50.0,
+                stance="Neutral",
+                confirmation_status="completed",
+                title="SYNTHETIC DEMO: Policy Repo Rate 5.50%",
+                summary="Synthetic demonstration historical rate point.",
+                source_institution="Quantour Synthetic Regulatory Demo",
+                source_url="synthetic://quantour/regulatory_demo/mpc_jun",
+                acquired_at_utc=now,
+                metadata=dict(meta_warn),
+            ),
+        ]
+    )
+
+    # Liquidity, money markets & yields
+    for d_l, net_l, dur_l, wacr, treps in (
+        (date(2026, 11, 20), -18500.0, 42000.0, 5.20, 5.18),
+        (date(2026, 11, 27), -22400.0, 45000.0, 5.22, 5.19),
+    ):
+        _add_obs("net_liquidity_outstanding", d_l, net_l)
+        _add_obs("net_durable_liquidity", d_l, dur_l)
+        _add_obs("wacr_call_rate", d_l, wacr)
+        _add_obs("treps_overnight_rate", d_l, treps)
+        _add_obs("market_repo_overnight_rate", d_l, treps + 0.02)
+
+    for sid, yv in (
+        ("tbill_91d_yield", 6.32),
+        ("tbill_182d_yield", 6.45),
+        ("tbill_364d_yield", 6.52),
+        ("gsec_5y_sgl_yield", 6.68),
+        ("gsec_10y_sgl_yield", 6.79),
+        ("gsec_10y_par_yield", 6.81),
+    ):
+        _add_obs(sid, date(2026, 11, 27), yv)
+    _add_obs("tbill_91d_yield", date(2026, 11, 27), 6.30, scope_override="primary_auction_cutoff")
+
+    # Banking system, monetary aggregates & sectoral credit
+    for d_b, dep, dem, tim, cred, nfc in (
+        (date(2025, 11, 14), 21000000.0, 2500000.0, 18500000.0, 16800000.0, 16750000.0),
+        (date(2026, 11, 13), 23200000.0, 2760000.0, 20440000.0, 18900000.0, 18850000.0),
+    ):
+        _add_obs("scb_aggregate_deposits", d_b, dep)
+        _add_obs("scb_demand_deposits", d_b, dem)
+        _add_obs("scb_time_deposits", d_b, tim)
+        _add_obs("scb_bank_credit", d_b, cred)
+        _add_obs("scb_non_food_credit", d_b, nfc)
+        _add_obs("scb_cd_ratio", d_b, round((cred / dep) * 100.0, 2))
+        _add_obs("broad_money_m3", d_b, round(dep * 1.15, 1))
+        _add_obs("reserve_money_m0", d_b, 4850000.0)
+        _add_obs("fx_reserves_total_usd", d_b, 650000.0)
+        _add_obs("fx_reserves_fca_usd", d_b, 560000.0)
+        _add_obs("fx_reserves_gold_usd", d_b, 68000.0)
+
+    for sid, sval in (
+        ("sectoral_gross_bank_credit", 18850000.0),
+        ("sectoral_non_food_credit", 18800000.0),
+        ("sectoral_agriculture", 2300000.0),
+        ("sectoral_industry", 4050000.0),
+        ("sectoral_industry_telecom", 132000.0),
+        ("sectoral_services", 5200000.0),
+        ("sectoral_personal_loans", 6150000.0),
+        ("sectoral_personal_housing", 3080000.0),
+    ):
+        _add_obs(sid, date(2026, 10, 31), sval)
+
+    _add_obs("cpi_combined_index", date(2026, 10, 31), 112.4)
+    _add_obs("wpi_all_commodities_index", date(2026, 10, 31), 155.2)
+    _add_obs("gdp_real_quarterly", date(2026, 9, 30), 4412000.0)
+
+    # TRAI monthly national & operator metrics (2 adjacent months, market shares sum to 100%)
+    for d_t, tot, wir, mob, bb in (
+        (date(2026, 9, 30), 1202.0, 1158.0, 1146.0, 962.0),
+        (date(2026, 10, 31), 1207.5, 1163.0, 1150.5, 968.0),
+    ):
+        _add_obs("trai_total_telephone_subs", d_t, tot)
+        _add_obs("trai_wireless_subs", d_t, wir)
+        _add_obs("trai_mobile_only_subs", d_t, mob)
+        _add_obs("trai_broadband_total_subs", d_t, bb)
+        _add_obs("trai_active_vlr_pct", d_t, 92.4)
+
+    _add_obs("trai_qpir_gross_revenue", date(2026, 6, 30), 94500.0)
+    _add_obs("trai_qpir_agr", date(2026, 6, 30), 79800.0)
+    _add_obs("trai_qpir_regulatory_arpu", date(2026, 6, 30), 186.4)
+
+    op_vals = {
+        date(2026, 9, 30): [("jio", 478.0, 41.2, 95.8), ("airtel", 392.0, 33.9, 98.4), ("vi", 204.0, 17.6, 86.2), ("bsnl", 82.0, 7.1, 61.0), ("mtnl", 2.0, 0.2, 52.0)],
+        date(2026, 10, 31): [("jio", 481.5, 41.4, 96.0), ("airtel", 394.0, 33.9, 98.5), ("vi", 203.0, 17.4, 86.1), ("bsnl", 82.5, 7.1, 61.2), ("mtnl", 2.0, 0.2, 52.0)],
+    }
+    for d_op, triples in op_vals.items():
+        for op_id, s_val, sh_val, vlr_val in triples:
+            _add_obs("trai_operator_wireless_subs", d_op, s_val, operator_id=op_id, scope_override="trai_regulatory_mobile")
+            _add_obs("trai_operator_market_share", d_op, sh_val, operator_id=op_id, scope_override="trai_regulatory_mobile")
+            _add_obs("trai_operator_active_vlr_pct", d_op, vlr_val, operator_id=op_id)
+
+    store.upsert_observations(obs)
+
+    synth_docs = [
+        RegulatoryDocumentRecord(
+            document_id="synth_doc_mpc_2026_11",
+            provider="synthetic_demo",
+            institution="Quantour Synthetic Regulatory Demo",
+            category="monetary_policy",
+            document_type="mpc_resolution",
+            title="SYNTHETIC DEMO — Monetary Policy Committee Liquidity & Policy Repo Rate Overview",
+            period_id="2026-11",
+            publication_date=date(2026, 11, 10),
+            source_url="synthetic://quantour/regulatory_demo/doc_mpc",
+            page_count=1,
+            lifecycle_status="indexed",
+            methodology_version="synthetic_demo_v1",
+            updated_at_utc=now,
+        ),
+        RegulatoryDocumentRecord(
+            document_id="synth_doc_trai_2026_10",
+            provider="synthetic_demo",
+            institution="Quantour Synthetic Regulatory Demo",
+            category="telecom_regulatory",
+            document_type="trai_monthly_release",
+            title="SYNTHETIC DEMO — Telecom Subscription Scope & Active VLR Notes",
+            period_id="2026-10",
+            publication_date=date(2026, 11, 25),
+            source_url="synthetic://quantour/regulatory_demo/doc_trai",
+            page_count=1,
+            lifecycle_status="indexed",
+            methodology_version="synthetic_demo_v1",
+            updated_at_utc=now,
+        ),
+    ]
+    store.upsert_documents(synth_docs)
+
+    synth_chunks = [
+        DocumentChunk(
+            chunk_id="synth_reg_chk_1",
+            source_id="synth_doc_mpc_2026_11",
+            industry_id="regulatory",
+            company_id="synthetic_rbi",
+            company_name="Quantour Synthetic Regulatory Demo",
+            document_title=synth_docs[0].title,
+            document_url=synth_docs[0].source_url,
+            publisher="Quantour Synthetic Regulatory Demo",
+            page_numbers=[1],
+            page_start=1,
+            page_end=1,
+            reporting_period="2026-11",
+            publication_date="2026-11-10",
+            reporting_scope="synthetic_demo",
+            section_heading="SYNTHETIC DEMONSTRATION — Policy Repo Rate & System Liquidity",
+            document_type="mpc_resolution",
+            chunk_type="narrative",
+            extraction_quality_status="good",
+            token_count=26,
+            char_count=178,
+            chunk_index_in_source=0,
+            content_hash=hashlib.sha256(b"synth_reg_chk_1").hexdigest(),
+            text=(
+                "SYNTHETIC DEMONSTRATION DATA (not official RBI filings): Illustrative Policy Repo Rate at 5.25%, "
+                "SDF at 5.00%, MSF at 5.50%, and banking system net liquidity surplus context."
+            ),
+            retrieval_text=(
+                "SYNTHETIC DEMONSTRATION DATA Monetary Policy Committee Policy Repo Rate SDF MSF "
+                "banking system liquidity WACR TREPS repo spread."
+            ),
+        ),
+        DocumentChunk(
+            chunk_id="synth_reg_chk_2",
+            source_id="synth_doc_trai_2026_10",
+            industry_id="regulatory",
+            company_id="synthetic_trai",
+            company_name="Quantour Synthetic Regulatory Demo",
+            document_title=synth_docs[1].title,
+            document_url=synth_docs[1].source_url,
+            publisher="Quantour Synthetic Regulatory Demo",
+            page_numbers=[1],
+            page_start=1,
+            page_end=1,
+            reporting_period="2026-10",
+            publication_date="2026-11-25",
+            reporting_scope="synthetic_demo",
+            section_heading="SYNTHETIC DEMONSTRATION — TRAI Monthly Subscriber Scope Separation",
+            document_type="trai_monthly_release",
+            chunk_type="narrative",
+            extraction_quality_status="good",
+            token_count=24,
+            char_count=166,
+            chunk_index_in_source=0,
+            content_hash=hashlib.sha256(b"synth_reg_chk_2").hexdigest(),
+            text=(
+                "SYNTHETIC DEMONSTRATION DATA (not official TRAI filings): Mobile-only wireless subscribers, "
+                "broadband totals, and active VLR ratios across Jio, Airtel, Vi, and BSNL."
+            ),
+            retrieval_text=(
+                "SYNTHETIC DEMONSTRATION DATA TRAI wireless subscribers mobile-only FWA split "
+                "active VLR Jio Airtel Vi BSNL HHI market share."
+            ),
+        ),
+    ]
+    build_and_save_index(
+        reg_rag_out,
+        synth_chunks,
+        vectors=None,
+        chunking_config=ChunkerConfig(),
+        db_path=None,
+        embedding_config=EmbeddingConfig(backend="disabled", model_id="disabled", model_version="1.0", device="cpu"),
+    )
+    return len(obs), len(synth_chunks)
+
+
+def _package_regulatory_public_artifacts(
+    *,
+    policy: DeploymentPolicyLiteral,
+    is_synthetic: bool,
+    include_synthetic_demo_if_empty: bool,
+    source_regulatory_db_path: Path | None,
+    source_regulatory_rag_dir: Path | None,
+    out_dir: Path,
+    exclusion_reasons: dict[str, int],
+    optional_artifact_sha256: dict[str, str],
+    warnings: list[str],
+) -> tuple[int, int, str]:
+    """Package Part 3 RBI/TRAI DuckDB + BM25 RAG index or explicit SYNTHETIC_DEMO fallback."""
+    import duckdb
+    from quantour.regulatory.storage import _SCHEMA_SQL
+
+    reg_db_out = out_dir / PUBLIC_REGULATORY_DB
+    if reg_db_out.exists():
+        reg_db_out.unlink()
+    for sidecar in (Path(f"{reg_db_out}.wal"), Path(f"{reg_db_out}.tmp")):
+        if sidecar.exists():
+            sidecar.unlink()
+    reg_rag_out = out_dir / PUBLIC_REGULATORY_RAG_INDEX
+    if reg_rag_out.exists():
+        shutil.rmtree(reg_rag_out)
+
+    src_reg_db = Path(source_regulatory_db_path).expanduser().resolve() if source_regulatory_db_path else None
+    src_reg_rag = Path(source_regulatory_rag_dir).expanduser().resolve() if source_regulatory_rag_dir else None
+    has_real_reg_db = bool(src_reg_db and src_reg_db.is_file())
+
+    if policy == "owner_full_data" and not is_synthetic and has_real_reg_db:
+        reg_db_out.parent.mkdir(parents=True, exist_ok=True)
+        conn = duckdb.connect(str(reg_db_out))
+        try:
+            conn.execute(_SCHEMA_SQL)
+            conn.execute(f"ATTACH '{str(src_reg_db).replace(chr(39), chr(39) * 2)}' AS reg_src (READ_ONLY)")
+            try:
+                def _shared_cols(table: str) -> list[str]:
+                    dst_cols = [r[1] for r in conn.execute(f"PRAGMA table_info('{table}')").fetchall()]
+                    src_cols = {
+                        r[0]
+                        for r in conn.execute(
+                            f"SELECT column_name FROM information_schema.columns WHERE table_catalog = 'reg_src' AND table_name = '{table}'"
+                        ).fetchall()
+                    }
+                    return [c for c in dst_cols if c in src_cols]
+
+                series_cols = _shared_cols("regulatory_series")
+                if series_cols:
+                    sc = ", ".join(series_cols)
+                    conn.execute(f"INSERT INTO main.regulatory_series ({sc}) SELECT {sc} FROM reg_src.regulatory_series")
+
+                obs_cols = _shared_cols("regulatory_observations")
+                if obs_cols:
+                    oc = ", ".join(obs_cols)
+                    conn.execute(
+                        f"""
+                        INSERT INTO main.regulatory_observations ({oc})
+                        SELECT {', '.join('o.' + c for c in obs_cols)}
+                        FROM reg_src.regulatory_observations o
+                        JOIN reg_src.regulatory_series s ON o.series_id = s.series_id
+                        WHERE o.validation_status IN ('valid', 'needs_review')
+                          AND LOWER(o.source_provider) <> 'yahoo'
+                          AND COALESCE(s.deployment_eligible, TRUE) = TRUE
+                        """
+                    )
+
+                rev_cols = _shared_cols("regulatory_observation_revisions")
+                if rev_cols:
+                    rc = ", ".join(rev_cols)
+                    conn.execute(
+                        f"""
+                        INSERT INTO main.regulatory_observation_revisions ({rc})
+                        SELECT {', '.join('r.' + c for c in rev_cols)}
+                        FROM reg_src.regulatory_observation_revisions r
+                        WHERE r.observation_id IN (SELECT observation_id FROM main.regulatory_observations)
+                        """
+                    )
+
+                ev_cols = _shared_cols("monetary_policy_events")
+                if ev_cols:
+                    ec = ", ".join(ev_cols)
+                    conn.execute(f"INSERT INTO main.monetary_policy_events ({ec}) SELECT {ec} FROM reg_src.monetary_policy_events")
+
+                doc_cols = _shared_cols("regulatory_documents")
+                if doc_cols:
+                    dc = ", ".join(doc_cols)
+                    sel_doc = ", ".join("NULL AS local_path" if c == "local_path" else c for c in doc_cols)
+                    conn.execute(f"INSERT INTO main.regulatory_documents ({dc}) SELECT {sel_doc} FROM reg_src.regulatory_documents")
+
+                for tbl in ("regulatory_acquisition_cursors", "regulatory_acquisition_runs", "regulatory_quality_events"):
+                    tcols = _shared_cols(tbl)
+                    if tcols:
+                        tc = ", ".join(tcols)
+                        conn.execute(f"INSERT INTO main.{tbl} ({tc}) SELECT {tc} FROM reg_src.{tbl}")
+
+                reg_obs_row = conn.execute("SELECT COUNT(*) FROM main.regulatory_observations").fetchone()
+                reg_obs_inc = int(reg_obs_row[0]) if reg_obs_row else 0
+            finally:
+                conn.execute("DETACH reg_src")
+        finally:
+            conn.close()
+        optional_artifact_sha256[PUBLIC_REGULATORY_DB.as_posix()] = public_file_sha256(reg_db_out)
+
+        reg_rag_inc = 0
+        if src_reg_rag and (src_reg_rag / "chunks.jsonl").is_file() and (src_reg_rag / "manifest.json").is_file():
+            reg_rag_out.mkdir(parents=True, exist_ok=True)
+            for fname in ("manifest.json", "chunks.jsonl", "chunk_mapping.json"):
+                src_f = src_reg_rag / fname
+                if src_f.is_file():
+                    dest_f = reg_rag_out / fname
+                    shutil.copy2(src_f, dest_f)
+                    rel_key = (PUBLIC_REGULATORY_RAG_INDEX / fname).as_posix()
+                    optional_artifact_sha256[rel_key] = public_file_sha256(dest_f)
+            with (reg_rag_out / "chunks.jsonl").open("r", encoding="utf-8") as handle:
+                reg_rag_inc = sum(1 for ln in handle if ln.strip())
+
+        return reg_obs_inc, reg_rag_inc, "owner_full_data"
+
+    if policy == "strict_licensing" and has_real_reg_db:
+        try:
+            ro = duckdb.connect(str(src_reg_db), read_only=True)
+            try:
+                cnt_row = ro.execute(
+                    "SELECT COUNT(*) FROM regulatory_observations WHERE validation_status IN ('valid', 'needs_review')"
+                ).fetchone()
+                cnt = int(cnt_row[0]) if cnt_row else 0
+            finally:
+                ro.close()
+            if cnt > 0:
+                exclusion_reasons["excluded_regulatory_observations_unresolved_licensing"] = cnt
+        except Exception:
+            pass
+        return 0, 0, "excluded"
+
+    # Clean checkout fallback ONLY when the main bundle itself is explicitly synthetic_demo (`is_synthetic` is True).
+    # Never inject synthetic FX or regulatory rates into a bundle serving real company fundamentals.
+    if include_synthetic_demo_if_empty and is_synthetic:
+        reg_obs_inc, reg_rag_inc = _build_explicit_synthetic_regulatory_bundle(reg_db_out, reg_rag_out)
+        optional_artifact_sha256[PUBLIC_REGULATORY_DB.as_posix()] = public_file_sha256(reg_db_out)
+        for fname in ("manifest.json", "chunks.jsonl", "chunk_mapping.json"):
+            fpath = reg_rag_out / fname
+            if fpath.is_file():
+                rel_key = (PUBLIC_REGULATORY_RAG_INDEX / fname).as_posix()
+                optional_artifact_sha256[rel_key] = public_file_sha256(fpath)
+        warnings.append(
+            "Local RBI/TRAI cache unavailable during bundle build; packaged explicitly labelled SYNTHETIC_DEMO Part 3 dataset."
+        )
+        return reg_obs_inc, reg_rag_inc, "synthetic_demo"
+
+    return 0, 0, "absent"
+
+
 def build_public_deployment_bundle(
     source_db_path: Path,
     output_dir: Path,
@@ -1279,6 +1770,8 @@ def build_public_deployment_bundle(
     source_reports_dir: Path | None = Path("data/reports"),
     source_eval_dir: Path | None = Path("data/evaluation"),
     source_benchmark_dir: Path | None = Path("tests/data"),
+    source_regulatory_db_path: Path | None = Path("data/provider_cache/regulatory_intelligence.duckdb"),
+    source_regulatory_rag_dir: Path | None = Path("data/rag/regulatory_index"),
     web_public_dir: Path | None = Path("web/public"),
     static_overview_out: Path | None = None,
     include_synthetic_demo_if_empty: bool = False,
@@ -1454,6 +1947,19 @@ def build_public_deployment_bundle(
         embedding_config=EmbeddingConfig(
             backend="disabled", model_id="disabled", model_version="1.0", device="cpu"
         ),
+    )
+
+    # 2b. Part 3 Regulatory & Macroeconomic Intelligence packaging (owner_full_data real data or explicit SYNTHETIC_DEMO fallback)
+    reg_obs_inc, reg_rag_inc, reg_origin = _package_regulatory_public_artifacts(
+        policy=policy,
+        is_synthetic=is_synthetic,
+        include_synthetic_demo_if_empty=include_synthetic_demo_if_empty,
+        source_regulatory_db_path=source_regulatory_db_path,
+        source_regulatory_rag_dir=source_regulatory_rag_dir,
+        out_dir=out_dir,
+        exclusion_reasons=exclusion_reasons,
+        optional_artifact_sha256=optional_artifact_sha256,
+        warnings=warnings,
     )
 
     # 3. Research reports packaging
@@ -1675,6 +2181,10 @@ def build_public_deployment_bundle(
         rbi_workbooks_included=rbi_workbooks_inc,
         strict_eligible_observations=strict_eligible_obs,
         unresolved_licensing_observations_included=unresolved_obs_included,
+        regulatory_observations_included=reg_obs_inc,
+        regulatory_rag_chunks_included=reg_rag_inc,
+        regulatory_data_origin=reg_origin,
+        is_synthetic_regulatory=(reg_origin == "synthetic_demo"),
     )
     if policy == "owner_full_data" and not is_synthetic:
         source_eligibility_summary: dict[str, Any] = {

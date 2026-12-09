@@ -1,0 +1,236 @@
+version: "1.0.0"
+description: >-
+  Deterministic multi-label announcement classification and rule-based materiality configuration.
+  Materiality categories are transparent local analytical classifications and NOT official
+  regulatory assessments unless explicitly sourced from exchange/company metadata.
+
+category_rules:
+  - category: financial_results
+    materiality: financial_results
+    exchange_descs:
+      - "financial result updates"
+      - "financial results"
+      - "integrated filing- financial"
+      - "revision of financial results"
+      - "outcome of board meeting"
+    patterns:
+      - "\\bfinancial\\s+results?\\b"
+      - "\\bunaudited\\b.*\\bresults?\\b"
+      - "\\baudited\\b.*\\bresults?\\b"
+      - "\\bstatement\\s+of\\s+(?:unaudited|audited)\\s+financial\\b"
+      - "\\blimited\\s+review\\s+report\\b"
+      - "\\bsebi\\s+reg(?:ulation)?\\.?\\s*33\\b"
+
+  - category: earnings_release
+    materiality: financial_results
+    exchange_descs:
+      - "press release"
+      - "media release"
+    patterns:
+      - "\\b(?:press|media)\\s+release\\b.*\\b(?:financial|quarter|q[1-4]\\s*fy|results|performance)\\b"
+      - "\\bearnings\\s+(?:release|update)\\b"
+      - "\\bkey\\s+parameters\\b"
+      - "\\bperformance\\s+highlights\\b"
+
+  - category: earnings_call
+    materiality: governance_change
+    exchange_descs:
+      - "analysts/institutional investor meet/con. call updates"
+      - "transcript"
+      - "audio/video recordings"
+    patterns:
+      - "\\b(?:earnings|conference|con\\.?|investor|analyst)\\s+call\\b"
+      - "\\btranscript\\b"
+      - "\\baudio\\s+(?:recording|link)\\b"
+      - "\\banalysts?/institutional\\s+investor\\s+meet\\b"
+
+  - category: investor_presentation
+    materiality: financial_results
+    exchange_descs:
+      - "investor presentation"
+    patterns:
+      - "\\b(?:investor|earnings|analyst)\\s+presentation\\b"
+      - "\\bquarterly\\s+ir\\s+pack\\b"
+
+  - category: annual_report
+    materiality: financial_results
+    exchange_descs:
+      - "annual report"
+    patterns:
+      - "\\bannual\\s+report\\b"
+      - "\\bbusiness\\s+responsibility\\s+and\\s+sustainability\\b"
+      - "\\bform\\s+20-f\\b"
+      - "\\bform\\s+10-k\\b"
+
+  - category: board_meeting
+    materiality: governance_change
+    exchange_descs:
+      - "board meeting intimation"
+      - "prior intimation"
+    patterns:
+      - "\\bboard\\s+meeting\\s+(?:intimation|to\\s+be\\s+held)\\b"
+      - "\\bmeeting\\s+of\\s+the\\s+board\\s+of\\s+directors\\b"
+      - "\\btrading\\s+window\\b"
+
+  - category: board_outcome
+    materiality: financial_results
+    exchange_descs:
+      - "outcome of board meeting"
+    patterns:
+      - "\\boutcome\\s+of\\s+(?:the\\s+)?board\\s+meeting\\b"
+
+  - category: management_change
+    materiality: governance_change
+    exchange_descs:
+      - "change in management"
+      - "change in director(s)"
+      - "appointment"
+      - "resignation"
+      - "cessation"
+    patterns:
+      - "\\bchange\\s+in\\s+(?:management|directors?|kmp|auditor)\\b"
+      - "\\b(?:appointment|resignation|re-?appointment|cessation)\\s+of\\s+(?:director|managing\\s+director|ceo|cfo|auditor|company\\s+secretary|key\\s+managerial)\\b"
+
+  - category: acquisition
+    materiality: material_acquisition_or_divestiture
+    exchange_descs:
+      - "acquisition"
+    patterns:
+      - "\\bacquisition\\s+of\\b"
+      - "\\bacquire(?:d|s|ing)?\\s+(?:stake|equity|shares|business)\\b"
+
+  - category: divestiture
+    materiality: material_acquisition_or_divestiture
+    exchange_descs:
+      - "sale or disposal"
+      - "divestment"
+      - "disposal"
+    patterns:
+      - "\\b(?:divestiture|divestment|sale\\s+or\\s+disposal|stake\\s+sale)\\b"
+
+  - category: merger
+    materiality: major_capital_restructuring
+    exchange_descs:
+      - "scheme of arrangement"
+      - "amalgamation/merger"
+      - "demerger"
+    patterns:
+      - "\\b(?:amalgamation|merger|demerger|scheme\\s+of\\s+arrangement)\\b"
+
+  - category: financing
+    materiality: major_capital_restructuring
+    exchange_descs:
+      - "raising of funds"
+      - "allotment of securities"
+      - "issue of securities"
+      - "qualified institutional placement"
+    patterns:
+      - "\\b(?:fund\\s*raising|raising\\s+of\\s+funds|qip|qualified\\s+institutional\\s+placement|preferential\\s+allotment|ncd|non-convertible\\s+debentures?|bond\\s+issue|debt\\s+issuance|tier[- ]?[12]\\s+bonds?|esop\\s+allotment)\\b"
+
+  - category: credit_rating
+    materiality: major_capital_restructuring
+    exchange_descs:
+      - "credit rating"
+    patterns:
+      - "\\bcredit\\s+rating\\b"
+      - "\\b(?:crisil|icra|care|ind-ra|fitch|moody|s&p)\\s+(?:reaffirms|upgrades|downgrades|assigns)\\b"
+
+  - category: dividend
+    materiality: corporate_action
+    exchange_descs:
+      - "dividend"
+      - "record date"
+    patterns:
+      - "\\b(?:interim|final|special)\\s+dividend\\b"
+      - "\\brecommendation\\s+of\\s+dividend\\b"
+      - "\\bdividend\\b"
+
+  - category: stock_split
+    materiality: corporate_action
+    exchange_descs:
+      - "stock split"
+      - "sub-division"
+    patterns:
+      - "\\b(?:stock\\s+split|sub-?division\\s+of\\s+equity\\s+shares)\\b"
+
+  - category: bonus_issue
+    materiality: corporate_action
+    exchange_descs:
+      - "bonus issue"
+    patterns:
+      - "\\bbonus\\s+(?:issue|shares)\\b"
+
+  - category: rights_issue
+    materiality: corporate_action
+    exchange_descs:
+      - "rights issue"
+    patterns:
+      - "\\brights\\s+issue\\b"
+
+  - category: buyback
+    materiality: corporate_action
+    exchange_descs:
+      - "buy back"
+      - "buyback"
+    patterns:
+      - "\\bbuy[- ]?back\\b"
+
+  - category: shareholding
+    materiality: routine_administrative
+    exchange_descs:
+      - "shareholding pattern"
+      - "postal ballot"
+      - "agm/egm"
+    patterns:
+      - "\\bshareholding\\s+pattern\\b"
+      - "\\bpostal\\s+ballot\\b"
+      - "\\b(?:agm|egm|annual\\s+general\\s+meeting|extraordinary\\s+general\\s+meeting)\\b"
+
+  - category: governance
+    materiality: governance_change
+    exchange_descs:
+      - "integrated filing- governance"
+      - "corporate governance"
+    patterns:
+      - "\\bcorporate\\s+governance\\b"
+      - "\\brelated[- ]party\\s+transactions?\\b"
+      - "\\binvestor\\s+complaints\\b"
+
+  - category: litigation
+    materiality: significant_regulatory_disclosure
+    exchange_descs:
+      - "action(s) taken or orders passed"
+      - "litigation"
+    patterns:
+      - "\\b(?:litigation|show\\s+cause\\s+notice|penalty|demand\\s+order|gst\\s+order|action\\(?s\\)?\\s+taken\\s+or\\s+orders\\s+passed|tribunal|adjudication)\\b"
+
+  - category: regulatory
+    materiality: significant_regulatory_disclosure
+    exchange_descs:
+      - "clarification"
+      - "regulation 30"
+      - "spurt in volume"
+    patterns:
+      - "\\bexchange\\s+clarification\\b"
+      - "\\bspurt\\s+in\\s+(?:volume|price)\\b"
+      - "\\brbi\\s+(?:directive|approval|letter|penalty)\\b"
+      - "\\bdot\\s+(?:demand|notice|order)\\b"
+
+  - category: operational_update
+    materiality: material_disclosure
+    exchange_descs:
+      - "business updates"
+      - "joint venture"
+      - "awarding of order(s)/contract(s)"
+    patterns:
+      - "\\b(?:business\\s+update|quarterly\\s+business\\s+update|joint\\s+venture|strategic\\s+partnership|capex|capital\\s+expenditure|5g\\s+rollout|significant\\s+contract|awarding\\s+of\\s+order)\\b"
+
+  - category: material_disclosure
+    materiality: material_disclosure
+    exchange_descs:
+      - "updates"
+      - "general updates"
+      - "intimation"
+    patterns:
+      - "\\bmaterial\\s+(?:development|disclosure|event)\\b"
+      - "\\bdisclosure\\s+under\\s+regulation\\s+30\\b"

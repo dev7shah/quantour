@@ -3843,6 +3843,2806 @@
         }
       }
     },
+    "/api/v1/corporate/entities": {
+      "get": {
+        "tags": [
+          "Corporate Intelligence"
+        ],
+        "summary": "List covered corporate entities, IDs, relationships & stats",
+        "operationId": "list_corporate_entities_api_v1_corporate_entities_get",
+        "parameters": [
+          {
+            "name": "industry",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Industry"
+            }
+          },
+          {
+            "name": "listed_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Listed Only"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorporateEntitiesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/corporate/entities/{entity_id}": {
+      "get": {
+        "tags": [
+          "Corporate Intelligence"
+        ],
+        "summary": "Get complete entity profile, identity history, events, actions, and releases",
+        "operationId": "get_corporate_entity_api_v1_corporate_entities__entity_id__get",
+        "parameters": [
+          {
+            "name": "entity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Entity Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Corporate Entity Api V1 Corporate Entities  Entity Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/corporate/announcements": {
+      "get": {
+        "tags": [
+          "Corporate Intelligence"
+        ],
+        "summary": "Query raw exchange/IR/EDGAR announcements",
+        "operationId": "list_corporate_announcements_api_v1_corporate_announcements_get",
+        "parameters": [
+          {
+            "name": "entity_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entity Id"
+            }
+          },
+          {
+            "name": "industry",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Industry"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Provider"
+            }
+          },
+          {
+            "name": "materiality",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Materiality"
+            }
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start Date"
+            }
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End Date"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorporateAnnouncementsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/corporate/events": {
+      "get": {
+        "tags": [
+          "Corporate Intelligence"
+        ],
+        "summary": "Query deduplicated canonical corporate events",
+        "operationId": "list_corporate_events_api_v1_corporate_events_get",
+        "parameters": [
+          {
+            "name": "entity_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entity Id"
+            }
+          },
+          {
+            "name": "industry",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Industry"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Provider"
+            }
+          },
+          {
+            "name": "materiality",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Materiality"
+            }
+          },
+          {
+            "name": "reporting_period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reporting Period"
+            }
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start Date"
+            }
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End Date"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorporateEventsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/corporate/events/{event_id}": {
+      "get": {
+        "tags": [
+          "Corporate Intelligence"
+        ],
+        "summary": "Get single canonical corporate event with all source links & market reaction",
+        "operationId": "get_corporate_event_detail_api_v1_corporate_events__event_id__get",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorporateEventDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/corporate/earnings-calendar": {
+      "get": {
+        "tags": [
+          "Corporate Intelligence"
+        ],
+        "summary": "Unified earnings, board meeting, AGM & IR calendar",
+        "operationId": "get_corporate_earnings_calendar_api_v1_corporate_earnings_calendar_get",
+        "parameters": [
+          {
+            "name": "entity_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entity Id"
+            }
+          },
+          {
+            "name": "industry",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Industry"
+            }
+          },
+          {
+            "name": "upcoming_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Upcoming Only"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorporateCalendarResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/corporate/earnings-releases": {
+      "get": {
+        "tags": [
+          "Corporate Intelligence"
+        ],
+        "summary": "List quarterly standalone & consolidated earnings releases",
+        "operationId": "list_corporate_earnings_releases_api_v1_corporate_earnings_releases_get",
+        "parameters": [
+          {
+            "name": "entity_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entity Id"
+            }
+          },
+          {
+            "name": "reporting_period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reporting Period"
+            }
+          },
+          {
+            "name": "reporting_scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reporting Scope"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorporateEarningsReleasesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/corporate/earnings-digest/{entity_id}": {
+      "get": {
+        "tags": [
+          "Corporate Intelligence"
+        ],
+        "summary": "Get earnings digest combining fundamentals, QoQ/YoY changes & RAG evidence",
+        "operationId": "get_corporate_earnings_digest_api_v1_corporate_earnings_digest__entity_id__get",
+        "parameters": [
+          {
+            "name": "entity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Entity Id"
+            }
+          },
+          {
+            "name": "reporting_scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reporting Scope"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Corporate Earnings Digest Api V1 Corporate Earnings Digest  Entity Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/corporate/actions": {
+      "get": {
+        "tags": [
+          "Corporate Intelligence"
+        ],
+        "summary": "List corporate actions (dividends, splits, bonus, rights, buybacks, demergers)",
+        "operationId": "list_corporate_actions_api_v1_corporate_actions_get",
+        "parameters": [
+          {
+            "name": "entity_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entity Id"
+            }
+          },
+          {
+            "name": "action_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Action Type"
+            }
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start Date"
+            }
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End Date"
+            }
+          },
+          {
+            "name": "upcoming_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Upcoming Only"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorporateActionsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/corporate/actions/{entity_id}/analytics": {
+      "get": {
+        "tags": [
+          "Corporate Intelligence"
+        ],
+        "summary": "Compute dividend history, trailing 12M DPS, splits/bonuses, and trailing yield",
+        "operationId": "get_corporate_action_analytics_api_v1_corporate_actions__entity_id__analytics_get",
+        "parameters": [
+          {
+            "name": "entity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Entity Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Corporate Action Analytics Api V1 Corporate Actions  Entity Id  Analytics Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/corporate/market-reactions/{entity_id}": {
+      "get": {
+        "tags": [
+          "Corporate Intelligence"
+        ],
+        "summary": "Event-window market reactions (prev close, t0..t+10, rel volume, benchmark excess) & chart markers",
+        "operationId": "get_corporate_market_reactions_api_v1_corporate_market_reactions__entity_id__get",
+        "parameters": [
+          {
+            "name": "entity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Entity Id"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "name": "materiality",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Materiality"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Corporate Market Reactions Api V1 Corporate Market Reactions  Entity Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/corporate/documents": {
+      "get": {
+        "tags": [
+          "Corporate Intelligence"
+        ],
+        "summary": "List discovered, downloaded, chunked, and indexed corporate documents",
+        "operationId": "list_corporate_documents_api_v1_corporate_documents_get",
+        "parameters": [
+          {
+            "name": "entity_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entity Id"
+            }
+          },
+          {
+            "name": "lifecycle_status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lifecycle Status"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Provider"
+            }
+          },
+          {
+            "name": "reporting_period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reporting Period"
+            }
+          },
+          {
+            "name": "document_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Document Type"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorporateDocumentsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/corporate/documents/search": {
+      "get": {
+        "tags": [
+          "Corporate Intelligence"
+        ],
+        "summary": "Semantic BM25 search across corporate filings and base RAG documents",
+        "operationId": "search_corporate_documents_endpoint_api_v1_corporate_documents_search_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "title": "Q"
+            }
+          },
+          {
+            "name": "entity_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entity Id"
+            }
+          },
+          {
+            "name": "reporting_period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reporting Period"
+            }
+          },
+          {
+            "name": "top_k",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20,
+              "minimum": 1,
+              "default": 6,
+              "title": "Top K"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorporateDocumentSearchResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/corporate/coverage": {
+      "get": {
+        "tags": [
+          "Corporate Intelligence"
+        ],
+        "summary": "Corporate database telemetry, entity counts, provider cursors, runs, and quality events",
+        "operationId": "get_corporate_coverage_api_v1_corporate_coverage_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Corporate Coverage Api V1 Corporate Coverage Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/corporate/providers/status": {
+      "get": {
+        "tags": [
+          "Corporate Intelligence"
+        ],
+        "summary": "Provider capabilities, HTTP 403 blocks, and acquisition coverage",
+        "operationId": "get_corporate_providers_status_api_v1_corporate_providers_status_get",
+        "parameters": [
+          {
+            "name": "live_probe",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Live Probe"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorporateProvidersStatusResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/corporate/reports/templates": {
+      "get": {
+        "tags": [
+          "Corporate Intelligence"
+        ],
+        "summary": "List Corporate Intelligence Research Studio report templates",
+        "operationId": "list_corporate_report_presets_api_v1_corporate_reports_templates_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response List Corporate Report Presets Api V1 Corporate Reports Templates Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/corporate/reports/generate": {
+      "post": {
+        "tags": [
+          "Corporate Intelligence"
+        ],
+        "summary": "Generate deterministic Corporate Intelligence briefing (Markdown + JSON)",
+        "operationId": "generate_corporate_report_endpoint_api_v1_corporate_reports_generate_post",
+        "parameters": [
+          {
+            "name": "report_type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "corporate_earnings_digest",
+                "corporate_action_summary",
+                "disclosure_event_timeline_report",
+                "company_event_study_summary",
+                "disclosure_coverage_and_health_report"
+              ],
+              "type": "string",
+              "title": "Report Type"
+            }
+          },
+          {
+            "name": "entity_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Entity Id"
+            }
+          },
+          {
+            "name": "reporting_scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reporting Scope"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Generate Corporate Report Endpoint Api V1 Corporate Reports Generate Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/local/corporate/sync": {
+      "post": {
+        "tags": [
+          "Local Corporate Acquisition"
+        ],
+        "summary": "Local-only incremental sync for a single entity",
+        "operationId": "local_corporate_sync_api_v1_local_corporate_sync_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorporateSyncRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Local Corporate Sync Api V1 Local Corporate Sync Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/local/corporate/backfill": {
+      "post": {
+        "tags": [
+          "Local Corporate Acquisition"
+        ],
+        "summary": "Local-only historical multi-entity backfill",
+        "operationId": "local_corporate_backfill_api_v1_local_corporate_backfill_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorporateBackfillRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Local Corporate Backfill Api V1 Local Corporate Backfill Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/local/corporate/import-bse": {
+      "post": {
+        "tags": [
+          "Local Corporate Acquisition"
+        ],
+        "summary": "Local-only authorized manual BSE announcement/action import",
+        "operationId": "local_corporate_import_bse_api_v1_local_corporate_import_bse_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorporateBseImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Local Corporate Import Bse Api V1 Local Corporate Import Bse Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/local/corporate/process-documents": {
+      "post": {
+        "tags": [
+          "Local Corporate Acquisition"
+        ],
+        "summary": "Local-only document download, SHA-256 verification, extraction, and RAG update",
+        "operationId": "local_corporate_process_documents_api_v1_local_corporate_process_documents_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorporateProcessDocsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Local Corporate Process Documents Api V1 Local Corporate Process Documents Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/regulatory/overview": {
+      "get": {
+        "tags": [
+          "Regulatory & Macroeconomic Intelligence"
+        ],
+        "summary": "Unified RBI & TRAI regulatory intelligence overview",
+        "operationId": "get_regulatory_overview_api_v1_regulatory_overview_get",
+        "parameters": [
+          {
+            "name": "as_of_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Regulatory Overview Api V1 Regulatory Overview Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/regulatory/series": {
+      "get": {
+        "tags": [
+          "Regulatory & Macroeconomic Intelligence"
+        ],
+        "summary": "List registered regulatory & macroeconomic time series definitions",
+        "operationId": "list_regulatory_series_api_v1_regulatory_series_get",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response List Regulatory Series Api V1 Regulatory Series Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/regulatory/series/{series_id}": {
+      "get": {
+        "tags": [
+          "Regulatory & Macroeconomic Intelligence"
+        ],
+        "summary": "Query observations and temporal alignment for one regulatory series",
+        "operationId": "get_regulatory_series_data_api_v1_regulatory_series__series_id__get",
+        "parameters": [
+          {
+            "name": "series_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Series Id"
+            }
+          },
+          {
+            "name": "target_frequency",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target Frequency"
+            }
+          },
+          {
+            "name": "rate_method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "period_end",
+                "average"
+              ],
+              "type": "string",
+              "default": "period_end",
+              "title": "Rate Method"
+            }
+          },
+          {
+            "name": "operator_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Operator Id"
+            }
+          },
+          {
+            "name": "reporting_scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reporting Scope"
+            }
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start Date"
+            }
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End Date"
+            }
+          },
+          {
+            "name": "as_of_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of Date"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 5000,
+              "minimum": 1,
+              "default": 500,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Regulatory Series Data Api V1 Regulatory Series  Series Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/regulatory/freshness": {
+      "get": {
+        "tags": [
+          "Regulatory & Macroeconomic Intelligence"
+        ],
+        "summary": "Inspect publication cadence freshness states and provider health",
+        "operationId": "get_regulatory_freshness_api_v1_regulatory_freshness_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Regulatory Freshness Api V1 Regulatory Freshness Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/regulatory/documents": {
+      "get": {
+        "tags": [
+          "Regulatory & Macroeconomic Intelligence"
+        ],
+        "summary": "List acquired RBI MPC and TRAI regulatory PDFs & lifecycle status",
+        "operationId": "list_regulatory_documents_api_v1_regulatory_documents_get",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Provider"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response List Regulatory Documents Api V1 Regulatory Documents Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/regulatory/documents/search": {
+      "get": {
+        "tags": [
+          "Regulatory & Macroeconomic Intelligence"
+        ],
+        "summary": "BM25 retrieval over indexed RBI policy and TRAI regulatory documents",
+        "operationId": "search_regulatory_documents_api_v1_regulatory_documents_search_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 256,
+              "title": "Q"
+            }
+          },
+          {
+            "name": "institution",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Institution"
+            }
+          },
+          {
+            "name": "document_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Document Type"
+            }
+          },
+          {
+            "name": "period_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Period Id"
+            }
+          },
+          {
+            "name": "top_k",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20,
+              "minimum": 1,
+              "default": 8,
+              "title": "Top K"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Search Regulatory Documents Api V1 Regulatory Documents Search Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/regulatory/reports": {
+      "get": {
+        "tags": [
+          "Regulatory & Macroeconomic Intelligence"
+        ],
+        "summary": "List deterministic Part 3 regulatory & macroeconomic report templates",
+        "operationId": "list_regulatory_reports_api_v1_regulatory_reports_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response List Regulatory Reports Api V1 Regulatory Reports Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/regulatory/reports/{report_type}": {
+      "get": {
+        "tags": [
+          "Regulatory & Macroeconomic Intelligence"
+        ],
+        "summary": "Generate deterministic Part 3 report (JSON + Markdown)",
+        "operationId": "get_regulatory_report_api_v1_regulatory_reports__report_type__get",
+        "parameters": [
+          {
+            "name": "report_type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Report Type"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "markdown",
+                "json"
+              ],
+              "type": "string",
+              "default": "markdown",
+              "title": "Format"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Regulatory Report Api V1 Regulatory Reports  Report Type  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/macro/fx": {
+      "get": {
+        "tags": [
+          "Regulatory & Macroeconomic Intelligence"
+        ],
+        "summary": "Official FBIL/RBI reference exchange rate analytics (INR/USD, EUR, GBP, JPY, AED)",
+        "operationId": "get_macro_fx_api_v1_macro_fx_get",
+        "parameters": [
+          {
+            "name": "series_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "fx_usd_inr_ref",
+              "title": "Series Id"
+            }
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start Date"
+            }
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End Date"
+            }
+          },
+          {
+            "name": "as_of_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Macro Fx Api V1 Macro Fx Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/macro/policy": {
+      "get": {
+        "tags": [
+          "Regulatory & Macroeconomic Intelligence"
+        ],
+        "summary": "RBI Monetary Policy rates, LAF corridor, MPC events, and covered bank NIM context",
+        "operationId": "get_macro_policy_api_v1_macro_policy_get",
+        "parameters": [
+          {
+            "name": "as_of_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Macro Policy Api V1 Macro Policy Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/macro/liquidity": {
+      "get": {
+        "tags": [
+          "Regulatory & Macroeconomic Intelligence"
+        ],
+        "summary": "RBI Banking System Liquidity (MMO) and overnight money market spreads",
+        "operationId": "get_macro_liquidity_api_v1_macro_liquidity_get",
+        "parameters": [
+          {
+            "name": "as_of_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Macro Liquidity Api V1 Macro Liquidity Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/macro/yields": {
+      "get": {
+        "tags": [
+          "Regulatory & Macroeconomic Intelligence"
+        ],
+        "summary": "RBI G-Sec SGL yield curve, FBIL 10Y par yield, and T-Bill auction cutoffs",
+        "operationId": "get_macro_yields_api_v1_macro_yields_get",
+        "parameters": [
+          {
+            "name": "as_of_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Macro Yields Api V1 Macro Yields Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/macro/context": {
+      "get": {
+        "tags": [
+          "Regulatory & Macroeconomic Intelligence"
+        ],
+        "summary": "RBI monetary aggregates (M0/M3), FX reserves, and NSO/DPIIT macro indicators",
+        "operationId": "get_macro_context_api_v1_macro_context_get",
+        "parameters": [
+          {
+            "name": "as_of_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Macro Context Api V1 Macro Context Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/banking/system": {
+      "get": {
+        "tags": [
+          "Regulatory & Macroeconomic Intelligence"
+        ],
+        "summary": "RBI Scheduled Commercial Bank system deposits, credit, CD ratio, and covered bank share",
+        "operationId": "get_banking_system_api_v1_banking_system_get",
+        "parameters": [
+          {
+            "name": "as_of_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Banking System Api V1 Banking System Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/banking/sectoral-credit": {
+      "get": {
+        "tags": [
+          "Regulatory & Macroeconomic Intelligence"
+        ],
+        "summary": "Hierarchical RBI Sectoral Deployment of Bank Credit (SIBC & HBS)",
+        "operationId": "get_sectoral_credit_api_v1_banking_sectoral_credit_get",
+        "parameters": [
+          {
+            "name": "as_of_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Sectoral Credit Api V1 Banking Sectoral Credit Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/telecom/regulatory": {
+      "get": {
+        "tags": [
+          "Regulatory & Macroeconomic Intelligence"
+        ],
+        "summary": "TRAI monthly & quarterly telecom regulatory intelligence",
+        "operationId": "get_telecom_regulatory_api_v1_telecom_regulatory_get",
+        "parameters": [
+          {
+            "name": "as_of_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Telecom Regulatory Api V1 Telecom Regulatory Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/telecom/subscribers": {
+      "get": {
+        "tags": [
+          "Regulatory & Macroeconomic Intelligence"
+        ],
+        "summary": "TRAI monthly telecom subscriber & operator market share analytics",
+        "operationId": "get_telecom_regulatory_api_v1_telecom_subscribers_get",
+        "parameters": [
+          {
+            "name": "as_of_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Telecom Regulatory Api V1 Telecom Subscribers Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/local/regulatory/sync": {
+      "post": {
+        "tags": [
+          "Local Regulatory Acquisition"
+        ],
+        "summary": "Run local RBI/TRAI acquisition sync or backfill",
+        "operationId": "local_regulatory_sync_api_v1_local_regulatory_sync_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegulatorySyncRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Local Regulatory Sync Api V1 Local Regulatory Sync Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/local/regulatory/import": {
+      "post": {
+        "tags": [
+          "Local Regulatory Acquisition"
+        ],
+        "summary": "Import authorized regulatory CSV/JSON payload",
+        "operationId": "local_regulatory_import_api_v1_local_regulatory_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegulatoryManualImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Local Regulatory Import Api V1 Local Regulatory Import Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/local/regulatory/process-docs": {
+      "post": {
+        "tags": [
+          "Local Regulatory Acquisition"
+        ],
+        "summary": "Download, extract, and BM25-index pending regulatory documents",
+        "operationId": "local_process_regulatory_docs_api_v1_local_regulatory_process_docs_post",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 30,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Local Process Regulatory Docs Api V1 Local Regulatory Process Docs Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/local/market": {
       "get": {
         "tags": [
@@ -6163,6 +8963,78 @@
         "title": "ApiRootResponse",
         "description": "Concise API root metadata with links to documentation and health endpoints."
       },
+      "AttachmentRef": {
+        "properties": {
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "local_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Local Path"
+          },
+          "file_format": {
+            "type": "string",
+            "title": "File Format",
+            "default": "pdf"
+          },
+          "file_size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Size Bytes"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "attachment_kind": {
+            "type": "string",
+            "title": "Attachment Kind",
+            "default": "primary"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AttachmentRef"
+      },
       "BankingMetricBundleModel": {
         "properties": {
           "metric_id": {
@@ -8002,6 +10874,1545 @@
         "title": "CompetitiveBenchmarkResponse",
         "description": "Cross-sectional peer benchmark response with rankings, aggregates, and unavailable-peer diagnostics."
       },
+      "CorporateActionRecord": {
+        "properties": {
+          "action_id": {
+            "type": "string",
+            "title": "Action Id"
+          },
+          "entity_id": {
+            "type": "string",
+            "title": "Entity Id"
+          },
+          "company_id": {
+            "type": "string",
+            "title": "Company Id"
+          },
+          "instrument_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instrument Id"
+          },
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "interim_dividend",
+              "final_dividend",
+              "special_dividend",
+              "dividend",
+              "stock_split",
+              "reverse_split",
+              "bonus_issue",
+              "rights_issue",
+              "buyback",
+              "merger",
+              "demerger",
+              "capital_reduction",
+              "identifier_change",
+              "other"
+            ],
+            "title": "Action Type"
+          },
+          "original_description": {
+            "type": "string",
+            "title": "Original Description"
+          },
+          "announcement_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Announcement Date"
+          },
+          "ex_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ex Date"
+          },
+          "record_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Date"
+          },
+          "effective_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Date"
+          },
+          "payment_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Date"
+          },
+          "dividend_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dividend Amount"
+          },
+          "dividend_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dividend Currency"
+          },
+          "face_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Face Value"
+          },
+          "split_numerator": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Split Numerator"
+          },
+          "split_denominator": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Split Denominator"
+          },
+          "bonus_ratio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bonus Ratio"
+          },
+          "rights_ratio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rights Ratio"
+          },
+          "rights_subscription_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rights Subscription Price"
+          },
+          "buyback_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyback Price"
+          },
+          "buyback_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyback Method"
+          },
+          "source_references": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Source References"
+          },
+          "primary_provider": {
+            "type": "string",
+            "title": "Primary Provider"
+          },
+          "confirmation_status": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "tentative",
+              "estimated",
+              "completed",
+              "rescheduled",
+              "cancelled",
+              "unavailable"
+            ],
+            "title": "Confirmation Status",
+            "default": "confirmed"
+          },
+          "revision_status": {
+            "type": "string",
+            "enum": [
+              "original",
+              "revised",
+              "cancelled"
+            ],
+            "title": "Revision Status",
+            "default": "original"
+          },
+          "validation_status": {
+            "type": "string",
+            "enum": [
+              "valid",
+              "warning",
+              "quarantined"
+            ],
+            "title": "Validation Status",
+            "default": "valid"
+          },
+          "validation_notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Validation Notes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action_id",
+          "entity_id",
+          "company_id",
+          "action_type",
+          "original_description",
+          "primary_provider"
+        ],
+        "title": "CorporateActionRecord"
+      },
+      "CorporateActionsResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CorporateActionRecord"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "CorporateActionsResponse"
+      },
+      "CorporateAnnouncementRecord": {
+        "properties": {
+          "announcement_id": {
+            "type": "string",
+            "title": "Announcement Id"
+          },
+          "entity_id": {
+            "type": "string",
+            "title": "Entity Id"
+          },
+          "company_id": {
+            "type": "string",
+            "title": "Company Id"
+          },
+          "instrument_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instrument Id"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "exchange": {
+            "type": "string",
+            "title": "Exchange"
+          },
+          "original_source_id": {
+            "type": "string",
+            "title": "Original Source Id"
+          },
+          "original_title": {
+            "type": "string",
+            "title": "Original Title"
+          },
+          "normalized_title": {
+            "type": "string",
+            "title": "Normalized Title"
+          },
+          "original_category": {
+            "type": "string",
+            "title": "Original Category"
+          },
+          "normalized_category": {
+            "type": "string",
+            "enum": [
+              "financial_results",
+              "earnings_release",
+              "earnings_call",
+              "investor_presentation",
+              "annual_report",
+              "board_meeting",
+              "board_outcome",
+              "governance",
+              "management_change",
+              "acquisition",
+              "divestiture",
+              "merger",
+              "financing",
+              "credit_rating",
+              "dividend",
+              "stock_split",
+              "bonus_issue",
+              "rights_issue",
+              "buyback",
+              "shareholding",
+              "regulatory",
+              "litigation",
+              "operational_update",
+              "material_disclosure",
+              "other"
+            ],
+            "title": "Normalized Category"
+          },
+          "multi_label_categories": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "financial_results",
+                "earnings_release",
+                "earnings_call",
+                "investor_presentation",
+                "annual_report",
+                "board_meeting",
+                "board_outcome",
+                "governance",
+                "management_change",
+                "acquisition",
+                "divestiture",
+                "merger",
+                "financing",
+                "credit_rating",
+                "dividend",
+                "stock_split",
+                "bonus_issue",
+                "rights_issue",
+                "buyback",
+                "shareholding",
+                "regulatory",
+                "litigation",
+                "operational_update",
+                "material_disclosure",
+                "other"
+              ]
+            },
+            "type": "array",
+            "title": "Multi Label Categories"
+          },
+          "classification_status": {
+            "type": "string",
+            "enum": [
+              "classified",
+              "multi_label",
+              "unresolved"
+            ],
+            "title": "Classification Status",
+            "default": "classified"
+          },
+          "classification_rule_version": {
+            "type": "string",
+            "title": "Classification Rule Version",
+            "default": "1.0.0"
+          },
+          "publication_timestamp_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Publication Timestamp Utc"
+          },
+          "publication_timestamp_exchange": {
+            "type": "string",
+            "title": "Publication Timestamp Exchange"
+          },
+          "source_timezone": {
+            "type": "string",
+            "title": "Source Timezone",
+            "default": "Asia/Kolkata"
+          },
+          "event_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Date"
+          },
+          "first_discovered_at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "First Discovered At Utc"
+          },
+          "acquired_at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Acquired At Utc"
+          },
+          "last_updated_at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Updated At Utc"
+          },
+          "original_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Description"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "attachment_count": {
+            "type": "integer",
+            "title": "Attachment Count",
+            "default": 0
+          },
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/AttachmentRef"
+            },
+            "type": "array",
+            "title": "Attachments"
+          },
+          "document_hashes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Document Hashes"
+          },
+          "language": {
+            "type": "string",
+            "title": "Language",
+            "default": "en"
+          },
+          "reporting_period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reporting Period"
+          },
+          "reporting_scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reporting Scope"
+          },
+          "materiality": {
+            "type": "string",
+            "enum": [
+              "financial_results",
+              "major_capital_restructuring",
+              "material_acquisition_or_divestiture",
+              "significant_regulatory_disclosure",
+              "corporate_action",
+              "governance_change",
+              "material_disclosure",
+              "routine_administrative",
+              "unresolved"
+            ],
+            "title": "Materiality",
+            "default": "material_disclosure"
+          },
+          "materiality_note": {
+            "type": "string",
+            "title": "Materiality Note",
+            "default": "Rule-based Quantour classification; not an official regulatory assessment."
+          },
+          "revision_status": {
+            "type": "string",
+            "title": "Revision Status",
+            "default": "original"
+          },
+          "related_announcement_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Related Announcement Ids"
+          },
+          "canonical_event_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canonical Event Id"
+          },
+          "processing_status": {
+            "type": "string",
+            "title": "Processing Status",
+            "default": "discovered"
+          },
+          "acquisition_status": {
+            "type": "string",
+            "title": "Acquisition Status",
+            "default": "acquired"
+          },
+          "validation_status": {
+            "type": "string",
+            "title": "Validation Status",
+            "default": "validated"
+          },
+          "raw_payload": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Raw Payload"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "announcement_id",
+          "entity_id",
+          "company_id",
+          "provider",
+          "exchange",
+          "original_source_id",
+          "original_title",
+          "normalized_title",
+          "original_category",
+          "normalized_category",
+          "publication_timestamp_utc",
+          "publication_timestamp_exchange",
+          "first_discovered_at_utc",
+          "acquired_at_utc",
+          "last_updated_at_utc"
+        ],
+        "title": "CorporateAnnouncementRecord"
+      },
+      "CorporateAnnouncementsResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CorporateAnnouncementRecord"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "limit",
+          "offset",
+          "items"
+        ],
+        "title": "CorporateAnnouncementsResponse"
+      },
+      "CorporateBackfillRequest": {
+        "properties": {
+          "entity_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Ids"
+          },
+          "providers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providers"
+          },
+          "lookback_months": {
+            "type": "integer",
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Lookback Months",
+            "default": 24
+          },
+          "annual_report_years": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Annual Report Years",
+            "default": 5
+          }
+        },
+        "type": "object",
+        "title": "CorporateBackfillRequest"
+      },
+      "CorporateBseImportRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "pattern": "^(announcements|actions)$",
+            "title": "Kind",
+            "default": "announcements"
+          },
+          "default_entity_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Entity Id"
+          },
+          "rows": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows"
+        ],
+        "title": "CorporateBseImportRequest"
+      },
+      "CorporateCalendarResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "upcoming_count": {
+            "type": "integer",
+            "title": "Upcoming Count"
+          },
+          "confirmed_count": {
+            "type": "integer",
+            "title": "Confirmed Count"
+          },
+          "tentative_count": {
+            "type": "integer",
+            "title": "Tentative Count"
+          },
+          "methodology_note": {
+            "type": "string",
+            "title": "Methodology Note"
+          },
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "upcoming_count",
+          "confirmed_count",
+          "tentative_count",
+          "methodology_note",
+          "items"
+        ],
+        "title": "CorporateCalendarResponse"
+      },
+      "CorporateDocumentRecord": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "title": "Document Id"
+          },
+          "entity_id": {
+            "type": "string",
+            "title": "Entity Id"
+          },
+          "company_id": {
+            "type": "string",
+            "title": "Company Id"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "document_type": {
+            "type": "string",
+            "title": "Document Type"
+          },
+          "file_format": {
+            "type": "string",
+            "enum": [
+              "pdf",
+              "xbrl",
+              "xml",
+              "html",
+              "xlsx",
+              "csv",
+              "txt"
+            ],
+            "title": "File Format"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "local_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Local Path"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256"
+          },
+          "file_size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Size Bytes"
+          },
+          "page_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Count"
+          },
+          "has_page_numbers": {
+            "type": "boolean",
+            "title": "Has Page Numbers",
+            "default": false
+          },
+          "publication_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publication Date"
+          },
+          "reporting_period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reporting Period"
+          },
+          "reporting_scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reporting Scope"
+          },
+          "corporate_event_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corporate Event Id"
+          },
+          "announcement_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Announcement Id"
+          },
+          "lifecycle_status": {
+            "type": "string",
+            "enum": [
+              "discovered",
+              "registered",
+              "download_pending",
+              "downloaded",
+              "checksum_verified",
+              "extraction_pending",
+              "extracted",
+              "metadata_validated",
+              "chunked",
+              "indexed",
+              "failed",
+              "quarantined",
+              "superseded"
+            ],
+            "title": "Lifecycle Status",
+            "default": "discovered"
+          },
+          "chunk_count": {
+            "type": "integer",
+            "title": "Chunk Count",
+            "default": 0
+          },
+          "supersedes_document_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supersedes Document Id"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "acquired_at_utc": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acquired At Utc"
+          },
+          "processed_at_utc": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Processed At Utc"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "document_id",
+          "entity_id",
+          "company_id",
+          "provider",
+          "document_type",
+          "file_format",
+          "title"
+        ],
+        "title": "CorporateDocumentRecord"
+      },
+      "CorporateDocumentSearchResponse": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          },
+          "citation_count": {
+            "type": "integer",
+            "title": "Citation Count"
+          },
+          "citations": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Citations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "query",
+          "citation_count"
+        ],
+        "title": "CorporateDocumentSearchResponse"
+      },
+      "CorporateDocumentsResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CorporateDocumentRecord"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "CorporateDocumentsResponse"
+      },
+      "CorporateEarningsReleasesResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EarningsReleaseRecord"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "CorporateEarningsReleasesResponse"
+      },
+      "CorporateEntitiesResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "items"
+        ],
+        "title": "CorporateEntitiesResponse"
+      },
+      "CorporateEventDetailResponse": {
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/CorporateEventRecord"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/CorporateAnnouncementRecord"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/CorporateDocumentRecord"
+            },
+            "type": "array",
+            "title": "Documents"
+          },
+          "market_reaction": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Reaction"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event",
+          "sources",
+          "documents"
+        ],
+        "title": "CorporateEventDetailResponse"
+      },
+      "CorporateEventRecord": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "entity_id": {
+            "type": "string",
+            "title": "Entity Id"
+          },
+          "company_id": {
+            "type": "string",
+            "title": "Company Id"
+          },
+          "instrument_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instrument Id"
+          },
+          "event_type": {
+            "type": "string",
+            "title": "Event Type"
+          },
+          "primary_category": {
+            "type": "string",
+            "enum": [
+              "financial_results",
+              "earnings_release",
+              "earnings_call",
+              "investor_presentation",
+              "annual_report",
+              "board_meeting",
+              "board_outcome",
+              "governance",
+              "management_change",
+              "acquisition",
+              "divestiture",
+              "merger",
+              "financing",
+              "credit_rating",
+              "dividend",
+              "stock_split",
+              "bonus_issue",
+              "rights_issue",
+              "buyback",
+              "shareholding",
+              "regulatory",
+              "litigation",
+              "operational_update",
+              "material_disclosure",
+              "other"
+            ],
+            "title": "Primary Category"
+          },
+          "categories": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "financial_results",
+                "earnings_release",
+                "earnings_call",
+                "investor_presentation",
+                "annual_report",
+                "board_meeting",
+                "board_outcome",
+                "governance",
+                "management_change",
+                "acquisition",
+                "divestiture",
+                "merger",
+                "financing",
+                "credit_rating",
+                "dividend",
+                "stock_split",
+                "bonus_issue",
+                "rights_issue",
+                "buyback",
+                "shareholding",
+                "regulatory",
+                "litigation",
+                "operational_update",
+                "material_disclosure",
+                "other"
+              ]
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "materiality": {
+            "type": "string",
+            "enum": [
+              "financial_results",
+              "major_capital_restructuring",
+              "material_acquisition_or_divestiture",
+              "significant_regulatory_disclosure",
+              "corporate_action",
+              "governance_change",
+              "material_disclosure",
+              "routine_administrative",
+              "unresolved"
+            ],
+            "title": "Materiality"
+          },
+          "canonical_title": {
+            "type": "string",
+            "title": "Canonical Title"
+          },
+          "publication_timestamp_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Publication Timestamp Utc"
+          },
+          "publication_timestamp_exchange": {
+            "type": "string",
+            "title": "Publication Timestamp Exchange"
+          },
+          "event_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Date"
+          },
+          "reporting_period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reporting Period"
+          },
+          "reporting_scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reporting Scope"
+          },
+          "reconciliation_confidence": {
+            "type": "number",
+            "title": "Reconciliation Confidence",
+            "default": 1.0
+          },
+          "review_status": {
+            "type": "string",
+            "enum": [
+              "auto_reconciled",
+              "needs_review",
+              "verified"
+            ],
+            "title": "Review Status",
+            "default": "auto_reconciled"
+          },
+          "source_count": {
+            "type": "integer",
+            "title": "Source Count",
+            "default": 1
+          },
+          "providers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Providers"
+          },
+          "dedup_match_reason": {
+            "type": "string",
+            "title": "Dedup Match Reason",
+            "default": "primary_discovery"
+          },
+          "event_group_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Group Id"
+          },
+          "primary_source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Source Url"
+          },
+          "attachment_count": {
+            "type": "integer",
+            "title": "Attachment Count",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "event_id",
+          "entity_id",
+          "company_id",
+          "event_type",
+          "primary_category",
+          "materiality",
+          "canonical_title",
+          "publication_timestamp_utc",
+          "publication_timestamp_exchange"
+        ],
+        "title": "CorporateEventRecord"
+      },
+      "CorporateEventsResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CorporateEventRecord"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "limit",
+          "offset",
+          "items"
+        ],
+        "title": "CorporateEventsResponse"
+      },
+      "CorporateProcessDocsRequest": {
+        "properties": {
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          },
+          "document_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Types"
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "default": 10
+          },
+          "download_missing": {
+            "type": "boolean",
+            "title": "Download Missing",
+            "default": true
+          },
+          "rebuild_rag": {
+            "type": "boolean",
+            "title": "Rebuild Rag",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "CorporateProcessDocsRequest"
+      },
+      "CorporateProvidersStatusResponse": {
+        "properties": {
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderHealthStatus"
+            },
+            "type": "array",
+            "title": "Providers"
+          },
+          "coverage": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Coverage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "providers",
+          "coverage"
+        ],
+        "title": "CorporateProvidersStatusResponse"
+      },
+      "CorporateSyncRequest": {
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "title": "Entity Id"
+          },
+          "providers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providers"
+          },
+          "lookback_days": {
+            "type": "integer",
+            "maximum": 3650.0,
+            "minimum": 1.0,
+            "title": "Lookback Days",
+            "default": 90
+          },
+          "include_annual_reports": {
+            "type": "boolean",
+            "title": "Include Annual Reports",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "entity_id"
+        ],
+        "title": "CorporateSyncRequest"
+      },
       "CorrelationMatrixEntry": {
         "properties": {
           "symbol_a": {
@@ -8647,6 +13058,171 @@
         ],
         "title": "DiagnosticMessageModel",
         "description": "Structured diagnostic emitted by comparability, additivity, or coverage guards."
+      },
+      "EarningsReleaseRecord": {
+        "properties": {
+          "release_id": {
+            "type": "string",
+            "title": "Release Id"
+          },
+          "entity_id": {
+            "type": "string",
+            "title": "Entity Id"
+          },
+          "company_id": {
+            "type": "string",
+            "title": "Company Id"
+          },
+          "financial_year": {
+            "type": "string",
+            "title": "Financial Year"
+          },
+          "fiscal_quarter": {
+            "type": "string",
+            "title": "Fiscal Quarter"
+          },
+          "calendar_period": {
+            "type": "string",
+            "title": "Calendar Period"
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          },
+          "announcement_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Announcement Date"
+          },
+          "publication_timestamp_utc": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publication Timestamp Utc"
+          },
+          "reporting_scope": {
+            "type": "string",
+            "title": "Reporting Scope"
+          },
+          "audit_status": {
+            "type": "string",
+            "enum": [
+              "audited",
+              "unaudited",
+              "limited_review",
+              "unknown"
+            ],
+            "title": "Audit Status",
+            "default": "unknown"
+          },
+          "accounting_standard": {
+            "type": "string",
+            "title": "Accounting Standard"
+          },
+          "associated_announcement_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Associated Announcement Ids"
+          },
+          "associated_document_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Associated Document Ids"
+          },
+          "extraction_status": {
+            "type": "string",
+            "title": "Extraction Status",
+            "default": "discovered"
+          },
+          "ingestion_status": {
+            "type": "string",
+            "title": "Ingestion Status",
+            "default": "pending"
+          },
+          "rag_indexing_status": {
+            "type": "string",
+            "title": "Rag Indexing Status",
+            "default": "pending"
+          },
+          "source_provenance": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Source Provenance"
+          },
+          "revision_status": {
+            "type": "string",
+            "enum": [
+              "original",
+              "revised"
+            ],
+            "title": "Revision Status",
+            "default": "original"
+          },
+          "prior_release_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prior Release Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "release_id",
+          "entity_id",
+          "company_id",
+          "financial_year",
+          "fiscal_quarter",
+          "calendar_period",
+          "reporting_scope",
+          "accounting_standard"
+        ],
+        "title": "EarningsReleaseRecord"
       },
       "EvaluationBenchmarkMetaResponse": {
         "properties": {
@@ -14181,6 +18757,69 @@
         "title": "ProvenanceFieldSummaryItem",
         "description": "Completeness percentage for a single provenance attribute across valid observations."
       },
+      "ProviderHealthStatus": {
+        "properties": {
+          "provider_id": {
+            "type": "string",
+            "title": "Provider Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "healthy",
+              "blocked_403",
+              "degraded",
+              "disabled",
+              "unconfigured",
+              "manual_only"
+            ],
+            "title": "Status"
+          },
+          "http_status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Http Status"
+          },
+          "checked_at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked At Utc"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "capabilities": {
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "supported",
+                "partial",
+                "manual_import_only",
+                "blocked_403",
+                "unsupported"
+              ]
+            },
+            "type": "object",
+            "title": "Capabilities"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider_id",
+          "status",
+          "checked_at_utc",
+          "message"
+        ],
+        "title": "ProviderHealthStatus"
+      },
       "ProviderQuoteRecord": {
         "properties": {
           "instrument_id": {
@@ -15448,6 +20087,69 @@
         ],
         "title": "ReadinessResponse",
         "description": "Lightweight Kubernetes/Render readiness probe payload."
+      },
+      "RegulatoryManualImportRequest": {
+        "properties": {
+          "payload_text": {
+            "type": "string",
+            "maxLength": 2000000,
+            "minLength": 10,
+            "title": "Payload Text"
+          },
+          "source_url": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Source Url",
+            "default": "manual://authorized_rbi_fbil_import"
+          },
+          "provider_id": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Provider Id",
+            "default": "manual_import"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "payload_text"
+        ],
+        "title": "RegulatoryManualImportRequest"
+      },
+      "RegulatorySyncRequest": {
+        "properties": {
+          "categories": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Categories"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "incremental",
+              "backfill"
+            ],
+            "title": "Mode",
+            "default": "incremental"
+          },
+          "process_docs": {
+            "type": "boolean",
+            "title": "Process Docs",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RegulatorySyncRequest"
       },
       "ReportArtifact": {
         "properties": {
@@ -20034,6 +24736,22 @@
     {
       "name": "Research Reports",
       "description": "Automated Phase 8 research briefing generation, claim verification, human review governance, and multi-format exports."
+    },
+    {
+      "name": "Corporate Intelligence",
+      "description": "Part 2 corporate disclosure discovery, deduplicated canonical events, corporate actions, earnings calendar, event-window reactions, and corporate RAG."
+    },
+    {
+      "name": "Local Corporate Acquisition",
+      "description": "Loopback-guarded local corporate sync, historical backfill, manual BSE CSV/JSON import, and document RAG processing."
+    },
+    {
+      "name": "Regulatory & Macroeconomic Intelligence",
+      "description": "Part 3 RBI & TRAI official macroeconomic series, FX reference rates, monetary policy corridor, liquidity, yields, banking system, sectoral credit, and monthly telecom stats."
+    },
+    {
+      "name": "Local Regulatory Acquisition",
+      "description": "Loopback-guarded local RBI/TRAI sync, historical backfill, authorized manual imports, and regulatory RAG indexing."
     }
   ]
 }
