@@ -19,7 +19,7 @@ from quantour.market.analytics import (
 )
 from quantour.market.calendar import (
     _INTRADAY_SECONDS,
-    candle_period_end_utc,
+    candle_closes_by,
     evaluate_market_session,
     expected_trading_dates,
     get_trading_calendar,
@@ -79,8 +79,6 @@ def _parse_candle_bound(
         parsed = raw
 
     if parsed.tzinfo is None:
-        if is_end and parsed.hour == 0 and parsed.minute == 0 and parsed.second == 0 and parsed.microsecond == 0:
-            parsed = parsed.replace(hour=23, minute=59, second=59, microsecond=999999)
         return parsed.replace(tzinfo=tz).astimezone(timezone.utc)
     return parsed.astimezone(timezone.utc)
 
@@ -92,7 +90,6 @@ def _closed_daily_dates(
 ) -> list[date]:
     cal = get_trading_calendar(spec.trading_calendar)
     tz = cal.tz
-    eff_end_bound = MarketStore._effective_end_utc(eff_end)
     req_dates = expected_trading_dates(
         spec.trading_calendar,
         cov_start.astimezone(tz).date(),
@@ -101,12 +98,12 @@ def _closed_daily_dates(
     return [
         d
         for d in req_dates
-        if candle_period_end_utc(
+        if candle_closes_by(
             spec.trading_calendar,
             datetime.combine(d, dt_time(0, 0), tzinfo=tz).astimezone(timezone.utc),
             "1d",
+            eff_end,
         )
-        <= eff_end_bound
     ]
 
 
@@ -119,7 +116,6 @@ def _completed_period_anchors(
     """Return expected start UTC timestamps of `1wk`/`1mo` candles closing cleanly within `[cov_start, eff_end]`."""
     cal = get_trading_calendar(spec.trading_calendar)
     tz = cal.tz
-    eff_end_bound = MarketStore._effective_end_utc(eff_end)
     s_d = cov_start.astimezone(tz).date()
     e_d = eff_end.astimezone(tz).date()
     out: list[datetime] = []
@@ -127,7 +123,7 @@ def _completed_period_anchors(
         y, m = s_d.year, s_d.month
         while (y, m) <= (e_d.year, e_d.month):
             m_start = datetime.combine(date(y, m, 1), dt_time(0, 0), tzinfo=tz).astimezone(timezone.utc)
-            if m_start >= cov_start and candle_period_end_utc(spec.trading_calendar, m_start, "1mo") <= eff_end_bound:
+            if m_start >= cov_start and candle_closes_by(spec.trading_calendar, m_start, "1mo", eff_end):
                 out.append(m_start)
             y, m = (y + 1, 1) if m == 12 else (y, m + 1)
         return out
@@ -136,7 +132,7 @@ def _completed_period_anchors(
     end_mon = e_d - timedelta(days=e_d.weekday())
     while cur_d <= end_mon:
         w_start = datetime.combine(cur_d, dt_time(0, 0), tzinfo=tz).astimezone(timezone.utc)
-        if w_start >= cov_start - timedelta(days=4) and candle_period_end_utc(spec.trading_calendar, w_start, "1wk") <= eff_end_bound:
+        if w_start >= cov_start - timedelta(days=4) and candle_closes_by(spec.trading_calendar, w_start, "1wk", eff_end):
             out.append(w_start)
         cur_d += timedelta(days=7)
     return out
@@ -725,7 +721,7 @@ class MarketService:
                 events_all: list[QualityEventRecord] = []
                 for sym, bars in dl.candles_by_symbol.items():
                     spec = self.registry.require(sym)
-                    valid_bars, q_ev = validate_candles(spec, iv, bars, now_utc=now)
+                    valid_bars, q_ev = validate_candles(spec, iv, bars, now_utc=now, end_utc=end_utc)
                     accepted_all.extend(valid_bars)
                     events_all.extend(q_ev)
                 if accepted_all:
@@ -766,6 +762,22 @@ class MarketService:
             "run_id": run.run_id,
         }
 
+    def _provisional_candle_in_range(
+        self,
+        spec: InstrumentSpec,
+        interval: MarketInterval,
+        start_dt: datetime | None,
+        end_dt: datetime | None,
+    ) -> MarketCandleRecord | None:
+        if interval not in ("1m", "5m"):
+            return None
+        bar = self.stream.provisional_bars.get((spec.symbol, interval))
+        if bar is None or (start_dt is not None and bar.timestamp_utc < start_dt):
+            return None
+        if end_dt is not None and not candle_closes_by(spec.trading_calendar, bar.timestamp_utc, interval, end_dt):
+            return None
+        return bar
+
     def _coverage_timestamps_with_provisional(
         self,
         spec: InstrumentSpec,
@@ -786,17 +798,9 @@ class MarketService:
             if self.store.exists()
             else []
         )
-        if include_provisional and interval in ("1m", "5m"):
-            prov = self.stream.provisional_bars.get((spec.symbol, interval))
-            if prov is not None:
-                in_start = start_dt is None or prov.timestamp_utc >= start_dt
-                in_end = end_dt is None or (
-                    prov.timestamp_utc <= MarketStore._effective_end_utc(end_dt)
-                    and candle_period_end_utc(spec.trading_calendar, prov.timestamp_utc, interval)
-                    <= MarketStore._effective_end_utc(end_dt)
-                )
-                if in_start and in_end and (not cov_ts or prov.timestamp_utc > cov_ts[-1]):
-                    cov_ts.append(prov.timestamp_utc)
+        prov = self._provisional_candle_in_range(spec, interval, start_dt, end_dt) if include_provisional else None
+        if prov is not None and (not cov_ts or prov.timestamp_utc > cov_ts[-1]):
+            cov_ts.append(prov.timestamp_utc)
         return cov_ts
 
     def get_candles(
@@ -872,7 +876,7 @@ class MarketService:
                     source_status = "stale" if bars else "unavailable"
                 else:
                     raw_bars = dl.candles_by_symbol.get(spec.symbol, [])
-                    valid_bars, q_ev = validate_candles(spec, interval, raw_bars, now_utc=now)
+                    valid_bars, q_ev = validate_candles(spec, interval, raw_bars, now_utc=now, end_utc=end_dt)
                     if valid_bars:
                         self.store.upsert_candles(valid_bars)
                         provider_wrote = True
@@ -895,19 +899,9 @@ class MarketService:
         else:
             source_status = "unavailable"
 
-        # Overlay in-memory provisional streaming candle ONLY when inside requested [start_dt, end_dt] bounds
-        if include_provisional and interval in ("1m", "5m"):
-            prov = self.stream.provisional_bars.get((spec.symbol, interval))
-            if prov is not None:
-                in_start = start_dt is None or prov.timestamp_utc >= start_dt
-                in_end = end_dt is None or (
-                    prov.timestamp_utc <= MarketStore._effective_end_utc(end_dt)
-                    and candle_period_end_utc(spec.trading_calendar, prov.timestamp_utc, interval)
-                    <= MarketStore._effective_end_utc(end_dt)
-                )
-                if in_start and in_end and (not bars or prov.timestamp_utc > bars[-1].timestamp_utc):
-                    bars = [*bars, prov]
-                    bars = bars[-limit:]
+        prov = self._provisional_candle_in_range(spec, interval, start_dt, end_dt) if include_provisional else None
+        if prov is not None and (not bars or prov.timestamp_utc > bars[-1].timestamp_utc):
+            bars = [*bars, prov][-limit:]
 
         if provider_wrote and needs_cov:
             cov_timestamps = self._coverage_timestamps_with_provisional(spec, interval, start_dt, end_dt, include_provisional)

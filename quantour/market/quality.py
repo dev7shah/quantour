@@ -7,7 +7,7 @@ import hashlib
 import math
 from typing import Iterable
 
-from quantour.market.calendar import evaluate_market_session, get_trading_calendar, is_expected_trading_timestamp
+from quantour.market.calendar import candle_closes_by, evaluate_market_session, get_trading_calendar, is_expected_trading_timestamp
 from quantour.market.models import (
     MarketCandleRecord,
     MarketInterval,
@@ -41,11 +41,13 @@ def validate_candles(
     candles: Iterable[MarketCandleRecord],
     *,
     now_utc: datetime | None = None,
+    end_utc: datetime | None = None,
 ) -> tuple[list[MarketCandleRecord], list[QualityEventRecord]]:
     """Validate OHLCV candles without silently deleting suspicious rows.
 
     Out-of-domain non-finite values are rejected structurally only when OHLC numbers cannot be represented;
     all structural/economic anomalies are recorded as `QualityEventRecord`s alongside preserved rows.
+    A bounded download can truncate its last bar. Exclude bars spanning the cutoff before storing them.
     """
     now = now_utc or datetime.now(timezone.utc)
     sorted_bars = sorted(candles, key=lambda b: (b.timestamp_utc, not b.is_provisional))
@@ -56,6 +58,8 @@ def validate_candles(
     prev_bar: MarketCandleRecord | None = None
 
     for bar in sorted_bars:
+        if end_utc is not None and not candle_closes_by(spec.trading_calendar, bar.timestamp_utc, interval, end_utc):
+            continue
         key = (bar.timestamp_utc, bar.is_provisional)
         if key in seen_ts:
             events.append(

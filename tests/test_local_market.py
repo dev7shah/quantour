@@ -419,7 +419,7 @@ def test_candle_precedence_missing_tick_ts_ytd_baseline_and_date_filtered_indica
     fin2 = fin_bar.model_copy(update={"timestamp_utc": t_past2, "timestamp_exchange": "2026-11-10T10:05:00+05:30", "close": 1396.0})
     prov2 = prov_bar.model_copy(update={"timestamp_utc": t_past2, "timestamp_exchange": "2026-11-10T10:05:00+05:30", "close": 1394.0})
     svc.store.upsert_candles([prov2, fin2])
-    rows2 = svc.store.get_candles(jpl.symbol, "5m", start_utc=t_past2, end_utc=t_past2, include_provisional=True)
+    rows2 = svc.store.get_candles(jpl.symbol, "5m", start_utc=t_past2, limit=1, include_provisional=True)
     assert len(rows2) == 1
     assert rows2[0].is_finalized is True and rows2[0].close == 1396.0
 
@@ -545,7 +545,7 @@ def test_reverse_acquisition_finalized_replay_dec1_ytd_and_partial_range_refresh
     )
     svc.store.upsert_candles([newer])
     svc.store.upsert_candles([older])
-    rows = svc.store.get_candles(jpl.symbol, "1d", start_utc=ts, end_utc=ts, include_provisional=False)
+    rows = svc.store.get_candles(jpl.symbol, "1d", start_utc=ts, limit=1, include_provisional=False)
     assert len(rows) == 1
     assert rows[0].close == 1408.0
 
@@ -554,7 +554,7 @@ def test_reverse_acquisition_finalized_replay_dec1_ytd_and_partial_range_refresh
     newer2 = newer.model_copy(update={"timestamp_utc": ts2, "timestamp_exchange": "2026-11-22T00:00:00+05:30", "close": 1412.0})
     older2 = older.model_copy(update={"timestamp_utc": ts2, "timestamp_exchange": "2026-11-22T00:00:00+05:30", "close": 1375.0})
     svc.store.upsert_candles([newer2, older2])
-    rows2 = svc.store.get_candles(jpl.symbol, "1d", start_utc=ts2, end_utc=ts2, include_provisional=False)
+    rows2 = svc.store.get_candles(jpl.symbol, "1d", start_utc=ts2, limit=1, include_provisional=False)
     assert len(rows2) == 1
     assert rows2[0].close == 1412.0
 
@@ -862,6 +862,12 @@ def test_historical_end_date_excludes_bars_closing_after_cutoff(tmp_path):
     assert wk_ind.end_timestamp == "2025-12-22T00:00:00+05:30"
     assert wk_ind.latest_indicators.close == 26042.30
 
+    weekly_open = "2025-12-29T00:00:00+05:30"
+    wk_point = svc.get_candles(
+        nsei.symbol, interval="1wk", start_utc=weekly_open, end_utc=weekly_open, offline=True,
+    )
+    assert wk_point["candles"] == []
+
     # Wednesday-anchored ^DJI 2025-12-31 weekly bar spans Jan 6 -> excluded on 2025-12-31 cutoff
     dji_res = svc.get_candles(dji.symbol, interval="1wk", end_utc="2025-12-31", offline=True)
     assert [c.timestamp_exchange[:10] for c in dji_res["candles"]] == ["2025-12-24"]
@@ -905,6 +911,68 @@ def test_historical_end_date_excludes_bars_closing_after_cutoff(tmp_path):
     assert mo_full["warning"] is None
 
 
+def test_historical_cutoff_preserves_exchange_date_and_exact_timestamp_semantics(tmp_path):
+    from quantour.market.service import MarketService
+    from quantour.market.yahoo_client import normalize_history_dataframe
+
+    svc = MarketService(db_path=tmp_path / "timestamp_cutoffs.duckdb")
+    svc.ensure_initialized()
+    nsei = svc.registry.require("^NSEI")
+    frame = pd.DataFrame(
+        {"Open": [26000.0], "High": [26300.0], "Low": [25900.0], "Close": [26129.60]},
+        index=pd.DatetimeIndex(["2025-12-31"], tz="Asia/Kolkata"),
+    )
+    svc.store.upsert_candles(normalize_history_dataframe(nsei, frame, interval="1d"))
+
+    for cutoff in ("2025-12-31T00:00:00", "2025-12-31T15:29:59.999999+05:30"):
+        assert svc.get_candles(nsei.symbol, end_utc=cutoff, offline=True)["candles"] == []
+    for cutoff in ("2025-12-31", "2025-12-31T15:30:00+05:30"):
+        candles = svc.get_candles(nsei.symbol, end_utc=cutoff, offline=True)["candles"]
+        assert [bar.close for bar in candles] == [26129.60]
+
+    fx = svc.registry.require("USDINR=X")
+    frame.index = pd.DatetimeIndex(["2025-12-31T23:59:00"], tz="Europe/London")
+    svc.store.upsert_candles(normalize_history_dataframe(fx, frame, interval="1m"))
+    candles = svc.get_candles(fx.symbol, interval="1m", end_utc="2025-12-31", offline=True)["candles"]
+    assert [bar.timestamp_utc.isoformat() for bar in candles] == ["2025-12-31T23:59:00+00:00"]
+
+
+def test_bounded_download_does_not_overwrite_full_historical_candles(tmp_path):
+    from quantour.market.service import MarketService
+    from quantour.market.yahoo_client import YahooMarketClient, normalize_history_dataframe
+
+    svc = MarketService(db_path=tmp_path / "bounded_download.duckdb")
+    svc.ensure_initialized()
+    nsei = svc.registry.require("^NSEI")
+    frame = pd.DataFrame(
+        {
+            "Open": [26000.0, 26000.0],
+            "High": [26300.0, 26400.0],
+            "Low": [25900.0, 25900.0],
+            "Close": [26042.30, 26328.55],
+        },
+        index=pd.DatetimeIndex(["2025-12-22", "2025-12-29"], tz="Asia/Kolkata"),
+    )
+    cached = normalize_history_dataframe(nsei, frame, interval="1wk")
+    svc.store.upsert_candles([cached[-1]])
+
+    # A provider may aggregate only the trades available through the requested end date.
+    truncated = frame.copy()
+    truncated.loc[truncated.index[-1], "Close"] = 26129.60
+    svc.client = YahooMarketClient(download_fn=lambda symbols, **kwargs: truncated)
+
+    bounded = svc.get_candles(
+        nsei.symbol, interval="1wk", start_utc="2025-12-22", end_utc="2025-12-31", refresh=True,
+    )
+    assert [bar.close for bar in bounded["candles"]] == [26042.30]
+    assert svc.get_candles(nsei.symbol, interval="1wk", offline=True)["candles"][-1].close == 26328.55
+
+    backfill = svc.backfill_history(
+        [nsei.symbol], intervals=["1wk"], start_utc=cached[0].timestamp_utc,
+        end_utc=datetime.fromisoformat("2025-12-31T23:59:59.999999+05:30"),
+    )
+    assert backfill["bars_written"] == 1
+    assert svc.get_candles(nsei.symbol, interval="1wk", offline=True)["candles"][-1].close == 26328.55
 
 
 

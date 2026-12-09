@@ -613,6 +613,23 @@ def candle_period_end_utc(
     return start_u
 
 
+def candle_closes_by(
+    calendar_id: str,
+    bar_start_utc: datetime,
+    interval: str,
+    cutoff_utc: datetime,
+) -> bool:
+    """Check whether the entire candle fits before or at an inclusive cutoff."""
+    if cutoff_utc.tzinfo is None:
+        cutoff_utc = cutoff_utc.replace(tzinfo=timezone.utc)
+    period_end = candle_period_end_utc(calendar_id, bar_start_utc, interval)
+    if interval in _INTRADAY_SECONDS:
+        # Intraday bars cover [start, end), including a bar ending at the next midnight
+        # in a query for the preceding calendar day.
+        period_end -= timedelta(microseconds=1)
+    return period_end <= cutoff_utc
+
+
 def is_candle_period_closed(
     calendar_id: str,
     bar_start_utc: datetime,
