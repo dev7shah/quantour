@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import importlib.util
 from pathlib import Path
 
 import pytest
+
+HAS_FAISS = importlib.util.find_spec("faiss") is not None
 
 from quantour.rag.chunker import ChunkerConfig
 from quantour.rag.embeddings import DeterministicHashingEmbeddingProvider, DisabledEmbeddingProvider
@@ -176,12 +179,12 @@ def test_query_expansion_strict_metadata_filters_reranking_and_bm25_fallback(tmp
     """Retriever enforces strict pre-filters, refuses unknown-scope matches on explicit scopes, and falls back to BM25."""
     chunks = _build_fixture_chunks()
     provider = DeterministicHashingEmbeddingProvider(model_id="quantour-hash-384-v1", dimension=384)
-    vecs = provider.embed_documents([c.retrieval_text for c in chunks])
+    vecs = provider.embed_documents([c.retrieval_text for c in chunks]) if HAS_FAISS else None
     idx = build_and_save_index(
         tmp_path / "idx",
         chunks,
         vectors=vecs,
-        provider=provider,
+        provider=provider if HAS_FAISS else None,
         chunking_config=ChunkerConfig(tokenizer_mode="heuristic"),
         inaccessible_sources=["trai_qpir_2026_q3"],
         dataset_version="ds_test",
@@ -200,13 +203,15 @@ def test_query_expansion_strict_metadata_filters_reranking_and_bm25_fallback(tmp
     assert reasons["scope_mismatch"] == 2
 
     retriever = HybridRetriever(idx, embedding_provider=provider)
-    res_hybrid = retriever.retrieve("Airtel A2P spam termination in Q2 FY27", top_k=3, use_reranker=True)
+    expected_mode = "hybrid" if HAS_FAISS else "bm25_only"
+    res_hybrid = retriever.retrieve("Airtel A2P spam termination in Q2 FY27", top_k=3, mode=expected_mode, use_reranker=True)
     assert res_hybrid.insufficient_evidence is False
-    assert res_hybrid.retrieval_mode == "hybrid"
+    assert res_hybrid.retrieval_mode == expected_mode
     assert res_hybrid.evidence[0].chunk_id == "chk_airtel_a2p"
     assert res_hybrid.evidence[0].rerank_score is not None
 
-    for mode in ("bm25_only", "vector_only", "hybrid"):
+    modes = ("bm25_only", "vector_only", "hybrid") if HAS_FAISS else ("bm25_only",)
+    for mode in modes:
         for query in ("How do I make sourdough bread?", "What did Airtel disclose about sourdough bread in 2026-Q3?"):
             result = retriever.retrieve(query, mode=mode)
             assert result.insufficient_evidence and not result.evidence

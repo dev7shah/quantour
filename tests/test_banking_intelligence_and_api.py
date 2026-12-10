@@ -44,8 +44,15 @@ def _make_banking_orchestrator() -> AnalystOrchestrator:
     )
 
 
-def test_banking_semantic_catalog_aliases_and_sql_security() -> None:
-    cat = build_semantic_catalog(db_path=REPO_DB)
+def test_banking_semantic_catalog_aliases_and_sql_security(tmp_path: Path) -> None:
+    if REPO_DB.is_file():
+        cat_db = REPO_DB
+    else:
+        from quantour.ingestion.licensing import _build_explicit_synthetic_demo_db
+
+        cat_db = tmp_path / "banking_syn.duckdb"
+        _build_explicit_synthetic_demo_db(cat_db)
+    cat = build_semantic_catalog(db_path=cat_db)
     assert "banking" in cat.supported_industries
 
     compact_bank = cat.to_compact_prompt_context(industry_id="banking")
@@ -99,6 +106,10 @@ def test_banking_semantic_catalog_aliases_and_sql_security() -> None:
         validate_sql_ast("DROP TABLE observations", cat)
 
 
+@pytest.mark.skipif(
+    not (RAG_INDEX_DIR / "manifest.json").is_file(),
+    reason="Pre-built multi-industry RAG index not present at data/rag/index",
+)
 def test_banking_rag_hybrid_isolation_zero_cross_industry_leakage() -> None:
     index = load_index(RAG_INDEX_DIR)
     retriever = HybridRetriever(
@@ -128,6 +139,10 @@ def test_banking_rag_hybrid_isolation_zero_cross_industry_leakage() -> None:
         assert banking_chunks[p.chunk_id].industry_id == "telecom"
 
 
+@pytest.mark.skipif(
+    not REPO_DB.is_file() or not (RAG_INDEX_DIR / "manifest.json").is_file(),
+    reason="Requires local research warehouse and pre-built RAG index",
+)
 def test_banking_analyst_orchestration_lookups_guardrails_and_abstentions() -> None:
     orch = _make_banking_orchestrator()
     with open_analytics_db(REPO_DB) as ro_db:
@@ -224,9 +239,17 @@ def test_banking_analyst_orchestration_lookups_guardrails_and_abstentions() -> N
             )
 
 
-def test_banking_fastapi_endpoints_evaluation_and_report_verification() -> None:
+def test_banking_fastapi_endpoints_evaluation_and_report_verification(tmp_path: Path) -> None:
+    has_live_corp_data = REPO_DB.is_file() and (RAG_INDEX_DIR / "manifest.json").is_file()
+    if has_live_corp_data:
+        active_db = REPO_DB
+    else:
+        from quantour.ingestion.licensing import _build_explicit_synthetic_demo_db
+
+        active_db = tmp_path / "banking_api_syn.duckdb"
+        _build_explicit_synthetic_demo_db(active_db)
     settings = ApiSettings(
-        db_path=REPO_DB,
+        db_path=active_db,
         reports_dir=REPO_ROOT / "data" / "reports",
         rag_index_dir=RAG_INDEX_DIR,
         rag_retrieval_mode="bm25_only",
@@ -241,6 +264,10 @@ def test_banking_fastapi_endpoints_evaluation_and_report_verification() -> None:
     assert client.get("/openapi.json").json() == json.loads(
         (REPO_ROOT / "quantour" / "api" / "openapi.json").read_text(encoding="utf-8")
     )
+
+    if not has_live_corp_data:
+        assert client.get("/api/v1/analytics/banking/overview?industry_id=telecom").status_code in {400, 404}
+        pytest.skip("Requires local research warehouse and pre-built RAG index for full live banking API assertions")
 
     # All 8 Banking analytics routes
     for path in (

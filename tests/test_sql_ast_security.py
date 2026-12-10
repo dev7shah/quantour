@@ -17,15 +17,58 @@ from quantour.intelligence.text_to_sql import SQLTimeoutError, run_constrained_s
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REPO_DB = REPO_ROOT / "data" / "processed" / "quantour.duckdb"
+HAS_REAL_REPO_DB = REPO_DB.is_file()
 
 
 @pytest.fixture(scope="module")
-def catalog():
-    return build_semantic_catalog(db_path=REPO_DB)
+def db_path(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    if HAS_REAL_REPO_DB:
+        return REPO_DB
+    from quantour.core.models import ObservationRecord
+    from quantour.ingestion.licensing import _build_explicit_synthetic_demo_db
+
+    syn_db = tmp_path_factory.mktemp("sql_ast_syn") / "synthetic_quantour.duckdb"
+    _build_explicit_synthetic_demo_db(syn_db)
+    # Seed one extra Airtel consolidated revenue row so multi-scope SQL queries test INCOMPATIBLE_SCOPE_AGGREGATION cleanly.
+    with QuantourDatabase(syn_db, read_only=False) as rw:
+        rw.upsert_observations(
+            [
+                ObservationRecord(
+                    observation_id="syn_airtel_2026-Q3_revenue_consolidated_group",
+                    industry_id="telecom",
+                    company_id="airtel",
+                    period_id="2026-Q3",
+                    metric_id="revenue",
+                    source_id="syn_telecom_airtel_2026_q3",
+                    raw_value="48000",
+                    raw_unit="INR_CRORE",
+                    canonical_value=48000.0,
+                    canonical_unit="INR_CRORE",
+                    reporting_scope="consolidated_group",
+                    scope_group="airtel_consolidated_group",
+                    accounting_standard="SYNTHETIC_DEMO",
+                    extraction_method="synthetic_demo_generator",
+                    source_page_number=None,
+                    evidence_snippet="SYNTHETIC DEMONSTRATION DATA",
+                    confidence_score=None,
+                    review_status="synthetic_demo",
+                    review_reason="Synthetic multi-scope SQL test record",
+                    transformation_factor=1.0,
+                    transformation_note="synthetic_demo_record",
+                    validation_status="valid",
+                )
+            ]
+        )
+    return syn_db
 
 
-def test_valid_analytical_queries_pass_ast_and_preserve_lineage(catalog) -> None:
-    before_sha = hashlib.sha256(REPO_DB.read_bytes()).hexdigest()
+@pytest.fixture(scope="module")
+def catalog(db_path: Path):
+    return build_semantic_catalog(db_path=db_path)
+
+
+def test_valid_analytical_queries_pass_ast_and_preserve_lineage(catalog, db_path: Path) -> None:
+    before_sha = hashlib.sha256(db_path.read_bytes()).hexdigest()
 
     # 1. Grouped AVG query over approved view (auto-hydrates SourceReference lineage!)
     res = run_constrained_sql(
@@ -43,13 +86,18 @@ def test_valid_analytical_queries_pass_ast_and_preserve_lineage(catalog) -> None
         ORDER BY avg_arpu DESC
         """,
         catalog,
-        db_path=REPO_DB,
+        db_path=db_path,
         max_rows=50,
     )
-    assert res.row_count == 2
-    assert res.rows[0]["company_id"] == "airtel"
-    assert res.rows[0]["avg_arpu"] == pytest.approx(259.5, abs=0.01)
-    assert len(res.sources) == 12  # 6 quarters Airtel + 6 quarters Vi PDF provenance hydrated!
+    assert res.row_count >= 2
+    if HAS_REAL_REPO_DB:
+        assert res.row_count == 2
+        assert res.rows[0]["company_id"] == "airtel"
+        assert res.rows[0]["avg_arpu"] == pytest.approx(259.5, abs=0.01)
+        assert len(res.sources) == 12  # 6 quarters Airtel + 6 quarters Vi PDF provenance hydrated!
+    else:
+        assert res.rows[0]["avg_arpu"] > 0
+        assert len(res.sources) >= 6
 
     # 2. CTE + Window function query + LIMIT clamping
     validated = validate_sql_ast(
@@ -75,7 +123,7 @@ def test_valid_analytical_queries_pass_ast_and_preserve_lineage(catalog) -> None
     assert validated.limit_applied == 50
     assert "LIMIT 50" in validated.validated_sql
 
-    after_sha = hashlib.sha256(REPO_DB.read_bytes()).hexdigest()
+    after_sha = hashlib.sha256(db_path.read_bytes()).hexdigest()
     assert after_sha == before_sha
 
 
@@ -131,17 +179,17 @@ def test_unsafe_sql_and_file_access_blocked_by_ast(
     ],
 )
 def test_incompatible_scopes_and_non_additive_sql_rejected(
-    catalog, bad_semantic_sql: str, expected_code: str
+    catalog, db_path: Path, bad_semantic_sql: str, expected_code: str
 ) -> None:
     with pytest.raises(SQLSemanticError) as exc_info:
-        run_constrained_sql(bad_semantic_sql, catalog, db_path=REPO_DB)
+        run_constrained_sql(bad_semantic_sql, catalog, db_path=db_path)
     assert exc_info.value.code == expected_code
 
 
-def test_sql_timeout_interruption_and_readonly_check(catalog, tmp_path: Path) -> None:
+def test_sql_timeout_interruption_and_readonly_check(catalog, db_path: Path, tmp_path: Path) -> None:
     # Writable QuantourDatabase handle must be rejected immediately
     tmp_db = tmp_path / "rw.duckdb"
-    tmp_db.write_bytes(REPO_DB.read_bytes())
+    tmp_db.write_bytes(db_path.read_bytes())
     with QuantourDatabase(tmp_db, read_only=False) as rw_db:
         with pytest.raises(PermissionError):
             run_constrained_sql(
@@ -161,7 +209,7 @@ def test_sql_timeout_interruption_and_readonly_check(catalog, tmp_path: Path) ->
         run_constrained_sql(
             heavy_cross_sql,
             catalog,
-            db_path=REPO_DB,
+            db_path=db_path,
             timeout_seconds=0.05,
         )
     assert exc_info.value.code == "SQL_EXECUTION_TIMEOUT"

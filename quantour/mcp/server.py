@@ -1331,60 +1331,36 @@ def run_mcp_cli(args: argparse.Namespace) -> int:
     rag_proc = rag_idx.parent / "processed"
     db_path = Path(args.db_path)
     if getattr(args, "init_demo_if_missing", False) and not db_path.is_file():
-        import shutil
-        import tempfile
-        from quantour.ingestion.licensing import build_public_deployment_bundle
+        from quantour.ingestion.licensing import seed_synthetic_demo_workspace
         from quantour.ops.maintenance import initialize_local_workspace
 
         data_root = db_path.parent.parent if db_path.parent.name == "processed" else db_path.parent
         # Create directory layout/config without mutating or cloning any existing real databases
         initialize_local_workspace(data_dir=data_root, demo=False)
-        with tempfile.TemporaryDirectory() as stage_td:
-            stage_dir = Path(stage_td) / "demo_bundle"
-            build_public_deployment_bundle(
-                Path(stage_td) / "_empty_seed.duckdb",
-                stage_dir,
-                include_synthetic_demo_if_empty=True,
-                deployment_policy="strict_licensing",
-            )
-            demo_db = stage_dir / "quantour_public.duckdb"
-            db_path.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(demo_db, db_path)
+        rag_is_default = args.rag_index_dir == str(DEFAULT_RAG_INDEX_DIR)
+        if rag_is_default and db_path.resolve() != Path(DEFAULT_DB_PATH).resolve():
+            target_rag = db_path.parent / f".{db_path.stem}_demo_rag_index"
+            rag_idx = target_rag
+            rag_proc = rag_idx.parent / "processed"
+        else:
+            target_rag = rag_idx
 
-            demo_rag_src = stage_dir / "rag" / "index"
-            rag_is_default = args.rag_index_dir == str(DEFAULT_RAG_INDEX_DIR)
-            if demo_rag_src.is_dir():
-                if rag_is_default and db_path.resolve() != Path(DEFAULT_DB_PATH).resolve():
-                    target_demo_rag = db_path.parent / f".{db_path.stem}_demo_rag_index"
-                    target_demo_rag.mkdir(parents=True, exist_ok=True)
-                    shutil.copytree(demo_rag_src, target_demo_rag, dirs_exist_ok=True)
-                    rag_idx = target_demo_rag
-                    rag_proc = rag_idx.parent / "processed"
-                elif not (rag_idx / "manifest.json").is_file():
-                    rag_idx.mkdir(parents=True, exist_ok=True)
-                    shutil.copytree(demo_rag_src, rag_idx, dirs_exist_ok=True)
-
-            demo_reg_db = stage_dir / "regulatory_public.duckdb"
-            if getattr(args, "regulatory_db_path", None):
-                reg_db = Path(args.regulatory_db_path)
-                if not reg_db.is_file() and demo_reg_db.is_file():
-                    reg_db.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(demo_reg_db, reg_db)
-            elif not (data_root / "provider_cache" / "regulatory_intelligence.duckdb").is_file() and demo_reg_db.is_file():
-                dest_reg = data_root / "provider_cache" / "regulatory_intelligence.duckdb"
-                dest_reg.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(demo_reg_db, dest_reg)
-
-            demo_reg_rag = stage_dir / "rag" / "regulatory_index"
-            if getattr(args, "regulatory_rag_dir", None):
-                reg_rag = Path(args.regulatory_rag_dir)
-                if not (reg_rag / "manifest.json").is_file() and demo_reg_rag.is_dir():
-                    reg_rag.mkdir(parents=True, exist_ok=True)
-                    shutil.copytree(demo_reg_rag, reg_rag, dirs_exist_ok=True)
-            elif not (data_root / "rag" / "regulatory_index" / "manifest.json").is_file() and demo_reg_rag.is_dir():
-                dest_reg_rag = data_root / "rag" / "regulatory_index"
-                dest_reg_rag.mkdir(parents=True, exist_ok=True)
-                shutil.copytree(demo_reg_rag, dest_reg_rag, dirs_exist_ok=True)
+        reg_db_dest = (
+            Path(args.regulatory_db_path)
+            if getattr(args, "regulatory_db_path", None)
+            else data_root / "provider_cache" / "regulatory_intelligence.duckdb"
+        )
+        reg_rag_dest = (
+            Path(args.regulatory_rag_dir)
+            if getattr(args, "regulatory_rag_dir", None)
+            else data_root / "rag" / "regulatory_index"
+        )
+        seed_synthetic_demo_workspace(
+            db_path,
+            target_rag,
+            regulatory_db_path=reg_db_dest,
+            regulatory_rag_dir=reg_rag_dest,
+        )
         print(f"Initialized synthetic demo database at {db_path}", file=sys.stderr)
     cfg = QuantourMCPConfig(
         db_path=db_path,

@@ -715,29 +715,15 @@ def initialize_local_workspace(
         demo_initialized = False
         fundamentals_p = root / "processed" / "quantour.duckdb"
         if demo and (force or not fundamentals_p.is_file()):
-            import tempfile
-            from quantour.ingestion.licensing import build_public_deployment_bundle
+            from quantour.ingestion.licensing import seed_synthetic_demo_workspace
 
-            with tempfile.TemporaryDirectory() as stage_td:
-                stage_dir = Path(stage_td) / "demo_stage"
-                build_public_deployment_bundle(
-                    root / "processed" / "_empty_seed.duckdb",
-                    stage_dir,
-                    include_synthetic_demo_if_empty=True,
-                    deployment_policy="strict_licensing",
-                )
-                for src, dst in (
-                    (stage_dir / "quantour_public.duckdb", fundamentals_p),
-                    (stage_dir / "regulatory_public.duckdb", root / "provider_cache" / "regulatory_intelligence.duckdb"),
-                ):
-                    if src.is_file():
-                        shutil.copy2(src, dst)
-                for src_d, dst_d in (
-                    (stage_dir / "rag" / "index", root / "rag" / "index"),
-                    (stage_dir / "rag" / "regulatory_index", root / "rag" / "regulatory_index"),
-                ):
-                    if src_d.is_dir():
-                        shutil.copytree(src_d, dst_d, dirs_exist_ok=True)
+            seed_synthetic_demo_workspace(
+                fundamentals_p,
+                root / "rag" / "index",
+                regulatory_db_path=root / "provider_cache" / "regulatory_intelligence.duckdb",
+                regulatory_rag_dir=root / "rag" / "regulatory_index",
+                overwrite_existing_artifacts=force,
+            )
             demo_initialized = fundamentals_p.is_file()
 
         return {

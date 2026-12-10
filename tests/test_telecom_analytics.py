@@ -31,8 +31,13 @@ from quantour.industries.telecom.analytics import (
 )
 
 REPO_DB = Path(__file__).resolve().parents[1] / "data" / "processed" / "quantour.duckdb"
+REQUIRE_REPO_DB = pytest.mark.skipif(
+    not REPO_DB.is_file(),
+    reason="Requires local research warehouse at data/processed/quantour.duckdb",
+)
 
 
+@REQUIRE_REPO_DB
 def test_telecom_arpu_and_margin_benchmarks_preserve_scope_isolation() -> None:
     arpu_res = benchmark_arpu(period_id="2026-Q3", db_path=REPO_DB)
     assert arpu_res["scope_group"] == "india_operator_reported"
@@ -67,6 +72,7 @@ def test_telecom_arpu_and_margin_benchmarks_preserve_scope_isolation() -> None:
         compute_peer_ranking(metric_id="ebitda_margin", period_id="2026-Q3", db_path=REPO_DB)
 
 
+@REQUIRE_REPO_DB
 def test_telecom_revenue_sub_growth_and_capex_intensity_gaps() -> None:
     rev = analyze_revenue_growth(scope_group="india_operator_reported", db_path=REPO_DB)
     assert len(rev["growth_series"]) == 18
@@ -90,6 +96,7 @@ def test_telecom_revenue_sub_growth_and_capex_intensity_gaps() -> None:
     assert all(c.status == "insufficient_data" and c.value is None for c in jio_jpl_cap)
 
 
+@REQUIRE_REPO_DB
 def test_telecom_hhi_gates_quarantined_quarters_and_preserves_full_market_denominator() -> None:
     hhis = {h.period: h for h in compute_hhi_concentration(db_path=REPO_DB)}
 
@@ -162,6 +169,7 @@ def test_hhi_blocks_fabricated_share_sum_above_100(tmp_path: Path) -> None:
     assert any(d.code == "INVALID_SHARE_TOTAL" for d in res[0].diagnostics)
 
 
+@REQUIRE_REPO_DB
 def test_telecom_revenue_growth_decomposition_exact_identity_and_scope_gates() -> None:
     # 1. Airtel India Mobile (2025-Q2 -> 2026-Q3)
     d_airtel = decompose_revenue_growth(
@@ -249,6 +257,7 @@ def _seed_synthetic_db(
     return db_path
 
 
+@REQUIRE_REPO_DB
 def test_arpu_jpl_isolation_airtel_na_and_cross_scope_blocking() -> None:
     # 1. Jio Platforms consolidated ARPU is isolated and subscriber-weighted
     jpl = benchmark_arpu(
@@ -294,6 +303,7 @@ def test_arpu_jpl_isolation_airtel_na_and_cross_scope_blocking() -> None:
     assert any(d["code"] == "INCOMPATIBLE_SCOPE" for d in blocked["diagnostics"])
 
 
+@REQUIRE_REPO_DB
 def test_revenue_cagr_override_and_ebitda_margin_missing_quarters_and_cash_scope(
     tmp_path: Path,
 ) -> None:
@@ -435,6 +445,7 @@ def test_capex_intensity_zero_negative_revenue_and_unit_mismatch_guards(tmp_path
     assert any(d.code == "INCOMPATIBLE_CURRENCY" for d in by_period["2026-Q3"].diagnostics)
 
 
+@REQUIRE_REPO_DB
 def test_hhi_all_clean_quarters_coverage_gate_negative_share_and_m2m_break(
     tmp_path: Path,
 ) -> None:
@@ -505,6 +516,7 @@ def test_hhi_all_clean_quarters_coverage_gate_negative_share_and_m2m_break(
     assert any(d.code == "DUPLICATE_PERIOD" for d in syn_hhi["2025-Q4"].diagnostics)
 
 
+@REQUIRE_REPO_DB
 def test_decomposition_jio_jpl_invalid_range_and_zero_revenue_guards(tmp_path: Path) -> None:
     # 1. Jio JPL same-scope decomposition
     d_jpl = decompose_revenue_growth(
@@ -647,7 +659,12 @@ def test_telecom_readonly_db_enforcement_source_lineage_and_json_roundtrip(tmp_p
 
     # 1. Writable QuantourDatabase(read_only=False) must be rejected by ALL 9 functions
     tmp_db = tmp_path / "rw_check.duckdb"
-    shutil.copy2(REPO_DB, tmp_db)
+    if REPO_DB.is_file():
+        shutil.copy2(REPO_DB, tmp_db)
+    else:
+        from quantour.ingestion.licensing import _build_explicit_synthetic_demo_db
+
+        _build_explicit_synthetic_demo_db(tmp_db)
     with QuantourDatabase(tmp_db, read_only=False) as rw_db:
         calls = [
             lambda: benchmark_arpu(period_id="2026-Q3", db=rw_db),
@@ -669,6 +686,9 @@ def test_telecom_readonly_db_enforcement_source_lineage_and_json_roundtrip(tmp_p
         for fn in calls:
             with pytest.raises(PermissionError, match="read_only=True"):
                 fn()
+
+    if not REPO_DB.is_file():
+        pytest.skip("Requires local research warehouse at data/processed/quantour.duckdb for full source lineage check")
 
     # 2. Running all 9 functions on REPO_DB preserves exact bytes & full SourceReference metadata
     before_bytes = REPO_DB.read_bytes()

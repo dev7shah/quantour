@@ -1607,6 +1607,64 @@ def _build_explicit_synthetic_regulatory_bundle(
     return len(obs), len(synth_chunks)
 
 
+def seed_synthetic_demo_workspace(
+    db_path: Path,
+    rag_index_dir: Path | None = None,
+    *,
+    regulatory_db_path: Path | None = None,
+    regulatory_rag_dir: Path | None = None,
+    overwrite_existing_artifacts: bool = False,
+) -> dict[str, int]:
+    """Seed synthetic fundamentals and regulatory DuckDB + BM25 RAG assets directly."""
+    import tempfile
+    from quantour.rag.index_store import build_and_save_index
+    from quantour.rag.schemas import ChunkerConfig, EmbeddingConfig
+
+    obs_count, _ = _build_explicit_synthetic_demo_db(db_path)
+    rag_chunks_count = 0
+    if rag_index_dir is not None and (
+        overwrite_existing_artifacts or not (rag_index_dir / "manifest.json").is_file()
+    ):
+        chunks = _synthetic_demo_chunks(db_path)
+        rag_chunks_count = len(chunks)
+        build_and_save_index(
+            rag_index_dir,
+            chunks,
+            vectors=None,
+            chunking_config=ChunkerConfig(),
+            db_path=db_path,
+            embedding_config=EmbeddingConfig(
+                backend="disabled", model_id="disabled", model_version="1.0", device="cpu"
+            ),
+        )
+
+    reg_obs_count = 0
+    reg_chunks_count = 0
+    need_reg_db = regulatory_db_path is not None and (
+        overwrite_existing_artifacts or not regulatory_db_path.is_file()
+    )
+    need_reg_rag = regulatory_rag_dir is not None and (
+        overwrite_existing_artifacts or not (regulatory_rag_dir / "manifest.json").is_file()
+    )
+    if need_reg_db or need_reg_rag:
+        with tempfile.TemporaryDirectory() as reg_tmp:
+            tmp_dir = Path(reg_tmp)
+            tmp_reg_db = regulatory_db_path if need_reg_db else tmp_dir / "regulatory.duckdb"
+            tmp_reg_rag = regulatory_rag_dir if need_reg_rag else tmp_dir / "regulatory_index"
+            assert tmp_reg_db is not None and tmp_reg_rag is not None
+            reg_obs_count, reg_chunks_count = _build_explicit_synthetic_regulatory_bundle(
+                tmp_reg_db,
+                tmp_reg_rag,
+            )
+
+    return {
+        "observations": obs_count,
+        "rag_chunks": rag_chunks_count,
+        "regulatory_observations": reg_obs_count,
+        "regulatory_chunks": reg_chunks_count,
+    }
+
+
 def _package_regulatory_public_artifacts(
     *,
     policy: DeploymentPolicyLiteral,

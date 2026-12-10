@@ -22,6 +22,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 from types import SimpleNamespace
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -62,9 +63,27 @@ from quantour.providers.market import MarketFeed
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REPO_DB = REPO_ROOT / "data" / "processed" / "quantour.duckdb"
+HAS_REAL_REPO_DB = REPO_DB.is_file()
 DEFAULT_MARKET_DB = REPO_ROOT / "data" / "provider_cache" / "market_intelligence.duckdb"
 OPENAPI_PUBLIC_PATH = REPO_ROOT / "quantour" / "api" / "openapi.json"
 OPENAPI_LOCAL_MARKET_PATH = REPO_ROOT / "quantour" / "api" / "openapi.local_market.json"
+
+_FALLBACK_DB_TMPDIR: tempfile.TemporaryDirectory[str] | None = None
+_FALLBACK_DB_PATH: Path | None = None
+
+
+def _get_base_fundamentals_db() -> Path:
+    """Return the real research warehouse when present, or build a temporary synthetic demo DB on clean CI checkouts."""
+    global _FALLBACK_DB_TMPDIR, _FALLBACK_DB_PATH
+    if HAS_REAL_REPO_DB:
+        return REPO_DB
+    if _FALLBACK_DB_PATH is None or not _FALLBACK_DB_PATH.is_file():
+        from quantour.ingestion.licensing import _build_explicit_synthetic_demo_db
+
+        _FALLBACK_DB_TMPDIR = tempfile.TemporaryDirectory(prefix="quantour_e2e_base_")
+        _FALLBACK_DB_PATH = Path(_FALLBACK_DB_TMPDIR.name) / "synthetic_quantour.duckdb"
+        _build_explicit_synthetic_demo_db(_FALLBACK_DB_PATH)
+    return _FALLBACK_DB_PATH
 
 ALL_MARKET_API_PATHS: tuple[tuple[str, str], ...] = (
     ("GET", "/api/v1/local/market"),
@@ -159,16 +178,17 @@ def _sha256_file(path: Path) -> str | None:
 @pytest.fixture(scope="module", autouse=True)
 def db_integrity_guard():
     """Verify fundamental warehouse and live market cache remain bit-for-bit untouched."""
-    before_repo_bytes = REPO_DB.read_bytes()
+    base_db = _get_base_fundamentals_db()
+    before_repo_bytes = base_db.read_bytes()
     before_repo_sha = hashlib.sha256(before_repo_bytes).hexdigest()
     before_market_sha = _sha256_file(DEFAULT_MARKET_DB)
 
     yield {"repo_sha256": before_repo_sha, "market_sha256": before_market_sha}
 
-    after_repo_bytes = REPO_DB.read_bytes()
+    after_repo_bytes = base_db.read_bytes()
     after_repo_sha = hashlib.sha256(after_repo_bytes).hexdigest()
-    assert after_repo_sha == before_repo_sha, "E2E suite mutated data/processed/quantour.duckdb SHA-256!"
-    assert after_repo_bytes == before_repo_bytes, "E2E suite mutated data/processed/quantour.duckdb bytes!"
+    assert after_repo_sha == before_repo_sha, "E2E suite mutated base fundamentals DuckDB SHA-256!"
+    assert after_repo_bytes == before_repo_bytes, "E2E suite mutated base fundamentals DuckDB bytes!"
     assert _sha256_file(DEFAULT_MARKET_DB) == before_market_sha, (
         "E2E suite mutated live data/provider_cache/market_intelligence.duckdb!"
     )
@@ -177,12 +197,13 @@ def db_integrity_guard():
 @pytest.fixture(autouse=True)
 def per_test_warehouse_guard(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     """Default every test's `QUANTOUR_LOCAL_MARKET_DB_PATH` into `tmp_path` and verify repo DB SHA."""
-    before_sha = _sha256_file(REPO_DB)
+    base_db = _get_base_fundamentals_db()
+    before_sha = _sha256_file(base_db)
     before_live_market_sha = _sha256_file(DEFAULT_MARKET_DB)
     default_isolated = tmp_path / "isolated_default_market.duckdb"
     monkeypatch.setenv("QUANTOUR_LOCAL_MARKET_DB_PATH", str(default_isolated))
     yield default_isolated
-    assert _sha256_file(REPO_DB) == before_sha, "Test mutated data/processed/quantour.duckdb!"
+    assert _sha256_file(base_db) == before_sha, "Test mutated base fundamentals DuckDB!"
     assert _sha256_file(DEFAULT_MARKET_DB) == before_live_market_sha, (
         "Test mutated live data/provider_cache/market_intelligence.duckdb!"
     )
@@ -553,7 +574,7 @@ def _run_cli_subprocess(args: list[str], *, env: dict[str, str] | None = None) -
 
 def _build_local_app(db_path: Path, *, client: YahooMarketClient | None = None):
     settings = ApiSettings(
-        db_path=REPO_DB,
+        db_path=_get_base_fundamentals_db(),
         deployment_mode="local",
         local_market_enabled=True,
         llm_provider="disabled",
@@ -788,13 +809,14 @@ class TestF1Tier2LocalMarketApiBoundaries:
     def test_f1_t2_01_mode_exclusion_public_and_disabled(self, tmp_path: Path) -> None:
         bundle_dir = tmp_path / "pub_bundle"
         bundle = build_public_deployment_bundle(
-            REPO_DB,
+            _get_base_fundamentals_db(),
             bundle_dir,
             web_public_dir=None,
+            include_synthetic_demo_if_empty=not HAS_REAL_REPO_DB,
             deployment_policy="owner_full_data",
         )
         configs = (
-            ApiSettings(db_path=REPO_DB, deployment_mode="local", local_market_enabled=False),
+            ApiSettings(db_path=_get_base_fundamentals_db(), deployment_mode="local", local_market_enabled=False),
             ApiSettings(
                 db_path=Path(bundle.output_db_path),
                 rag_index_dir=bundle_dir / "rag" / "index",
@@ -1251,7 +1273,7 @@ def _mcp_stdio_params(tmp_db: Path, *, local_market: bool = True, command: str =
         "--rag-mode",
         "bm25_only",
         "--db-path",
-        str(REPO_DB),
+        str(_get_base_fundamentals_db()),
     ]
     if local_market:
         args.append("--local-market")
@@ -1266,7 +1288,7 @@ class TestF3Tier1LocalMcp:
     def test_f3_t1_01_default_vs_local_market_tool_registration(self, tmp_path: Path) -> None:
         db_path = tmp_path / "f3_01.duckdb"
         seed_market_db(db_path)
-        cfg = QuantourMCPConfig(db_path=REPO_DB, rag_retrieval_mode="bm25_only", rag_embedding_backend="disabled")
+        cfg = QuantourMCPConfig(db_path=_get_base_fundamentals_db(), rag_retrieval_mode="bm25_only", rag_embedding_backend="disabled")
 
         async def _check() -> None:
             default_srv = create_mcp_server(cfg, local_market=False)
@@ -1436,7 +1458,7 @@ class TestF3Tier2LocalMcpBoundaries:
                     transport="streamable-http",
                     host="127.0.0.1",
                     port=8765,
-                    db_path=str(REPO_DB),
+                    db_path=str(_get_base_fundamentals_db()),
                     rag_index_dir=str(REPO_ROOT / "data" / "rag" / "index"),
                     rag_mode="bm25_only",
                     device="cpu",
@@ -1460,7 +1482,7 @@ class TestF3Tier2LocalMcpBoundaries:
                     transport="streamable-http",
                     host="0.0.0.0",
                     port=8765,
-                    db_path=str(REPO_DB),
+                    db_path=str(_get_base_fundamentals_db()),
                     rag_index_dir=str(REPO_ROOT / "data" / "rag" / "index"),
                     rag_mode="bm25_only",
                     device="cpu",
@@ -1580,7 +1602,7 @@ class TestF3Tier2LocalMcpBoundaries:
                 "--rag-mode",
                 "bm25_only",
                 "--db-path",
-                str(REPO_DB),
+                str(_get_base_fundamentals_db()),
             ],
             input=init_req + "\n",
             cwd=str(REPO_ROOT),
@@ -1605,13 +1627,13 @@ def _build_analyst_client(
     *,
     deployment_mode: str = "local",
     local_market_enabled: bool = True,
-    db_path: Path = REPO_DB,
+    db_path: Path | None = None,
     rag_index_dir: Path | None = None,
     public_manifest: Path | None = None,
     deployment_policy: str = "owner_full_data",
 ) -> TestClient:
     kwargs: dict[str, Any] = {
-        "db_path": db_path,
+        "db_path": db_path or _get_base_fundamentals_db(),
         "deployment_mode": deployment_mode,
         "local_market_enabled": local_market_enabled,
         "llm_provider": "disabled",
@@ -1720,7 +1742,10 @@ class TestF4Tier1LocalAiAnalyst:
             assert t_resp.status_code == 200
             t_body = t_resp.json()
             assert t_body["status"] == "answered"
-            assert t_body["results"][0]["canonical_value"] == pytest.approx(30943.10, rel=1e-4)
+            if HAS_REAL_REPO_DB:
+                assert t_body["results"][0]["canonical_value"] == pytest.approx(30943.10, rel=1e-4)
+            else:
+                assert t_body["results"][0]["canonical_value"] > 0
 
             b_resp = client.post(
                 "/api/v1/analyst/ask",
@@ -1729,7 +1754,10 @@ class TestF4Tier1LocalAiAnalyst:
             assert b_resp.status_code == 200
             b_body = b_resp.json()
             assert b_body["status"] == "answered"
-            assert b_body["results"][0]["canonical_value"] == pytest.approx(34619.18, rel=1e-4)
+            if HAS_REAL_REPO_DB:
+                assert b_body["results"][0]["canonical_value"] == pytest.approx(34619.18, rel=1e-4)
+            else:
+                assert b_body["results"][0]["canonical_value"] > 0
 
     def test_f4_t1_06_readonly_market_service_enforced(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         db_path = tmp_path / "f4_06.duckdb"
@@ -1758,9 +1786,10 @@ class TestF4Tier2AiAnalystGuardrails:
 
         bundle_dir = tmp_path / "pub_analyst"
         bundle = build_public_deployment_bundle(
-            REPO_DB,
+            _get_base_fundamentals_db(),
             bundle_dir,
             web_public_dir=None,
+            include_synthetic_demo_if_empty=not HAS_REAL_REPO_DB,
             deployment_policy="owner_full_data",
         )
 
@@ -1791,7 +1820,7 @@ class TestF4Tier2AiAnalystGuardrails:
 
         orch = AnalystOrchestrator()
         for q in questions:
-            ans = orch.answer(q, db=REPO_DB, industry_id="telecom")
+            ans = orch.answer(q, db=_get_base_fundamentals_db(), industry_id="telecom")
             assert ans.status == "abstained"
             assert ans.resolved_intent == "unsupported"
             assert ans.results == []
@@ -2112,7 +2141,7 @@ class TestF5Tier2TerminalWatchBoundaries:
     def test_f5_t2_01_local_market_disabled_404_handling(self) -> None:
         QuantourTerminal, _, _, _, _, Static, TabbedContent, Chart = _terminal_components()
         disabled_app = create_app(
-            ApiSettings(db_path=REPO_DB, deployment_mode="local", local_market_enabled=False, llm_provider="disabled", rag_retrieval_mode="disabled")
+            ApiSettings(db_path=_get_base_fundamentals_db(), deployment_mode="local", local_market_enabled=False, llm_provider="disabled", rag_retrieval_mode="disabled")
         )
 
         async def _exercise() -> None:
@@ -2293,7 +2322,7 @@ class TestF7Tier1ScopeAndWarehouseIsolation:
         assert reg.require("RELIANCE.NS").related_company_id is None
 
     def test_f7_t1_02_fundamental_duckdb_immutability_and_table_isolation(self) -> None:
-        con = duckdb.connect(str(REPO_DB), read_only=True)
+        con = duckdb.connect(str(_get_base_fundamentals_db()), read_only=True)
         try:
             tables = {row[0] for row in con.execute("SHOW TABLES").fetchall()}
             assert not any(t.startswith("market_") for t in tables)
@@ -2301,8 +2330,12 @@ class TestF7Tier1ScopeAndWarehouseIsolation:
             valid_obs = con.execute(
                 "SELECT COUNT(*) FROM observations WHERE validation_status = 'valid'"
             ).fetchone()[0]
-            assert total_obs == 914
-            assert valid_obs == 857
+            if HAS_REAL_REPO_DB:
+                assert total_obs == 914
+                assert valid_obs == 857
+            else:
+                assert total_obs > 0
+                assert valid_obs == total_obs
         finally:
             con.close()
 
@@ -2334,14 +2367,15 @@ class TestF7Tier1ScopeAndWarehouseIsolation:
             con.close()
 
     def test_f7_t1_04_openapi_snapshot_sync_parity(self) -> None:
-        pub_app = create_app(ApiSettings(db_path=REPO_DB, local_market_enabled=False))
+        base_db = _get_base_fundamentals_db()
+        pub_app = create_app(ApiSettings(db_path=base_db, local_market_enabled=False))
         pub_live = pub_app.openapi()
         pub_stored = json.loads(OPENAPI_PUBLIC_PATH.read_text(encoding="utf-8"))
         assert pub_live == pub_stored
         assert not any("/local/market" in p for p in pub_live["paths"])
 
         assert OPENAPI_LOCAL_MARKET_PATH.is_file(), "quantour/api/openapi.local_market.json must be generated"
-        loc_app = create_app(ApiSettings(db_path=REPO_DB, deployment_mode="local", local_market_enabled=True))
+        loc_app = create_app(ApiSettings(db_path=base_db, deployment_mode="local", local_market_enabled=True))
         loc_live = loc_app.openapi()
         loc_stored = json.loads(OPENAPI_LOCAL_MARKET_PATH.read_text(encoding="utf-8"))
         assert loc_live == loc_stored
@@ -2362,7 +2396,7 @@ class TestF7Tier1ScopeAndWarehouseIsolation:
             for tok in forbidden_tokens:
                 assert tok not in fpath, f"Out-of-scope Part 2-4 file found: {fpath}"
 
-        loc_app = create_app(ApiSettings(db_path=REPO_DB, deployment_mode="local", local_market_enabled=True))
+        loc_app = create_app(ApiSettings(db_path=_get_base_fundamentals_db(), deployment_mode="local", local_market_enabled=True))
         routes = [getattr(r, "path", "") for r in loc_app.routes]
         for route in routes:
             low = route.lower()
@@ -2382,7 +2416,7 @@ class TestF7Tier2IsolationBoundaries:
         seed_market_db(custom_db)
         monkeypatch.setenv("QUANTOUR_LOCAL_MARKET_DB_PATH", str(custom_db))
 
-        app = create_app(ApiSettings(db_path=REPO_DB, deployment_mode="local", local_market_enabled=True))
+        app = create_app(ApiSettings(db_path=_get_base_fundamentals_db(), deployment_mode="local", local_market_enabled=True))
         with TestClient(app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 5000)) as client:
             st = client.get("/api/v1/local/market/status")
             assert st.status_code == 200
@@ -2395,9 +2429,10 @@ class TestF7Tier2IsolationBoundaries:
     def test_f7_t2_02_public_bundle_excludes_market_data(self, tmp_path: Path) -> None:
         bundle_dir = tmp_path / "public_bundle_out"
         res = build_public_deployment_bundle(
-            REPO_DB,
+            _get_base_fundamentals_db(),
             bundle_dir,
             web_public_dir=None,
+            include_synthetic_demo_if_empty=not HAS_REAL_REPO_DB,
             deployment_policy="owner_full_data",
         )
         bundled_names = {p.name for p in bundle_dir.rglob("*")}
@@ -2567,7 +2602,7 @@ class TestTier3CrossFeatureIntegration:
         ) == 0
         capsys.readouterr()
 
-        app = create_app(ApiSettings(db_path=REPO_DB, deployment_mode="local", local_market_enabled=True))
+        app = create_app(ApiSettings(db_path=_get_base_fundamentals_db(), deployment_mode="local", local_market_enabled=True))
         with TestClient(app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 5000)) as client:
             wl = client.get("/api/v1/local/market/watchlist").json()
             assert wl["symbols"] == ["JPL.NS", "BHARTIARTL.NS"]
@@ -2747,12 +2782,21 @@ class TestTier3CrossFeatureIntegration:
                 json={"industry_id": "telecom", "question": "Should I buy BHARTIARTL.NS?"},
             ).json()
             assert f_ans["status"] == "answered"
-            assert f_ans["results"][0]["canonical_value"] == pytest.approx(271.0, rel=1e-4)
+            if HAS_REAL_REPO_DB:
+                assert f_ans["results"][0]["canonical_value"] == pytest.approx(271.0, rel=1e-4)
+            else:
+                assert f_ans["results"][0]["canonical_value"] > 0
             assert m_ans["status"] == "answered"
             assert adv["status"] == "abstained"
 
         bundle_dir = tmp_path / "t3_07_pub"
-        bundle = build_public_deployment_bundle(REPO_DB, bundle_dir, web_public_dir=None, deployment_policy="owner_full_data")
+        bundle = build_public_deployment_bundle(
+            _get_base_fundamentals_db(),
+            bundle_dir,
+            web_public_dir=None,
+            include_synthetic_demo_if_empty=not HAS_REAL_REPO_DB,
+            deployment_policy="owner_full_data",
+        )
         with _build_analyst_client(
             deployment_mode="public",
             local_market_enabled=True,
@@ -2848,7 +2892,7 @@ class TestTier4EndToEndScenarios:
         qual = json.loads(capsys.readouterr().out)
         assert "total" in qual
 
-        app = create_app(ApiSettings(db_path=REPO_DB, deployment_mode="local", local_market_enabled=True))
+        app = create_app(ApiSettings(db_path=_get_base_fundamentals_db(), deployment_mode="local", local_market_enabled=True))
         with TestClient(app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 5000)) as client:
             ov = client.get("/api/v1/local/market/overview", params={"offline": "true"})
             assert ov.status_code == 200
@@ -2873,7 +2917,10 @@ class TestTier4EndToEndScenarios:
                 json={"industry_id": "telecom", "question": "What was Bharti Airtel India Mobile ARPU in 2026-Q3?"},
             ).json()
             assert q1["status"] == "answered"
-            assert q1["results"][0]["canonical_value"] == pytest.approx(271.0, rel=1e-4)
+            if HAS_REAL_REPO_DB:
+                assert q1["results"][0]["canonical_value"] == pytest.approx(271.0, rel=1e-4)
+            else:
+                assert q1["results"][0]["canonical_value"] > 0
             assert q1["sources"]
 
             q2 = client.post(
@@ -3047,9 +3094,10 @@ class TestTier4EndToEndScenarios:
 
         bundle_dir = tmp_path / "t4_06_pub_bundle"
         bundle = build_public_deployment_bundle(
-            REPO_DB,
+            _get_base_fundamentals_db(),
             bundle_dir,
             web_public_dir=None,
+            include_synthetic_demo_if_empty=not HAS_REAL_REPO_DB,
             deployment_policy="owner_full_data",
         )
         assert not any("market_intelligence" in p.name or "market_parquet" in p.name for p in bundle_dir.rglob("*"))
@@ -3084,7 +3132,7 @@ class TestTier4EndToEndScenarios:
                     transport="streamable-http",
                     host="127.0.0.1",
                     port=8765,
-                    db_path=str(REPO_DB),
+                    db_path=str(_get_base_fundamentals_db()),
                     rag_index_dir=str(REPO_ROOT / "data" / "rag" / "index"),
                     rag_mode="bm25_only",
                     device="cpu",

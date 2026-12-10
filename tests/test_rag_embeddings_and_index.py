@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import importlib.util
 from pathlib import Path
+import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -83,18 +86,36 @@ def _sample_chunks() -> list[DocumentChunk]:
     ]
 
 
+HAS_TORCH = importlib.util.find_spec("torch") is not None
+HAS_FAISS = importlib.util.find_spec("faiss") is not None
+
+
 def test_device_resolution_prefixes_and_incremental_cache(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Device fallback works on CPU and mocked CUDA; prefixes & incremental .npz cache behave deterministically."""
-    monkeypatch.setattr("torch.cuda.is_available", lambda: False)
+    if HAS_TORCH:
+        monkeypatch.setattr("torch.cuda.is_available", lambda: False)
+    else:
+        assert resolve_embedding_device("auto") == "cpu"
+        orig_find_spec = importlib.util.find_spec
+        fake_spec = SimpleNamespace(name="torch")
+        monkeypatch.setattr(
+            importlib.util,
+            "find_spec",
+            lambda name, *args, **kwargs: fake_spec if name == "torch" else orig_find_spec(name, *args, **kwargs),
+        )
+        monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(cuda=SimpleNamespace(is_available=lambda: False)))
     assert resolve_embedding_device("auto") == "cpu"
     assert resolve_embedding_device("cpu") == "cpu"
     assert resolve_embedding_device("cuda") == "cuda"
     with pytest.raises(ValueError, match="Unsupported embedding device"):
         resolve_embedding_device("tpu")
 
-    monkeypatch.setattr("torch.cuda.is_available", lambda: True)
+    if HAS_TORCH:
+        monkeypatch.setattr("torch.cuda.is_available", lambda: True)
+    else:
+        monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(cuda=SimpleNamespace(is_available=lambda: True)))
     assert resolve_embedding_device("auto") == "cuda"
     assert resolve_embedding_device("cuda") == "cuda"
 
@@ -136,37 +157,40 @@ def test_index_build_load_checksum_tamper_and_dataset_mismatch(tmp_path: Path) -
     """FAISS + BM25 index enforces SHA-256 tamper protection, dataset version checks, and BM25-only build."""
     chunks = _sample_chunks()
     provider = DeterministicHashingEmbeddingProvider(model_id="quantour-hash-384-v1", dimension=384)
-    vecs = provider.embed_documents([c.retrieval_text for c in chunks])
+    vecs = provider.embed_documents([c.retrieval_text for c in chunks]) if HAS_FAISS else None
 
     idx_dir = tmp_path / "rag_index"
     loaded = build_and_save_index(
         idx_dir,
         chunks,
         vectors=vecs,
-        provider=provider,
+        provider=provider if HAS_FAISS else None,
         chunking_config=ChunkerConfig(tokenizer_mode="heuristic"),
         inaccessible_sources=["trai_qpir_2026_q3"],
         dataset_version="ds_v1_test",
     )
-    assert loaded.vector_ready is True
+    assert loaded.vector_ready is HAS_FAISS
     assert loaded.bm25_ready is True
     assert loaded.manifest.chunk_count == 2
     assert "trai_qpir_2026_q3" in loaded.manifest.inaccessible_sources
 
-    reloaded = load_index(idx_dir, expected_embedding_model_id="quantour-hash-384-v1")
-    q_vec = provider.embed_query("Vodafone Idea Cash EBITDA Ind-AS 116")
-    vec_hits = reloaded.search_vector(q_vec, top_k=2)
+    expected_model_id = "quantour-hash-384-v1" if HAS_FAISS else "disabled"
+    reloaded = load_index(idx_dir, expected_embedding_model_id=expected_model_id)
+    if HAS_FAISS:
+        q_vec = provider.embed_query("Vodafone Idea Cash EBITDA Ind-AS 116")
+        vec_hits = reloaded.search_vector(q_vec, top_k=2)
+        assert chunks[vec_hits[0][0]].company_id in {"airtel", "vi"}
     bm25_hits = reloaded.search_bm25("A2P spam termination charge", top_k=2)
-    assert chunks[vec_hits[0][0]].company_id in {"airtel", "vi"}
     assert chunks[bm25_hits[0][0]].chunk_id == "chk_airtel_1"
     assert "ind_as_116" in tokenize_financial_text("Ind-AS 116 lease liability")
 
-    # Model mismatch marks index incompatible & reports mismatch error cleanly
+    # Model mismatch / missing dense vectors marks index incompatible cleanly
     compat_diff_model = check_compatibility(
         idx_dir, expected_embedding_model_id="BAAI/bge-small-en-v1.5"
     )
     assert compat_diff_model.compatible is False
-    assert any("mismatch" in e.lower() for e in compat_diff_model.errors)
+    expected_err_token = "mismatch" if HAS_FAISS else "vector index unavailable"
+    assert any(expected_err_token in e.lower() for e in compat_diff_model.errors)
 
     # Corrupt chunk artifact bytes -> SHA-256 integrity failure must raise IndexIntegrityError
     (idx_dir / "chunks.jsonl").write_text("tampered content\n", encoding="utf-8")

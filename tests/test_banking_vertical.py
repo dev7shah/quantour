@@ -152,20 +152,21 @@ def test_banking_unit_normalization_xbrl_and_explicit_null_taxonomy() -> None:
     )
     assert obs_mn.canonical_value == pytest.approx(1172952.0)
 
-    # Real SEBI Reg 33 XBRL XML extraction + quarantine isolation
+    # Real SEBI Reg 33 XBRL XML extraction + quarantine isolation (only when gitignored local XBRL exists)
     adapter = BankingAdapter()
     metric_units = {m.metric_id: m.canonical_unit for m in adapter.get_metrics()}
     hdfc_src = next(s for s in adapter.get_sources() if s.source_id == "hdfc_xbrl_standalone_2025_q2")
     xbrl_path = RAW_DIR / "banking" / "xbrl" / "hdfc_2025-Q2_standalone.xml"
-    extracted = _extract_xbrl_filing(hdfc_src, xbrl_path, metric_units)
-    by_metric = {(o.metric_id, o.scope_group): o for o in extracted}
+    if xbrl_path.is_file():
+        extracted = _extract_xbrl_filing(hdfc_src, xbrl_path, metric_units)
+        by_metric = {(o.metric_id, o.scope_group): o for o in extracted}
 
-    assert by_metric[("net_interest_income", "banking_standalone")].canonical_value == pytest.approx(31437.97)
-    assert by_metric[("profit_after_tax", "banking_standalone")].canonical_value == pytest.approx(18155.21)
-    assert by_metric[("gross_npa_ratio", "banking_standalone")].canonical_value == pytest.approx(1.4)
-    # Non-annualised XBRL ROA (~0.48%) is strictly quarantined
-    assert by_metric[("roa", "hdfc_non_annualised_roa")].validation_status == "quarantined"
-    assert by_metric[("roa", "hdfc_non_annualised_roa")].canonical_value == pytest.approx(0.48)
+        assert by_metric[("net_interest_income", "banking_standalone")].canonical_value == pytest.approx(31437.97)
+        assert by_metric[("profit_after_tax", "banking_standalone")].canonical_value == pytest.approx(18155.21)
+        assert by_metric[("gross_npa_ratio", "banking_standalone")].canonical_value == pytest.approx(1.4)
+        # Non-annualised XBRL ROA (~0.48%) is strictly quarantined
+        assert by_metric[("roa", "hdfc_non_annualised_roa")].validation_status == "quarantined"
+        assert by_metric[("roa", "hdfc_non_annualised_roa")].canonical_value == pytest.approx(0.48)
 
     # Explicit NULL classification in DuckDB: unknown_not_disclosed vs not_applicable vs quarantined
     missing = _build_explicit_missing_observations(metric_units)
@@ -176,6 +177,10 @@ def test_banking_unit_normalization_xbrl_and_explicit_null_taxonomy() -> None:
     )
 
 
+@pytest.mark.skipif(
+    not REPO_DB.is_file(),
+    reason="Requires local research warehouse at data/processed/quantour.duckdb",
+)
 def test_banking_duckdb_scope_isolation_stock_guards_and_analytics_pillars() -> None:
     with open_analytics_db(REPO_DB) as ro_db:
         # HDFC non-annualised ROA cannot leak into v_valid_observations
@@ -289,6 +294,9 @@ def test_banking_deterministic_insights_lineage_thresholds_and_non_causal_guard(
             generate_banking_insights(db=rw_db, raw_dir=RAW_DIR)
     finally:
         rw_db.close()
+
+    if not REPO_DB.is_file():
+        pytest.skip("Requires local research warehouse at data/processed/quantour.duckdb")
 
     default_insights = generate_banking_insights(db_path=REPO_DB, raw_dir=RAW_DIR)
     assert len(default_insights) >= 12
