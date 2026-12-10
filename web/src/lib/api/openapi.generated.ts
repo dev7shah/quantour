@@ -3714,7 +3714,7 @@ export interface components {
              * @default discovered
              * @enum {string}
              */
-            lifecycle_status: "discovered" | "registered" | "download_pending" | "downloaded" | "checksum_verified" | "extraction_pending" | "extracted" | "metadata_validated" | "chunked" | "indexed" | "failed" | "quarantined" | "superseded";
+            lifecycle_status: "discovered" | "registered" | "download_pending" | "downloaded" | "checksum_verified" | "extraction_pending" | "extracted" | "metadata_validated" | "chunked" | "indexed" | "duplicate" | "skipped" | "failed" | "quarantined" | "superseded";
             /**
              * Chunk Count
              * @default 0

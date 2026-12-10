@@ -26,9 +26,15 @@ _DEFAULT_RELATIVE_DB_PATH = Path("data/processed/quantour.duckdb")
 
 
 def _resolve_repo_relative_path(raw_path: str | Path) -> Path:
+    from quantour.ops.paths import resolve_data_root
+
     path = Path(raw_path)
     if path.is_absolute():
         return path
+    norm = str(path).replace("\\", "/")
+    if norm == "data" or norm.startswith("data/"):
+        rel_parts = path.parts[1:]
+        return (resolve_data_root().joinpath(*rel_parts)).resolve()
     if (_REPO_ROOT / "pyproject.toml").exists():
         return (_REPO_ROOT / path).resolve()
     return path.resolve()

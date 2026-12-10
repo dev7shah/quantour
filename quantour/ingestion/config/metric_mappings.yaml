@@ -406,10 +406,12 @@ mappings:
     canonical_unit: PERCENT
     currency: PERCENT
     accounting_standard: Indian GAAP (RBI)
+    scope_overrides:
+      hdfc_consolidated: ambiguous
     tolerance_abs: 0.02
     tolerance_rel: 0.02
     status: verified
-    notes: XBRL pure decimal ratio (e.g. 0.0111 -> 1.11%).
+    notes: XBRL pure decimal ratio (e.g. 0.0111 -> 1.11%); consolidated HDFC emits 0 placeholder.
 
   - mapping_id: nse_banking_nnpa_ratio
     mapping_version: "1.0.0"
@@ -426,10 +428,35 @@ mappings:
     canonical_unit: PERCENT
     currency: PERCENT
     accounting_standard: Indian GAAP (RBI)
+    scope_overrides:
+      hdfc_consolidated: ambiguous
     tolerance_abs: 0.02
     tolerance_rel: 0.02
     status: verified
-    notes: XBRL pure decimal Net NPA ratio (e.g. 0.0037 -> 0.37%).
+    notes: XBRL pure decimal Net NPA ratio (e.g. 0.0037 -> 0.37%); consolidated HDFC emits 0 placeholder.
+
+  # ------------------------------------------------------------------
+  # NSE Ind-AS XBRL (in-indas) -> telecom
+  # ------------------------------------------------------------------
+  - mapping_id: nse_telecom_revenue
+    mapping_version: "1.0.0"
+    provider: nse
+    taxonomy: in-indas
+    concept: RevenueFromOperations
+    industry_id: telecom
+    canonical_metric_id: revenue
+    metric_classification: flow
+    period_type: duration
+    min_duration_days: 75
+    max_duration_days: 105
+    expected_raw_unit: INR
+    canonical_unit: INR_CRORE
+    currency: INR
+    accounting_standard: Ind AS
+    tolerance_abs: 1.0
+    tolerance_rel: 0.005
+    status: verified
+    notes: Quarterly Ind-AS RevenueFromOperations preserving consolidated vs parent-standalone scopes cleanly.
 
   # Explicitly blocked/ambiguous Banking XBRL concepts:
   - mapping_id: nse_banking_roa_hdfc_ambiguous

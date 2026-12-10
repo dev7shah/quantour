@@ -21,6 +21,7 @@ from quantour.ops.freshness import compute_unified_freshness
 from quantour.ops.jobs import OpsStore
 from quantour.ops.maintenance import (
     create_verified_backup,
+    initialize_local_workspace,
     inspect_storage_usage,
     run_retention_maintenance,
     verify_backup,
@@ -162,8 +163,16 @@ def add_ops_commands(subparsers: argparse._SubParsersAction[Any]) -> None:
     bg.add_argument("--format", choices=["json", "markdown", "html"], default="json")
     bg.add_argument("--out", default=None)
 
+    # 10. quantour init
+    p_init = subparsers.add_parser("init", help="Initialize Quantour data workspace, default config, and optional synthetic demo data")
+    p_init.add_argument("--data-dir", default=None, help="Target data workspace root (defaults to QUANTOUR_DATA_DIR or ./data)")
+    p_init.add_argument("--demo", action="store_true", help="Seed synthetic demo warehouse, regulatory database, and BM25 RAG indexes")
+    p_init.add_argument("--profile", choices=["full", "lightweight", "market_only", "corporate_only", "regulatory_only", "offline"], default="lightweight")
+    p_init.add_argument("--force", action="store_true", help="Overwrite existing config or demo database")
+    p_init.add_argument("--format", choices=["table", "json"], default="json")
 
-OPS_COMMAND_NAMES = frozenset({"sync", "backfill", "scheduler", "providers", "data", "documents", "jobs", "doctor", "briefing"})
+
+OPS_COMMAND_NAMES = frozenset({"sync", "backfill", "scheduler", "providers", "data", "documents", "jobs", "doctor", "briefing", "init"})
 
 
 def handle_ops_command(args: argparse.Namespace) -> int:
@@ -388,5 +397,15 @@ def handle_ops_command(args: argparse.Namespace) -> int:
                 Path(args.out).write_text(text, encoding="utf-8")
             print(text)
             return 0
+
+    if cmd == "init":
+        init_res = initialize_local_workspace(
+            data_dir=Path(args.data_dir) if args.data_dir else None,
+            demo=bool(args.demo),
+            profile=args.profile,
+            force=bool(args.force),
+        )
+        _print_out(init_res, fmt=fmt)
+        return 0
 
     return 1

@@ -66,6 +66,9 @@ def generate_corporate_report(
     entity_key: str | None = None,
     reporting_scope: str | None = None,
     limit: int = 25,
+    fundamental_db_path: Path | None = None,
+    corporate_index_dir: Path | None = None,
+    base_index_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Generate a structured, traceable corporate research report in Markdown and JSON."""
     if report_type not in CORPORATE_REPORT_TEMPLATES:
@@ -82,7 +85,14 @@ def generate_corporate_report(
 
     if report_type == "corporate_earnings_digest":
         assert ent is not None
-        digest = build_earnings_digest(service, ent.entity_id, reporting_scope=reporting_scope)
+        digest = build_earnings_digest(
+            service,
+            ent.entity_id,
+            reporting_scope=reporting_scope,
+            fundamental_db_path=fundamental_db_path,
+            corporate_index_dir=corporate_index_dir,
+            base_index_dir=base_index_dir,
+        )
         if digest.get("entity_note"):
             limitations.append(digest["entity_note"])
         citations = digest.get("evidence_citations", [])
@@ -142,7 +152,13 @@ def generate_corporate_report(
         res = service.list_events(entity_key=ent.entity_id if ent else None, limit=limit)
         items = res["items"]
         if ent is not None:
-            citations = search_corporate_and_base_rag(f"{ent.display_name} corporate disclosures", entity_key=ent.entity_id, top_k=3).get("citations", [])
+            citations = search_corporate_and_base_rag(
+                f"{ent.display_name} corporate disclosures",
+                entity_key=ent.entity_id,
+                top_k=3,
+                corporate_index_dir=corporate_index_dir,
+                base_index_dir=base_index_dir,
+            ).get("citations", [])
         sections.append({"heading": "Canonical Events Timeline", "data": items})
         title = f"{meta['title']}: {ent.display_name if ent else 'All Covered Entities'}"
         md_lines = [

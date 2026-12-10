@@ -70,8 +70,13 @@ def _atomic_write(path: Path, content: bytes) -> None:
 class ProviderCache:
     """Immutable payloads with per-request pointers. Each refresh retains the prior bytes."""
 
-    def __init__(self, root: Path | str = Path("data/provider_cache")) -> None:
-        self.root = Path(root)
+    def __init__(self, root: Path | str | None = None) -> None:
+        if root is None:
+            from quantour.ops.paths import resolve_data_root
+
+            self.root = resolve_data_root() / "provider_cache"
+        else:
+            self.root = Path(root)
 
     def acquire(
         self,

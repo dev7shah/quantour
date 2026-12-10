@@ -1,17 +1,17 @@
 {
   "snapshot_version": "phase11-static-v2",
-  "generated_at": "2026-12-07T17:41:40.858538+00:00",
-  "dataset_version": "559ffe3d3d863821",
+  "generated_at": "2026-12-10T07:58:07.760435+00:00",
+  "dataset_version": "5fbf1fc4de309f5e",
   "deployment_policy": "owner_full_data",
   "policy_selected_by": "project_owner",
   "data_origin": "owner_full_data",
   "is_synthetic_demo": false,
   "synthetic_demo_warning": null,
   "dataset_meta": {
-    "dataset_version": "559ffe3d3d863821",
+    "dataset_version": "5fbf1fc4de309f5e",
     "db_path": "quantour_public.duckdb",
     "db_size_bytes": 6565888,
-    "db_modified_at": "2026-12-07T17:41:39.702639+00:00",
+    "db_modified_at": "2026-12-10T07:58:06.719626+00:00",
     "read_only": true,
     "supported_industries": [
       "telecom",
@@ -230,7 +230,7 @@
     "industry_id": "telecom",
     "period_id": "2026-Q3",
     "scope_group": "india_operator_reported",
-    "dataset_version": "559ffe3d3d863821",
+    "dataset_version": "5fbf1fc4de309f5e",
     "is_full_market_total": false,
     "headline_kpis": {
       "is_full_market_total": false,
@@ -7783,7 +7783,7 @@
     "industry_id": "banking",
     "period_id": "2026-Q3",
     "scope_group": "banking_standalone",
-    "dataset_version": "559ffe3d3d863821",
+    "dataset_version": "5fbf1fc4de309f5e",
     "is_full_market_total": false,
     "headline_kpis": {
       "is_full_market_total": false,

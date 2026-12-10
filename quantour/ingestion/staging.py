@@ -330,12 +330,24 @@ class IngestionLedger:
 
 def _resolve_scope(raw_scope: str | None, company_cfg: Any) -> tuple[str, str]:
     cleaned = (raw_scope or "").strip().lower()
+    cid = company_cfg.company_id
     if cleaned in {"standalone", "bank_standalone", "banking_standalone"}:
-        return f"{company_cfg.company_id}_standalone", company_cfg.scope_group
-    if cleaned in {"consolidated", f"{company_cfg.company_id}_consolidated"}:
+        if company_cfg.industry_id == "telecom":
+            if cid == "jio":
+                return "jpl_standalone", "jpl_standalone"
+            return f"{cid}_standalone", f"{cid}_standalone"
+        return f"{cid}_standalone", company_cfg.scope_group
+    if cleaned in {"consolidated", f"{cid}_consolidated"}:
         if company_cfg.industry_id == "banking":
-            return f"{company_cfg.company_id}_consolidated", f"{company_cfg.company_id}_consolidated"
-        return f"{company_cfg.company_id}_consolidated", company_cfg.scope_group
+            return f"{cid}_consolidated", "banking_consolidated"
+        if company_cfg.industry_id == "telecom":
+            if cid == "airtel":
+                return "consolidated_group", "airtel_consolidated_group"
+            if cid == "jio":
+                return "digital_services_jpl", "jpl_digital_consolidated"
+            if cid == "vi":
+                return "consolidated_india", "india_operator_reported"
+        return f"{cid}_consolidated", company_cfg.scope_group
     if cleaned in {"filing_entity", ""}:
         return company_cfg.default_reporting_scope, company_cfg.scope_group
     if cleaned == "unknown":
@@ -750,7 +762,12 @@ def validate_staged_batch(
             f"{company_cfg.company_id}_standalone",
             f"{company_cfg.company_id}_consolidated",
         ],
+        "banking_consolidated": [f"{company_cfg.company_id}_consolidated"],
         f"{company_cfg.company_id}_consolidated": [f"{company_cfg.company_id}_consolidated"],
+        f"{company_cfg.company_id}_standalone": [f"{company_cfg.company_id}_standalone"],
+        "jpl_standalone": ["jpl_standalone"],
+        "airtel_standalone": ["airtel_standalone"],
+        "vi_standalone": ["vi_standalone"],
         "unknown": ["unknown"],
     }
     issues = validate_observations(

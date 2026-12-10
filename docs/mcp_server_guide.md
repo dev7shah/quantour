@@ -151,8 +151,9 @@ Ready-to-use `stdio` client templates live under [`examples/mcp/`](../examples/m
 - **[`cursor_mcp.json`](../examples/mcp/cursor_mcp.json)**: Uses `${workspaceFolder}/.venv/bin/quantour-mcp` with `--rag-mode auto --device cpu` for Cursor (copy into `.cursor/mcp.json`). Automatically uses hybrid BM25 + FAISS when `[rag]` and `faiss.index` exist, or falls back to BM25.
 - **[`generic_stdio_mcp.json`](../examples/mcp/generic_stdio_mcp.json)**: Launches `python -m quantour.mcp.server --transport stdio --rag-mode bm25_only` using relative repository paths, suitable for any generic MCP host run from the repository root with `.venv` activated (or by replacing `"python"` with `.venv/bin/python`).
 
-For personal Yahoo Finance Market Intelligence (`--local-market`, restricted to `--transport stdio`), add `--local-market` to your local stdio client arguments. This registers **6 additional read-only, annotated market tools** backed by the isolated local store (`data/provider_cache/market_intelligence.duckdb`):
+For personal Yahoo Finance Market Intelligence (`--local-market`, restricted to `--transport stdio`), add `--local-market` to your local stdio client arguments. This registers **7 additional read-only, annotated market tools** (`18` total) backed by the isolated local store (`data/provider_cache/market_intelligence.duckdb`):
 - `list_market_instruments` — Filter the 41 verified instruments, session states, and cached bar counts.
+- `get_market_overview_tool` — Aggregated watchlist overview, market session states, and quote readiness summary.
 - `get_local_market_snapshot` — Single-instrument quote, recent OHLCV bars, and summary metrics (defaults to `offline=true` cached read-only; pass `offline=false` to force live refresh).
 - `get_market_history` — Bounded historical OHLCV bars across verified intervals (`1m..1mo`) and `raw_unadjusted` vs `dividend_split_adjusted`.
 - `get_market_indicators` — Deterministic returns, SMA/EMA, MACD, RSI(14), Bollinger, ATR(14), volatility, and `candle_vwap_approx`.
@@ -165,7 +166,7 @@ For personal Yahoo Finance Market Intelligence (`--local-market`, restricted to 
 
 ## 4.6 Corporate Intelligence Tools (`--corporate`, Part 2 Opt-In Stdio)
 
-Passing `--corporate` alongside stdio transport exposes 11 read-only Corporate Intelligence tools querying isolated `data/provider_cache/corporate_intelligence.duckdb` and `data/rag/corporate_index/` without mutating `data/processed/quantour.duckdb` (`streamable-http` rejects `--corporate`, preserving the clean 11-tool remote/default contract):
+Passing `--corporate` alongside stdio transport exposes **13 read-only Corporate Intelligence tools** (`24` total) querying isolated `data/provider_cache/corporate_intelligence.duckdb` and `data/rag/corporate_index/` without mutating `data/processed/quantour.duckdb` (`streamable-http` rejects `--corporate`, preserving the clean 11-tool remote/default contract):
 
 ```bash
 .venv/bin/quantour-mcp --db-path data/processed/quantour.duckdb --rag-mode bm25_only --corporate
@@ -180,7 +181,9 @@ Passing `--corporate` alongside stdio transport exposes 11 read-only Corporate I
 - `list_corporate_actions` — Validated corporate actions (dividends, stock splits, bonus/rights issues, buybacks, demergers).
 - `get_corporate_action_analytics` — Dividend timeline, trailing 12M DPS, payment frequency, split/bonus history, and trailing dividend yield (no double-adjustment).
 - `get_event_market_reactions` — Pre/post-disclosure return windows (`T0..T+10`), 20-day relative volume, benchmark excess return (`^NSEBANK` / `^NSEI`), and non-causal disclosure note.
+- `list_corporate_documents_tool` — List tracked corporate filings and lifecycle states (`indexed`, `discovered`, `duplicate`, `quarantined`, `failed`).
 - `search_corporate_documents` — Lexical BM25 retrieval across `data/rag/corporate_index/` and Quantour's baseline index with `has_page_numbers` accuracy and passage sanitization.
+- `generate_corporate_report_tool` — Generate any of the 5 deterministic Part 2 corporate research reports (`format="markdown"` \| `"json"`).
 - `get_corporate_coverage_status` — Entity/provider database counts, cursor freshness, and explicit provider health status (including BSE HTTP `403` `blocked_403`).
 
 [Corporate Intelligence guide](corporate_intelligence_guide.md) · [Earnings & XBRL guide](earnings_ingestion_guide.md) · [Corporate action methodology](corporate_action_methodology.md)
@@ -285,7 +288,7 @@ Use these filters with `query_historical_observations`. Its results include the 
 
 ## 9. Opt-In Regulatory & Macroeconomic MCP Tools (`--regulatory`, Part 3)
 
-By default, `quantour-mcp` and `create_mcp_server()` expose strictly the **11 baseline tools** and **10 resources** documented above so existing client contracts remain unchanged. Passing `--regulatory` (or `create_mcp_server(local_regulatory=True)`) additionally registers **10 read-only Part 3 regulatory & macroeconomic tools** backed by isolated `data/provider_cache/regulatory_intelligence.duckdb` and `data/rag/regulatory_index/` (with zero mutating sync/import tools exposed over MCP):
+By default, `quantour-mcp` and `create_mcp_server()` expose strictly the **11 baseline tools** and **10 resources** documented above so existing client contracts remain unchanged. Passing `--regulatory` (or `create_mcp_server(local_regulatory=True)`) additionally registers **11 read-only Part 3 regulatory & macroeconomic tools** (`22` total) backed by isolated `data/provider_cache/regulatory_intelligence.duckdb` and `data/rag/regulatory_index/` (with zero mutating sync/import tools exposed over MCP):
 
 ```bash
 .venv/bin/quantour-mcp --transport stdio --rag-mode bm25_only --regulatory
@@ -294,6 +297,7 @@ By default, `quantour-mcp` and `create_mcp_server()` expose strictly the **11 ba
 | Part 3 MCP Tool | Purpose |
 |---|---|
 | `get_regulatory_overview` | RBI & TRAI counts, dataset cadence freshness states, provider health, and headline snapshots (`as_of_date`). |
+| `list_regulatory_series_catalog` | Browse registered RBI/FBIL/TRAI series definitions, categories, units, frequencies, and source provenance. |
 | `query_regulatory_series` | Query any registered `series_id` with point-in-time `as_of_date`, `reporting_scope`, `operator_id`, and stock/flow-safe resampling. |
 | `get_fx_reference_rates` | Official FBIL/RBI FX reference rates, changes, realized volatility, comparisons, and MPC event windows. |
 | `get_monetary_policy_and_liquidity` | Effective policy corridor (`Repo`/`SDF`/`MSF`), MPC events, MMO net liquidity regime (`Sec F`), and `WACR`/`TREPS` spreads. |

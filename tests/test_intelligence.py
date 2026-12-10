@@ -60,7 +60,8 @@ def test_cli_analyze_and_insights_execute_readonly(capsys: pytest.CaptureFixture
     assert len(analyze_out["revenue_rankings"]) == 3
     default_hhi, = analyze_out["hhi_concentration"]
     assert default_hhi["period"] == "2026-Q3"
-    assert default_hhi["hhi_lower_bound"] is None
+    assert default_hhi["status"] == "ok"
+    assert default_hhi["hhi_lower_bound"] == pytest.approx(3248.67, abs=1e-2)
 
     assert cli.main(["analyze", "--period", "2026-Q2", "--format", "json"]) == 0
     june_hhi, = json.loads(capsys.readouterr().out)["hhi_concentration"]

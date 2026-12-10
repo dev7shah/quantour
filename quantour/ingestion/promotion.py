@@ -1054,6 +1054,13 @@ def promote_observations(
                 except Exception:
                     db.conn.execute("ROLLBACK")
                     raise
+                else:
+                    try:
+                        from quantour.api.cache import clear_ro_cache
+
+                        clear_ro_cache()
+                    except Exception:
+                        pass
 
             if simulate_failure_after_commit:
                 raise RuntimeError("Simulated failure after DuckDB COMMIT before SQLite ledger update.")

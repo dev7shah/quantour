@@ -67,7 +67,7 @@ flowchart LR
   - [`quantour/intelligence/corporate_analyst.py`](../quantour/intelligence/corporate_analyst.py) deterministically answers corporate disclosure, dividend/yield, earnings calendar, event-reaction, listing-timeline (`JPL`), and document coverage questions while keeping buy/sell investment advice abstentions and telecom/banking fundamental KPI routing intact.
   - [`quantour/corporate/reports.py`](../quantour/corporate/reports.py) generates 5 Markdown/JSON presets cleanly separate from Phase 8 Research Studio templates (`corporate_earnings_digest`, `corporate_action_summary`, `disclosure_event_timeline_report`, `company_event_study_summary`, `disclosure_coverage_and_health_report`).
 - **Opt-In Read-Only MCP (`--corporate`)**:
-  - `quantour-mcp --corporate` (stdio only) registers 11 read-only corporate tools.
+  - `quantour-mcp --corporate` (stdio only) registers 13 read-only corporate tools (`24` total).
 
 ---
 

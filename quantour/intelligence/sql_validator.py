@@ -589,7 +589,7 @@ def validate_sql_result_semantics(
         for n in tree.find_all(exp.Sum, exp.Avg, exp.Median, exp.Stddev)
         if any(c.name.lower() == "canonical_value" for c in n.find_all(exp.Column))
     ]
-    filtered_industries = _extract_string_eq_or_in(tree, "industry_id")
+    filtered_industries = _extract_string_eq_or_in(tree, {"industry_id"})
     if uses_metric_view and numeric_agg_over_val:
         # Check distinct scope_groups/units/metrics/industries in the underlying slice
         clauses: list[str] = []

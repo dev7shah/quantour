@@ -38,6 +38,11 @@ _FUNDAMENTAL_EXCLUSIVE_RE = re.compile(
     re.IGNORECASE,
 )
 
+_DOC_RAG_EXCLUSION_RE = re.compile(
+    r"\b(?:agr\s+resolution|agr\s+dues|aditya\s+birla|equity\s+infusion)\b",
+    re.IGNORECASE,
+)
+
 _DAYS_WINDOW_RE = re.compile(r"\blast\s+(\d+)\s+days?\b", re.IGNORECASE)
 
 
@@ -57,6 +62,8 @@ def is_corporate_question(question: str, service: CorporateService | None = None
     if not q:
         return False, []
     svc = service or CorporateService(read_only=True)
+    if _DOC_RAG_EXCLUSION_RE.search(q):
+        return False, []
     if _FUNDAMENTAL_EXCLUSIVE_RE.search(q) and not re.search(
         r"\b(?:announc|dividend|split|bonus|board\s+meeting|react(?:ed|ion)|earnings\s+date|disclosure\s+volume)\b",
         q,

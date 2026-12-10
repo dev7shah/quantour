@@ -975,5 +975,86 @@ def test_bounded_download_does_not_overwrite_full_historical_candles(tmp_path):
     assert svc.get_candles(nsei.symbol, interval="1wk", offline=True)["candles"][-1].close == 26328.55
 
 
+def test_hkex_early_close_cas_holidays_and_cme_ny_weekend_dst() -> None:
+    from quantour.market.calendar import evaluate_market_session
+
+    # HKEX half-day eve (Christmas Eve 2026): 12:00 HKT is open, 12:05 HKT is CAS after_market, 12:30 HKT is closed (not lunch break)
+    assert evaluate_market_session("hkex", now_utc=datetime(2026, 12, 24, 4, 0, tzinfo=timezone.utc)).state == "regular"
+    cas_half = evaluate_market_session("hkex", now_utc=datetime(2026, 12, 24, 4, 5, tzinfo=timezone.utc))
+    assert cas_half.state == "after_market" and not cas_half.is_open
+    closed_half = evaluate_market_session("hkex", now_utc=datetime(2026, 12, 24, 4, 30, tzinfo=timezone.utc))
+    assert closed_half.state == "closed_after_hours" and "half-day" in closed_half.reason
+    # Regular HKEX Closing Auction Session (16:00-16:10 HKT) + 2027 holiday
+    assert evaluate_market_session("hkex", now_utc=datetime(2026, 12, 23, 8, 5, tzinfo=timezone.utc)).state == "after_market"
+    assert evaluate_market_session("hkex", now_utc=datetime(2027, 6, 9, 2, 0, tzinfo=timezone.utc)).state == "closed_holiday"
+
+    # CME Globex & FX follow America/New_York EST/EDT weekend rules cleanly across DST
+    assert evaluate_market_session("cme_futures", now_utc=datetime(2026, 1, 18, 22, 30, tzinfo=timezone.utc)).state == "closed_weekend"
+    assert evaluate_market_session("cme_futures", now_utc=datetime(2026, 1, 18, 23, 5, tzinfo=timezone.utc)).is_open is True
+    assert evaluate_market_session("cme_futures", now_utc=datetime(2026, 7, 17, 21, 5, tzinfo=timezone.utc)).state == "closed_weekend"
+    assert evaluate_market_session("fx_24x5", now_utc=datetime(2026, 7, 17, 21, 5, tzinfo=timezone.utc)).state == "closed_weekend"
+    assert evaluate_market_session("cme_futures", now_utc=datetime(2026, 4, 3, 14, 0, tzinfo=timezone.utc)).state == "closed_holiday"
+    assert evaluate_market_session("cme_futures", now_utc=datetime(2026, 11, 27, 19, 0, tzinfo=timezone.utc)).state == "closed_after_hours"
+
+
+def test_trading_session_windows_cme_early_close_hkex_half_day_and_ny_weekend() -> None:
+    from quantour.market.calendar import trading_session_windows
+
+    # Thanksgiving 2026 (Thu 2026-11-26): CME halts 13:00-18:00 ET (18:00-23:00 UTC)
+    assert (
+        trading_session_windows(
+            "cme_futures",
+            datetime(2026, 11, 26, 18, 0, tzinfo=timezone.utc),
+            datetime(2026, 11, 26, 22, 59, tzinfo=timezone.utc),
+        )
+        == []
+    )
+    # Day after Thanksgiving 2026 (Fri 2026-11-27): CME closes early at 13:45 ET (18:45 UTC)
+    assert (
+        trading_session_windows(
+            "cme_futures",
+            datetime(2026, 11, 27, 18, 45, tzinfo=timezone.utc),
+            datetime(2026, 11, 27, 23, 59, tzinfo=timezone.utc),
+        )
+        == []
+    )
+    # Sunday-only query strictly before reopen (05:00Z..18:00Z on 2026-01-18) must report zero active windows
+    assert (
+        trading_session_windows(
+            "cme_futures",
+            datetime(2026, 1, 18, 5, 0, tzinfo=timezone.utc),
+            datetime(2026, 1, 18, 18, 0, tzinfo=timezone.utc),
+        )
+        == []
+    )
+    assert (
+        trading_session_windows(
+            "fx_24x5",
+            datetime(2026, 1, 18, 5, 0, tzinfo=timezone.utc),
+            datetime(2026, 1, 18, 18, 0, tzinfo=timezone.utc),
+        )
+        == []
+    )
+    # Sunday reopen follows America/New_York DST: 18:00 ET in Jan (EST = 23:00 UTC)
+    jan_reopen = trading_session_windows(
+        "cme_futures",
+        datetime(2026, 1, 18, 22, 0, tzinfo=timezone.utc),
+        datetime(2026, 1, 18, 23, 30, tzinfo=timezone.utc),
+    )
+    assert len(jan_reopen) == 1
+    assert abs(jan_reopen[0][2] - 30.0) < 1e-6
+
+    # HKEX half-day (2026-12-24 09:30-12:00 HKT = 01:30-04:00 UTC) has 150 active minutes, no lunch subtraction
+    hk_half = trading_session_windows(
+        "hkex",
+        datetime(2026, 12, 24, 1, 0, tzinfo=timezone.utc),
+        datetime(2026, 12, 24, 5, 0, tzinfo=timezone.utc),
+    )
+    assert len(hk_half) == 1
+    assert abs(hk_half[0][2] - 150.0) < 1e-6
+
+
+
+
 
 

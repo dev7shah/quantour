@@ -186,9 +186,9 @@ def test_semantic_catalog_grounding_security_and_resolvers() -> None:
     cat = build_semantic_catalog(db_path=REPO_DB)
     assert cat.supported_industries == ["telecom", "banking"]
     assert [c.company_id for c in cat.companies if c.industry_id == "telecom"] == ["airtel", "jio", "vi"]
-    assert len([m for m in cat.metrics if m.industry_id == "telecom"]) == 7
+    assert len([m for m in cat.metrics if m.industry_id == "telecom"]) == 8
     assert [c.company_id for c in cat.companies if c.industry_id == "banking"] == ["axis", "hdfc", "icici"]
-    assert len([m for m in cat.metrics if m.industry_id == "banking"]) == 20
+    assert len([m for m in cat.metrics if m.industry_id == "banking"]) == 21
     assert len(cat.reporting_periods) == 6
     view_names = cat.allowed_view_names()
     assert view_names == {

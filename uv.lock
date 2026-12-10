@@ -3736,6 +3736,7 @@ name = "quantour"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "beautifulsoup4" },
     { name = "duckdb" },
     { name = "fastapi" },
     { name = "httpx" },
@@ -3775,6 +3776,7 @@ terminal = [
 
 [package.metadata]
 requires-dist = [
+    { name = "beautifulsoup4", specifier = ">=4.12.0" },
     { name = "duckdb", specifier = ">=1.0.0" },
     { name = "faiss-cpu", marker = "extra == 'rag'", specifier = ">=1.10.0" },
     { name = "fastapi", specifier = ">=0.115.0" },

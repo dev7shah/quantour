@@ -2,13 +2,21 @@
 
 Verified read-only Model Context Protocol (MCP) distribution wrapper over the core `quantour` package.
 
-> **PyPI Availability Check (2026-12-09)**: `https://pypi.org/pypi/quantour-mcp/json` returned HTTP `404` (name available; not yet published to PyPI). Install locally from a cloned Quantour repository (`uv pip install -e .` or `uvx --from . quantour-mcp`) until published to PyPI/TestPyPI.
+> **PyPI Availability Check (2026-12-10)**: Both `https://pypi.org/pypi/quantour/json` and `https://pypi.org/pypi/quantour-mcp/json` returned HTTP `404` (names available; neither published to PyPI yet). Until authorized release, run from built wheels (`uvx --with-editable . quantour-mcp` or `uvx --from ./dist/quantour-0.1.0-py3-none-any.whl quantour-mcp`) or install locally (`uv pip install ./dist/*.whl`).
 
-## Local Dataset Discovery
+## Local Dataset Discovery & First-Run Initialization
 
-`quantour-mcp` does not bundle proprietary financial data inside the wheel. Point it to your local Quantour data directory using CLI flags or `QUANTOUR_DATA_DIR`:
+`quantour-mcp` does not bundle restricted raw provider caches or private keys inside the wheel. Point it to your local Quantour data directory using CLI flags or `QUANTOUR_DATA_DIR`, or initialize a synthetic demo workspace on first run:
 
 ```bash
+# Option A: Seed a clean local synthetic demo workspace
+quantour init --demo
+quantour-mcp --all
+
+# Option B: Auto-seed demo datasets on first MCP startup
+quantour-mcp --all --init-demo-if-missing
+
+# Option C: Point to an existing Quantour data directory
 export QUANTOUR_DATA_DIR=/path/to/quantour/data
 quantour-mcp --all
 ```

@@ -27,7 +27,8 @@ def _file_version(path: Path) -> dict[str, Any]:
     if not resolved.is_file():
         return {"exists": False, "path": resolved.name, "size_bytes": 0, "version": "absent"}
     st = resolved.stat()
-    tag = hashlib.sha256(f"{resolved.name}:{st.st_size}:{st.st_mtime_ns}".encode()).hexdigest()[:16]
+    with resolved.open("rb") as handle:
+        tag = hashlib.file_digest(handle, "sha256").hexdigest()[:16]
     return {
         "exists": True,
         "path": resolved.name,
@@ -102,6 +103,26 @@ def compute_dataset_versions(
                 cnt = int(conn.execute("SELECT COUNT(*) FROM observations").fetchone()[0])
             components["fundamentals_warehouse"]["content_version"] = sig
             components["fundamentals_warehouse"]["observations"] = cnt
+        except Exception:
+            pass
+
+    if c_db.is_file():
+        try:
+            with duckdb_connection(c_db, read_only=True) as conn:
+                cev = int(conn.execute("SELECT COUNT(*) FROM corporate_events").fetchone()[0])
+                cdoc = int(conn.execute("SELECT COUNT(*) FROM source_documents").fetchone()[0])
+            components["corporate_events"]["events"] = cev
+            components["corporate_events"]["documents"] = cdoc
+        except Exception:
+            pass
+
+    if r_db.is_file():
+        try:
+            with duckdb_connection(r_db, read_only=True) as conn:
+                robs = int(conn.execute("SELECT COUNT(*) FROM regulatory_observations").fetchone()[0])
+                rser = int(conn.execute("SELECT COUNT(*) FROM regulatory_series").fetchone()[0])
+            components["regulatory_observations"]["observations"] = robs
+            components["regulatory_observations"]["series"] = rser
         except Exception:
             pass
 

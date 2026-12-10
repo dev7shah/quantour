@@ -259,6 +259,12 @@ def generate_unified_briefing(
         csvc = CorporateService(store=CorporateStore(db_path=c_db, read_only=True), market_service=mkt_svc, read_only=True, allow_market_cache=allow_market_cache)
         digest = build_earnings_digest(csvc, company_id, fundamental_db_path=f_db) if csvc.store.exists() else {}
         reactions = analyze_entity_event_reactions(csvc, company_id, category="financial_results", limit=10) if csvc.store.exists() else {}
+        if as_of_date is not None:
+            cutoff_iso = as_of_date.isoformat()
+            if isinstance(digest, dict) and isinstance(digest.get("releases"), list):
+                digest["releases"] = [r for r in digest["releases"] if not r.get("publication_date") or str(r["publication_date"])[:10] <= cutoff_iso]
+            if isinstance(reactions, dict) and isinstance(reactions.get("events"), list):
+                reactions["events"] = [e for e in reactions["events"] if not e.get("effective_session_date") or str(e["effective_session_date"])[:10] <= cutoff_iso]
         return _briefing_envelope(
             briefing_id=briefing_id,
             title=f"Earnings Intelligence Report — {company_id.upper()}",
@@ -307,6 +313,12 @@ def generate_unified_briefing(
         co_tl = get_unified_event_timeline(corporate_db=c_db, as_of_date=as_of_date, company_id=company_id, limit=15)
         acts = csvc.get_action_analytics(company_id) if csvc.store.exists() else {}
         digest = build_earnings_digest(csvc, company_id, fundamental_db_path=f_db) if csvc.store.exists() else {}
+        if as_of_date is not None:
+            cutoff_iso = as_of_date.isoformat()
+            if isinstance(digest, dict) and isinstance(digest.get("releases"), list):
+                digest["releases"] = [r for r in digest["releases"] if not r.get("publication_date") or str(r["publication_date"])[:10] <= cutoff_iso]
+            if isinstance(acts, dict) and isinstance(acts.get("actions"), list):
+                acts["actions"] = [a for a in acts["actions"] if not a.get("ex_date") or str(a["ex_date"])[:10] <= cutoff_iso]
         return _briefing_envelope(
             briefing_id=briefing_id,
             title=f"Company Research Briefing — {company_id.upper()}",

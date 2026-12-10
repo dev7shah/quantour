@@ -573,6 +573,7 @@ class MarketStreamManager:
         reconnect_base_delay_seconds: float = 2.0,
         max_reconnect_delay_seconds: float = 60.0,
         on_ticks_flush: Callable[[list[MarketTickRecord], list[MarketCandleRecord]], None] | None = None,
+        poll_fallback_fn: Callable[[list[str]], Any] | None = None,
     ) -> None:
         self.registry = registry or get_instrument_registry()
         self._ws_factory = websocket_factory
@@ -581,6 +582,7 @@ class MarketStreamManager:
         self._reconnect_base_delay_seconds = max(0.01, float(reconnect_base_delay_seconds))
         self._max_reconnect_delay_seconds = max(self._reconnect_base_delay_seconds, float(max_reconnect_delay_seconds))
         self._on_ticks_flush = on_ticks_flush
+        self._poll_fallback_fn = poll_fallback_fn
 
         self.subscribed_symbols: set[str] = set()
         self.ticks_buffer: deque[MarketTickRecord] = deque(maxlen=max_tick_buffer)
@@ -591,6 +593,8 @@ class MarketStreamManager:
         self.last_message_utc: datetime | None = None
         self.last_heartbeat_utc: datetime | None = None
         self.reconnect_attempts: int = 0
+        self.fallback_polls: int = 0
+        self.last_fallback_poll_utc: datetime | None = None
         self.dropped_ticks: dict[str, int] = {}
 
         self._task: asyncio.Task[None] | None = None
@@ -598,6 +602,7 @@ class MarketStreamManager:
         self._force_even_if_closed: bool = False
         self._stop_requested: bool = False
         self._pending_flush_ticks: list[MarketTickRecord] = []
+        self._state_lock = asyncio.Lock()
 
     def accept_tick(
         self,
@@ -608,7 +613,6 @@ class MarketStreamManager:
     ) -> MarketTickRecord | None:
         """Validate, deduplicate, buffer tick, and update isolated provisional candles."""
         now = now_utc or datetime.now(timezone.utc)
-        self.last_heartbeat_utc = now
         symbol = str(raw.get("id") or "").upper().strip()
         spec = self.registry.get(symbol)
         price = _safe_float(raw.get("price"))
@@ -644,6 +648,7 @@ class MarketStreamManager:
         self.latest_ticks[spec.symbol] = tick
         self.ticks_buffer.append(tick)
         self._pending_flush_ticks.append(tick)
+        self.last_heartbeat_utc = now
         self.last_message_utc = now
         self.state = "streaming"
 
@@ -733,74 +738,7 @@ class MarketStreamManager:
                     return True
         return False
 
-    async def start(
-        self,
-        symbols: list[str] | None = None,
-        *,
-        force_even_if_closed: bool = False,
-        replace: bool = True,
-    ) -> dict[str, Any]:
-        """Start or update WebSocket subscription for streaming-eligible open symbols."""
-        self._stop_requested = False
-        self._force_even_if_closed = force_even_if_closed
-        candidates = (
-            [self.registry.require(s) for s in symbols]
-            if symbols is not None
-            else self.registry.all(default_watchlist_only=True)
-        )
-        eligible: list[str] = []
-        now = datetime.now(timezone.utc)
-        for spec in candidates:
-            if not spec.supports_streaming and not force_even_if_closed:
-                continue
-            session = evaluate_market_session(spec.trading_calendar, now_utc=now)
-            if session.is_open or force_even_if_closed:
-                eligible.append(spec.symbol)
-
-        new_set = set(eligible) if (symbols is not None and replace) else (self.subscribed_symbols | set(eligible))
-        removed = self.subscribed_symbols - new_set
-        added = new_set - self.subscribed_symbols
-        self.subscribed_symbols = new_set
-
-        if not self.subscribed_symbols:
-            if self._ws is not None and removed and hasattr(self._ws, "unsubscribe"):
-                try:
-                    await self._ws.unsubscribe(sorted(removed))
-                except Exception:
-                    pass
-            await self.stop()
-            self.state = "closed_session"
-            return {"state": self.state, "subscribed": [], "reason": "No open streaming-capable instruments."}
-
-        if self._ws is not None:
-            try:
-                if removed and hasattr(self._ws, "unsubscribe"):
-                    await self._ws.unsubscribe(sorted(removed))
-                if added:
-                    await self._ws.subscribe(sorted(added))
-            except Exception as exc:
-                self.last_error = str(exc)
-
-        if self._task is None or self._task.done():
-            self._task = asyncio.create_task(self._run_loop())
-        return {"state": self.state, "subscribed": sorted(self.subscribed_symbols)}
-
-    async def unsubscribe(self, symbols: list[str]) -> dict[str, Any]:
-        """Dynamically unsubscribe symbols from the active stream."""
-        to_remove = {self.registry.require(s).symbol for s in symbols}
-        actual_remove = self.subscribed_symbols & to_remove
-        self.subscribed_symbols -= to_remove
-        if self._ws is not None and actual_remove and hasattr(self._ws, "unsubscribe"):
-            try:
-                await self._ws.unsubscribe(sorted(actual_remove))
-            except Exception as exc:
-                self.last_error = str(exc)
-        if not self.subscribed_symbols and self._task is not None:
-            await self.stop()
-            self.state = "idle"
-        return {"state": self.state, "subscribed": sorted(self.subscribed_symbols)}
-
-    async def stop(self) -> None:
+    async def _stop_unlocked(self) -> None:
         self._stop_requested = True
         self.state = "stopped"
         if self._task is not None:
@@ -819,6 +757,79 @@ class MarketStreamManager:
         if self._pending_flush_ticks and self._on_ticks_flush is not None:
             ticks, bars = self.drain_pending_flush()
             self._on_ticks_flush(ticks, bars)
+
+    async def start(
+        self,
+        symbols: list[str] | None = None,
+        *,
+        force_even_if_closed: bool = False,
+        replace: bool = True,
+    ) -> dict[str, Any]:
+        """Start or update WebSocket subscription for streaming-eligible open symbols."""
+        async with self._state_lock:
+            self._stop_requested = False
+            self._force_even_if_closed = force_even_if_closed
+            candidates = (
+                [self.registry.require(s) for s in symbols]
+                if symbols is not None
+                else self.registry.all(default_watchlist_only=True)
+            )
+            eligible: list[str] = []
+            now = datetime.now(timezone.utc)
+            for spec in candidates:
+                if not spec.supports_streaming and not force_even_if_closed:
+                    continue
+                session = evaluate_market_session(spec.trading_calendar, now_utc=now)
+                if session.is_open or force_even_if_closed:
+                    eligible.append(spec.symbol)
+
+            new_set = set(eligible) if (symbols is not None and replace) else (self.subscribed_symbols | set(eligible))
+            removed = self.subscribed_symbols - new_set
+            added = new_set - self.subscribed_symbols
+            self.subscribed_symbols = new_set
+
+            if not self.subscribed_symbols:
+                if self._ws is not None and removed and hasattr(self._ws, "unsubscribe"):
+                    try:
+                        await self._ws.unsubscribe(sorted(removed))
+                    except Exception:
+                        pass
+                await self._stop_unlocked()
+                self.state = "closed_session"
+                return {"state": self.state, "subscribed": [], "reason": "No open streaming-capable instruments."}
+
+            if self._ws is not None:
+                try:
+                    if removed and hasattr(self._ws, "unsubscribe"):
+                        await self._ws.unsubscribe(sorted(removed))
+                    if added:
+                        await self._ws.subscribe(sorted(added))
+                except Exception as exc:
+                    self.last_error = str(exc)
+
+            if self._task is None or self._task.done():
+                self._task = asyncio.create_task(self._run_loop())
+            return {"state": self.state, "subscribed": sorted(self.subscribed_symbols)}
+
+    async def unsubscribe(self, symbols: list[str]) -> dict[str, Any]:
+        """Dynamically unsubscribe symbols from the active stream."""
+        async with self._state_lock:
+            to_remove = {self.registry.require(s).symbol for s in symbols}
+            actual_remove = self.subscribed_symbols & to_remove
+            self.subscribed_symbols -= to_remove
+            if self._ws is not None and actual_remove and hasattr(self._ws, "unsubscribe"):
+                try:
+                    await self._ws.unsubscribe(sorted(actual_remove))
+                except Exception as exc:
+                    self.last_error = str(exc)
+            if not self.subscribed_symbols and self._task is not None:
+                await self._stop_unlocked()
+                self.state = "idle"
+            return {"state": self.state, "subscribed": sorted(self.subscribed_symbols)}
+
+    async def stop(self) -> None:
+        async with self._state_lock:
+            await self._stop_unlocked()
 
     async def _run_loop(self) -> None:
         delay = self._reconnect_base_delay_seconds
@@ -902,6 +913,21 @@ class MarketStreamManager:
                     delay = self._reconnect_base_delay_seconds
                 self.reconnect_attempts += 1
                 self.state = "polling_fallback"
+                if self._poll_fallback_fn is not None and not self._stop_requested:
+                    now_fb = datetime.now(timezone.utc)
+                    poll_syms = [
+                        s
+                        for s in sorted(self.subscribed_symbols)
+                        if (sp := self.registry.get(s)) is not None
+                        and (self._force_even_if_closed or evaluate_market_session(sp.trading_calendar, now_utc=now_fb).is_open)
+                    ]
+                    if poll_syms:
+                        try:
+                            await asyncio.to_thread(self._poll_fallback_fn, poll_syms)
+                            self.fallback_polls += 1
+                            self.last_fallback_poll_utc = datetime.now(timezone.utc)
+                        except Exception as poll_exc:
+                            self.last_error = f"Polling fallback error: {type(poll_exc).__name__}: {poll_exc}"
                 jitter = random.uniform(0.0, min(1.0, delay * 0.25))
                 await asyncio.sleep(delay + jitter)
                 delay = min(delay * 2.0, self._max_reconnect_delay_seconds)
@@ -930,6 +956,8 @@ class MarketStreamManager:
             "provisional_bar_count": len(self.provisional_bars),
             "last_message_utc": self.last_message_utc.isoformat() if self.last_message_utc else None,
             "reconnect_attempts": self.reconnect_attempts,
+            "fallback_polls": self.fallback_polls,
+            "last_fallback_poll_utc": self.last_fallback_poll_utc.isoformat() if self.last_fallback_poll_utc else None,
             "dropped_ticks": dict(self.dropped_ticks),
             "last_error": self.last_error,
         }

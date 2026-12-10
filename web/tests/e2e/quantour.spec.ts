@@ -224,15 +224,14 @@ test("3. Company Intelligence verifies CAGR override, Vi Ind AS 116 chart, and J
   await expect(page.getByText("SHORT_HORIZON_CAGR_OVERRIDE")).toBeVisible();
   await page.getByRole("button", { name: "Disable Override" }).click();
 
-  // Switch to Vodafone Idea -> check Ind AS 116 reconciliation chart and CAPEX 2026-Q2 gap note
+  // Switch to Vodafone Idea -> check backfilled 2026-Q2 CAPEX intensity (6/6 Valid, +104.46% QoQ) and Ind AS 116 chart
   await page.getByRole("button", { name: "Vi", exact: true }).click();
   await expect(page).toHaveURL(/company=vi/);
   await expect(
     page.getByText("Vodafone Idea Limited").first(),
   ).toBeVisible();
-  await expect(
-    page.getByText(/Missing CAPEX intensity preserved as gap in:.*2026-Q2/),
-  ).toBeVisible();
+  await expect(page.getByText("6/6 Valid").first()).toBeVisible();
+  await expect(page.getByText("+104.46%").first()).toBeVisible();
   await expect(page.getByText("+20.90 pp").first()).toBeVisible();
 
   await assertCanvasesRendered(page.locator("canvas"), 3);
@@ -473,10 +472,20 @@ test("Historical overview and missing company quarters stay aligned with the sel
   await expect(chart.locator("canvas")).toBeVisible();
   const box = await chart.boundingBox();
   if (!box) throw new Error("Company trajectory has no plot area");
-  // The fifth of six calendar ticks is the missing 2026-Q2 disclosure.
+  // The fifth of six calendar ticks is the backfilled 2026-Q2 disclosure (16.51%).
   await chart.hover({ position: { x: box.width * 0.81, y: box.height * 0.5 } });
   await expect(chart.getByText("(2026-Q2)", { exact: true })).toBeVisible();
-  await expect(chart.getByText("Missing / N/A", { exact: true }).first()).toBeVisible();
+  await expect(chart.getByText("16.51%", { exact: true }).first()).toBeVisible();
+
+  // Verify genuine missing quarters (2025-Q4 in Airtel TRAI wireless subscribers) remain aligned as Missing / N/A
+  await page.goto("/companies?company=airtel&reporting_scope=trai_wireless_total&metric=subscribers");
+  const missingChart = page.getByRole("img", { name: "Historical time-series chart" });
+  await expect(missingChart.locator("canvas")).toBeVisible();
+  const missingBox = await missingChart.boundingBox();
+  if (!missingBox) throw new Error("Subscriber trajectory has no plot area");
+  await missingChart.hover({ position: { x: missingBox.width * 0.45, y: missingBox.height * 0.5 } });
+  await expect(missingChart.getByText("(2025-Q4)", { exact: true })).toBeVisible();
+  await expect(missingChart.getByText("Missing / N/A", { exact: true }).first()).toBeVisible();
 });
 
 test("8. AI Analyst supports semantic catalog, verified tools, constrained SQL, clarification, and injection guardrails", async ({
@@ -525,7 +534,7 @@ test("8. AI Analyst supports semantic catalog, verified tools, constrained SQL, 
   await expect(
     page.getByText("Executed Read-Only DuckDB SQL").first(),
   ).toBeVisible();
-  await expect(page.getByText("10 rows").first()).toBeVisible();
+  await expect(page.getByText("15 rows").first()).toBeVisible();
 
   await page.screenshot({
     path: path.join(PHASE5_SCREENSHOT_DIR, "02_analyst_constrained_sql.png"),
@@ -567,11 +576,11 @@ test("9. Phase 6 AI Analyst executes qualitative RAG, Hybrid SQL+RAG, Passage Se
 
   await page.goto("/analyst");
 
-  // 1. Verify RAG readiness badge shows live hybrid index + 3080 chunks
+  // 1. Verify RAG readiness badge shows live hybrid index + 3370 chunks
   await page.getByText("Data and model details", { exact: true }).click();
   const ragBadge = page.getByTestId("rag-status-badge");
   await expect(ragBadge).toBeVisible();
-  await expect(ragBadge).toContainText(/RAG.*3080 chunks/i);
+  await expect(ragBadge).toContainText(/RAG.*3370 chunks/i);
 
   // 2. Qualitative RAG workflow with [DOC-1] citations and RagEvidencePanel
   const input = page.getByTestId("analyst-question-input");
@@ -610,11 +619,11 @@ test("9. Phase 6 AI Analyst executes qualitative RAG, Hybrid SQL+RAG, Passage Se
   await expect(page.getByTestId("rag-search-tab")).toBeVisible();
   await expect(
     page
-      .getByText(/27\/28 sources indexed.*3080 chunks.*1 inaccessible/i)
+      .getByText(/29\/29 sources indexed.*3370 chunks.*0 inaccessible/i)
       .first(),
   ).toBeVisible();
   await expect(
-    page.getByText(/28 Official Manifest Entries/i).first(),
+    page.getByText(/29 Official Manifest Entries/i).first(),
   ).toBeVisible();
 
   const ragInput = page.getByTestId("rag-search-input");

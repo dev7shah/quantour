@@ -4,10 +4,10 @@
 
 Implemented phases span **Phases 1–11**:
 1. **Phases 1–3**: Source ingestion, PyMuPDF staging, normalization, validation/quarantine, DuckDB warehousing, comparability/additivity SQL & analytics engine, and deterministic rule-based insights.
-2. **Phase 4**: Read-only FastAPI REST service & Next.js 15 / ECharts research terminal (`9` views).
+2. **Phase 4**: Read-only FastAPI REST service & Next.js 15 / ECharts research terminal (`14` App Router views).
 3. **Phases 5–8**: SQLGlot-guarded Text-to-SQL AI Analyst, offline BM25 + FAISS hybrid RAG, leakage-disjoint evaluation scorecards, and claim-verified research report generation.
 4. **Phases 9–9.6**: Indian Banking vertical (`HDFC`, `ICICI`, `Axis` + `RBI` macro context), staging-only financial data providers (`EDGAR`, `NSE XBRL`, `yfinance`), universal metric mapping, reconciliation, crash-safe SQLite-to-DuckDB promotion recovery, and fail-closed public snapshot licensing.
-5. **Phases 10–11**: Read-only MCP server (`quantour-mcp`: `11` tools, `7` static + `3` templated resources), dataset-versioned API caching, lazy ML imports (`bm25_only` for low-RAM clouds), fail-closed public deployment bundles, dynamic frontend ECharts splitting, zero-cost Render Free + Vercel Hobby deployment profile, CI workflows, and portfolio documentation.
+5. **Phases 10–11**: Read-only MCP server (`quantour-mcp`: `11` baseline / `47` full local workstation tools, `7`–`10` static + `3` templated resources), dataset-versioned API caching, lazy ML imports (`bm25_only` for low-RAM clouds), fail-closed public deployment bundles, dynamic frontend ECharts splitting, zero-cost Render Free + Vercel Hobby deployment profile, CI workflows, and portfolio documentation.
 
 ---
 
@@ -22,9 +22,9 @@ flowchart TB
     end
 
     subgraph Serve["Read-Only Serving & AI Layer"]
-        DB -->|"Read-Only + Cache"| API["FastAPI REST Service<br/>52 OpenAPI Paths (/api/v1/*)"]
+        DB -->|"Read-Only + Cache"| API["FastAPI REST Service<br/>113 Public / 125 Local Paths (/api/v1/*)"]
         RAG --> API
-        DB -->|"Read-Only"| MCP["Quantour MCP Server<br/>11 Tools · 10 Resources (stdio / HTTP)"]
+        DB -->|"Read-Only"| MCP["Quantour MCP Server<br/>11 Baseline / 47 Local Tools · 10–13 Resources"]
         API -->|"CORS + Retry Backoff"| WEB["Next.js 15 Research Terminal<br/>Dynamic ECharts + TanStack Query"]
     end
 
@@ -66,7 +66,7 @@ flowchart TB
 The [verified source backfill](docs/source_coverage_report.md#december-2026-source-backfill) documents the new filings, extraction methods, and remaining gaps.
 In the web overview, choose **TRAI Mobile Only** or **TRAI Rural Wireless** from the scope filter, or select **HDFC quarterly ROA** in Banking’s **Quarterly performance** chart. MCP clients can discover the matching scopes and metric IDs through `discover_industries_and_companies`.
 
-The optional **Local Market Intelligence Engine** (`quantour/market/`) tracks 41 Yahoo Finance instruments across NSE telecom/banking peers, Indian & global indices, FX, and commodities inside an isolated local DuckDB store (`data/provider_cache/market_intelligence.duckdb`). Enable it in local mode (`QUANTOUR_LOCAL_MARKET_ENABLED=1`) via `quantour market ...` CLI, `/markets` web workspace, Terminal **F8 Watch**, local AI Analyst, or `quantour-mcp --local-market` (`stdio`). See [`docs/market_intelligence_guide.md`](docs/market_intelligence_guide.md).
+The optional **Local Market Intelligence Engine** (`quantour/market/`) tracks 41 Yahoo Finance instruments (with a 16-symbol default scheduler watchlist including `JPL.NS` and separately tracked `RELIANCE.NS` across NSE/BSE, US equities, 24x5 FX, and CME futures) inside an isolated local DuckDB store (`data/provider_cache/market_intelligence.duckdb`). Enable it in local mode (`QUANTOUR_LOCAL_MARKET_ENABLED=1`) via `quantour market ...` CLI, `/markets` web workspace, Terminal **F8 Watch**, local AI Analyst, or `quantour-mcp --local-market` (`stdio`). See [`docs/market_intelligence_guide.md`](docs/market_intelligence_guide.md).
 
 The **Corporate Intelligence Engine (Part 2)** (`quantour/corporate/`) continuously discovers, classifies, deduplicates, analyzes, and indexes company disclosures, corporate actions, earnings calendars/digests, NSE/BSE/IR/EDGAR provenance, and market event-window reactions across `airtel`, `reliance`, `jio` (`JPL`), `rjil`, `vi`, `hdfc`, `icici`, and `axis` inside isolated `data/provider_cache/corporate_intelligence.duckdb` and `data/rag/corporate_index/`. Access it via `quantour corporate ...` CLI, `/corporate` web view (+ disclosure markers on `/markets`), Terminal **F9 Corporate**, AI Analyst, or `quantour-mcp --corporate` (`stdio`). See [`docs/corporate_intelligence_guide.md`](docs/corporate_intelligence_guide.md).
 
@@ -104,9 +104,12 @@ uv pip install -e ".[dev]"
 uv pip install -e ".[dev,rag]" --extra-index-url https://download.pytorch.org/whl/cpu
 ```
 
-### 2. Reproduce Offline Pipeline & Launch App
+### 2. Initialize Workspace & Launch App
 ```bash
-# Populate local DuckDB from cached sources (Telecom + Banking)
+# Option A: Initialize a clean writable workspace + synthetic demo databases immediately
+.venv/bin/quantour init --demo
+
+# Option B: Populate local DuckDB from cached sources (Telecom + Banking)
 .venv/bin/quantour ingest --industry telecom --offline --verbose
 .venv/bin/quantour ingest --industry banking --offline --verbose
 
@@ -127,7 +130,7 @@ Open [http://localhost:3000](http://localhost:3000) or the interactive API docs 
 .venv/bin/quantour-mcp --db-path data/processed/quantour.duckdb --rag-mode bm25_only
 
 # Full local unified workstation MCP server across Market, Corporate, Regulatory & Ops (47 tools + 10 static + 3 templated resources)
-.venv/bin/quantour-mcp --all --rag-mode bm25_only
+.venv/bin/quantour-mcp --all --rag-mode bm25_only --init-demo-if-missing
 ```
 See [`docs/mcp_server_guide.md`](docs/mcp_server_guide.md) and [`examples/mcp/`](examples/mcp/) for copy-paste Claude Desktop, Cursor, and MCP Inspector configurations.
 

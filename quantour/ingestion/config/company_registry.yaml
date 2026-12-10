@@ -67,6 +67,51 @@ companies:
       - nse
       - yahoo
 
+  airtel:
+    company_id: airtel
+    company_name: Bharti Airtel
+    legal_entity_name: Bharti Airtel Limited
+    ticker: BHARTIARTL
+    exchange: NSE
+    cik: null
+    industry_id: telecom
+    accounting_standard: Ind AS
+    fiscal_year_start_month: 4
+    default_reporting_scope: consolidated_group
+    scope_group: airtel_consolidated_group
+    supported_providers:
+      - nse
+
+  jio:
+    company_id: jio
+    company_name: Reliance Jio
+    legal_entity_name: Jio Platforms Limited / Reliance Jio Infocomm Limited
+    ticker: JPL
+    exchange: NSE
+    cik: null
+    industry_id: telecom
+    accounting_standard: Ind AS
+    fiscal_year_start_month: 4
+    default_reporting_scope: digital_services_jpl
+    scope_group: jpl_digital_consolidated
+    supported_providers:
+      - nse
+
+  vi:
+    company_id: vi
+    company_name: Vodafone Idea
+    legal_entity_name: Vodafone Idea Limited
+    ticker: IDEA
+    exchange: NSE
+    cik: null
+    industry_id: telecom
+    accounting_standard: Ind AS
+    fiscal_year_start_month: 4
+    default_reporting_scope: consolidated_india
+    scope_group: india_operator_reported
+    supported_providers:
+      - nse
+
   aapl:
     company_id: aapl
     company_name: Apple Inc.

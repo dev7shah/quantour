@@ -62,6 +62,7 @@ include = ["quantour*"]
 "quantour.market" = ["instruments.yaml"]
 "quantour.corporate" = ["*.yaml"]
 "quantour.regulatory" = ["*.yaml"]
+"quantour.ops" = ["default_quantour.yaml"]
 "quantour.reports" = ["templates/*.j2"]
 
 [tool.pytest.ini_options]

@@ -96,7 +96,7 @@ function AnalystWorkspaceInner() {
 
       const controller = new AbortController();
       activeAbortRef.current = controller;
-      const timeoutHandle = setTimeout(() => controller.abort(), 20000);
+      const timeoutHandle = setTimeout(() => controller.abort(), 60000);
 
       try {
         const extraHeaders: Record<string, string> = {};

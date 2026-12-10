@@ -679,13 +679,28 @@ class CorporateStore:
                     has_page_numbers = excluded.has_page_numbers,
                     lifecycle_status = CASE
                         WHEN excluded.lifecycle_status = 'discovered'
-                             AND source_documents.lifecycle_status IN ('registered', 'downloaded', 'extracted', 'chunked', 'indexed')
+                             AND source_documents.lifecycle_status IN (
+                                 'registered', 'downloaded', 'extracted', 'chunked', 'indexed',
+                                 'superseded', 'duplicate', 'skipped', 'quarantined'
+                             )
                         THEN source_documents.lifecycle_status
                         ELSE excluded.lifecycle_status
                     END,
                     chunk_count = CASE WHEN excluded.chunk_count > 0 THEN excluded.chunk_count ELSE source_documents.chunk_count END,
-                    supersedes_document_id = COALESCE(excluded.supersedes_document_id, source_documents.supersedes_document_id),
-                    error_message = excluded.error_message,
+                    supersedes_document_id = CASE
+                        WHEN excluded.lifecycle_status = 'discovered'
+                        THEN COALESCE(excluded.supersedes_document_id, source_documents.supersedes_document_id)
+                        ELSE excluded.supersedes_document_id
+                    END,
+                    error_message = CASE
+                        WHEN excluded.lifecycle_status = 'discovered'
+                             AND source_documents.lifecycle_status IN (
+                                 'registered', 'downloaded', 'extracted', 'chunked', 'indexed',
+                                 'superseded', 'duplicate', 'skipped', 'quarantined'
+                             )
+                        THEN source_documents.error_message
+                        ELSE excluded.error_message
+                    END,
                     acquired_at_utc = COALESCE(excluded.acquired_at_utc, source_documents.acquired_at_utc),
                     processed_at_utc = COALESCE(excluded.processed_at_utc, source_documents.processed_at_utc)
                 """,
@@ -1148,10 +1163,15 @@ class CorporateStore:
         *,
         entity_id: str | None = None,
         lifecycle_status: str | None = None,
+        lifecycle_statuses: list[str] | None = None,
+        exclude_statuses: list[str] | None = None,
         provider: str | None = None,
         reporting_period: str | None = None,
         document_type: str | None = None,
+        document_types: list[str] | None = None,
+        priority_order: bool = False,
         limit: int = 100,
+        offset: int = 0,
     ) -> list[CorporateDocumentRecord]:
         if not self.exists():
             return []
@@ -1163,6 +1183,14 @@ class CorporateStore:
         if lifecycle_status:
             clauses.append("lifecycle_status = ?")
             params.append(lifecycle_status)
+        if lifecycle_statuses:
+            phs = ", ".join(["?"] * len(lifecycle_statuses))
+            clauses.append(f"lifecycle_status IN ({phs})")
+            params.extend(lifecycle_statuses)
+        if exclude_statuses:
+            phs = ", ".join(["?"] * len(exclude_statuses))
+            clauses.append(f"lifecycle_status NOT IN ({phs})")
+            params.extend(exclude_statuses)
         if provider:
             clauses.append("provider = ?")
             params.append(provider)
@@ -1172,12 +1200,45 @@ class CorporateStore:
         if document_type:
             clauses.append("document_type = ?")
             params.append(document_type)
+        if document_types:
+            phs = ", ".join(["?"] * len(document_types))
+            clauses.append(f"document_type IN ({phs})")
+            params.extend(document_types)
         where_sql = " AND ".join(clauses)
-        bounded_limit = max(1, min(limit, 500))
+        bounded_limit = max(1, min(limit, 5000))
+        bounded_offset = max(0, offset)
+        order_sql = "COALESCE(publication_date, CAST(acquired_at_utc AS DATE)) DESC NULLS LAST, document_id ASC"
+        if priority_order:
+            order_sql = """
+                CASE WHEN local_path IS NOT NULL AND local_path != '' THEN 0 ELSE 1 END ASC,
+                CASE document_type
+                    WHEN 'financial_results' THEN 0
+                    WHEN 'earnings_release' THEN 1
+                    WHEN 'investor_presentation' THEN 2
+                    WHEN 'annual_report' THEN 3
+                    WHEN 'material_disclosure' THEN 4
+                    WHEN 'earnings_call' THEN 5
+                    WHEN 'acquisition' THEN 6
+                    WHEN 'credit_rating' THEN 7
+                    WHEN 'financing' THEN 8
+                    WHEN 'dividend' THEN 9
+                    WHEN 'governance' THEN 10
+                    ELSE 90
+                END ASC,
+                CASE LOWER(file_format)
+                    WHEN 'xbrl' THEN 0
+                    WHEN 'xml' THEN 0
+                    WHEN 'pdf' THEN 1
+                    WHEN 'html' THEN 2
+                    ELSE 3
+                END ASC,
+                COALESCE(publication_date, CAST(acquired_at_utc AS DATE)) DESC NULLS LAST,
+                document_id ASC
+            """
         with self._connect(write=False) as conn:
             rows = conn.execute(
-                f"SELECT * FROM source_documents WHERE {where_sql} ORDER BY COALESCE(publication_date, CAST(acquired_at_utc AS DATE)) DESC NULLS LAST, document_id ASC LIMIT ?",
-                [*params, bounded_limit],
+                f"SELECT * FROM source_documents WHERE {where_sql} ORDER BY {order_sql} LIMIT ? OFFSET ?",
+                [*params, bounded_limit, bounded_offset],
             ).fetchall()
         return [self._row_to_document(r) for r in rows]
 
@@ -1218,6 +1279,10 @@ class CorporateStore:
                 "documents_total": int(conn.execute("SELECT COUNT(*) FROM source_documents").fetchone()[0]),
                 "documents_indexed": int(conn.execute("SELECT COUNT(*) FROM source_documents WHERE lifecycle_status = 'indexed'").fetchone()[0]),
             }
+            doc_status_rows = conn.execute(
+                "SELECT lifecycle_status, COUNT(*) FROM source_documents GROUP BY lifecycle_status ORDER BY 2 DESC"
+            ).fetchall()
+            counts["documents_by_status"] = {str(r[0]): int(r[1]) for r in doc_status_rows}
             counts["duplicates_reconciled"] = max(0, counts["duplicates_reconciled"])
             ent_rows = conn.execute(
                 """

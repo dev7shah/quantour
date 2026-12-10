@@ -52,17 +52,26 @@ jobs:
           pytest \
             tests/test_database.py \
             tests/test_telecom_adapter.py \
+            tests/test_telecom_analytics.py \
+            tests/test_banking_vertical.py \
+            tests/test_banking_intelligence_and_api.py \
             tests/test_ingestion.py \
             tests/test_normalization.py \
             tests/test_validation.py \
             tests/test_profiling_and_analytics.py \
             tests/test_financial_providers.py \
             tests/test_local_market.py \
+            tests/test_e2e_market_part1.py \
             tests/test_universal_ingestion.py \
             tests/test_phase11_deployment.py \
             tests/test_terminal.py \
+            tests/test_sql_ast_security.py \
             tests/test_corporate_intelligence.py \
             tests/test_regulatory_intelligence.py \
+            tests/test_eval_api_contracts.py \
+            tests/test_rag_document_and_chunking.py \
+            tests/test_rag_embeddings_and_index.py \
+            tests/test_rag_retriever_and_eval.py \
             tests/test_part4_unified.py \
             -m "not live_source" \
             -v

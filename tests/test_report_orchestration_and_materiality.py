@@ -197,7 +197,7 @@ def test_orchestrator_comparability_scope_isolation_and_missing_periods() -> Non
     assert any("consolidated_group" in lim.lower() for lim in airtel_cons_art.limitations)
     assert "Airtel Global Consolidated Group" in airtel_cons_art.subtitle
 
-    # Vi at 2026-Q2 lacks CAPEX data: no synthetic 2026-Q2 CAPEX fact is fabricated, and Jio lacks CAPEX altogether
+    # Vi at 2026-Q2 includes backfilled CAPEX (1,930 Cr / 16.51% intensity), while Jio lacks CAPEX altogether
     vi_q2_cfg = ReportConfig(
         report_type="company_intelligence_briefing",
         company_ids=["vi"],
@@ -210,11 +210,15 @@ def test_orchestrator_comparability_scope_isolation_and_missing_periods() -> Non
     vi_q2_art = generate_research_report(vi_q2_cfg, db_path=REPO_DB, rag_retrieval_mode="bm25_only")
     assert vi_q2_art.validation.validation_passed is True
     cap_sec = next(s for s in vi_q2_art.sections if s.section_key == "capex_intensity")
-    assert all(
-        f.claim_type != "observed_fact" or f.period_id != "2026-Q2"
+    assert any(
+        f.claim_type == "observed_fact"
+        and f.period_id == "2026-Q2"
+        and f.verified is True
+        and 1930.0 in f.numeric_tokens_checked
+        and 16.51 in f.numeric_tokens_checked
+        and "vi_bse_transcript_2026_q2" in f.cited_source_ids
         for f in cap_sec.observed_facts
     )
-    assert any(d.code == "MISSING_PERIOD" and "2026-Q2" in d.message for d in cap_sec.diagnostics)
 
     jio_std_cfg = ReportConfig(
         report_type="company_intelligence_briefing",

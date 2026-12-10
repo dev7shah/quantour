@@ -1,4 +1,4 @@
-"""Independent 24-question real-data benchmark suite for Quantour Phase 5.
+"""Independent 28-question real-data benchmark suite for Quantour Phase 5.
 
 Every ground-truth figure is verified independently by running raw read-only DuckDB
 SQL queries over the warehouse (`observations` / views) rather than trusting any
@@ -82,6 +82,38 @@ class BenchmarkSummaryReport:
             "mean_latency_ms": self.mean_latency_ms,
             "outcomes": [asdict(o) for o in self.outcomes],
         }
+
+
+LATEST_TRAI_WIRELESS_COVERAGE_ORACLE = """
+    SELECT ROUND(SUM(canonical_value), 2) AS coverage_pct
+    FROM observations
+    WHERE industry_id = 'telecom'
+      AND metric_id = 'market_share'
+      AND reporting_scope = 'trai_wireless_total'
+      AND scope_group = 'trai_regulatory_wireless'
+      AND validation_status = 'valid'
+      AND starts_with(source_id, 'trai_qpir_')
+    GROUP BY period_id
+    HAVING COUNT(canonical_value) = 3
+       AND COUNT(DISTINCT company_id) = 3
+       AND MIN(canonical_value) >= 0
+       AND SUM(canonical_value) BETWEEN 80 AND 100
+    ORDER BY period_id DESC
+    LIMIT 1
+"""
+
+SEPTEMBER_2026_TRAI_WIRELESS_HHI_ORACLE = """
+    SELECT ROUND(SUM(canonical_value * canonical_value), 1) AS hhi_lower_bound
+    FROM observations
+    WHERE industry_id = 'telecom'
+      AND metric_id = 'market_share'
+      AND reporting_scope = 'trai_wireless_total'
+      AND scope_group = 'trai_regulatory_wireless'
+      AND period_id = '2026-Q3'
+      AND validation_status = 'valid'
+      AND source_id = 'trai_qpir_2026_q3'
+    HAVING COUNT(canonical_value) = 3 AND COUNT(DISTINCT company_id) = 3
+"""
 
 
 BENCHMARK_CASES: tuple[BenchmarkCase, ...] = (
@@ -233,8 +265,9 @@ BENCHMARK_CASES: tuple[BenchmarkCase, ...] = (
         expected_intent="market_share_hhi",
         expected_tool_or_path="analyze_market_share_and_hhi",
         require_citations=True,
-        oracle_sql="SELECT ROUND(SUM(canonical_value), 2) AS cov FROM observations WHERE metric_id='market_share' AND scope_group='trai_regulatory_wireless' AND period_id='2026-Q2' AND validation_status='valid'",
+        oracle_sql=LATEST_TRAI_WIRELESS_COVERAGE_ORACLE,
         oracle_field_in_response="summary:covered_top3_share_pct",
+        numeric_tolerance=0.005,
     ),
     BenchmarkCase(
         case_id="B14",
@@ -304,12 +337,14 @@ BENCHMARK_CASES: tuple[BenchmarkCase, ...] = (
     ),
     BenchmarkCase(
         case_id="B20",
-        category="quarantined_abstention",
+        category="market_share_hhi",
         question="What was TRAI wireless market share in 2026-Q3?",
-        expected_status=("abstained",),
+        expected_status=("partial",),
         expected_intent="market_share_hhi",
         expected_tool_or_path="analyze_market_share_and_hhi",
         require_citations=True,
+        oracle_sql=SEPTEMBER_2026_TRAI_WIRELESS_HHI_ORACLE,
+        oracle_field_in_response="summary:hhi_lower_bound",
     ),
     BenchmarkCase(
         case_id="B21",
@@ -423,7 +458,7 @@ def run_benchmark(
     orchestrator: AnalystOrchestrator | None = None,
     db_path: str | Path = DEFAULT_DB_PATH,
 ) -> BenchmarkSummaryReport:
-    """Execute all 24 independent real-data benchmark questions and compute exact metrics."""
+    """Execute the independent real-data benchmark questions and compute exact metrics."""
     orch = orchestrator or AnalystOrchestrator()
     outcomes: list[BenchmarkCaseOutcome] = []
     dataset_version = ""

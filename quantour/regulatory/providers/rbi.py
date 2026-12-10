@@ -196,6 +196,45 @@ def _parse_xlsx_date_cell(raw: str) -> date | None:
     return parse_date_flexible(norm)
 
 
+def _extract_rbi_pr_date(html: str) -> date | None:
+    """Extract the official release date printed on an RBI Press Release detail HTML page."""
+    m = re.search(r"Date\s*[:\-]\s*([A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4})", html, re.IGNORECASE)
+    if m:
+        parsed = parse_date_flexible(m.group(1))
+        if parsed is not None:
+            return parsed
+    text = _clean_text(BeautifulSoup(html, "html.parser").get_text(" ", strip=True))
+    m2 = re.search(r"\bDate\s*[:\-]\s*([A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4})", text, re.IGNORECASE)
+    return parse_date_flexible(m2.group(1)) if m2 else None
+
+
+def _extract_rbi_url_date(url: str) -> date | None:
+    """Extract release/compilation dates encoded in RBI HBS (HBIE<DDMMYYYY>) or SIBC (<DDMMYY[YY]>) filenames."""
+    stem = Path(url.split("?", 1)[0]).stem
+    m_hb = re.search(r"HBIE(\d{2})(\d{2})(20\d{2})", stem, re.IGNORECASE)
+    if m_hb:
+        dd, mm, yyyy = int(m_hb.group(1)), int(m_hb.group(2)), int(m_hb.group(3))
+        try:
+            return date(yyyy, mm, dd)
+        except ValueError:
+            pass
+    m8 = re.search(r"(\d{2})(\d{2})(20\d{2})(?:[A-Za-z]+(?:_S?\d+)?|_S?\d+)?$", stem, re.IGNORECASE)
+    if m8:
+        dd, mm, yyyy = int(m8.group(1)), int(m8.group(2)), int(m8.group(3))
+        try:
+            return date(yyyy, mm, dd)
+        except ValueError:
+            pass
+    m6 = re.search(r"(\d{2})(\d{2})(\d{2})[A-Za-z]*$", stem)
+    if m6:
+        dd, mm, yy = int(m6.group(1)), int(m6.group(2)), int(m6.group(3))
+        try:
+            return date(2000 + yy, mm, dd)
+        except ValueError:
+            pass
+    return None
+
+
 def _match_sectoral_series(label: str) -> str | None:
     """Map SIBC / HBS 168 / HBS 169 hierarchy labels strictly without collapsing parent and child rows."""
     txt = _clean_text(label).lower()
@@ -446,6 +485,7 @@ class RbiRegulatoryProvider:
                                                     d,
                                                     val,
                                                     source_url=url223,
+                                                    publication_date=d,
                                                     table_reference="RBI HBS Table 223",
                                                     checksum_sha256=sha,
                                                 )
@@ -500,6 +540,7 @@ class RbiRegulatoryProvider:
                                     d,
                                     float(item[key]),
                                     source_url=RBI_FX_ARCHIVE_URL,
+                                    publication_date=d,
                                     table_reference="RBI ReferenceRateArchive (FBIL Reference Rate)",
                                     checksum_sha256=sha_chunk,
                                     metadata={"official_source": "FBIL via RBI ReferenceRateArchive"},
@@ -568,6 +609,7 @@ class RbiRegulatoryProvider:
                                     d,
                                     v,
                                     source_url=url40,
+                                    publication_date=d,
                                     table_reference="RBI HBS Table 40 (Effective Date)",
                                     checksum_sha256=sha40,
                                     metadata={"effective_date": d.isoformat()},
@@ -800,17 +842,20 @@ class RbiRegulatoryProvider:
                                 wacr = parse_float_clean(row[base_col + 3])
                                 turnover = parse_float_clean(row[base_col + 7])
                                 if wacr is not None:
+                                    hbs_pub_225 = _extract_rbi_url_date(u225)
                                     res.observations.append(
                                         self._make_obs(
                                             "wacr_call_rate",
                                             d,
                                             wacr,
                                             source_url=u225,
+                                            publication_date=max(d, hbs_pub_225) if hbs_pub_225 else d,
                                             table_reference="RBI HBS Table 225 Daily Call Money",
                                             checksum_sha256=sha225,
                                         )
                                     )
                                 if turnover is not None:
+                                    hbs_pub_225 = _extract_rbi_url_date(u225)
                                     # Table 225 Total Turnover is two-leg; one-leg MMO is separate scope!
                                     res.observations.append(
                                         self._make_obs(
@@ -819,6 +864,7 @@ class RbiRegulatoryProvider:
                                             turnover,
                                             source_url=u225,
                                             reporting_scope="call_money_two_leg_turnover_hbs225",
+                                            publication_date=max(d, hbs_pub_225) if hbs_pub_225 else d,
                                             table_reference="RBI HBS Table 225 Daily Call Money (Two-Leg Turnover)",
                                             checksum_sha256=sha225,
                                         )
@@ -841,12 +887,14 @@ class RbiRegulatoryProvider:
                                 continue
                             net_omo = parse_float_clean(row[4])
                             if net_omo is not None:
+                                hbs_pub_175 = _extract_rbi_url_date(u175)
                                 res.observations.append(
                                     self._make_obs(
                                         "omo_net_purchase_monthly",
                                         obs_d,
                                         net_omo,
                                         source_url=u175,
+                                        publication_date=max(obs_d, hbs_pub_175) if hbs_pub_175 else obs_d,
                                         table_reference="RBI HBS Table 175 Monthly OMO",
                                         checksum_sha256=sha175,
                                     )
@@ -1035,8 +1083,9 @@ class RbiRegulatoryProvider:
                                         v = parse_float_clean(row[ci])
                                         d_m = _fy_month_to_date(cur_fy, m_lbl)
                                         if v is not None and d_m is not None:
+                                            hbs_pub_177 = _extract_rbi_url_date(u177)
                                             res.observations.append(
-                                                self._make_obs(sid, d_m, v, source_url=u177, reporting_scope="sgl_secondary_market", table_reference="RBI HBS Table 177", checksum_sha256=sha177)
+                                                self._make_obs(sid, d_m, v, source_url=u177, reporting_scope="sgl_secondary_market", publication_date=max(d_m, hbs_pub_177) if hbs_pub_177 else d_m, table_reference="RBI HBS Table 177", checksum_sha256=sha177)
                                             )
                 res.mark_succeeded("hbs_177_tbill_sgl")
             except Exception as exc:
@@ -1075,8 +1124,9 @@ class RbiRegulatoryProvider:
                                         v = parse_float_clean(row[ci])
                                         d_m = _fy_month_to_date(cur_fy, m_lbl)
                                         if v is not None and d_m is not None:
+                                            hbs_pub_178 = _extract_rbi_url_date(u178)
                                             res.observations.append(
-                                                self._make_obs(sid, d_m, v, source_url=u178, reporting_scope="sgl_secondary_market", table_reference="RBI HBS Table 178", checksum_sha256=sha178)
+                                                self._make_obs(sid, d_m, v, source_url=u178, reporting_scope="sgl_secondary_market", publication_date=max(d_m, hbs_pub_178) if hbs_pub_178 else d_m, table_reference="RBI HBS Table 178", checksum_sha256=sha178)
                                             )
                 res.mark_succeeded("hbs_178_gsec_sgl")
             except Exception as exc:
@@ -1098,6 +1148,7 @@ class RbiRegulatoryProvider:
                             d_auc = _parse_xlsx_date_cell(row[1])
                             y_cut = parse_float_clean(row[12])
                             if d_auc and y_cut is not None:
+                                hbs_pub_auc = _extract_rbi_url_date(u_auc)
                                 res.observations.append(
                                     self._make_obs(
                                         sid,
@@ -1105,6 +1156,7 @@ class RbiRegulatoryProvider:
                                         y_cut,
                                         source_url=u_auc,
                                         reporting_scope="primary_auction_cutoff",
+                                        publication_date=max(d_auc, hbs_pub_auc) if hbs_pub_auc else d_auc,
                                         table_reference=f"RBI HBS Table {code} T-Bill Auctions",
                                         checksum_sha256=sha_a,
                                     )
@@ -1172,6 +1224,7 @@ class RbiRegulatoryProvider:
                                 )
                             for sid, v in vals_map.items():
                                 if v is not None:
+                                    hbs_pub_167 = _extract_rbi_url_date(u167)
                                     res.observations.append(
                                         self._make_obs(
                                             sid,
@@ -1180,6 +1233,7 @@ class RbiRegulatoryProvider:
                                             source_url=u167,
                                             source_provider="rbi_hbs",
                                             reporting_scope="scheduled_commercial_banks_monthly_hbs" if sid == "scb_cd_ratio" else None,
+                                            publication_date=max(obs_d, hbs_pub_167) if hbs_pub_167 else obs_d,
                                             table_reference="RBI HBS Table 167 (SCB Aggregates)",
                                             checksum_sha256=sha167,
                                         )
@@ -1213,8 +1267,9 @@ class RbiRegulatoryProvider:
                             }
                             for sid, v in m_map.items():
                                 if v is not None:
+                                    hbs_pub_165 = _extract_rbi_url_date(u165)
                                     res.observations.append(
-                                        self._make_obs(sid, obs_d, v, source_url=u165, source_provider="rbi_hbs", table_reference="RBI HBS Table 165 Money Stock", checksum_sha256=sha165)
+                                        self._make_obs(sid, obs_d, v, source_url=u165, source_provider="rbi_hbs", publication_date=max(obs_d, hbs_pub_165) if hbs_pub_165 else obs_d, table_reference="RBI HBS Table 165 Money Stock", checksum_sha256=sha165)
                                     )
                 res.mark_succeeded("hbs_165_monetary_aggregates")
             except Exception as exc:
@@ -1243,8 +1298,9 @@ class RbiRegulatoryProvider:
                             }
                             for sid, v in fx_res_map.items():
                                 if v is not None:
+                                    hbs_pub_215 = _extract_rbi_url_date(u215)
                                     res.observations.append(
-                                        self._make_obs(sid, d, v, source_url=u215, source_provider="rbi_hbs", table_reference="RBI HBS Table 215 FX Reserves", checksum_sha256=sha215)
+                                        self._make_obs(sid, d, v, source_url=u215, source_provider="rbi_hbs", publication_date=max(d, hbs_pub_215) if hbs_pub_215 else d, table_reference="RBI HBS Table 215 FX Reserves", checksum_sha256=sha215)
                                     )
                 res.mark_succeeded("hbs_215_fx_reserves")
             except Exception as exc:
@@ -1447,8 +1503,9 @@ class RbiRegulatoryProvider:
                                     if ci < len(row):
                                         v = parse_float_clean(row[ci])
                                         if v is not None:
+                                            hbs_pub_h = _extract_rbi_url_date(url_h)
                                             res.observations.append(
-                                                self._make_obs(sid, d_obs, v, source_url=url_h, table_reference=f"RBI HBS Table {code}", checksum_sha256=sha_h)
+                                                self._make_obs(sid, d_obs, v, source_url=url_h, publication_date=max(d_obs, hbs_pub_h) if hbs_pub_h else d_obs, table_reference=f"RBI HBS Table {code}", checksum_sha256=sha_h)
                                             )
                 res.mark_succeeded("hbs_168_169_sectoral")
             except Exception as exc:
@@ -1461,6 +1518,7 @@ class RbiRegulatoryProvider:
                 res.requests_made += 1
                 hidden = _extract_hidden_asp_inputs(base_raw.decode("utf-8", errors="replace"))
                 xlsx_seen: set[str] = set()
+                sibc_releases: list[tuple[date, str, bytes, str]] = []
                 for yr in target_years:
                     post = client.post(
                         RBI_SIBC_URL,
@@ -1480,6 +1538,7 @@ class RbiRegulatoryProvider:
                     for pr_url in pr_urls[:max_releases_per_year]:
                         pr_html = fetch_verified_bytes(client, pr_url, referer=RBI_SIBC_URL).decode("utf-8", errors="replace")
                         res.requests_made += 1
+                        pr_pub_date = _extract_rbi_pr_date(pr_html)
                         pr_soup = BeautifulSoup(pr_html, "html.parser")
                         for ax in pr_soup.find_all("a", href=True):
                             xh = urljoin(RBI_BASE, ax["href"].strip())
@@ -1488,31 +1547,45 @@ class RbiRegulatoryProvider:
                             xlsx_seen.add(xh)
                             raw_x, sha_x = self._cached_download(client, xh, cache_name=xh.rsplit("/", 1)[-1], referer=pr_url)
                             res.requests_made += 1
-                            for _, rows in read_xlsx_sheets(raw_x).items():
-                                date_cols: dict[int, date] = {}
-                                for row in rows:
-                                    # SIBC puts dates in cols 1..5 on subheader rows where col 0 is empty and cells contain month names/text (never numeric credit data!)
-                                    if not _clean_text(row[0] if row else ""):
-                                        parsed_dates = {
-                                            ci: _parse_xlsx_date_cell(cell)
-                                            for ci, cell in enumerate(row[1:], start=1)
-                                            if "/" not in str(cell) and not re.fullmatch(r"[\d,.]+", _clean_text(cell))
-                                        }
-                                        valid_dates = {ci: d for ci, d in parsed_dates.items() if d is not None and 2010 <= d.year <= 2030}
-                                        if len(valid_dates) >= 2:
-                                            date_cols = valid_dates
-                                            continue
-                                    if not date_cols or not row:
-                                        continue
-                                    sid = _match_sectoral_series(row[0])
-                                    if sid:
-                                        for ci, d_obs in date_cols.items():
-                                            if ci < len(row):
-                                                v = parse_float_clean(row[ci])
-                                                if v is not None:
-                                                    res.observations.append(
-                                                        self._make_obs(sid, d_obs, v, source_url=xh, table_reference="RBI Monthly SIBC Press Release", checksum_sha256=sha_x)
-                                                    )
+                            eff_pub = pr_pub_date or _extract_rbi_url_date(xh) or date.min
+                            sibc_releases.append((eff_pub, xh, raw_x, sha_x))
+                # Replay SIBC releases chronologically so each month preserves its initial official press release date
+                sibc_releases.sort(key=lambda item: (item[0], item[1]))
+                for eff_pub, xh, raw_x, sha_x in sibc_releases:
+                    release_pub = None if eff_pub == date.min else eff_pub
+                    for _, rows in read_xlsx_sheets(raw_x).items():
+                        date_cols: dict[int, date] = {}
+                        for row in rows:
+                            # SIBC puts dates in cols 1..5 on subheader rows where col 0 is empty and cells contain month names/text (never numeric credit data!)
+                            if not _clean_text(row[0] if row else ""):
+                                parsed_dates = {
+                                    ci: _parse_xlsx_date_cell(cell)
+                                    for ci, cell in enumerate(row[1:], start=1)
+                                    if "/" not in str(cell) and not re.fullmatch(r"[\d,.]+", _clean_text(cell))
+                                }
+                                valid_dates = {ci: d for ci, d in parsed_dates.items() if d is not None and 2010 <= d.year <= 2030}
+                                if len(valid_dates) >= 2:
+                                    date_cols = valid_dates
+                                    continue
+                            if not date_cols or not row:
+                                continue
+                            sid = _match_sectoral_series(row[0])
+                            if sid:
+                                for ci, d_obs in date_cols.items():
+                                    if ci < len(row):
+                                        v = parse_float_clean(row[ci])
+                                        if v is not None:
+                                            res.observations.append(
+                                                self._make_obs(
+                                                    sid,
+                                                    d_obs,
+                                                    v,
+                                                    source_url=xh,
+                                                    publication_date=max(d_obs, release_pub) if release_pub else d_obs,
+                                                    table_reference="RBI Monthly SIBC Press Release",
+                                                    checksum_sha256=sha_x,
+                                                )
+                                            )
                 if xlsx_seen:
                     res.mark_succeeded("rbi_sibc_monthly")
             except Exception as exc:
@@ -1562,8 +1635,9 @@ class RbiRegulatoryProvider:
                                 if obs_d and ci < len(row):
                                     v = parse_float_clean(row[ci])
                                     if v is not None:
+                                        hbs_pub_158 = _extract_rbi_url_date(u158)
                                         res.observations.append(
-                                            self._make_obs("gdp_real_quarterly", obs_d, v, source_url=u158, table_reference="RBI HBS Table 158 (NSO Constant Prices)", checksum_sha256=sha158)
+                                            self._make_obs("gdp_real_quarterly", obs_d, v, source_url=u158, publication_date=max(obs_d, hbs_pub_158) if hbs_pub_158 else obs_d, table_reference="RBI HBS Table 158 (NSO Constant Prices)", checksum_sha256=sha158)
                                         )
             # HBS 159 (IIP General), HBS 162 (WPI All Commodities), HBS 163 (CPI Combined)
             for code, sid, sec_match, keep_base in (
@@ -1608,6 +1682,7 @@ class RbiRegulatoryProvider:
                                 if obs_d and ci < len(row):
                                     v = parse_float_clean(row[ci])
                                     if v is not None:
+                                        hbs_pub_m = _extract_rbi_url_date(u_m)
                                         res.observations.append(
                                             self._make_obs(
                                                 sid,
@@ -1615,6 +1690,7 @@ class RbiRegulatoryProvider:
                                                 v,
                                                 source_url=u_m,
                                                 reporting_scope=scope,
+                                                publication_date=max(obs_d, hbs_pub_m) if hbs_pub_m else obs_d,
                                                 methodology_version=active_base or "v1",
                                                 table_reference=f"RBI HBS Table {code}",
                                                 checksum_sha256=sha_m,
@@ -1649,8 +1725,9 @@ class RbiRegulatoryProvider:
                                 v = parse_float_clean(row[ci])
                                 if v is not None:
                                     sid = "merchandise_exports_usd" if kind == "exports" else "merchandise_imports_usd"
+                                    hbs_pub_191 = _extract_rbi_url_date(u191)
                                     res.observations.append(
-                                        self._make_obs(sid, obs_d, v, source_url=u191, table_reference="RBI HBS Table 191 (DGCI&S)", checksum_sha256=sha191)
+                                        self._make_obs(sid, obs_d, v, source_url=u191, publication_date=max(obs_d, hbs_pub_191) if hbs_pub_191 else obs_d, table_reference="RBI HBS Table 191 (DGCI&S)", checksum_sha256=sha191)
                                     )
             res.mark_succeeded("hbs_macro_context")
         except Exception as exc:

@@ -877,6 +877,7 @@ class OllamaProvider:
     """Optional local Ollama chat provider (runs only on user-configured local endpoint)."""
 
     provider_name = "ollama"
+    is_external = False
 
     def __init__(
         self,
@@ -938,7 +939,14 @@ class OllamaProvider:
                             provider=self.provider_name,
                             status_code=resp.status_code,
                         )
-                    data = resp.json()
+                    try:
+                        data = resp.json()
+                    except ValueError as exc:
+                        raise LLMOutputValidationError(
+                            "Ollama returned invalid JSON response.",
+                            provider=self.provider_name,
+                            raw_preview=resp.text[:400],
+                        ) from exc
                     break
                 except httpx.TimeoutException as exc:
                     last_exc = LLMTimeoutError(
@@ -965,7 +973,7 @@ class OllamaProvider:
         try:
             parsed = response_model.model_validate_json(clean_json)
         except ValidationError as exc:
-            raise LLMSchemaValidationError(
+            raise LLMOutputValidationError(
                 f"Ollama output failed schema validation for {response_model.__name__}.",
                 provider=self.provider_name,
                 raw_preview=clean_json,
@@ -1117,7 +1125,6 @@ __all__ = [
     "DEFAULT_OLLAMA_MODEL",
     "OllamaProvider",
     "probe_llm_provider_connection",
-    "DEFAULT_GROQ_MODEL",
     "DisabledLLMProvider",
     "GeminiProvider",
     "GroqProvider",

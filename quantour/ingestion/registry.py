@@ -20,6 +20,18 @@ DEFAULT_METRIC_MAPPINGS_PATH = DEFAULT_CONFIG_DIR / "metric_mappings.yaml"
 _TAXONOMY_ALIASES = {
     ("nse", "http://www.sebi.gov.in/xbrl/2025-01-31/in-capmkt"): "in-gaap-banking",
     ("nse", "http://www.sebi.gov.in/xbrl/2026-01-31/in-capmkt"): "in-gaap-banking",
+    ("nse", "http://www.bseindia.com/xbrl/fin/2019-09-30/in-bse-fin"): "in-gaap-banking",
+    ("nse", "http://www.bseindia.com/xbrl/fin/2020-03-31/in-bse-fin"): "in-gaap-banking",
+}
+
+_INDUSTRY_TAXONOMY_ALIASES = {
+    ("nse", "banking", "http://www.sebi.gov.in/xbrl/2025-01-31/in-capmkt"): "in-gaap-banking",
+    ("nse", "banking", "http://www.sebi.gov.in/xbrl/2026-01-31/in-capmkt"): "in-gaap-banking",
+    ("nse", "banking", "http://www.bseindia.com/xbrl/fin/2019-09-30/in-bse-fin"): "in-gaap-banking",
+    ("nse", "banking", "http://www.bseindia.com/xbrl/fin/2020-03-31/in-bse-fin"): "in-gaap-banking",
+    ("nse", "telecom", "http://www.sebi.gov.in/xbrl/2025-01-31/in-capmkt"): "in-indas",
+    ("nse", "telecom", "http://www.sebi.gov.in/xbrl/2026-01-31/in-capmkt"): "in-indas",
+    ("nse", "telecom", "http://www.bseindia.com/xbrl/fin/2020-03-31/in-bse-fin"): "in-indas",
 }
 
 _UNIT_ALIASES: dict[str, str] = {
@@ -191,8 +203,11 @@ class IngestionRegistry:
         """Find a configured mapping rule by provider + concept (+ optional taxonomy/industry)."""
         prov = provider.strip().lower()
         tax = taxonomy.strip().lower() if taxonomy else ""
-        tax = _TAXONOMY_ALIASES.get((prov, tax), tax)
         ind = industry_id.strip().lower() if industry_id else None
+        if ind is not None and (prov, ind, tax) in _INDUSTRY_TAXONOMY_ALIASES:
+            tax = _INDUSTRY_TAXONOMY_ALIASES[(prov, ind, tax)]
+        else:
+            tax = _TAXONOMY_ALIASES.get((prov, tax), tax)
 
         candidates = [
             rule

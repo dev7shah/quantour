@@ -9,7 +9,8 @@ Quantour Part 4 unifies Market (Part 1), Corporate (Part 2), Regulatory & Macroe
 The local acquisition scheduler runs independently from Next.js, Textual, MCP, and FastAPI so background syncs continue cleanly when any UI window closes:
 
 - **Persistent Ledger (`data/provider_cache/ops/quantour_ops.db`)**: SQLite in WAL mode storing `ops_jobs`, `ops_schedules`, `ops_provider_health`, `ops_dataset_manifests`, and `ops_audit_log`.
-- **Single-Writer Lock & Lease Recovery**: Jobs use lease expiration and heartbeats (`recover_stale_jobs`), ensuring crash-safe restart and single-writer coordination across DuckDB stores.
+- **Single-Writer Lock, Single-Instance Guard & Lease Recovery**: Jobs use lease expiration and heartbeats (`recover_stale_jobs`), non-blocking single-instance process locking (`scheduler.lock`), and cross-thread shared-reader / exclusive-writer DuckDB locking (`_ProcessDuckDBCoordinator`).
+- **Retention & Archival Maintenance (`quantour data cleanup`)**: Enforces all 9 configured retention policies (raw ticks, intraday candles, daily candles, cached quotes, provider payloads, failed artifacts, logs, old RAG indexes, and backups), exporting expired ticks/intraday candles to ZSTD Parquet (`market_parquet/archive/`) prior to deletion while blocking destructive cleanup during active acquisition runs and protecting authoritative document evidence.
 - **No Unattended Fundamental Auto-Promotion**: `config/quantour.yaml` sets `auto_promote_fundamentals: false`, keeping staged financial observations behind explicit human review (`quantour data approve --promote`) while allowing deterministic market/regulatory/corporate syncs to update their isolated stores.
 
 ### Running the Scheduler
@@ -50,8 +51,8 @@ User scheduling intervals, concurrency caps, and provider toggles live in [`conf
 | `regulatory_only` | RBI & TRAI time series and releases | Daily FX/liquidity, weekly Banking WSS, monthly sectoral/TRAI |
 | `offline` | Air-gapped inspection & local queries | Zero network calls |
 
-### Source-Aware Default Cadences (`Asia/Kolkata`)
-- **Market open vs. closed**: `market_quote_open_seconds: 45` and `market_candle_open_seconds: 300` during active NSE sessions, stepping down to `market_eod_close_seconds: 3600` after hours.
+### Source-Aware Default Cadences (`Asia/Kolkata` + Per-Exchange Calendars)
+- **Exchange-aware market schedules (`16`-symbol default watchlist incl. `JPL.NS` & separate `RELIANCE.NS`)**: Instruments are grouped by calendar (`nse`, `bse`, `us_equity`, `lse`, `tse` incl. 11:30–12:30 JST lunch break, `hkex`, `fx_24x5`, `cme_futures`); active sessions poll at `market_quote_open_seconds: 45` / `market_candle_open_seconds: 300`, shifting to `market_eod_close_seconds: 3600` outside each market's hours.
 - **Corporate discovery**: `corporate_open_seconds: 900` during market hours, `earnings_window_seconds: 300`, `corporate_offhours_seconds: 14400`, `corporate_actions_seconds: 21600`.
 - **Regulatory schedules**: `regulatory_fx_seconds: 3600`, `regulatory_liquidity_seconds: 7200`, `regulatory_weekly_seconds: 21600`, `regulatory_monthly_seconds: 43200`.
 - **Documents & Fundamentals**: `documents_processing_seconds: 1800` (`doc_processing_batch_limit: 8`), `freshness_audit_seconds: 900`, plus scheduled `fundamentals_filing_sync` jobs staging NSE XBRL and SEC EDGAR disclosures into `IngestionLedger` (`requires_review` until approved).

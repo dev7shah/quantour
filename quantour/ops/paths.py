@@ -98,15 +98,33 @@ def default_ops_db_path() -> Path:
     return resolve_data_root() / "provider_cache" / "ops" / "quantour_ops.db"
 
 
-def default_ops_config_path() -> Path:
-    """Default YAML path for user-editable acquisition and scheduler settings."""
+def default_writable_ops_config_path() -> Path:
+    """Resolve user-writable configuration destination across source checkouts and wheel installs."""
     env_cfg = os.environ.get("QUANTOUR_OPS_CONFIG_PATH", "").strip()
     if env_cfg:
         return Path(env_cfg).expanduser().resolve()
     repo = resolve_repo_root()
     if repo is not None:
         return (repo / "config" / "quantour.yaml").resolve()
-    return (Path.cwd() / "config" / "quantour.yaml").resolve()
+    return (resolve_data_root() / "config" / "quantour.yaml").resolve()
+
+
+def default_ops_config_path() -> Path:
+    """Resolve active YAML configuration checking env, repo, CWD, data_root, and packaged defaults."""
+    env_cfg = os.environ.get("QUANTOUR_OPS_CONFIG_PATH", "").strip()
+    if env_cfg:
+        return Path(env_cfg).expanduser().resolve()
+    repo = resolve_repo_root()
+    if repo is not None:
+        return (repo / "config" / "quantour.yaml").resolve()
+    for cand in (
+        (Path.cwd() / "config" / "quantour.yaml").resolve(),
+        (resolve_data_root() / "config" / "quantour.yaml").resolve(),
+        (Path(__file__).resolve().parent / "default_quantour.yaml").resolve(),
+    ):
+        if cand.is_file():
+            return cand
+    return (resolve_data_root() / "config" / "quantour.yaml").resolve()
 
 
 def default_logs_dir() -> Path:

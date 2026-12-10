@@ -623,11 +623,17 @@ def test_api_mcp_analyst_reports_cli_and_terminal_integration(tmp_path: Path, mo
     }.issubset(corp_names)
 
     # 4) AI Analyst preserves advice refusal & routes corporate questions
+    from quantour.ops.maintenance import initialize_local_workspace
+    from quantour.ops.paths import default_fundamentals_db_path
+
+    demo_wh_dir = tmp_path / "analyst_demo_wh"
+    initialize_local_workspace(data_dir=demo_wh_dir, demo=True)
+    demo_wh_db = demo_wh_dir / "processed" / "quantour.duckdb"
     orch = AnalystOrchestrator(local_corporate_enabled=True, corporate_db_path=store.db_path)
-    r_advice = orch.answer("Should I buy HDFC Bank stock ahead of its dividend?")
+    r_advice = orch.answer("Should I buy HDFC Bank stock ahead of its dividend?", db_path=demo_wh_db)
     assert r_advice.status == "abstained"
     assert "investment" in r_advice.interpretation.lower() or "buy/sell" in r_advice.interpretation.lower()
-    r_div = orch.answer("Compare dividend history and yields across HDFC Bank, ICICI Bank, and Axis Bank")
+    r_div = orch.answer("Compare dividend history and yields across HDFC Bank, ICICI Bank, and Axis Bank", db_path=demo_wh_db)
     assert r_div.status == "answered"
     assert r_div.results[0]["trailing_12m_dps_inr"] == 13.0
 
@@ -686,7 +692,8 @@ def test_part2_review_fixes_regression_suite(tmp_path: Path, monkeypatch: pytest
     # 2) HDFC Consolidated digest strictly excludes standalone-only KPIs (NIM, CET1, ROA)
     svc = CorporateService(store=CorporateStore(db_path=tmp_path / "corp_rev.duckdb"))
     svc.ensure_initialized()
-    if Path("data/processed/quantour.duckdb").exists():
+    from quantour.ops.paths import default_fundamentals_db_path
+    if default_fundamentals_db_path().is_file():
         cons_digest = build_earnings_digest(svc, "hdfc", reporting_scope="consolidated")
         assert cons_digest["reporting_scope"] == "hdfc_consolidated"
         assert cons_digest["kpi_changes"], "Expected hdfc_consolidated KPIs from warehouse"
@@ -935,7 +942,9 @@ def test_part2_recheck_5_fixes_regression_suite(
             )
         ]
     )
-    if Path("data/processed/quantour.duckdb").exists():
+    from quantour.ops.paths import default_fundamentals_db_path
+
+    if default_fundamentals_db_path().is_file():
         rev_out = process_earnings_releases(
             svc,
             entity_key="hdfc",
@@ -975,7 +984,7 @@ def test_part2_recheck_5_fixes_regression_suite(
     assert svc.store.get_cursor("nse_corporate", "hdfc", "financial_results") == prior_cursor
 
     # --- 3) Strict adjacent-quarter QoQ comparisons in build_earnings_digest ---
-    if Path("data/processed/quantour.duckdb").exists():
+    if default_fundamentals_db_path().is_file():
         for eid in ("hdfc", "axis"):
             cons_dig = build_earnings_digest(svc, eid, reporting_scope="consolidated")
             by_mid = {k["metric_id"]: k for k in cons_dig["kpi_changes"]}
@@ -1148,3 +1157,534 @@ def test_earnings_queue_filters_before_limit_and_prioritizes_pending(tmp_path: P
         "old_pending": "manual_review_needed", "needs_retry": "download_failed",
         "newest_completed": "verified_in_warehouse",
     }
+
+
+def test_failed_or_empty_revision_does_not_supersede_valid_indexed_document(tmp_path: Path) -> None:
+    from quantour.corporate.documents import CorporateDocumentProcessor
+    from quantour.corporate.models import CorporateDocumentRecord
+
+    svc = CorporateService(store=CorporateStore(db_path=tmp_path / "corporate.duckdb"))
+    svc.ensure_initialized()
+    proc = CorporateDocumentProcessor(svc, index_dir=tmp_path / "corp_idx")
+
+    orig_html = tmp_path / "v1.html"
+    orig_html.write_text("<html><body><p>Valid original Q2 FY27 standalone revenue Rs 12000 crore.</p></body></html>", encoding="utf-8")
+    v1 = CorporateDocumentRecord(
+        document_id="doc_v1",
+        entity_id="jio",
+        company_id="jio",
+        provider="nse_corporate",
+        document_type="financial_results",
+        file_format="html",
+        title="Jio Financial Results Q2 FY27",
+        reporting_period="2026-Q3",
+        source_url="https://example.com/v1.html",
+        local_path=str(orig_html),
+        lifecycle_status="discovered",
+    )
+    svc.store.upsert_documents([v1])
+    res1 = proc.process_documents(download_missing=False, process_earnings=False)
+    assert res1["extracted_documents"] == 1
+    assert svc.store.query_documents(entity_id="jio")[0].lifecycle_status == "indexed"
+
+    # Corrupt/empty revision must fail without superseding v1
+    bad_pdf = tmp_path / "bad_rev.pdf"
+    bad_pdf.write_bytes(b"not a valid pdf")
+    bad_rev = CorporateDocumentRecord(
+        document_id="doc_bad_rev",
+        entity_id="jio",
+        company_id="jio",
+        provider="nse_corporate",
+        document_type="financial_results",
+        file_format="pdf",
+        title="Revised Jio Financial Results Q2 FY27",
+        reporting_period="2026-Q3",
+        source_url="https://example.com/bad_rev.pdf",
+        local_path=str(bad_pdf),
+        lifecycle_status="discovered",
+    )
+    svc.store.upsert_documents([bad_rev])
+    res2 = proc.process_documents(download_missing=False, process_earnings=False)
+    assert res2["failed_documents"] == 1
+    assert res2["superseded_documents"] == 0
+    docs_after_bad = {d.document_id: d for d in svc.store.query_documents(entity_id="jio")}
+    assert docs_after_bad["doc_v1"].lifecycle_status == "indexed"
+    assert docs_after_bad["doc_bad_rev"].lifecycle_status == "failed"
+
+    # Byte-identical duplicate even with "Corrigendum" in title must become duplicate and keep v1 indexed
+    dup_html = tmp_path / "dup.html"
+    dup_html.write_text(orig_html.read_text(encoding="utf-8"), encoding="utf-8")
+    dup_rev = CorporateDocumentRecord(
+        document_id="doc_dup_rev",
+        entity_id="jio",
+        company_id="jio",
+        provider="nse_corporate",
+        document_type="financial_results",
+        file_format="html",
+        title="Corrigendum Jio Financial Results Q2 FY27",
+        reporting_period="2026-Q3",
+        source_url="https://example.com/dup.html",
+        local_path=str(dup_html),
+        lifecycle_status="discovered",
+    )
+    svc.store.upsert_documents([dup_rev])
+    res3 = proc.process_documents(download_missing=False, process_earnings=False)
+    assert res3["duplicates_skipped"] == 1
+    assert res3["superseded_documents"] == 0
+    assert {d.document_id: d.lifecycle_status for d in svc.store.query_documents(entity_id="jio")}["doc_v1"] == "indexed"
+
+    # Valid revised filing cleanly supersedes v1 and becomes indexed
+    good_html = tmp_path / "good_rev.html"
+    good_html.write_text("<html><body><p>Revised Q2 FY27 revenue restated to Rs 12150 crore.</p></body></html>", encoding="utf-8")
+    good_rev = CorporateDocumentRecord(
+        document_id="doc_good_rev",
+        entity_id="jio",
+        company_id="jio",
+        provider="nse_corporate",
+        document_type="financial_results",
+        file_format="html",
+        title="Revised Jio Financial Results Q2 FY27 (Restated)",
+        reporting_period="2026-Q3",
+        source_url="https://example.com/good_rev.html",
+        local_path=str(good_html),
+        lifecycle_status="discovered",
+    )
+    svc.store.upsert_documents([good_rev])
+    res4 = proc.process_documents(download_missing=False, process_earnings=False)
+    assert res4["extracted_documents"] == 1
+    assert res4["superseded_documents"] == 1
+    final_docs = {d.document_id: d for d in svc.store.query_documents(entity_id="jio")}
+    assert final_docs["doc_v1"].lifecycle_status == "superseded"
+    assert final_docs["doc_good_rev"].lifecycle_status == "indexed"
+    assert final_docs["doc_good_rev"].supersedes_document_id == "doc_v1"
+
+
+def test_standalone_revision_does_not_supersede_consolidated_filing(tmp_path: Path) -> None:
+    from quantour.corporate.documents import CorporateDocumentProcessor
+    from quantour.corporate.models import CorporateDocumentRecord
+
+    svc = CorporateService(store=CorporateStore(db_path=tmp_path / "corporate.duckdb"))
+    svc.ensure_initialized()
+    proc = CorporateDocumentProcessor(svc, index_dir=tmp_path / "corp_idx")
+
+    cons_html = tmp_path / "cons.html"
+    cons_html.write_text("<html><body><p>Consolidated revenue Rs 25000 crore.</p></body></html>", encoding="utf-8")
+    cons_doc = CorporateDocumentRecord(
+        document_id="doc_cons_v1",
+        entity_id="hdfc",
+        company_id="hdfc_bank",
+        provider="nse_corporate",
+        document_type="financial_results",
+        file_format="html",
+        title="Consolidated Financial Results Q3 FY27",
+        reporting_period="2026-Q4",
+        reporting_scope="consolidated",
+        source_url="https://example.com/cons.html",
+        local_path=str(cons_html),
+        lifecycle_status="discovered",
+    )
+    svc.store.upsert_documents([cons_doc])
+    res1 = proc.process_documents(download_missing=False, process_earnings=False)
+    assert res1["extracted_documents"] == 1
+
+    # Standalone revision with matching period & document_type (both explicit and title-inferred scope) must NOT supersede consolidated
+    std_html = tmp_path / "std_rev.html"
+    std_html.write_text("<html><body><p>Revised Standalone revenue Rs 18000 crore.</p></body></html>", encoding="utf-8")
+    std_rev = CorporateDocumentRecord(
+        document_id="doc_std_rev",
+        entity_id="hdfc",
+        company_id="hdfc_bank",
+        provider="nse_corporate",
+        document_type="financial_results",
+        file_format="html",
+        title="Revised Standalone Financial Results Q3 FY27",
+        reporting_period="2026-Q4",
+        reporting_scope="unknown",
+        source_url="https://example.com/std_rev.html",
+        local_path=str(std_html),
+        lifecycle_status="discovered",
+    )
+    svc.store.upsert_documents([std_rev])
+    res2 = proc.process_documents(download_missing=False, process_earnings=False)
+    assert res2["extracted_documents"] == 1
+    assert res2["superseded_documents"] == 0
+    docs_mid = {d.document_id: d for d in svc.store.query_documents(entity_id="hdfc")}
+    assert docs_mid["doc_cons_v1"].lifecycle_status == "indexed"
+    assert docs_mid["doc_std_rev"].lifecycle_status == "indexed"
+    assert docs_mid["doc_std_rev"].supersedes_document_id is None
+
+    # Consolidated revision DOES supersede only the consolidated filing, leaving standalone indexed
+    cons_rev_html = tmp_path / "cons_rev.html"
+    cons_rev_html.write_text("<html><body><p>Revised Consolidated revenue restated to Rs 25150 crore.</p></body></html>", encoding="utf-8")
+    cons_rev = CorporateDocumentRecord(
+        document_id="doc_cons_rev",
+        entity_id="hdfc",
+        company_id="hdfc_bank",
+        provider="nse_corporate",
+        document_type="financial_results",
+        file_format="html",
+        title="Revised Consolidated Financial Results Q3 FY27",
+        reporting_period="2026-Q4",
+        reporting_scope="consolidated",
+        source_url="https://example.com/cons_rev.html",
+        local_path=str(cons_rev_html),
+        lifecycle_status="discovered",
+    )
+    svc.store.upsert_documents([cons_rev])
+    res3 = proc.process_documents(download_missing=False, process_earnings=False)
+    assert res3["extracted_documents"] == 1
+    assert res3["superseded_documents"] == 1
+    docs_end = {d.document_id: d for d in svc.store.query_documents(entity_id="hdfc")}
+    assert docs_end["doc_cons_v1"].lifecycle_status == "superseded"
+    assert docs_end["doc_cons_rev"].lifecycle_status == "indexed"
+    assert docs_end["doc_cons_rev"].supersedes_document_id == "doc_cons_v1"
+    assert docs_end["doc_std_rev"].lifecycle_status == "indexed"
+
+
+def test_explicit_cross_scope_link_blocked_and_same_batch_revision_hides_original_from_search(
+    tmp_path: Path,
+) -> None:
+    from quantour.corporate.documents import CorporateDocumentProcessor, search_corporate_and_base_rag
+    from quantour.corporate.models import CorporateDocumentRecord
+    from quantour.rag.index_store import load_index
+
+    svc = CorporateService(store=CorporateStore(db_path=tmp_path / "corporate.duckdb"))
+    svc.ensure_initialized()
+    proc = CorporateDocumentProcessor(svc, index_dir=tmp_path / "corp_idx")
+
+    # 1. Explicit supersedes_document_id from standalone revision pointing to consolidated filing must be ignored
+    cons_html = tmp_path / "cons_base.html"
+    cons_html.write_text("<html><body><p>Consolidated Base Filing Q1 FY27 token_cons_keep.</p></body></html>", encoding="utf-8")
+    cons_base = CorporateDocumentRecord(
+        document_id="doc_cons_base",
+        entity_id="hdfc",
+        company_id="hdfc_bank",
+        provider="nse_corporate",
+        document_type="financial_results",
+        file_format="html",
+        title="Consolidated Financial Results Q1 FY27",
+        reporting_period="2026-Q2",
+        reporting_scope="consolidated",
+        source_url="https://example.com/cons_base.html",
+        local_path=str(cons_html),
+        lifecycle_status="discovered",
+    )
+    std_explicit_html = tmp_path / "std_explicit.html"
+    std_explicit_html.write_text("<html><body><p>Standalone Revised Filing Q1 FY27 token_std_only.</p></body></html>", encoding="utf-8")
+    std_explicit = CorporateDocumentRecord(
+        document_id="doc_std_explicit",
+        entity_id="hdfc",
+        company_id="hdfc_bank",
+        provider="nse_corporate",
+        document_type="financial_results",
+        file_format="html",
+        title="Revised Standalone Financial Results Q1 FY27",
+        reporting_period="2026-Q2",
+        reporting_scope="standalone",
+        supersedes_document_id="doc_cons_base",
+        source_url="https://example.com/std_explicit.html",
+        local_path=str(std_explicit_html),
+        lifecycle_status="discovered",
+    )
+    svc.store.upsert_documents([cons_base, std_explicit])
+    res_scope = proc.process_documents(download_missing=False, process_earnings=False)
+    assert res_scope["superseded_documents"] == 0
+    docs_scope = {d.document_id: d for d in svc.store.query_documents(entity_id="hdfc")}
+    assert docs_scope["doc_cons_base"].lifecycle_status == "indexed"
+    assert docs_scope["doc_std_explicit"].lifecycle_status == "indexed"
+    assert docs_scope["doc_std_explicit"].supersedes_document_id is None
+
+    # 2. Original and revision arriving in the SAME batch (even reversed order): original must be superseded and excluded from search
+    orig_batch_html = tmp_path / "orig_batch.html"
+    orig_batch_html.write_text(
+        "<html><body><p>Original Airtel Q4 Results with ObsoleteOriginalTerm revenue 100 crore.</p></body></html>",
+        encoding="utf-8",
+    )
+    rev_batch_html = tmp_path / "rev_batch.html"
+    rev_batch_html.write_text(
+        "<html><body><p>Revised Airtel Consolidated Q4 Results with RestatedRevisedTerm revenue 105 crore.</p></body></html>",
+        encoding="utf-8",
+    )
+    orig_batch = CorporateDocumentRecord(
+        document_id="doc_batch_orig",
+        entity_id="airtel",
+        company_id="bharti_airtel",
+        provider="nse_corporate",
+        document_type="financial_results",
+        file_format="html",
+        title="Airtel Consolidated Financial Results Q4 FY27",
+        reporting_period="2026-Q4",
+        reporting_scope="consolidated",
+        source_url="https://example.com/orig_batch.html",
+        local_path=str(orig_batch_html),
+        lifecycle_status="discovered",
+    )
+    rev_batch = CorporateDocumentRecord(
+        document_id="doc_batch_rev",
+        entity_id="airtel",
+        company_id="bharti_airtel",
+        provider="nse_corporate",
+        document_type="financial_results",
+        file_format="html",
+        title="Revised Consolidated Financial Results Q4 FY27",
+        reporting_period="2026-Q4",
+        reporting_scope="consolidated",
+        source_url="https://example.com/rev_batch.html",
+        local_path=str(rev_batch_html),
+        lifecycle_status="discovered",
+    )
+    # Insert revision BEFORE original to prove order-independent same-batch supersession
+    svc.store.upsert_documents([rev_batch, orig_batch])
+    res_batch = proc.process_documents(download_missing=False, process_earnings=False)
+    assert res_batch["superseded_documents"] == 1
+    airtel_docs = {d.document_id: d for d in svc.store.query_documents(entity_id="airtel")}
+    assert airtel_docs["doc_batch_orig"].lifecycle_status == "superseded"
+    assert airtel_docs["doc_batch_rev"].lifecycle_status == "indexed"
+    assert airtel_docs["doc_batch_rev"].supersedes_document_id == "doc_batch_orig"
+
+    idx = load_index(proc.index_dir, load_vectors=False)
+    assert {c.source_id for c in idx.chunks if "batch" in c.source_id} == {"doc_batch_rev"}
+    obsolete_hits = search_corporate_and_base_rag(
+        "ObsoleteOriginalTerm",
+        entity_key="airtel",
+        corporate_index_dir=proc.index_dir,
+        base_index_dir=tmp_path / "no_base_idx",
+        top_k=5,
+    )
+    assert obsolete_hits["citations"] == []
+    revised_hits = search_corporate_and_base_rag(
+        "RestatedRevisedTerm",
+        entity_key="airtel",
+        corporate_index_dir=proc.index_dir,
+        base_index_dir=tmp_path / "no_base_idx",
+        top_k=5,
+    )
+    assert [h["source_id"] for h in revised_hits["citations"]] == ["doc_batch_rev"]
+
+
+def test_rediscovery_preserves_superseded_and_unreadable_index_fails_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from quantour.corporate import documents as corp_docs_mod
+    from quantour.corporate.documents import CorporateDocumentProcessor, search_corporate_and_base_rag
+    from quantour.corporate.models import CorporateDocumentRecord
+
+    # 1. Re-upserting an unchanged discovered copy after supersession must NOT revive it into search
+    svc = CorporateService(store=CorporateStore(db_path=tmp_path / "corp_rediscover.duckdb"))
+    svc.ensure_initialized()
+    proc = CorporateDocumentProcessor(svc, index_dir=tmp_path / "corp_idx_rediscover")
+
+    v1_html = tmp_path / "r_v1.html"
+    v1_html.write_text("<html><body><p>Initial Airtel Disclosure OldSignalTokenQ1.</p></body></html>", encoding="utf-8")
+    v2_html = tmp_path / "r_v2.html"
+    v2_html.write_text("<html><body><p>Revised Airtel Disclosure NewSignalTokenQ1.</p></body></html>", encoding="utf-8")
+
+    orig_rec = CorporateDocumentRecord(
+        document_id="doc_redisc_v1",
+        entity_id="airtel",
+        company_id="bharti_airtel",
+        provider="nse_corporate",
+        document_type="financial_results",
+        file_format="html",
+        title="Airtel Consolidated Financial Results Q1 FY27",
+        reporting_period="2026-Q2",
+        reporting_scope="consolidated",
+        source_url="https://example.com/r_v1.html",
+        local_path=str(v1_html),
+        lifecycle_status="discovered",
+    )
+    svc.store.upsert_documents([orig_rec])
+    proc.process_documents(download_missing=False, process_earnings=False)
+
+    rev_rec = CorporateDocumentRecord(
+        document_id="doc_redisc_v2",
+        entity_id="airtel",
+        company_id="bharti_airtel",
+        provider="nse_corporate",
+        document_type="financial_results",
+        file_format="html",
+        title="Revised Consolidated Financial Results Q1 FY27",
+        reporting_period="2026-Q2",
+        reporting_scope="consolidated",
+        source_url="https://example.com/r_v2.html",
+        local_path=str(v2_html),
+        lifecycle_status="discovered",
+    )
+    svc.store.upsert_documents([rev_rec])
+    res_rev = proc.process_documents(download_missing=False, process_earnings=False)
+    assert res_rev["superseded_documents"] == 1
+
+    # Also verify skipped/duplicate rows keep their status and error_message on rediscovery
+    skip_rec = CorporateDocumentRecord(
+        document_id="doc_skip_keep",
+        entity_id="airtel",
+        company_id="bharti_airtel",
+        provider="nse_corporate",
+        document_type="other",
+        file_format="pdf",
+        title="Routine Update",
+        source_url="https://example.com/skip.pdf",
+        lifecycle_status="skipped",
+        error_message="Non-priority disclosure skipped.",
+    )
+    svc.store.upsert_documents([skip_rec])
+
+    # Routine provider rediscovery replays orig_rec & skip_rec as "discovered"
+    svc.store.upsert_documents([orig_rec, skip_rec.model_copy(update={"lifecycle_status": "discovered", "error_message": None})])
+    after_replay = {d.document_id: d for d in svc.store.query_documents(entity_id="airtel")}
+    assert after_replay["doc_redisc_v1"].lifecycle_status == "superseded"
+    assert after_replay["doc_skip_keep"].lifecycle_status == "skipped"
+    assert after_replay["doc_skip_keep"].error_message == "Non-priority disclosure skipped."
+
+    res_next = proc.process_documents(download_missing=False, process_earnings=False)
+    assert res_next["candidates_evaluated"] == 0
+    assert (
+        search_corporate_and_base_rag(
+            "OldSignalTokenQ1",
+            entity_key="airtel",
+            corporate_index_dir=proc.index_dir,
+            base_index_dir=tmp_path / "no_base",
+        )["citations"]
+        == []
+    )
+    assert [
+        c["source_id"]
+        for c in search_corporate_and_base_rag(
+            "NewSignalTokenQ1",
+            entity_key="airtel",
+            corporate_index_dir=proc.index_dir,
+            base_index_dir=tmp_path / "no_base",
+        )["citations"]
+    ] == ["doc_redisc_v2"]
+
+    # 2. Unreadable existing corporate index must fail closed rather than overwriting existing chunks with only the new batch
+    svc2 = CorporateService(store=CorporateStore(db_path=tmp_path / "corp_failclosed.duckdb"))
+    svc2.ensure_initialized()
+    proc2 = CorporateDocumentProcessor(svc2, index_dir=tmp_path / "corp_idx_failclosed")
+
+    a_html = tmp_path / "filing_a.html"
+    a_html.write_text("<html><body><p>First Indexed Filing UniqueAlphaToken901.</p></body></html>", encoding="utf-8")
+    b_html = tmp_path / "filing_b.html"
+    b_html.write_text("<html><body><p>Second Batch Filing UniqueBetaToken902.</p></body></html>", encoding="utf-8")
+
+    svc2.store.upsert_documents(
+        [
+            CorporateDocumentRecord(
+                document_id="doc_fc_a",
+                entity_id="hdfc",
+                company_id="hdfc_bank",
+                provider="nse_corporate",
+                document_type="financial_results",
+                file_format="html",
+                title="HDFC Consolidated Filing A",
+                reporting_period="2026-Q2",
+                reporting_scope="consolidated",
+                source_url="https://example.com/a.html",
+                local_path=str(a_html),
+                lifecycle_status="discovered",
+            )
+        ]
+    )
+    res_a = proc2.process_documents(download_missing=False, process_earnings=False)
+    assert res_a["rag"]["index_updated"] is True
+
+    svc2.store.upsert_documents(
+        [
+            CorporateDocumentRecord(
+                document_id="doc_fc_b",
+                entity_id="hdfc",
+                company_id="hdfc_bank",
+                provider="nse_corporate",
+                document_type="investor_presentation",
+                file_format="html",
+                title="HDFC Presentation B",
+                source_url="https://example.com/b.html",
+                local_path=str(b_html),
+                lifecycle_status="discovered",
+            )
+        ]
+    )
+
+    real_load = corp_docs_mod.load_index
+
+    def _fail_load(*args, **kwargs):
+        raise OSError("Simulated unreadable index")
+
+    monkeypatch.setattr(corp_docs_mod, "load_index", _fail_load)
+    res_b_blocked = proc2.process_documents(download_missing=False, process_earnings=False)
+    assert res_b_blocked["rag"]["index_updated"] is False
+    assert "error" in res_b_blocked["rag"]
+    mid_docs = {d.document_id: d for d in svc2.store.query_documents(entity_id="hdfc")}
+    assert mid_docs["doc_fc_a"].lifecycle_status == "indexed"
+    assert mid_docs["doc_fc_b"].lifecycle_status == "chunked"
+
+    # Once readable again, A must STILL exist on disk and next run recovers B into the merged index
+    monkeypatch.setattr(corp_docs_mod, "load_index", real_load)
+    assert [
+        c["source_id"]
+        for c in search_corporate_and_base_rag(
+            "UniqueAlphaToken901",
+            entity_key="hdfc",
+            corporate_index_dir=proc2.index_dir,
+            base_index_dir=tmp_path / "no_base",
+        )["citations"]
+    ] == ["doc_fc_a"]
+
+    res_recover = proc2.process_documents(download_missing=False, process_earnings=False)
+    assert res_recover["rag"]["index_updated"] is True
+    end_docs = {d.document_id: d for d in svc2.store.query_documents(entity_id="hdfc")}
+    assert end_docs["doc_fc_a"].lifecycle_status == "indexed"
+    assert end_docs["doc_fc_b"].lifecycle_status == "indexed"
+    assert [
+        c["source_id"]
+        for c in search_corporate_and_base_rag(
+            "UniqueAlphaToken901",
+            entity_key="hdfc",
+            corporate_index_dir=proc2.index_dir,
+            base_index_dir=tmp_path / "no_base",
+        )["citations"]
+    ] == ["doc_fc_a"]
+    assert [
+        c["source_id"]
+        for c in search_corporate_and_base_rag(
+            "UniqueBetaToken902",
+            entity_key="hdfc",
+            corporate_index_dir=proc2.index_dir,
+            base_index_dir=tmp_path / "no_base",
+        )["citations"]
+    ] == ["doc_fc_b"]
+
+    # 3. Removing ONLY manifest.json while chunks.jsonl / indexed DB rows exist must ALSO fail closed and preserve chunks.jsonl
+    c_html = tmp_path / "filing_c.html"
+    c_html.write_text("<html><body><p>Third Batch Filing UniqueGammaToken903.</p></body></html>", encoding="utf-8")
+    svc2.store.upsert_documents(
+        [
+            CorporateDocumentRecord(
+                document_id="doc_fc_c",
+                entity_id="hdfc",
+                company_id="hdfc_bank",
+                provider="nse_corporate",
+                document_type="investor_presentation",
+                file_format="html",
+                title="HDFC Presentation C",
+                source_url="https://example.com/c.html",
+                local_path=str(c_html),
+                lifecycle_status="discovered",
+            )
+        ]
+    )
+    (proc2.index_dir / "manifest.json").unlink()
+    res_missing_manifest = proc2.process_documents(download_missing=False, process_earnings=False)
+    assert res_missing_manifest["rag"]["index_updated"] is False
+    assert "error" in res_missing_manifest["rag"]
+    after_missing = {d.document_id: d for d in svc2.store.query_documents(entity_id="hdfc")}
+    assert after_missing["doc_fc_a"].lifecycle_status == "indexed"
+    assert after_missing["doc_fc_b"].lifecycle_status == "indexed"
+    assert after_missing["doc_fc_c"].lifecycle_status == "chunked"
+    chunks_text = (proc2.index_dir / "chunks.jsonl").read_text(encoding="utf-8")
+    assert "UniqueAlphaToken901" in chunks_text and "UniqueBetaToken902" in chunks_text
+    assert "UniqueGammaToken903" not in chunks_text
+
+
+
+

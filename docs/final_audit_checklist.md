@@ -86,6 +86,8 @@ Run this structured checklist during the post-development verification campaign 
 
 ## 14. Documentation & Visual Asset Parity
 
-- [ ] Verify OpenAPI parity (`quantour/api/openapi.json` == live `create_app().openapi()` and `openapi.local_market.json` == live `create_app(ApiSettings(local_market_enabled=True)).openapi()`, plus regenerated `web/src/lib/api/openapi.{,market.}generated.ts`).
-- [ ] Verify `quantour doctor --format json` passes zero failures (`0 failed`) and `docs/codebase_inventory.md` metrics regenerate accurately from the repository script.
-- [ ] Verify `README.md`, `docs/production_architecture.md`, `docs/scheduler_and_operations_guide.md`, `docs/cli_reference.md`, `docs/backup_and_recovery_guide.md`, and screenshot paths under `docs/screenshots/` resolve with zero broken links.
+- [ ] Verify clean wheel/source installation (`quantour init --demo`, `quantour-mcp --all --init-demo-if-missing`, and `uvx --from ./dist/quantour-*.whl quantour-mcp`) works cleanly without repo-relative paths.
+- [ ] Verify CI executes all `18` clean-checkout deterministic backend modules cleanly alongside container `512 MB / 0.5 vCPU` smoke validation.
+- [ ] Verify OpenAPI parity (`quantour/api/openapi.json` == live `create_app().openapi()` across `113` paths and `openapi.local_market.json` == live `create_app(ApiSettings(local_market_enabled=True)).openapi()` across `125` paths, plus regenerated `web/src/lib/api/openapi.{,market.}generated.ts`).
+- [ ] Verify `quantour doctor --format json` passes zero failures (`0 failed`) across `16`-symbol watchlist (`JPL.NS` included).
+- [ ] Verify `README.md`, `docs/production_architecture.md`, `docs/scheduler_and_operations_guide.md`, `docs/cli_reference.md`, `docs/backup_and_recovery_guide.md`, `docs/mcp_server_guide.md`, and screenshot paths under `docs/screenshots/` resolve cleanly.

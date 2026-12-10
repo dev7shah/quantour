@@ -88,8 +88,22 @@ _HK_EXCHANGE_HOLIDAYS: frozenset[date] = frozenset({
     # 2027
     date(2027, 1, 1), date(2027, 2, 8), date(2027, 2, 9), date(2027, 3, 26),
     date(2027, 3, 29), date(2027, 4, 5), date(2027, 5, 1), date(2027, 5, 13),
-    date(2027, 7, 1), date(2027, 10, 1), date(2027, 12, 25), date(2027, 12, 27),
+    date(2027, 6, 9), date(2027, 7, 1), date(2027, 9, 16), date(2027, 10, 1),
+    date(2027, 10, 8), date(2027, 12, 25), date(2027, 12, 27),
 })
+
+_HK_EARLY_CLOSES: tuple[tuple[date, time], ...] = (
+    # Half-day sessions close continuous trading at 12:00 HKT (CAS 12:00-12:10) on eves of LNY, Christmas, New Year
+    (date(2025, 1, 28), time(12, 0)),
+    (date(2025, 12, 24), time(12, 0)),
+    (date(2025, 12, 31), time(12, 0)),
+    (date(2026, 2, 16), time(12, 0)),
+    (date(2026, 12, 24), time(12, 0)),
+    (date(2026, 12, 31), time(12, 0)),
+    (date(2027, 2, 5), time(12, 0)),
+    (date(2027, 12, 24), time(12, 0)),
+    (date(2027, 12, 31), time(12, 0)),
+)
 
 _UK_EARLY_CLOSES: tuple[tuple[date, time], ...] = (
     (date(2025, 12, 24), time(12, 30)),
@@ -116,6 +130,23 @@ _GLOBAL_CLOSURE_HOLIDAYS: frozenset[date] = frozenset({
     date(2027, 1, 1), date(2027, 12, 25),
 })
 
+_CME_CLOSURE_HOLIDAYS: frozenset[date] = _GLOBAL_CLOSURE_HOLIDAYS | frozenset({
+    # Good Friday (CME Globex Metals / COMEX full closure)
+    date(2025, 4, 18),
+    date(2026, 4, 3),
+    date(2027, 3, 26),
+})
+
+_CME_EARLY_CLOSES: tuple[tuple[date, time], ...] = (
+    # US Thanksgiving Day halt (13:00 ET / 12:00 CT) & Day-After-Thanksgiving metals early close (13:45 ET / 12:45 CT)
+    (date(2025, 11, 27), time(13, 0)),
+    (date(2025, 11, 28), time(13, 45)),
+    (date(2026, 11, 26), time(13, 0)),
+    (date(2026, 11, 27), time(13, 45)),
+    (date(2027, 11, 25), time(13, 0)),
+    (date(2027, 11, 26), time(13, 45)),
+)
+
 
 @dataclass(frozen=True)
 class TradingCalendar:
@@ -125,11 +156,14 @@ class TradingCalendar:
     regular_close: time | None
     pre_open: time | None = None
     post_close: time | None = None
+    lunch_break_start: time | None = None
+    lunch_break_end: time | None = None
     holidays: frozenset[date] = frozenset()
     early_closes: tuple[tuple[date, time], ...] = ()
     is_24x5: bool = False
     daily_maintenance_start: time | None = None
     daily_maintenance_end: time | None = None
+    weekend_reopen_time: time = time(17, 0)
     weekdays: tuple[int, ...] = (0, 1, 2, 3, 4)
 
     @property
@@ -190,6 +224,8 @@ _CALENDARS: dict[str, TradingCalendar] = {
         timezone_name="Asia/Tokyo",
         regular_open=time(9, 0),
         regular_close=time(15, 30),
+        lunch_break_start=time(11, 30),
+        lunch_break_end=time(12, 30),
         holidays=_JAPAN_EXCHANGE_HOLIDAYS,
     ),
     "hkex": TradingCalendar(
@@ -198,7 +234,11 @@ _CALENDARS: dict[str, TradingCalendar] = {
         regular_open=time(9, 30),
         regular_close=time(16, 0),
         pre_open=time(9, 0),
+        post_close=time(16, 10),
+        lunch_break_start=time(12, 0),
+        lunch_break_end=time(13, 0),
         holidays=_HK_EXCHANGE_HOLIDAYS,
+        early_closes=_HK_EARLY_CLOSES,
     ),
     "fx_24x5": TradingCalendar(
         calendar_id="fx_24x5",
@@ -207,16 +247,19 @@ _CALENDARS: dict[str, TradingCalendar] = {
         regular_close=None,
         holidays=_GLOBAL_CLOSURE_HOLIDAYS,
         is_24x5=True,
+        weekend_reopen_time=time(17, 0),
     ),
     "cme_futures": TradingCalendar(
         calendar_id="cme_futures",
         timezone_name="America/New_York",
         regular_open=None,
         regular_close=None,
-        holidays=_GLOBAL_CLOSURE_HOLIDAYS,
+        holidays=_CME_CLOSURE_HOLIDAYS,
+        early_closes=_CME_EARLY_CLOSES,
         is_24x5=True,
         daily_maintenance_start=time(17, 0),
         daily_maintenance_end=time(18, 0),
+        weekend_reopen_time=time(18, 0),
     ),
 }
 
@@ -236,7 +279,7 @@ class MarketSessionStatus:
 def get_trading_calendar(calendar_id: str) -> TradingCalendar:
     key = calendar_id.lower()
     if key not in _CALENDARS:
-        return _CALENDARS["nse"]
+        raise ValueError(f"Unknown trading calendar '{calendar_id}'. Supported: {sorted(_CALENDARS)}")
     return _CALENDARS[key]
 
 
@@ -265,9 +308,15 @@ def evaluate_market_session(
                 as_of_exchange_time=as_of_str,
                 reason="Exchange closed for scheduled holiday.",
             )
-        wd = now.weekday()  # Mon=0 .. Sun=6
-        # Closed roughly Friday 22:00 UTC .. Sunday 22:00 UTC
-        closed_weekend = (wd == 4 and now.time() >= time(22, 0)) or wd == 5 or (wd == 6 and now.time() < time(22, 0))
+        # Evaluate 24x5 global close/reopen boundaries in America/New_York (handles EST/EDT DST cleanly)
+        ny_dt = now.astimezone(ZoneInfo("America/New_York"))
+        ny_wd = ny_dt.weekday()  # Mon=0 .. Sun=6
+        ny_time = ny_dt.time().replace(tzinfo=None)
+        closed_weekend = (
+            (ny_wd == 4 and ny_time >= time(17, 0))
+            or ny_wd == 5
+            or (ny_wd == 6 and ny_time < cal.weekend_reopen_time)
+        )
         if closed_weekend:
             return MarketSessionStatus(
                 calendar_id=cal.calendar_id,
@@ -278,6 +327,19 @@ def evaluate_market_session(
                 as_of_exchange_time=as_of_str,
                 reason="Weekend global FX/futures closure.",
             )
+        early_close_t = cal.regular_close_for(local_date)
+        if early_close_t is not None:
+            halt_end = time(23, 59, 59) if local_date.weekday() == 4 else (cal.daily_maintenance_end or time(18, 0))
+            if early_close_t <= local_time < halt_end:
+                return MarketSessionStatus(
+                    calendar_id=cal.calendar_id,
+                    timezone_name=cal.timezone_name,
+                    state="closed_after_hours",
+                    is_open=False,
+                    provider_market_state=provider_market_state,
+                    as_of_exchange_time=as_of_str,
+                    reason=f"Holiday early close/halt ({early_close_t.strftime('%H:%M')} ET).",
+                )
         if cal.daily_maintenance_start and cal.daily_maintenance_end:
             if cal.daily_maintenance_start <= local_time < cal.daily_maintenance_end:
                 return MarketSessionStatus(
@@ -324,6 +386,17 @@ def evaluate_market_session(
     assert cal.regular_open is not None and cal.regular_close is not None
     eff_close = cal.regular_close_for(local_date) or cal.regular_close
     early = cal.is_early_close_day(local_date)
+    if cal.lunch_break_start and cal.lunch_break_end and not (early and eff_close <= cal.lunch_break_start):
+        if cal.lunch_break_start <= local_time < cal.lunch_break_end:
+            return MarketSessionStatus(
+                calendar_id=cal.calendar_id,
+                timezone_name=cal.timezone_name,
+                state="closed_after_hours",
+                is_open=False,
+                provider_market_state=provider_market_state,
+                as_of_exchange_time=as_of_str,
+                reason=f"Midday exchange lunch break ({cal.lunch_break_start.strftime('%H:%M')}-{cal.lunch_break_end.strftime('%H:%M')}).",
+            )
     if cal.regular_open <= local_time <= eff_close:
         return MarketSessionStatus(
             calendar_id=cal.calendar_id,
@@ -509,21 +582,21 @@ def trading_session_windows(
     windows: list[tuple[datetime, datetime, float]] = []
 
     if cal.is_24x5:
-        utc_start_d = start_u.date() - timedelta(days=1)
-        utc_end_d = end_u.date() + timedelta(days=1)
-        cur_utc_d = utc_start_d
+        ny_tz = ZoneInfo("America/New_York")
+        ny_start_d = start_u.astimezone(ny_tz).date() - timedelta(days=3)
+        ny_end_d = end_u.astimezone(ny_tz).date() + timedelta(days=2)
+        cur_ny_d = ny_start_d
         base_segs: list[tuple[datetime, datetime]] = [(start_u, end_u)]
-        while cur_utc_d <= utc_end_d:
-            if cur_utc_d.weekday() == 4:
-                # CME opens Sun 18:00 ET (~23:00 UTC); spot FX data only starts Monday 00:00 UTC.
-                fri_close = datetime.combine(cur_utc_d, time(22, 30), tzinfo=timezone.utc)
-                reopen_utc = (
-                    datetime.combine(cur_utc_d + timedelta(days=3), time(0, 0), tzinfo=timezone.utc)
-                    if cal.calendar_id == "fx_24x5"
-                    else datetime.combine(cur_utc_d + timedelta(days=2), time(22, 0), tzinfo=timezone.utc)
-                )
+        while cur_ny_d <= ny_end_d:
+            if cur_ny_d.weekday() == 4:
+                fri_close = datetime.combine(cur_ny_d, time(17, 0), tzinfo=ny_tz).astimezone(timezone.utc)
+                reopen_utc = datetime.combine(
+                    cur_ny_d + timedelta(days=2),
+                    cal.weekend_reopen_time,
+                    tzinfo=ny_tz,
+                ).astimezone(timezone.utc)
                 base_segs = _subtract_utc_interval(base_segs, fri_close, reopen_utc)
-            cur_utc_d += timedelta(days=1)
+            cur_ny_d += timedelta(days=1)
 
         local_d = start_u.astimezone(cal.tz).date() - timedelta(days=1)
         local_end_d = end_u.astimezone(cal.tz).date() + timedelta(days=1)
@@ -532,6 +605,15 @@ def trading_session_windows(
                 h_start = datetime.combine(local_d, time(0, 0), tzinfo=cal.tz).astimezone(timezone.utc)
                 h_end = datetime.combine(local_d + timedelta(days=1), time(0, 0), tzinfo=cal.tz).astimezone(timezone.utc)
                 base_segs = _subtract_utc_interval(base_segs, h_start, h_end)
+            early_close_t = cal.regular_close_for(local_d)
+            if early_close_t is not None:
+                ec_start = datetime.combine(local_d, early_close_t, tzinfo=cal.tz).astimezone(timezone.utc)
+                if local_d.weekday() == 4:
+                    ec_end = datetime.combine(local_d + timedelta(days=1), time(0, 0), tzinfo=cal.tz).astimezone(timezone.utc)
+                else:
+                    halt_end_t = cal.daily_maintenance_end or time(18, 0)
+                    ec_end = datetime.combine(local_d, halt_end_t, tzinfo=cal.tz).astimezone(timezone.utc)
+                base_segs = _subtract_utc_interval(base_segs, ec_start, ec_end)
             if cal.daily_maintenance_start and cal.daily_maintenance_end:
                 m_start = datetime.combine(local_d, cal.daily_maintenance_start, tzinfo=cal.tz).astimezone(timezone.utc)
                 m_end = datetime.combine(local_d, cal.daily_maintenance_end, tzinfo=cal.tz).astimezone(timezone.utc)
@@ -564,9 +646,13 @@ def trading_session_windows(
             w1 = min(sess_close, end_u)
             if w1 > w0:
                 mins = (w1 - w0).total_seconds() / 60.0
-                if cal.calendar_id == "tse":
-                    lunch_s = datetime.combine(cur_d, time(11, 30), tzinfo=cal.tz).astimezone(timezone.utc)
-                    lunch_e = datetime.combine(cur_d, time(12, 30), tzinfo=cal.tz).astimezone(timezone.utc)
+                if (
+                    cal.lunch_break_start
+                    and cal.lunch_break_end
+                    and not (cal.is_early_close_day(cur_d) and eff_close <= cal.lunch_break_start)
+                ):
+                    lunch_s = datetime.combine(cur_d, cal.lunch_break_start, tzinfo=cal.tz).astimezone(timezone.utc)
+                    lunch_e = datetime.combine(cur_d, cal.lunch_break_end, tzinfo=cal.tz).astimezone(timezone.utc)
                     ov0 = max(w0, lunch_s)
                     ov1 = min(w1, lunch_e)
                     if ov1 > ov0:

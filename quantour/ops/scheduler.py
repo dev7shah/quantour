@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -14,6 +14,8 @@ import uuid
 from zoneinfo import ZoneInfo
 
 from quantour.market.calendar import evaluate_market_session
+from quantour.market.registry import get_instrument_registry
+from quantour.ops.concurrency import atomic_write_bytes, is_process_alive, scheduler_single_instance_lock
 from quantour.ops.config import QuantourOpsConfig, load_ops_config
 from quantour.ops.etl import complete_resolved_fundamentals_jobs, execute_ops_job
 from quantour.ops.jobs import OpsJobRecord, OpsStore
@@ -27,6 +29,11 @@ def scheduler_state_file(ops_db_path: Path | None = None) -> Path:
     return db.parent / "scheduler_state.json"
 
 
+def scheduler_lock_file(ops_db_path: Path | None = None) -> Path:
+    db = (ops_db_path or default_ops_db_path()).expanduser().resolve()
+    return db.parent / "scheduler.lock"
+
+
 def read_scheduler_status(ops_db_path: Path | None = None) -> dict[str, Any]:
     """Return current or last known background scheduler status and active jobs."""
     st_path = scheduler_state_file(ops_db_path)
@@ -35,13 +42,7 @@ def read_scheduler_status(ops_db_path: Path | None = None) -> dict[str, Any]:
         try:
             data = json.loads(st_path.read_text(encoding="utf-8"))
             pid = data.get("pid")
-            alive = False
-            if isinstance(pid, int) and pid > 0:
-                try:
-                    os.kill(pid, 0)
-                    alive = True
-                except OSError:
-                    alive = False
+            alive = is_process_alive(pid) if isinstance(pid, int) and pid > 0 else False
             state_payload = {**data, "running": alive and not data.get("stopped_cleanly", False)}
         except Exception:
             pass
@@ -90,49 +91,67 @@ class QuantourScheduler:
         self._stop_requested = True
 
     def _source_schedule_specs(self, now_utc: datetime) -> list[dict[str, Any]]:
-        """Derive source-aware intervals honoring market session hours and enabled categories."""
+        """Derive source-aware intervals honoring per-exchange session hours and enabled categories."""
         cfg = self.config
         catalog = build_provider_catalog(cfg)
-        nse_open = evaluate_market_session("nse", now_utc=now_utc).is_open
         ist_hour = now_utc.astimezone(ZoneInfo(cfg.timezone)).hour
 
         specs: list[dict[str, Any]] = []
         if "market" in cfg.enabled_categories and (ent_mkt := catalog.get("yahoo_finance_market")) and ent_mkt.enabled:
-            if nse_open:
-                specs.append(
-                    {
-                        "schedule_id": "sched_market_quotes",
-                        "job_type": "market_quote_refresh",
-                        "provider_id": "yahoo_finance_market",
-                        "interval_seconds": cfg.intervals.market_quote_open_seconds,
-                        "priority": cfg.incremental_queue_priority,
-                        "targets": cfg.watchlist_symbols,
-                        "payload": {"reason": "trading_session_open"},
-                    }
-                )
-                specs.append(
-                    {
-                        "schedule_id": "sched_market_candles",
-                        "job_type": "market_candle_sync",
-                        "provider_id": "yahoo_finance_market",
-                        "interval_seconds": cfg.intervals.market_candle_open_seconds,
-                        "priority": cfg.incremental_queue_priority + 2,
-                        "targets": cfg.watchlist_symbols,
-                        "payload": {"intervals": ["5m", "1d"], "reason": "trading_session_open"},
-                    }
-                )
-            else:
-                specs.append(
-                    {
-                        "schedule_id": "sched_market_eod_close",
-                        "job_type": "market_candle_sync",
-                        "provider_id": "yahoo_finance_market",
-                        "interval_seconds": cfg.intervals.market_eod_close_seconds,
-                        "priority": cfg.incremental_queue_priority + 10,
-                        "targets": cfg.watchlist_symbols,
-                        "payload": {"intervals": ["1d", "1wk", "1mo"], "reason": "outside_session_reconcile"},
-                    }
-                )
+            mkt_reg = get_instrument_registry()
+            by_calendar: dict[str, list[str]] = {}
+            for raw_sym in cfg.watchlist_symbols:
+                spec_inst = mkt_reg.get(raw_sym)
+                cal_id = spec_inst.trading_calendar if spec_inst is not None else "nse"
+                by_calendar.setdefault(cal_id, []).append(spec_inst.symbol if spec_inst is not None else raw_sym)
+
+            if not by_calendar:
+                by_calendar["nse"] = list(cfg.watchlist_symbols)
+
+            for cal_id, syms in by_calendar.items():
+                sess = evaluate_market_session(cal_id, now_utc=now_utc)
+                is_nse = cal_id == "nse"
+                suffix = "" if is_nse else f"_{cal_id}"
+                prio_offset = 0 if is_nse else 1
+                if sess.is_open:
+                    specs.append(
+                        {
+                            "schedule_id": f"sched_market_quotes{suffix}",
+                            "job_type": "market_quote_refresh",
+                            "provider_id": "yahoo_finance_market",
+                            "interval_seconds": cfg.intervals.market_quote_open_seconds,
+                            "priority": cfg.incremental_queue_priority + prio_offset,
+                            "targets": syms,
+                            "payload": {"reason": "trading_session_open", "trading_calendar": cal_id},
+                        }
+                    )
+                    specs.append(
+                        {
+                            "schedule_id": f"sched_market_candles{suffix}",
+                            "job_type": "market_candle_sync",
+                            "provider_id": "yahoo_finance_market",
+                            "interval_seconds": cfg.intervals.market_candle_open_seconds,
+                            "priority": cfg.incremental_queue_priority + 2 + prio_offset,
+                            "targets": syms,
+                            "payload": {"intervals": ["5m", "1d"], "reason": "trading_session_open", "trading_calendar": cal_id},
+                        }
+                    )
+                else:
+                    specs.append(
+                        {
+                            "schedule_id": f"sched_market_eod_close{suffix}",
+                            "job_type": "market_candle_sync",
+                            "provider_id": "yahoo_finance_market",
+                            "interval_seconds": cfg.intervals.market_eod_close_seconds,
+                            "priority": cfg.incremental_queue_priority + 10 + prio_offset,
+                            "targets": syms,
+                            "payload": {
+                                "intervals": ["1d", "1wk", "1mo"],
+                                "reason": f"outside_session_reconcile:{sess.state}",
+                                "trading_calendar": cal_id,
+                            },
+                        }
+                    )
 
         if "corporate" in cfg.enabled_categories:
             corp_iv = (
@@ -328,7 +347,10 @@ class QuantourScheduler:
         existing = self.store.get_schedules()
         enqueued: list[OpsJobRecord] = []
 
-        for spec in self._source_schedule_specs(now):
+        active_specs = self._source_schedule_specs(now)
+        active_ids = {s["schedule_id"] for s in active_specs}
+
+        for spec in active_specs:
             sid = spec["schedule_id"]
             iv = int(spec["interval_seconds"])
             prev = existing.get(sid)
@@ -364,6 +386,7 @@ class QuantourScheduler:
                         provider_id="quantour_rag",
                         priority=int(spec["priority"]) + 5,
                         dependency_job_ids=[job.job_id],
+                        payload={"allow_partial_deps": True},
                         idempotency_key=f"docchain:{job.job_id}",
                     )
                     enqueued.append(doc_job)
@@ -380,7 +403,7 @@ class QuantourScheduler:
                         next_run_utc=next_run,
                         misfire_increment=misfired,
                     )
-            elif not self.dry_run and prev is not None and int(prev.get("interval_seconds", iv)) != iv:
+            elif not self.dry_run and prev is not None and (int(prev.get("interval_seconds", iv)) != iv or not prev.get("enabled", True)):
                 self.store.upsert_schedule(
                     schedule_id=sid,
                     job_type=spec["job_type"],
@@ -389,6 +412,18 @@ class QuantourScheduler:
                     enabled=True,
                     next_run_utc=prev["next_run_utc"],
                 )
+        if not self.dry_run:
+            for sid, prev in existing.items():
+                if sid.startswith("sched_market_") and sid not in active_ids and prev.get("enabled", True):
+                    self.store.upsert_schedule(
+                        schedule_id=sid,
+                        job_type=str(prev["job_type"]),
+                        provider_id=str(prev["provider_id"]),
+                        interval_seconds=int(prev["interval_seconds"]),
+                        enabled=False,
+                        next_run_utc=prev.get("next_run_utc"),
+                        last_status="session_inactive",
+                    )
         return enqueued
 
     def enqueue_sync_jobs(
@@ -501,6 +536,7 @@ class QuantourScheduler:
                     priority=cfg.incremental_queue_priority + 8,
                     scheduled_at_utc=now,
                     dependency_job_ids=deps,
+                    payload={"allow_partial_deps": True},
                 )
             )
         if jobs and provider_id is None and "analytics" in cfg.enabled_categories:
@@ -511,6 +547,7 @@ class QuantourScheduler:
                     priority=cfg.incremental_queue_priority + 15,
                     scheduled_at_utc=now,
                     dependency_job_ids=[j.job_id for j in jobs],
+                    payload={"allow_partial_deps": True},
                 )
             )
         return jobs
@@ -592,7 +629,7 @@ class QuantourScheduler:
         raise ValueError(f"Unsupported backfill category '{category}'.")
 
     def run_pending_queue(self, *, max_jobs: int = 20, allowed_job_ids: set[str] | None = None) -> list[OpsJobRecord]:
-        """Drain currently runnable queued jobs respecting profile, provider, and concurrency rules."""
+        """Drain currently runnable queued jobs using work-stealing completion loops."""
         if self.dry_run:
             return []
         self.store.recover_stale_jobs()
@@ -600,12 +637,10 @@ class QuantourScheduler:
         allowed_jobs, allowed_providers = self._allowed_execution_filters()
         executed: list[OpsJobRecord] = []
         max_w = max(1, int(self.config.max_concurrent_jobs))
+        in_flight: dict[Future[OpsJobRecord], OpsJobRecord] = {}
         with ThreadPoolExecutor(max_workers=max_w) as pool:
-            while len(executed) < max_jobs and not self._stop_requested:
-                batch: list[OpsJobRecord] = []
-                for _ in range(max_w):
-                    if len(executed) + len(batch) >= max_jobs:
-                        break
+            while (len(executed) + len(in_flight)) < max_jobs or in_flight:
+                while not self._stop_requested and len(in_flight) < max_w and (len(executed) + len(in_flight)) < max_jobs:
                     leased = self.store.acquire_next_runnable_job(
                         lease_owner=self.lease_owner,
                         lease_seconds=180,
@@ -616,27 +651,34 @@ class QuantourScheduler:
                     )
                     if leased is None:
                         break
-                    batch.append(leased)
-                if not batch:
-                    break
-                futs = [
-                    pool.submit(
+                    fut = pool.submit(
                         execute_ops_job,
-                        j,
+                        leased,
                         config=self.config,
                         ops_store=self.store,
                         dry_run=False,
                         logger=self.logger,
                     )
-                    for j in batch
-                ]
-                for fut in futs:
-                    executed.append(fut.result())
+                    in_flight[fut] = leased
+                if not in_flight:
+                    break
+                done_futs, _ = wait(list(in_flight.keys()), return_when=FIRST_COMPLETED)
+                for dfut in done_futs:
+                    in_flight.pop(dfut, None)
+                    res_job = dfut.result()
+                    executed.append(res_job)
+                    if res_job.idempotency_key and res_job.idempotency_key.startswith("sched:"):
+                        sid = res_job.idempotency_key.split(":", 1)[1]
+                        self.store.record_schedule_run_outcome(
+                            sid,
+                            last_status=res_job.state,
+                            last_run_utc=res_job.ended_at_utc or res_job.updated_at_utc,
+                            last_job_id=res_job.job_id,
+                        )
         return executed
 
     def _write_state_file(self, *, stopped_cleanly: bool = False) -> None:
         p = scheduler_state_file(self.store.db_path)
-        p.parent.mkdir(parents=True, exist_ok=True)
         payload = {
             "pid": os.getpid(),
             "profile": self.config.profile,
@@ -645,44 +687,48 @@ class QuantourScheduler:
             "updated_at_utc": datetime.now(timezone.utc).isoformat(),
             "stopped_cleanly": stopped_cleanly,
         }
-        p.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        atomic_write_bytes(p, json.dumps(payload, indent=2).encode("utf-8"))
 
     def run_forever(self, *, poll_seconds: float = 5.0, max_ticks: int | None = None) -> int:
-        """Run source-aware continuous acquisition loop until stopped cleanly."""
-        if not self.dry_run:
-            self.store.recover_stale_jobs()
+        """Run source-aware continuous acquisition loop under single-instance OS lock."""
+        from contextlib import nullcontext
 
-        def _handle_sig(_signum: int, _frame: Any) -> None:
-            self.request_stop()
-
-        try:
-            signal.signal(signal.SIGTERM, _handle_sig)
-            signal.signal(signal.SIGINT, _handle_sig)
-        except Exception:
-            pass
-
-        log_ops_event(
-            self.logger,
-            component="ops.scheduler",
-            event_type="started",
-            message=f"Scheduler started (profile={self.config.profile}, dry_run={self.dry_run})",
-        )
-        ticks = 0
-        try:
-            while not self._stop_requested:
-                if not self.dry_run:
-                    self._write_state_file(stopped_cleanly=False)
-                self.evaluate_schedules_once()
-                self.run_pending_queue(max_jobs=16)
-                ticks += 1
-                if max_ticks is not None and ticks >= max_ticks:
-                    break
-                for _ in range(max(1, int(poll_seconds * 2))):
-                    if self._stop_requested:
-                        break
-                    time.sleep(0.5)
-        finally:
+        lock_ctx = nullcontext() if self.dry_run else scheduler_single_instance_lock(scheduler_lock_file(self.store.db_path))
+        with lock_ctx:
             if not self.dry_run:
-                self._write_state_file(stopped_cleanly=True)
-            log_ops_event(self.logger, component="ops.scheduler", event_type="stopped", message="Scheduler stopped cleanly")
+                self.store.recover_stale_jobs()
+
+            def _handle_sig(_signum: int, _frame: Any) -> None:
+                self.request_stop()
+
+            try:
+                signal.signal(signal.SIGTERM, _handle_sig)
+                signal.signal(signal.SIGINT, _handle_sig)
+            except Exception:
+                pass
+
+            log_ops_event(
+                self.logger,
+                component="ops.scheduler",
+                event_type="started",
+                message=f"Scheduler started (profile={self.config.profile}, dry_run={self.dry_run})",
+            )
+            ticks = 0
+            try:
+                while not self._stop_requested:
+                    if not self.dry_run:
+                        self._write_state_file(stopped_cleanly=False)
+                    self.evaluate_schedules_once()
+                    self.run_pending_queue(max_jobs=16)
+                    ticks += 1
+                    if max_ticks is not None and ticks >= max_ticks:
+                        break
+                    for _ in range(max(1, int(poll_seconds * 2))):
+                        if self._stop_requested:
+                            break
+                        time.sleep(0.5)
+            finally:
+                if not self.dry_run:
+                    self._write_state_file(stopped_cleanly=True)
+                log_ops_event(self.logger, component="ops.scheduler", event_type="stopped", message="Scheduler stopped cleanly")
         return 0

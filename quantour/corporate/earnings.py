@@ -233,7 +233,7 @@ def extract_and_stage_nse_xbrl(
     reconcile_report: dict[str, Any] | None = None
     promotion_report: dict[str, Any] | None = None
 
-    if stage_to_ledger and ent.industry == "banking" and ent.fundamental_company_id and eff_period_end is not None:
+    if stage_to_ledger and ent.fundamental_company_id and eff_period_end is not None:
         import dataclasses
         from quantour.ingestion.promotion import approve_observations, promote_observations
         from quantour.ingestion.reconciler import reconcile_staged_observations
@@ -288,16 +288,42 @@ def extract_and_stage_nse_xbrl(
             "quarantined_conflict": 0,
             "agreement_without_authority_blocked": 0,
         }
+        resolved_target_scope = (
+            _CONSOLIDATED_SCOPE_BY_CO.get(ent.fundamental_company_id or "", "consolidated")
+            if reporting_scope == "consolidated"
+            else _STANDALONE_SCOPE_BY_CO.get(ent.fundamental_company_id or "", "standalone")
+            if reporting_scope == "standalone"
+            else reporting_scope
+        )
+        if ent.entity_id == "rjil":
+            resolved_target_scope = "rjil_standalone"
         with ledger.connect() as lconn:
-            for row in lconn.execute(
-                """
-                SELECT reconciliation_status, validation_status, COUNT(*) AS cnt
-                FROM staged_observations
-                WHERE batch_id = ?
-                GROUP BY reconciliation_status, validation_status
-                """,
-                [st_res.batch_id],
-            ).fetchall():
+            if st_res.skipped_unchanged:
+                q_rows = lconn.execute(
+                    """
+                    SELECT reconciliation_status, validation_status, COUNT(*) AS cnt
+                    FROM staged_observations
+                    WHERE company_id = ? AND period_id = ? AND reporting_scope = ? AND source_url = ?
+                    GROUP BY reconciliation_status, validation_status
+                    """,
+                    [
+                        ent.fundamental_company_id,
+                        f"{eff_period_end.year}-Q{(eff_period_end.month - 1) // 3 + 1}",
+                        resolved_target_scope,
+                        filing_url,
+                    ],
+                ).fetchall()
+            else:
+                q_rows = lconn.execute(
+                    """
+                    SELECT reconciliation_status, validation_status, COUNT(*) AS cnt
+                    FROM staged_observations
+                    WHERE batch_id = ?
+                    GROUP BY reconciliation_status, validation_status
+                    """,
+                    [st_res.batch_id],
+                ).fetchall()
+            for row in q_rows:
                 cnt = int(row["cnt"])
                 batch_counts["total"] += cnt
                 if row["validation_status"] in {"valid", "quarantined"}:
@@ -345,9 +371,10 @@ _STANDALONE_SCOPE_BY_CO: dict[str, str] = {
     "hdfc": "hdfc_standalone",
     "icici": "icici_standalone",
     "axis": "axis_standalone",
-    "airtel": "india_mobile",
-    "jio": "rjil_standalone",
-    "vi": "consolidated_india",
+    "airtel": "airtel_standalone",
+    "jio": "jpl_standalone",
+    "rjil": "rjil_standalone",
+    "vi": "vi_standalone",
 }
 
 _CONSOLIDATED_SCOPE_BY_CO: dict[str, str] = {
@@ -638,6 +665,18 @@ def process_earnings_releases(
                         "warehouse_mismatches": wh_cmp["mismatches"][:5],
                         "processed_at_utc": datetime.now(UTC).isoformat(),
                     }
+                    scoped_conflicts = [
+                        c
+                        for c in (rec_info.get("conflict_details") or [])
+                        if isinstance(c, dict)
+                        and c.get("period_id") == rel.calendar_period
+                        and c.get("reporting_scope") in {matched_wh_scope, expected_scope}
+                    ]
+                    if ent.fundamental_company_id is None:
+                        prov_entry["pipeline_note"] = (
+                            f"Reference disclosure for {ent.display_name}; outside 6-company fundamental warehouse perimeter."
+                        )
+
                     if not (
                         prov_list
                         and isinstance(prov_list[-1], dict)
@@ -648,13 +687,21 @@ def process_earnings_releases(
                     ):
                         prov_list.append(prov_entry)
 
-                    if wh_cmp["mismatch_count"] > 0 or rec_restatements > 0 or bool(rec_info.get("conflict_details")):
+                    if wh_cmp["mismatch_count"] > 0 or rec_restatements > 0 or bool(scoped_conflicts):
                         ing_status = "restatement_or_conflict_needs_review"
                         xbrl_staged_cnt += 1
                     elif rec_info:
+                        staged_valid = int(st_info.get("valid_count") or 0)
+                        if batch_rec:
+                            staged_valid = max(
+                                staged_valid,
+                                int(batch_rec.get("reconciled_match", 0))
+                                + int(batch_rec.get("primary_wins", 0))
+                                + int(batch_rec.get("single_source_verified", 0)),
+                            )
                         if rec_matches > 0 and rec_conflicts == 0:
                             ing_status = "verified_in_warehouse"
-                        elif st_info.get("valid_count", 0) > 0 or rec_conflicts > 0:
+                        elif staged_valid > 0 or rec_conflicts > 0:
                             ing_status = "staged_needs_review"
                             xbrl_staged_cnt += 1
                         elif parsed.get("raw_fact_count", 0) > 0:
@@ -703,10 +750,28 @@ def process_earnings_releases(
                 ext_status = "xbrl_pending_download"
                 ing_status = "awaiting_download"
         else:
+            # Integrated PDF fallback summary when a financial release lacks an XBRL filing
+            pdf_docs = [d for d in assoc_docs if d.file_format == "pdf" and d.local_path and Path(d.local_path).is_file()]
+            pdf_note: dict[str, Any] | None = None
+            if pdf_docs:
+                try:
+                    import pymupdf
+                    pfile = Path(pdf_docs[0].local_path or "")
+                    with pymupdf.open(pfile) as pdf:
+                        pages_preview = "\n".join((pdf[i].get_text() or "")[:1500] for i in range(min(3, len(pdf))))
+                    pdf_note = {
+                        "pipeline_stage": "pdf_text_scanned",
+                        "document_id": pdf_docs[0].document_id,
+                        "title": pdf_docs[0].title,
+                        "has_numeric_tables": bool(re.search(r"\b\d[\d,]{2,}(?:\.\d+)?\b", pages_preview)),
+                    }
+                    prov_list.append(pdf_note)
+                except Exception:
+                    pdf_note = None
             if in_warehouse and rel.revision_status != "revised":
                 ext_status = "warehouse_backed"
                 ing_status = "verified_in_warehouse"
-            elif any(d.lifecycle_status in {"indexed", "chunked", "extracted"} for d in assoc_docs):
+            elif pdf_note is not None or any(d.lifecycle_status in {"indexed", "chunked", "extracted"} for d in assoc_docs):
                 ext_status = "document_extracted"
                 ing_status = "document_review_pending"
             else:
@@ -849,6 +914,8 @@ def build_earnings_digest(
     *,
     reporting_scope: str | None = None,
     fundamental_db_path: Path | None = None,
+    corporate_index_dir: Path | None = None,
+    base_index_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Synthesize quantitative KPI performance + QoQ/YoY deltas + disclosure changes + evidence citations."""
     ent = service.registry.require(entity_key)
@@ -970,6 +1037,8 @@ def build_earnings_digest(
             f"{ent.display_name} quarterly financial performance management commentary outlook margin growth",
             entity_key=ent.entity_id,
             top_k=4,
+            corporate_index_dir=corporate_index_dir,
+            base_index_dir=base_index_dir,
         )
         evidence_citations = rag_hits.get("citations", [])
     except Exception:

@@ -15,9 +15,11 @@ references to parent dimension tables (`companies`, `metrics`, `periods`).
 
 from __future__ import annotations
 
+from contextlib import ExitStack
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import time
 from typing import Any, Sequence
 
 import duckdb
@@ -1013,11 +1015,30 @@ def validate_readonly_sql(sql: str) -> str:
     return stripped
 
 
-def connect_readonly(db_path: str | Path) -> duckdb.DuckDBPyConnection:
-    """Apply deployment thread and memory limits before DuckDB allocates workers."""
-    from quantour.ops.concurrency import duckdb_connection_config
+def connect_readonly(
+    db_path: str | Path,
+    *,
+    retries: int = 8,
+    lock_timeout_seconds: float = 15.0,
+) -> duckdb.DuckDBPyConnection:
+    """Apply deployment thread/memory limits and coordinate cross-process lock across retries."""
+    from quantour.ops.concurrency import duckdb_connection_config, process_duckdb_lock
 
-    return duckdb.connect(str(db_path), read_only=True, config=duckdb_connection_config())
+    resolved = Path(db_path).expanduser().resolve()
+    cfg = duckdb_connection_config()
+    with process_duckdb_lock(resolved, exclusive=False, timeout_seconds=lock_timeout_seconds):
+        last_exc: Exception | None = None
+        for attempt in range(max(1, int(retries))):
+            try:
+                return duckdb.connect(str(resolved), read_only=True, config=cfg)
+            except duckdb.IOException as exc:
+                last_exc = exc
+                msg = str(exc).lower()
+                if ("lock" in msg or "busy" in msg) and attempt + 1 < retries:
+                    time.sleep(0.08 * (attempt + 1))
+                    continue
+                raise
+        raise duckdb.IOException(str(last_exc or f"Failed to open read-only DuckDB: {resolved}"))
 
 
 class QuantourDatabase:
@@ -1030,13 +1051,19 @@ class QuantourDatabase:
         self.read_only = bool(read_only)
         self.allow_local_sources = allow_local_sources
         self.db_path = Path(db_path)
+        self._lock_stack: ExitStack | None = None
 
         if raw_path == ":memory:" or raw_path.startswith(":memory:"):
             if self.read_only:
                 raise ValueError("Cannot open an in-memory DuckDB database with read_only=True.")
             self.conn = duckdb.connect(raw_path)
+            self._writer_lock = None
             return
 
+        from quantour.ops.concurrency import duckdb_connection_config, process_duckdb_lock
+
+        resolved = self.db_path.expanduser().resolve()
+        self._writer_lock = None
         if self.read_only:
             if not self.db_path.exists():
                 raise FileNotFoundError(
@@ -1046,18 +1073,55 @@ class QuantourDatabase:
                 raise IsADirectoryError(
                     f"Expected a DuckDB database file, got directory: {self.db_path}"
                 )
-            self.conn = connect_readonly(self.db_path)
-            self._writer_lock_fh = None
-        else:
-            from quantour.ops.concurrency import duckdb_connection_config, get_path_lock
-            self._writer_lock = get_path_lock(self.db_path)
-            self._writer_lock.acquire()
+            stack = ExitStack()
             try:
-                self.db_path.parent.mkdir(parents=True, exist_ok=True)
-                self._writer_lock_fh = None
-                self.conn = duckdb.connect(str(self.db_path), config=duckdb_connection_config())
+                stack.enter_context(process_duckdb_lock(resolved, exclusive=False, timeout_seconds=15.0))
+                cfg = duckdb_connection_config()
+                conn: duckdb.DuckDBPyConnection | None = None
+                last_exc: Exception | None = None
+                for attempt in range(8):
+                    try:
+                        conn = duckdb.connect(str(resolved), read_only=True, config=cfg)
+                        break
+                    except duckdb.IOException as exc:
+                        last_exc = exc
+                        msg = str(exc).lower()
+                        if ("lock" in msg or "busy" in msg) and attempt + 1 < 8:
+                            time.sleep(0.08 * (attempt + 1))
+                            continue
+                        raise
+                if conn is None:
+                    raise duckdb.IOException(str(last_exc or f"Failed to open DuckDB: {resolved}"))
+                self.conn = conn
+                self._lock_stack = stack
             except Exception:
-                self._writer_lock.release()
+                stack.close()
+                raise
+        else:
+            stack = ExitStack()
+            try:
+                resolved.parent.mkdir(parents=True, exist_ok=True)
+                stack.enter_context(process_duckdb_lock(resolved, exclusive=True, timeout_seconds=20.0))
+                cfg = duckdb_connection_config()
+                conn = None
+                last_exc = None
+                for attempt in range(8):
+                    try:
+                        conn = duckdb.connect(str(resolved), config=cfg)
+                        break
+                    except duckdb.IOException as exc:
+                        last_exc = exc
+                        msg = str(exc).lower()
+                        if ("lock" in msg or "busy" in msg) and attempt + 1 < 8:
+                            time.sleep(0.08 * (attempt + 1))
+                            continue
+                        raise
+                if conn is None:
+                    raise duckdb.IOException(str(last_exc or f"Failed to open DuckDB: {resolved}"))
+                self.conn = conn
+                self._lock_stack = stack
+            except Exception:
+                stack.close()
                 raise
 
     def _require_writable(self, operation: str) -> None:
@@ -1068,8 +1132,13 @@ class QuantourDatabase:
 
     def close(self) -> None:
         try:
-            self.conn.close()
+            if hasattr(self, "conn") and self.conn is not None:
+                self.conn.close()
         finally:
+            stack = getattr(self, "_lock_stack", None)
+            if stack is not None:
+                self._lock_stack = None
+                stack.close()
             wlock = getattr(self, "_writer_lock", None)
             if wlock is not None:
                 self._writer_lock = None

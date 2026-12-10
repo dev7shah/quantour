@@ -50,9 +50,11 @@ def test_e2e_sql_views_and_python_engine_agree_on_qoq_yoy_and_ranks() -> None:
         )
     }
 
-    # Verify SQL and Python both suppress 2026-Q3 QoQ due to missing 2026-Q2 gap while computing exact YoY
-    assert pd_isna(sql_ts.loc["2026-Q3", "qoq_pct"])
-    assert py_ts["2026-Q3"].qoq_pct is None
+    # Verify SQL and Python both suppress 2025-Q2 QoQ (no 2025-Q1 baseline) while agreeing on backfilled 2026-Q3 QoQ and YoY
+    assert pd_isna(sql_ts.loc["2025-Q2", "qoq_pct"])
+    assert py_ts["2025-Q2"].qoq_pct is None
+    assert float(sql_ts.loc["2026-Q3", "qoq_pct"]) == pytest.approx(py_ts["2026-Q3"].qoq_pct, abs=1e-6)
+    assert float(sql_ts.loc["2026-Q3", "qoq_pct"]) == pytest.approx(104.4559585492228, abs=1e-4)
     assert float(sql_ts.loc["2026-Q3", "yoy_pct"]) == pytest.approx(py_ts["2026-Q3"].yoy_pct, abs=1e-6)
 
     # Verify peer ranking agreement between v_peer_benchmarks SQL view and Python engine
@@ -92,7 +94,7 @@ def test_e2e_readonly_db_non_mutation_and_schema_isolation() -> None:
             "SELECT COUNT(*) AS valid_n FROM v_analytics_observations WHERE industry_id = 'telecom'",
             db=ro_db,
         )
-        assert int(res.iloc[0]["valid_n"]) == 186
+        assert int(res.iloc[0]["valid_n"]) == 281
 
         # Scope/additivity/CAGR/HHI/Decomposition invariants end-to-end
         with pytest.raises(ComparabilityError):
@@ -100,11 +102,10 @@ def test_e2e_readonly_db_non_mutation_and_schema_isolation() -> None:
         assert compute_cagr(
             company_id="airtel", metric_id="revenue", reporting_scope="india_mobile", db=ro_db
         ).status == "insufficient_data"
-        assert all(
-            h.status == "insufficient_data"
-            for h in compute_hhi_concentration(db=ro_db)
-            if h.period in {"2025-Q4", "2026-Q3"}
-        )
+        hhi_by_period = {h.period: h for h in compute_hhi_concentration(db=ro_db)}
+        assert hhi_by_period["2025-Q4"].status == "insufficient_data"
+        assert hhi_by_period["2026-Q3"].status == "ok"
+        assert hhi_by_period["2026-Q3"].hhi_lower_bound == pytest.approx(3248.67, abs=1e-2)
         assert (
             decompose_revenue_growth(
                 company_id="jio",

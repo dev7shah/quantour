@@ -734,6 +734,27 @@ _QUANT_COMPUTATION_VERBS: tuple[str, ...] = (
 )
 
 
+def _resolve_metrics_with_scope_fallback(
+    question: str,
+    catalog: SemanticCatalog,
+    *,
+    companies: list[str],
+    explicit_scope: str | None,
+    industry_id: str,
+) -> list[str]:
+    """Resolve metrics, mapping explicit scoped banking quarterly results to headline PAT."""
+    resolved = resolve_metrics_from_text(question, catalog, industry_id=industry_id)
+    if resolved or not companies or not explicit_scope:
+        return resolved
+    if (
+        industry_id == "banking"
+        and explicit_scope == "banking_standalone"
+        and re.search(r"\bquarterly\s+(?:financial\s+)?results\b", question, re.IGNORECASE)
+    ):
+        return ["profit_after_tax"]
+    return resolved
+
+
 def _check_ambiguity(
     question: str,
     catalog: SemanticCatalog,
@@ -959,7 +980,14 @@ def _rule_classify_intent_core(
     """Deterministic fallback classifier & parameter resolver for structured analytics."""
     q_low = question.lower()
     companies = resolve_companies_from_text(question, catalog, industry_id=industry_id)
-    metrics = resolve_metrics_from_text(question, catalog, industry_id=industry_id)
+    explicit_scope = _infer_explicit_scope(question, companies, catalog, industry_id=industry_id)
+    metrics = _resolve_metrics_with_scope_fallback(
+        question,
+        catalog,
+        companies=companies,
+        explicit_scope=explicit_scope,
+        industry_id=industry_id,
+    )
     matched_periods = resolve_periods_from_text(question, catalog)
     out_of_range_periods = extract_out_of_coverage_periods(
         question,
@@ -971,7 +999,6 @@ def _rule_classify_intent_core(
         if out_of_range_periods
         else matched_periods
     )
-    explicit_scope = _infer_explicit_scope(question, companies, catalog, industry_id=industry_id)
 
     latest_p = catalog.latest_period_id() or "2026-Q3"
     earliest_p = catalog.earliest_period_id() or "2025-Q2"
@@ -1259,7 +1286,14 @@ def _rule_classify_intent(
     """Deterministic fallback classifier routing SQL, qualitative RAG, and Hybrid SQL+RAG."""
     q_low = question.lower()
     companies = resolve_companies_from_text(question, catalog, industry_id=industry_id)
-    metrics = resolve_metrics_from_text(question, catalog, industry_id=industry_id)
+    explicit_scope = _infer_explicit_scope(question, companies, catalog, industry_id=industry_id)
+    metrics = _resolve_metrics_with_scope_fallback(
+        question,
+        catalog,
+        companies=companies,
+        explicit_scope=explicit_scope,
+        industry_id=industry_id,
+    )
     matched_periods = resolve_periods_from_text(question, catalog)
     out_of_range_periods = extract_out_of_coverage_periods(
         question,
@@ -1271,7 +1305,6 @@ def _rule_classify_intent(
         if out_of_range_periods
         else matched_periods
     )
-    explicit_scope = _infer_explicit_scope(question, companies, catalog, industry_id=industry_id)
 
     if _has_qualitative_rag_cues(question):
         has_join_or_comp = any(c in q_low for c in _HYBRID_JOIN_CUES) or any(
@@ -2241,7 +2274,7 @@ class AnalystOrchestrator:
                 )
 
         if self.local_corporate_enabled and not (
-            _INVESTMENT_ADVICE_RE.search(clean_q) or _FORECAST_COMMAND_RE.search(clean_q)
+            _INVESTMENT_ADVICE_RE.search(clean_q) or _requests_forecast(clean_q, catalog)
         ):
             from quantour.corporate.service import CorporateService
             from quantour.corporate.storage import CorporateStore
@@ -2295,7 +2328,7 @@ class AnalystOrchestrator:
                     )
 
         if self.local_regulatory_enabled and not (
-            _INVESTMENT_ADVICE_RE.search(clean_q) or _FORECAST_COMMAND_RE.search(clean_q)
+            _INVESTMENT_ADVICE_RE.search(clean_q) or _requests_forecast(clean_q, catalog)
         ):
             from quantour.intelligence.regulatory_analyst import (
                 answer_regulatory_question,
@@ -2442,7 +2475,14 @@ class AnalystOrchestrator:
             )
 
         companies = resolve_companies_from_text(clean_q, catalog, industry_id=active_industry_id)
-        metrics = resolve_metrics_from_text(clean_q, catalog, industry_id=active_industry_id)
+        explicit_scope = _infer_explicit_scope(clean_q, companies, catalog, industry_id=active_industry_id)
+        metrics = _resolve_metrics_with_scope_fallback(
+            clean_q,
+            catalog,
+            companies=companies,
+            explicit_scope=explicit_scope,
+            industry_id=active_industry_id,
+        )
         matched_periods = resolve_periods_from_text(clean_q, catalog)
         out_of_range_periods = extract_out_of_coverage_periods(
             clean_q,
@@ -2454,7 +2494,6 @@ class AnalystOrchestrator:
             if out_of_range_periods
             else matched_periods
         )
-        explicit_scope = _infer_explicit_scope(clean_q, companies, catalog, industry_id=active_industry_id)
 
         unsup_reason = _detect_unsupported_request(
             clean_q, catalog, companies, metrics, industry_id=active_industry_id

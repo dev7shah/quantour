@@ -1233,8 +1233,10 @@ def test_rbi_macro_jobs_refresh_macro_context_including_queued_jobs(tmp_path: Pa
 
 
 def test_part4_unified_20_question_evaluation_suite() -> None:
-    if not REPO_DB.is_file():
-        pytest.skip("Repository warehouse missing")
+    from quantour.ops.paths import default_fundamentals_db_path
+
+    if not default_fundamentals_db_path().is_file():
+        pytest.skip("Quantour analytical warehouse not present at configured data root")
     cases = load_part4_benchmark()
     assert len(cases) == 20
     ev = run_part4_evaluation(mode="deterministic")
@@ -1269,3 +1271,742 @@ def test_live_source_part4_verification(tmp_path: Path) -> None:
 
     # 4. FBIL reCAPTCHA honesty in registry
     assert get_regulatory_registry().provider_health("fbil_reference_rate").status == "blocked"
+
+
+def test_exchange_aware_scheduling_tse_lunch_break_and_jpl_watchlist(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from quantour.market.calendar import evaluate_market_session
+
+    monkeypatch.setenv("QUANTOUR_DATA_DIR", str(tmp_path))
+    cfg = load_ops_config()
+    assert "JPL.NS" in cfg.watchlist_symbols
+    assert "RELIANCE.NS" in cfg.watchlist_symbols
+    assert len(cfg.watchlist_symbols) == 16
+
+    # Tokyo Stock Exchange midday lunch break (11:30-12:30 JST => 02:30-03:30 UTC)
+    tse_lunch = evaluate_market_session("tse", now_utc=datetime(2026, 12, 10, 3, 0, tzinfo=timezone.utc))
+    assert tse_lunch.is_open is False
+    assert tse_lunch.state == "closed_after_hours"
+    tse_open = evaluate_market_session("tse", now_utc=datetime(2026, 12, 10, 1, 0, tzinfo=timezone.utc))
+    assert tse_open.is_open is True
+
+    # At 15:00 UTC (20:30 IST / 10:00 EST), NSE is closed (EOD) while US equity & FX 24x5 are open
+    scheduler = QuantourScheduler()
+    specs = {s["schedule_id"]: s for s in scheduler._source_schedule_specs(datetime(2026, 12, 10, 15, 0, tzinfo=timezone.utc))}
+    assert "sched_market_eod_close" in specs
+    assert "JPL.NS" in specs["sched_market_eod_close"]["targets"]
+    assert "RELIANCE.NS" in specs["sched_market_eod_close"]["targets"]
+    assert specs["sched_market_quotes_us_equity"]["targets"] == ["^GSPC"]
+    assert specs["sched_market_quotes_fx_24x5"]["targets"] == ["USDINR=X"]
+
+
+def test_market_retention_archival_active_job_guard_and_scheduler_lock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from quantour.market.models import MarketCandleRecord, MarketTickRecord
+    from quantour.market.storage import MarketStore
+    from quantour.ops.concurrency import scheduler_single_instance_lock
+    from quantour.ops.paths import default_market_db_path, default_ops_db_path
+
+    monkeypatch.setenv("QUANTOUR_DATA_DIR", str(tmp_path))
+    now = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
+    mstore = MarketStore(db_path=default_market_db_path(), read_only=False)
+    mstore.initialize()
+    mstore.sync_instruments()
+    mstore.insert_ticks(
+        [
+            MarketTickRecord(
+                instrument_id="jpl_nse",
+                symbol="JPL.NS",
+                price=1250.0,
+                timestamp_utc=now - timedelta(days=40),
+                data_source="yahoo_websocket",
+                received_at_utc=now - timedelta(days=40),
+            ),
+            MarketTickRecord(
+                instrument_id="jpl_nse",
+                symbol="JPL.NS",
+                price=1260.0,
+                timestamp_utc=now - timedelta(days=1),
+                data_source="yahoo_websocket",
+                received_at_utc=now - timedelta(days=1),
+            ),
+        ]
+    )
+    mstore.upsert_candles(
+        [
+            MarketCandleRecord(
+                instrument_id="jpl_nse",
+                symbol="JPL.NS",
+                interval="5m",
+                timestamp_utc=now - timedelta(days=120),
+                timestamp_exchange=(now - timedelta(days=120)).isoformat(),
+                open=1200.0,
+                high=1210.0,
+                low=1195.0,
+                close=1205.0,
+                is_provisional=False,
+                is_finalized=True,
+                data_source="yfinance",
+                acquired_at_utc=now - timedelta(days=120),
+            ),
+            MarketCandleRecord(
+                instrument_id="jpl_nse",
+                symbol="JPL.NS",
+                interval="1d",
+                timestamp_utc=now - timedelta(days=400),
+                timestamp_exchange=(now - timedelta(days=400)).isoformat(),
+                open=1100.0,
+                high=1120.0,
+                low=1090.0,
+                close=1115.0,
+                is_provisional=False,
+                is_finalized=True,
+                data_source="yfinance",
+                acquired_at_utc=now - timedelta(days=400),
+            ),
+        ]
+    )
+
+    store = OpsStore(default_ops_db_path())
+    active = store.submit_job(job_type="market_candle_sync", provider_id="yahoo_finance_market")
+    store.acquire_next_runnable_job(lease_owner="test-worker")
+
+    blocked = run_retention_maintenance(confirm=True, now_utc=now)
+    assert "market_database_retention_active_market_job" in blocked["skipped_due_to_active_jobs"]
+    assert blocked["db_rows_deleted"]["raw_ticks"] == 0
+
+    store.transition_state(active.job_id, "cancelled", actor="test", expected_lease_owner="test-worker")
+    dry = run_retention_maintenance(confirm=False, now_utc=now)
+    assert dry["dry_run"] is True
+    assert dry["categories_summary"]["raw_ticks"]["candidate_rows"] == 1
+    assert dry["categories_summary"]["intraday_candles"]["candidate_rows"] == 1
+    assert "daily_candles" not in dry["categories_summary"]
+
+    cleaned = run_retention_maintenance(confirm=True, archive_before_delete=True, now_utc=now)
+    assert cleaned["db_rows_deleted"]["raw_ticks"] == 1
+    assert cleaned["db_rows_deleted"]["intraday_candles"] == 1
+    assert cleaned["db_rows_deleted"]["daily_candles"] == 0
+    assert len(cleaned["archive_paths"]) == 2
+    assert all(Path(p).is_file() for p in cleaned["archive_paths"])
+    counts = mstore.storage_counts()
+    assert counts["ticks"] == 1
+    assert counts["candles"] == 1
+
+    lock_file = tmp_path / "scheduler.lock"
+    with scheduler_single_instance_lock(lock_file):
+        with pytest.raises(RuntimeError, match="already holds"):
+            with scheduler_single_instance_lock(lock_file):
+                pass
+
+
+def test_allow_partial_deps_and_stream_polling_fallback(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+    from quantour.market.yahoo_client import MarketStreamManager
+
+    monkeypatch.setenv("QUANTOUR_DATA_DIR", str(tmp_path))
+    store = OpsStore(tmp_path / "ops.db")
+    dep_ok = store.submit_job(job_type="corporate_announcement_discovery", provider_id="nse_corporate")
+    dep_fail = store.submit_job(job_type="investor_relations_sync", provider_id="official_ir")
+    store.transition_state(dep_ok.job_id, "running")
+    store.transition_state(dep_ok.job_id, "completed", outputs_persisted=True, validation_verified=True)
+    store.transition_state(dep_fail.job_id, "running")
+    store.transition_state(dep_fail.job_id, "failed", error_category="network_failure", error_message="boom")
+
+    partial_child = store.submit_job(
+        job_type="financial_document_extraction",
+        provider_id="internal_documents",
+        dependency_job_ids=[dep_ok.job_id, dep_fail.job_id],
+        payload={"allow_partial_deps": True},
+    )
+    strict_child = store.submit_job(
+        job_type="financial_document_extraction",
+        provider_id="internal_documents",
+        dependency_job_ids=[dep_ok.job_id, dep_fail.job_id],
+    )
+    claimed = store.acquire_next_runnable_job(lease_owner="worker-1")
+    assert claimed is not None and claimed.job_id == partial_child.job_id
+    assert store.get_job(strict_child.job_id).state == "failed"
+
+    class _SilentWS:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return None
+
+        async def subscribe(self, symbols: list[str]) -> None:
+            return None
+
+        async def unsubscribe(self, symbols: list[str]) -> None:
+            return None
+
+        async def listen(self, callback) -> None:
+            await asyncio.sleep(5.0)
+
+        async def close(self) -> None:
+            return None
+
+    polled: list[list[str]] = []
+
+    async def _run_stream_test() -> MarketStreamManager:
+        mgr = MarketStreamManager(
+            websocket_factory=lambda: _SilentWS(),
+            heartbeat_timeout_seconds=0.06,
+            reconnect_base_delay_seconds=0.02,
+            max_reconnect_delay_seconds=0.05,
+            poll_fallback_fn=lambda syms: polled.append(list(syms)),
+        )
+        assert mgr.accept_tick({"id": "JPL.NS", "price": 1250.0}) is None
+        assert mgr.dropped_ticks["missing_tick_timestamp"] == 1
+        assert mgr.last_heartbeat_utc is None
+
+        await mgr.start(["JPL.NS"], force_even_if_closed=True)
+        for _ in range(40):
+            if mgr.fallback_polls >= 1:
+                break
+            await asyncio.sleep(0.03)
+        await mgr.stop()
+        return mgr
+
+    mgr = asyncio.run(_run_stream_test())
+    assert mgr.fallback_polls >= 1
+    assert mgr.last_fallback_poll_utc is not None
+    assert polled and polled[0] == ["JPL.NS"]
+
+
+def test_ollama_validation_error_and_mcp_dataset_verification(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pydantic import BaseModel
+    from quantour.intelligence.llm import LLMOutputValidationError
+    from quantour.mcp.config import QuantourMCPConfig
+    from quantour.mcp.server import verify_mcp_datasets
+    from quantour.ops.maintenance import initialize_local_workspace
+
+    class _SimpleOut(BaseModel):
+        answer: str
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="{not valid json")
+
+    ollama = OllamaProvider(transport=httpx.MockTransport(_handler), max_retries=0)
+    assert ollama.is_external is False
+    with pytest.raises(LLMOutputValidationError, match="invalid JSON"):
+        ollama.generate_structured(system_prompt="s", user_prompt="u", response_model=_SimpleOut)
+
+    monkeypatch.setenv("QUANTOUR_DATA_DIR", str(tmp_path))
+    missing_cfg = QuantourMCPConfig(db_path=tmp_path / "processed" / "quantour.duckdb")
+    with pytest.raises(FileNotFoundError, match="quantour init --demo"):
+        verify_mcp_datasets(missing_cfg)
+
+    init_res = initialize_local_workspace(data_dir=tmp_path, demo=True)
+    assert init_res["demo_initialized"] is True
+    ok_cfg = QuantourMCPConfig(
+        db_path=tmp_path / "processed" / "quantour.duckdb",
+        rag_index_dir=tmp_path / "rag" / "index",
+        regulatory_db_path=tmp_path / "provider_cache" / "regulatory_intelligence.duckdb",
+        regulatory_rag_dir=tmp_path / "rag" / "regulatory_index",
+    )
+    verified = verify_mcp_datasets(ok_cfg)
+    assert verified["db_verified"] is True
+    assert any(item.startswith("rag_core:") for item in verified["verified_indexes"])
+
+
+def test_retention_protects_corporate_source_documents_and_blocks_on_db_error(tmp_path: Path, monkeypatch) -> None:
+    import os
+    from datetime import timedelta
+    from quantour.ops.maintenance import _protected_evidence_paths, initialize_local_workspace, run_retention_maintenance
+    from quantour.corporate.models import CorporateDocumentRecord
+    from quantour.corporate.service import CorporateService
+    from quantour.corporate.storage import CorporateStore
+
+    monkeypatch.setenv("QUANTOUR_DATA_DIR", str(tmp_path))
+    initialize_local_workspace(data_dir=tmp_path, demo=False)
+
+    corp_file = tmp_path / "provider_cache" / "corporate" / "docs" / "hdfc" / "referenced_filing.pdf"
+    corp_file.parent.mkdir(parents=True, exist_ok=True)
+    corp_file.write_bytes(b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n")
+
+    orphan_file = tmp_path / "provider_cache" / "nse" / "unreferenced_old.json"
+    orphan_file.parent.mkdir(parents=True, exist_ok=True)
+    orphan_file.write_text("{}", encoding="utf-8")
+
+    old_epoch = (datetime.now(timezone.utc) - timedelta(days=120)).timestamp()
+    os.utime(corp_file, (old_epoch, old_epoch))
+    os.utime(orphan_file, (old_epoch, old_epoch))
+
+    c_store = CorporateStore(tmp_path / "provider_cache" / "corporate_intelligence.duckdb")
+    CorporateService(store=c_store).ensure_initialized()
+    c_store.upsert_documents(
+        [
+            CorporateDocumentRecord(
+                document_id="doc_ref_01",
+                entity_id="hdfc",
+                company_id="hdfc_bank",
+                provider="nse_corporate",
+                document_type="financial_results",
+                file_format="pdf",
+                title="HDFC Protected Filing",
+                source_url="https://nsearchives.nseindia.com/corporate/HDFC_TEST.pdf",
+                local_path=str(corp_file.resolve()),
+                lifecycle_status="indexed",
+            )
+        ]
+    )
+
+    errs: list[str] = []
+    protected = _protected_evidence_paths(errors=errs)
+    assert errs == []
+    assert corp_file.resolve().as_posix() in protected
+
+    cleanup = run_retention_maintenance(confirm=True, archive_before_delete=False)
+    assert cleanup["protected_db_errors"] == []
+    assert corp_file.is_file()
+    assert not orphan_file.is_file()
+
+    # If the corporate evidence DB cannot be queried, retention must refuse raw payload cleanup
+    orphan2 = tmp_path / "provider_cache" / "nse" / "safe_during_db_error.json"
+    orphan2.write_text("{}", encoding="utf-8")
+    os.utime(orphan2, (old_epoch, old_epoch))
+    (tmp_path / "provider_cache" / "corporate_intelligence.duckdb").write_bytes(b"corrupt_not_duckdb")
+
+    blocked = run_retention_maintenance(confirm=True, archive_before_delete=False)
+    assert any(e.startswith("corporate_db:") for e in blocked["protected_db_errors"])
+    assert "raw_payload_scan_skipped_evidence_protection_error" in blocked["skipped_due_to_active_jobs"]
+    assert orphan2.is_file()
+
+
+def test_dataset_version_invariant_to_copy_and_corporate_counts(tmp_path: Path, monkeypatch) -> None:
+    import os
+    import shutil
+    from quantour.api.dependencies import compute_dataset_version
+    from quantour.core.database import QuantourDatabase
+    from quantour.corporate.models import CorporateDocumentRecord, CorporateEventRecord
+    from quantour.corporate.service import CorporateService
+    from quantour.corporate.storage import CorporateStore
+    from quantour.ops.maintenance import initialize_local_workspace
+    from quantour.ops.versioning import _file_version, compute_dataset_versions
+
+    monkeypatch.setenv("QUANTOUR_DATA_DIR", str(tmp_path))
+    initialize_local_workspace(data_dir=tmp_path, demo=False)
+    orig_db = tmp_path / "processed" / "quantour.duckdb"
+    with QuantourDatabase(orig_db, read_only=False) as db_rw:
+        db_rw.initialize_schema()
+        db_rw.conn.execute(
+            "INSERT INTO industries (industry_id, industry_name, description, default_currency, created_at) "
+            "VALUES ('telecom', 'Telecom', 'Test', 'INR', '2025-01-01T00:00:00Z')"
+        )
+        db_rw.conn.execute(
+            "INSERT INTO companies (company_id, industry_id, company_name, legal_entity_name, ticker, reporting_fiscal_start_month, default_reporting_scope) "
+            "VALUES ('jio', 'telecom', 'Jio', 'Reliance Jio Infocomm Ltd', 'JPL.NS', 4, 'consolidated')"
+        )
+        db_rw.conn.execute(
+            "INSERT INTO reporting_periods (period_id, fiscal_period_code, fiscal_year, period_label, period_start_date, period_end_date, duration_days) "
+            "VALUES ('2026Q1', 'Q1FY26', 2026, 'Q1 FY26', '2025-04-01', '2025-06-30', 91)"
+        )
+        db_rw.conn.execute(
+            "INSERT INTO metrics (metric_id, industry_id, metric_name, category, canonical_unit, aggregation_method, comparability_notes) "
+            "VALUES ('rev', 'telecom', 'revenue', 'income', 'inr_crore', 'sum', 'test')"
+        )
+        db_rw.conn.execute(
+            "INSERT INTO sources (source_id, industry_id, company_id, period_id, source_type, publisher, title, landing_page_url, publication_date, expected_status, download_status) "
+            "VALUES ('src1', 'telecom', 'jio', '2026Q1', 'earnings_release', 'Jio', 'Q1 Release', 'https://example.com/q1', '2025-07-20', 'available', 'downloaded')"
+        )
+        db_rw.conn.execute(
+            "INSERT INTO observations (observation_id, industry_id, company_id, period_id, metric_id, source_id, raw_value, raw_unit, canonical_value, canonical_unit, reporting_scope, scope_group, accounting_standard, extraction_method, review_status, validation_status, ingested_at) "
+            "VALUES ('obs1', 'telecom', 'jio', '2026Q1', 'rev', 'src1', 100.0, 'inr_crore', 100.0, 'inr_crore', 'consolidated', 'consolidated', 'IndAS', 'manual', 'approved', 'verified', '2025-07-21T00:00:00Z')"
+        )
+    copy_db = tmp_path / "copied_warehouse.duckdb"
+    shutil.copyfile(orig_db, copy_db)
+    os.utime(copy_db, (1_700_000_000, 1_700_000_000))
+
+    with QuantourDatabase(orig_db, read_only=True) as db1, QuantourDatabase(copy_db, read_only=True) as db2:
+        ver1 = compute_dataset_version(db1, orig_db)
+        ver2 = compute_dataset_version(db2, copy_db)
+        assert ver1 == ver2
+    assert _file_version(orig_db)["version"] == _file_version(copy_db)["version"]
+
+    # Logical content edit (including reporting_scope change) must still change the version
+    with QuantourDatabase(copy_db, read_only=False) as db_mut:
+        db_mut.conn.execute("UPDATE observations SET canonical_value = 105.0 WHERE observation_id = 'obs1'")
+    with QuantourDatabase(copy_db, read_only=True) as db_mut_ro:
+        ver_val = compute_dataset_version(db_mut_ro, copy_db)
+        assert ver_val != ver1
+    with QuantourDatabase(copy_db, read_only=False) as db_scope:
+        db_scope.conn.execute("UPDATE observations SET reporting_scope = 'standalone' WHERE observation_id = 'obs1'")
+    with QuantourDatabase(copy_db, read_only=True) as db_scope_ro:
+        assert compute_dataset_version(db_scope_ro, copy_db) != ver_val
+
+    c_store = CorporateStore(tmp_path / "provider_cache" / "corporate_intelligence.duckdb")
+    CorporateService(store=c_store).ensure_initialized()
+    c_store.upsert_events(
+        [
+            CorporateEventRecord(
+                event_id="evt_ver_01",
+                entity_id="jio",
+                company_id="jio",
+                event_type="financial_results",
+                primary_category="financial_results",
+                materiality="financial_results",
+                canonical_title="Jio Test Event",
+                publication_timestamp_utc=datetime(2026, 10, 15, 9, 0, tzinfo=timezone.utc),
+                publication_timestamp_exchange="2026-10-15T14:30:00+05:30",
+            )
+        ],
+        [],
+    )
+    c_store.upsert_documents(
+        [
+            CorporateDocumentRecord(
+                document_id="doc_ver_01",
+                entity_id="jio",
+                company_id="jio",
+                provider="nse_corporate",
+                document_type="financial_results",
+                file_format="pdf",
+                title="Jio Test Doc",
+                source_url="https://example.com/jio.pdf",
+                lifecycle_status="indexed",
+            )
+        ]
+    )
+    versions = compute_dataset_versions()
+    assert versions["components"]["corporate_events"]["events"] == 1
+    assert versions["components"]["corporate_events"]["documents"] == 1
+
+
+def test_mcp_cli_custom_db_and_rag_init_demo_if_missing(tmp_path: Path, monkeypatch) -> None:
+    import argparse
+    import subprocess
+    import sys
+    from quantour.mcp import server as mcp_server
+
+    monkeypatch.setenv("QUANTOUR_DATA_DIR", str(tmp_path / "env_root"))
+    custom_db = tmp_path / "custom_dir" / "my_warehouse.duckdb"
+    custom_rag = tmp_path / "custom_rag_dir"
+    captured: dict[str, object] = {}
+
+    def _fake_serve(config, **kwargs):
+        captured["cfg"] = config
+        captured["kwargs"] = kwargs
+
+    monkeypatch.setattr(mcp_server, "serve_stdio", _fake_serve)
+    args = argparse.Namespace(
+        transport="stdio",
+        db_path=str(custom_db),
+        rag_index_dir=str(custom_rag),
+        rag_mode="bm25_only",
+        device="cpu",
+        host="127.0.0.1",
+        port=8765,
+        init_demo_if_missing=True,
+    )
+    rc = mcp_server.run_mcp_cli(args)
+    assert rc == 0
+    assert custom_db.is_file()
+    assert (custom_rag / "manifest.json").is_file()
+    assert captured["cfg"].db_path == custom_db
+    assert captured["cfg"].rag_index_dir == custom_rag
+
+    # End-to-end subprocess check with another fresh custom path & stdio initialize
+    sub_db = tmp_path / "sub_dir" / "fresh.duckdb"
+    sub_rag = tmp_path / "sub_rag"
+    init_req = (
+        json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2024-11-05",
+                    "capabilities": {},
+                    "clientInfo": {"name": "pytest", "version": "1.0"},
+                },
+            }
+        )
+        + "\n"
+    )
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "quantour.mcp.server",
+            "--db-path",
+            str(sub_db),
+            "--rag-index-dir",
+            str(sub_rag),
+            "--rag-mode",
+            "bm25_only",
+            "--init-demo-if-missing",
+        ],
+        input=init_req,
+        text=True,
+        capture_output=True,
+        timeout=60,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert sub_db.is_file()
+    assert (sub_rag / "manifest.json").is_file()
+    first_line = json.loads(proc.stdout.strip().splitlines()[0])
+    assert first_line["id"] == 1
+    assert "serverInfo" in first_line["result"]
+
+    # Existing non-demo warehouse in the same data root must NOT be cloned into a custom --db-path --init-demo-if-missing
+    existing_root = tmp_path / "existing_workspace"
+    existing_db = existing_root / "processed" / "quantour.duckdb"
+    from quantour.core.database import QuantourDatabase
+    from quantour.ops.maintenance import initialize_local_workspace
+
+    initialize_local_workspace(data_dir=existing_root, demo=False)
+    with QuantourDatabase(existing_db, read_only=False) as db_rw:
+        db_rw.initialize_schema()
+        db_rw.conn.execute(
+            "INSERT INTO industries (industry_id, industry_name, description, default_currency, created_at) "
+            "VALUES ('telecom', 'Telecom', 'Test', 'INR', '2025-01-01T00:00:00Z')"
+        )
+        db_rw.conn.execute(
+            "INSERT INTO companies (company_id, industry_id, company_name, legal_entity_name, ticker, reporting_fiscal_start_month, default_reporting_scope) "
+            "VALUES ('jio', 'telecom', 'Jio', 'Reliance Jio Infocomm Ltd', 'JPL.NS', 4, 'consolidated')"
+        )
+        db_rw.conn.execute(
+            "INSERT INTO reporting_periods (period_id, fiscal_period_code, fiscal_year, period_label, period_start_date, period_end_date, duration_days) "
+            "VALUES ('2026Q1', 'Q1FY26', 2026, 'Q1 FY26', '2025-04-01', '2025-06-30', 91)"
+        )
+        db_rw.conn.execute(
+            "INSERT INTO metrics (metric_id, industry_id, metric_name, category, canonical_unit, aggregation_method, comparability_notes) "
+            "VALUES ('rev', 'telecom', 'revenue', 'income', 'inr_crore', 'sum', 'test')"
+        )
+        db_rw.conn.execute(
+            "INSERT INTO sources (source_id, industry_id, company_id, period_id, source_type, publisher, title, landing_page_url, publication_date, expected_status, download_status) "
+            "VALUES ('real_src_do_not_copy', 'telecom', 'jio', '2026Q1', 'earnings_release', 'Jio', 'Real Sentinel Filing', 'https://example.com/real', '2025-07-20', 'available', 'downloaded')"
+        )
+
+    isolated_custom_db = existing_root / "custom_demo.duckdb"
+    rc2 = mcp_server.run_mcp_cli(
+        argparse.Namespace(
+            transport="stdio",
+            db_path=str(isolated_custom_db),
+            rag_index_dir=str(existing_root / "rag" / "index"),
+            rag_mode="bm25_only",
+            device="cpu",
+            host="127.0.0.1",
+            port=8765,
+            init_demo_if_missing=True,
+        )
+    )
+    assert rc2 == 0
+    assert isolated_custom_db.is_file()
+    with QuantourDatabase(isolated_custom_db, read_only=True) as demo_ro:
+        src_ids = {r[0] for r in demo_ro.conn.execute("SELECT source_id FROM sources").fetchall()}
+    assert "real_src_do_not_copy" not in src_ids
+
+
+def test_corporate_mcp_tools_execute_without_local_market_nameerror(tmp_path: Path, monkeypatch) -> None:
+    import asyncio
+    from quantour.core.database import QuantourDatabase
+    from quantour.corporate.service import CorporateService
+    from quantour.corporate.storage import CorporateStore
+    from quantour.mcp.config import QuantourMCPConfig
+    from quantour.mcp.server import create_mcp_server
+    from quantour.ops.maintenance import initialize_local_workspace
+
+    monkeypatch.setenv("QUANTOUR_DATA_DIR", str(tmp_path))
+    initialize_local_workspace(data_dir=tmp_path, demo=False)
+    db_path = tmp_path / "processed" / "quantour.duckdb"
+    with QuantourDatabase(db_path, read_only=False) as db_rw:
+        db_rw.initialize_schema()
+
+    corp_db = tmp_path / "provider_cache" / "corporate_intelligence.duckdb"
+    CorporateService(store=CorporateStore(db_path=corp_db)).ensure_initialized()
+
+    cfg = QuantourMCPConfig(
+        db_path=db_path,
+        rag_index_dir=tmp_path / "rag" / "index",
+        rag_processed_dir=tmp_path / "rag" / "processed",
+        corporate_db_path=corp_db,
+        corporate_index_dir=tmp_path / "rag" / "corporate_index",
+        rag_retrieval_mode="disabled",
+    )
+
+    def _tool_payload(call_res: object) -> dict[str, Any]:
+        sc = getattr(call_res, "structuredContent", None)
+        if isinstance(sc, dict):
+            return sc
+        return json.loads(call_res.content[0].text)  # type: ignore[attr-defined]
+
+    for allow_mkt in (False, True):
+        srv = create_mcp_server(cfg, local_market=allow_mkt, local_corporate=True)
+        cov_meta = _tool_payload(asyncio.run(srv.call_tool("get_corporate_coverage_status", {})))
+        ent_meta = _tool_payload(asyncio.run(srv.call_tool("get_corporate_entities", {})))
+        ann_meta = _tool_payload(asyncio.run(srv.call_tool("list_corporate_announcements", {"limit": 5})))
+        evt_meta = _tool_payload(asyncio.run(srv.call_tool("list_corporate_events", {"limit": 5})))
+        doc_meta = _tool_payload(asyncio.run(srv.call_tool("list_corporate_documents_tool", {"limit": 5})))
+        cal_meta = _tool_payload(asyncio.run(srv.call_tool("get_earnings_calendar", {"limit": 5})))
+        act_meta = _tool_payload(asyncio.run(srv.call_tool("list_corporate_actions", {"limit": 5})))
+        dig_meta = _tool_payload(asyncio.run(srv.call_tool("get_earnings_digest", {"entity_id": "hdfc"})))
+        rep_meta = _tool_payload(asyncio.run(srv.call_tool("generate_corporate_report_tool", {"entity_id": "hdfc"})))
+        rxn_meta = _tool_payload(asyncio.run(srv.call_tool("get_event_market_reactions", {"entity_id": "hdfc"})))
+        act_ana = _tool_payload(asyncio.run(srv.call_tool("get_corporate_action_analytics", {"entity_id": "hdfc"})))
+        assert isinstance(cov_meta, dict) and "coverage" in cov_meta
+        assert ent_meta["total"] >= 1
+        assert "items" in ann_meta and "items" in evt_meta and "items" in doc_meta
+        assert isinstance(cal_meta, dict) and "items" in act_meta
+        assert isinstance(dig_meta, dict) and isinstance(rep_meta, dict)
+        assert isinstance(rxn_meta, dict) and isinstance(act_ana, dict)
+
+    # Verify custom corporate_index_dir + rag_index_dir are respected by search_corporate_documents, get_earnings_digest, and generate_corporate_report_tool
+    from quantour.corporate.documents import CorporateDocumentProcessor
+    from quantour.corporate.models import CorporateDocumentRecord
+
+    custom_corp_idx = tmp_path / "non_default_corporate_index"
+    svc = CorporateService(store=CorporateStore(db_path=corp_db))
+    doc_html = tmp_path / "custom_idx_filing.html"
+    doc_html.write_text(
+        "<html><body><p>HDFC Bank management commentary with CustomIndexUniqueToken7410 quarterly outlook.</p></body></html>",
+        encoding="utf-8",
+    )
+    svc.store.upsert_documents(
+        [
+            CorporateDocumentRecord(
+                document_id="doc_custom_idx_01",
+                entity_id="hdfc",
+                company_id="hdfc_bank",
+                provider="nse_corporate",
+                document_type="financial_results",
+                file_format="html",
+                title="HDFC Custom Index Disclosure",
+                reporting_period="2026-Q3",
+                source_url="https://example.com/custom_idx.html",
+                local_path=str(doc_html),
+                lifecycle_status="discovered",
+            )
+        ]
+    )
+    proc = CorporateDocumentProcessor(svc, index_dir=custom_corp_idx)
+    proc_res = proc.process_documents(download_missing=False, process_earnings=False)
+    assert proc_res["rag"]["index_updated"] is True
+
+    cfg_custom_idx = QuantourMCPConfig(
+        db_path=db_path,
+        rag_index_dir=tmp_path / "empty_base_rag",
+        rag_processed_dir=tmp_path / "rag" / "processed",
+        corporate_db_path=corp_db,
+        corporate_index_dir=custom_corp_idx,
+        rag_retrieval_mode="disabled",
+    )
+    srv_custom = create_mcp_server(cfg_custom_idx, local_market=False, local_corporate=True)
+    hits = _tool_payload(
+        asyncio.run(
+            srv_custom.call_tool(
+                "search_corporate_documents",
+                {"query": "CustomIndexUniqueToken7410", "entity_id": "hdfc"},
+            )
+        )
+    )
+    assert hits["citation_count"] >= 1
+    assert [c["source_id"] for c in hits["citations"]] == ["doc_custom_idx_01"]
+
+    dig_custom = _tool_payload(asyncio.run(srv_custom.call_tool("get_earnings_digest", {"entity_id": "hdfc"})))
+    assert any(c.get("source_id") == "doc_custom_idx_01" for c in dig_custom.get("evidence_citations", []))
+
+    rep_custom = _tool_payload(
+        asyncio.run(
+            srv_custom.call_tool(
+                "generate_corporate_report_tool",
+                {"report_type": "corporate_earnings_digest", "entity_id": "hdfc"},
+            )
+        )
+    )
+    assert any(c.get("source_id") == "doc_custom_idx_01" for c in rep_custom.get("citations", []))
+
+
+def test_ops_document_job_fails_when_corporate_index_unreadable(tmp_path: Path, monkeypatch) -> None:
+    from quantour.core.database import QuantourDatabase
+    from quantour.corporate.documents import CorporateDocumentProcessor
+    from quantour.corporate.models import CorporateDocumentRecord
+    from quantour.corporate.service import CorporateService
+    from quantour.corporate.storage import CorporateStore
+    from quantour.ops.config import load_ops_config
+    from quantour.ops.etl import execute_ops_job
+    from quantour.ops.jobs import OpsStore
+    from quantour.ops.maintenance import initialize_local_workspace
+
+    monkeypatch.setenv("QUANTOUR_DATA_DIR", str(tmp_path))
+    initialize_local_workspace(data_dir=tmp_path, demo=False)
+    with QuantourDatabase(tmp_path / "processed" / "quantour.duckdb", read_only=False) as db_rw:
+        db_rw.initialize_schema()
+
+    c_db = tmp_path / "provider_cache" / "corporate_intelligence.duckdb"
+    corp_idx = tmp_path / "rag" / "corporate_index"
+    svc = CorporateService(store=CorporateStore(db_path=c_db))
+    svc.ensure_initialized()
+
+    a_html = tmp_path / "etl_a.html"
+    a_html.write_text("<html><body><p>Existing ETL Filing AlphaKeepToken.</p></body></html>", encoding="utf-8")
+    b_html = tmp_path / "etl_b.html"
+    b_html.write_text("<html><body><p>Blocked ETL Filing BetaNewToken.</p></body></html>", encoding="utf-8")
+    svc.store.upsert_documents(
+        [
+            CorporateDocumentRecord(
+                document_id="doc_etl_a",
+                entity_id="hdfc",
+                company_id="hdfc_bank",
+                provider="nse_corporate",
+                document_type="financial_results",
+                file_format="html",
+                title="HDFC ETL Filing A",
+                reporting_period="2026-Q2",
+                source_url="https://example.com/etl_a.html",
+                local_path=str(a_html),
+                lifecycle_status="discovered",
+            )
+        ]
+    )
+    proc = CorporateDocumentProcessor(svc, index_dir=corp_idx)
+    assert proc.process_documents(download_missing=False, process_earnings=False)["rag"]["index_updated"] is True
+
+    svc.store.upsert_documents(
+        [
+            CorporateDocumentRecord(
+                document_id="doc_etl_b",
+                entity_id="hdfc",
+                company_id="hdfc_bank",
+                provider="nse_corporate",
+                document_type="investor_presentation",
+                file_format="html",
+                title="HDFC ETL Filing B",
+                source_url="https://example.com/etl_b.html",
+                local_path=str(b_html),
+                lifecycle_status="discovered",
+            )
+        ]
+    )
+    # Remove only manifest.json to make the existing corporate index unreadable
+    (corp_idx / "manifest.json").unlink()
+
+    cfg = load_ops_config(profile_override="offline")
+    ops_store = OpsStore(tmp_path / "provider_cache" / "ops" / "quantour_ops.db")
+    job = ops_store.submit_job(
+        job_type="document_chunking",
+        provider_id="quantour_rag",
+        max_attempts=1,
+        payload={"offline": True},
+    )
+    leased = ops_store.acquire_next_runnable_job(lease_owner="w_doc", lease_seconds=60, allowed_job_ids={job.job_id})
+    assert leased is not None
+    out = execute_ops_job(leased, config=cfg, ops_store=ops_store)
+    assert out.state == "failed"
+    assert out.error_message and "unreadable" in out.error_message.lower()
+    assert out.record_counts.get("corporate_indexed_chunks", 0) == 0
+    assert "AlphaKeepToken" in (corp_idx / "chunks.jsonl").read_text(encoding="utf-8")
+    docs_state = {d.document_id: d.lifecycle_status for d in svc.store.query_documents(entity_id="hdfc")}
+    assert docs_state["doc_etl_a"] == "indexed"
+    assert docs_state["doc_etl_b"] == "chunked"
+
+
+
+
+

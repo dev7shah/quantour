@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from quantour.market.calendar import evaluate_market_session, get_trading_calendar, is_trading_day
+from quantour.market.registry import get_instrument_registry
 from quantour.ops.concurrency import duckdb_connection
 from quantour.ops.jobs import OpsStore
 from quantour.ops.paths import (
@@ -138,9 +139,12 @@ def compute_unified_freshness(
             f_entry.update({"freshness_status": "error", "delay_cause": "local_processing_delay", "note": str(exc)})
     datasets.append(f_entry)
 
-    # 2. Market Intraday & EOD (intraday / daily exchange session cadence)
-    nse_cal = get_trading_calendar("nse")
+    # 2. Market Intraday & EOD (multi-exchange session cadence across watchlist)
     nse_open = evaluate_market_session("nse", now_utc=now).is_open
+    mkt_reg = get_instrument_registry()
+    watch_cals = sorted({mkt_reg.get(sym).trading_calendar for sym in mkt_reg.symbols(default_watchlist_only=True) if mkt_reg.get(sym) is not None}) or ["nse"]
+    open_cals = [cal for cal in watch_cals if evaluate_market_session(cal, now_utc=now).is_open]
+    any_open = bool(open_cals)
     m_entry: dict[str, Any] = {
         "dataset_id": "market_intelligence",
         "display_name": "Market Watch Quotes & Candles",
@@ -148,6 +152,8 @@ def compute_unified_freshness(
         "expected_publication_cadence": "continuous_during_exchange_session",
         "provider_id": "yahoo_finance_market",
         "exchange_session_open": nse_open,
+        "any_watchlist_session_open": any_open,
+        "open_calendars": open_cals,
         "freshness_status": "unavailable" if not is_public_mode else "disabled",
         "delay_cause": "none",
     }
@@ -170,11 +176,11 @@ def compute_unified_freshness(
             if yh and yh.get("operational_status") in {"failed", "degraded"} and yh.get("cooldown_until_utc"):
                 m_status: FreshnessState = "error" if yh["operational_status"] == "failed" else "delayed"
                 m_cause: DelayCause = "provider_acquisition_failure"
-            elif streaming_cnt > 0 and nse_open:
+            elif streaming_cnt > 0 and any_open:
                 m_status, m_cause = "streaming", "none"
             elif max_quote_dt and (now - max_quote_dt).total_seconds() <= 900:
-                m_status, m_cause = ("recently_updated" if nse_open else "market_closed"), "none"
-            elif not nse_open and max_daily_dt and (now - max_daily_dt).total_seconds() <= 5 * 86400:
+                m_status, m_cause = ("recently_updated" if any_open else "market_closed"), "none"
+            elif not any_open and max_daily_dt and (now - max_daily_dt).total_seconds() <= 5 * 86400:
                 m_status, m_cause = "market_closed", "none"
             elif max_daily_dt and (now - max_daily_dt).total_seconds() <= 5 * 86400:
                 m_status, m_cause = "cached", "none"

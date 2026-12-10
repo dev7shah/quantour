@@ -288,7 +288,15 @@ def approve_or_reject_review_items(
                 operator=reviewer,
                 deployment_policy="owner_full_data",
             )
-            promo = {"inserted_count": pres.inserted_count, "blocked_count": pres.blocked_count}
+            promo = {"inserted_count": pres.inserted_count, "updated_restatement_count": pres.updated_restatement_count, "blocked_count": pres.blocked_count}
+            if pres.inserted_count > 0 or pres.updated_restatement_count > 0:
+                OpsStore().submit_job(
+                    job_type="rag_index_refresh",
+                    provider_id="quantour_rag",
+                    priority=25,
+                    idempotency_key=f"post_promote_rag:{pres.audit_id}",
+                )
+                publish_aggregate_manifest(fundamentals_db=f_db)
         result = {"status": "approved", "approved_count": res.approved_count, "ineligible_count": res.ineligible_count, "promotion": promo}
     elif action == "reject":
         res = reject_observations(
@@ -592,7 +600,7 @@ def execute_ops_job(
                 return _finish_failed(f"Provider '{job.provider_id}' blocked under profile '{cfg.profile}'.")
             msvc = MarketService(db_path=p["market_db"], read_only=False)
             artifacts.append(p["market_db"].name)
-            syms = job.targets or list(cfg.watchlist_symbols)
+            syms = job.targets or msvc.get_watchlist_symbols() or list(cfg.watchlist_symbols)
             if jtype == "market_quote_refresh":
                 qres = msvc.refresh_quotes(symbols=syms, force=True)
                 q_written = int(qres.get("fetched_count") or qres.get("quotes_written") or 0)
@@ -636,7 +644,7 @@ def execute_ops_job(
                     )
                 if q_errs and c_total == 0:
                     return _finish_failed(f"Yahoo Finance market sync failed: {q_errs}")
-            else:
+            elif jtype == "market_historical_backfill":
                 years = int(job.payload.get("years") or cfg.backfill_windows.market_years)
                 ivs = list(job.payload.get("intervals") or ["1d", "1wk", "1mo"])
                 start_utc = datetime.now(timezone.utc) - timedelta(days=365 * years)
@@ -719,9 +727,44 @@ def execute_ops_job(
                 offline=is_offline,
                 paths=p,
             )
-            counts["corporate_indexed_chunks"] = int(doc_out["corporate_documents"].get("indexed_chunks") or doc_out["corporate_documents"].get("indexed") or 0)
-            counts["earnings_staged"] = int(doc_out["earnings_ingestion"].get("staged") or doc_out["earnings_ingestion"].get("processed") or 0)
+            corp_docs = doc_out.get("corporate_documents") or {}
+            corp_rag = corp_docs.get("rag") or {}
+            earnings_res = doc_out.get("earnings_ingestion") or {}
+            core_rag = doc_out.get("core_rag") or {}
+            counts["corporate_indexed_chunks"] = int(
+                corp_rag.get("new_chunks_added")
+                or corp_rag.get("total_corporate_chunks")
+                or corp_docs.get("indexed_chunks")
+                or corp_docs.get("indexed")
+                or 0
+            )
+            counts["corporate_extracted_documents"] = int(corp_docs.get("extracted_documents") or 0)
+            counts["corporate_failed_documents"] = int(corp_docs.get("failed_documents") or 0)
+            counts["earnings_staged"] = int(earnings_res.get("staged") or earnings_res.get("processed") or 0)
+            counts["core_rag_chunks"] = int(core_rag.get("total_chunks") or 0)
             artifacts.extend([p["corporate_rag_dir"].name, p["rag_index_dir"].name])
+
+            doc_errors: list[str] = []
+            if corp_rag.get("error"):
+                doc_errors.append(str(corp_rag["error"]))
+            if corp_docs.get("error"):
+                doc_errors.append(str(corp_docs["error"]))
+            if earnings_res.get("error"):
+                doc_errors.append(f"earnings_ingestion: {earnings_res['error']}")
+            if core_rag.get("error"):
+                doc_errors.append(f"core_rag: {core_rag['error']}")
+            if (
+                int(corp_docs.get("failed_documents") or 0) > 0
+                and counts["corporate_extracted_documents"] == 0
+                and not corp_rag.get("index_updated")
+            ):
+                doc_errors.append(f"corporate_documents failed ({corp_docs['failed_documents']} failed)")
+            if doc_errors:
+                partial_ok = bool(
+                    (corp_rag.get("index_updated") and counts["corporate_extracted_documents"] > 0)
+                    or core_rag.get("status") == "rebuilt"
+                )
+                return _finish_failed("; ".join(doc_errors[:4]), partial=partial_ok)
 
         elif jtype in {"financial_observation_validation", "financial_reconciliation", "financial_promotion"}:
             ledger_p = p["staging_ledger"]
@@ -744,7 +787,25 @@ def execute_ops_job(
                     if cfg.auto_promote_fundamentals:
                         pres = promote_observations(ledger, target_db_path=p["fundamentals_db"], operator="scheduler")
                         counts["inserted"] = int(pres.inserted_count)
+                        counts["restatements"] = int(pres.updated_restatement_count)
                         counts["blocked"] = int(pres.blocked_count)
+                        if pres.inserted_count > 0 or pres.updated_restatement_count > 0:
+                            store.submit_job(
+                                job_type="rag_index_refresh",
+                                provider_id="quantour_rag",
+                                priority=cfg.incremental_queue_priority + 5,
+                                idempotency_key=f"post_promote_rag:{pres.audit_id}",
+                            )
+                            publish_aggregate_manifest(
+                                ops_store=store,
+                                fundamentals_db=p["fundamentals_db"],
+                                market_db=p["market_db"],
+                                corporate_db=p["corporate_db"],
+                                regulatory_db=p["regulatory_db"],
+                                rag_core_dir=p["rag_index_dir"],
+                                rag_corporate_dir=p["corporate_rag_dir"],
+                                rag_regulatory_dir=p["regulatory_rag_dir"],
+                            )
                         if pres.blocked_count > 0:
                             review_needed = True
                     else:

@@ -121,33 +121,54 @@ def validate_supported_industry(industry_id: str = "telecom") -> str:
 
 
 def compute_dataset_version(db: QuantourDatabase, db_path: Path) -> str:
-    """Compute deterministic dataset fingerprint cached safely per DB file `(path, size, mtime_ns)`."""
+    """Compute deterministic content-based dataset fingerprint cached per DB file."""
 
     def _compute() -> str:
-        stat = db_path.stat()
         obs_df = execute_readonly_sql(
-            "SELECT COUNT(*) AS obs_count, MAX(ingested_at) AS latest_ingested_at FROM observations",
+            "SELECT COUNT(*) AS obs_count, "
+            "MAX(ingested_at) AS latest_ingested_at, "
+            "CAST(COALESCE(BIT_XOR(HASH("
+            "observation_id, industry_id, company_id, period_id, metric_id, source_id, "
+            "raw_value, raw_unit, canonical_value, canonical_unit, reporting_scope, scope_group, "
+            "accounting_standard, extraction_method, review_status, validation_status, "
+            "null_reason_type, transformation_factor, ingested_at"
+            ")), 0) AS VARCHAR) AS obs_xor "
+            "FROM observations",
+            db=db,
+        )
+        src_df = execute_readonly_sql(
+            "SELECT COUNT(*) AS src_count, "
+            "CAST(COALESCE(BIT_XOR(HASH(source_id, document_url, publication_date, download_status, sha256_checksum)), 0) AS VARCHAR) AS src_xor "
+            "FROM sources",
             db=db,
         )
         val_df = execute_readonly_sql(
-            "SELECT COUNT(*) AS issue_count, MAX(run_timestamp) AS latest_validation_run FROM validation_issues",
+            "SELECT COUNT(*) AS issue_count, MAX(run_timestamp) AS latest_validation_run, "
+            "CAST(COALESCE(BIT_XOR(HASH(issue_seq, rule_id, severity, entity_ref)), 0) AS VARCHAR) AS issue_xor "
+            "FROM validation_issues",
             db=db,
         )
         obs_count = int(obs_df["obs_count"].iloc[0]) if not obs_df.empty else 0
         latest_ingested = (
             clean_iso_datetime(obs_df["latest_ingested_at"].iloc[0]) if not obs_df.empty else None
         )
+        obs_xor = str(obs_df["obs_xor"].iloc[0]) if not obs_df.empty else "0"
+        src_count = int(src_df["src_count"].iloc[0]) if not src_df.empty else 0
+        src_xor = str(src_df["src_xor"].iloc[0]) if not src_df.empty else "0"
         issue_count = int(val_df["issue_count"].iloc[0]) if not val_df.empty else 0
         latest_val = (
             clean_iso_datetime(val_df["latest_validation_run"].iloc[0]) if not val_df.empty else None
         )
+        issue_xor = str(val_df["issue_xor"].iloc[0]) if not val_df.empty else "0"
         raw = "|".join(
             [
-                str(stat.st_size),
-                str(stat.st_mtime_ns),
                 str(obs_count),
+                obs_xor,
                 latest_ingested or "none",
+                str(src_count),
+                src_xor,
                 str(issue_count),
+                issue_xor,
                 latest_val or "none",
             ]
         )

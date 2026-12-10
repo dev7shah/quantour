@@ -2,7 +2,7 @@
   {
     "case_id": "p4_q01_hdfc_icici_quarterly",
     "category": "financial_fundamentals",
-    "question": "Compare HDFC Bank and ICICI Bank latest comparable quarterly financial results under standalone_banking.",
+    "question": "Compare HDFC Bank and ICICI Bank latest comparable quarterly financial results under banking_standalone.",
     "expected_domain": "banking_fundamentals",
     "expected_status": "answered",
     "expected_guard": "preserves_standalone_banking_scope"

@@ -409,7 +409,7 @@ def create_mcp_server(
     if local_market:
         _register_market_tools(mcp, cfg)
     if local_corporate:
-        _register_corporate_tools(mcp, cfg)
+        _register_corporate_tools(mcp, cfg, allow_market_cache=local_market)
     if local_regulatory:
         _register_regulatory_tools(mcp, cfg)
     if unified_ops:
@@ -609,7 +609,12 @@ def _register_market_tools(mcp: FastMCP, cfg: QuantourMCPConfig | None = None) -
         return redact_sensitive_fields(svc.overview(group=group, offline=True))
 
 
-def _register_corporate_tools(mcp: FastMCP, cfg: QuantourMCPConfig | None = None) -> None:
+def _register_corporate_tools(
+    mcp: FastMCP,
+    cfg: QuantourMCPConfig | None = None,
+    *,
+    allow_market_cache: bool = False,
+) -> None:
     """Register read-only Corporate Intelligence (Part 2) MCP tools."""
 
     def _csvc():
@@ -617,7 +622,7 @@ def _register_corporate_tools(mcp: FastMCP, cfg: QuantourMCPConfig | None = None
         from quantour.corporate.storage import CorporateStore
 
         store = CorporateStore(db_path=cfg.corporate_db_path if cfg else None, read_only=True)
-        return CorporateService(store=store, read_only=True, allow_market_cache=local_market)
+        return CorporateService(store=store, read_only=True, allow_market_cache=allow_market_cache)
 
     @mcp.tool(annotations=READ_ONLY_ANNOTATIONS, structured_output=True)
     def get_corporate_entities(industry: str | None = None, listed_only: bool = False) -> dict[str, Any]:
@@ -704,7 +709,14 @@ def _register_corporate_tools(mcp: FastMCP, cfg: QuantourMCPConfig | None = None
         svc = _csvc()
         try:
             return redact_sensitive_fields(
-                build_earnings_digest(svc, entity_id, reporting_scope=reporting_scope)
+                build_earnings_digest(
+                    svc,
+                    entity_id,
+                    reporting_scope=reporting_scope,
+                    fundamental_db_path=cfg.db_path if cfg else None,
+                    corporate_index_dir=cfg.corporate_index_dir if cfg else None,
+                    base_index_dir=cfg.rag_index_dir if cfg else None,
+                )
             )
         except KeyError as exc:
             raise ToolError(str(exc)) from exc
@@ -776,6 +788,8 @@ def _register_corporate_tools(mcp: FastMCP, cfg: QuantourMCPConfig | None = None
                 entity_key=entity_id,
                 reporting_period=reporting_period,
                 top_k=max(1, min(top_k, 15)),
+                corporate_index_dir=cfg.corporate_index_dir if cfg else None,
+                base_index_dir=cfg.rag_index_dir if cfg else None,
             )
         )
 
@@ -801,7 +815,14 @@ def _register_corporate_tools(mcp: FastMCP, cfg: QuantourMCPConfig | None = None
         svc = _csvc()
         try:
             return redact_sensitive_fields(
-                generate_corporate_report(svc, report_type=report_type, entity_key=entity_id)  # type: ignore[arg-type]
+                generate_corporate_report(
+                    svc,
+                    report_type=report_type,  # type: ignore[arg-type]
+                    entity_key=entity_id,
+                    fundamental_db_path=cfg.db_path if cfg else None,
+                    corporate_index_dir=cfg.corporate_index_dir if cfg else None,
+                    base_index_dir=cfg.rag_index_dir if cfg else None,
+                )
             )
         except (KeyError, ValueError) as exc:
             raise ToolError(str(exc)) from exc
@@ -1179,6 +1200,38 @@ def _register_unified_tools_and_resources(
             raise ToolError(str(exc)) from exc
 
 
+def verify_mcp_datasets(cfg: QuantourMCPConfig) -> dict[str, Any]:
+    """Validate warehouse presence, schema compatibility, and RAG index integrity before serving MCP."""
+    if not cfg.db_path.is_file():
+        raise FileNotFoundError(
+            f"Quantour analytical warehouse not found at '{cfg.db_path}'. "
+            "Run 'quantour init --demo' (or pass '--init-demo-if-missing' to quantour-mcp), "
+            "set QUANTOUR_DATA_DIR to an initialized Quantour data directory, or pass '--db-path <path>'."
+        )
+    required_tables = {"industries", "companies", "reporting_periods", "metrics", "sources", "observations"}
+    with cfg.open_ro_db() as ro_db:
+        tables = {r[0] for r in ro_db.conn.execute("SHOW TABLES").fetchall()}
+    missing_tables = sorted(required_tables - tables)
+    if missing_tables:
+        raise ValueError(
+            f"Warehouse at '{cfg.db_path}' failed schema compatibility check (missing tables: {missing_tables})."
+        )
+
+    verified_indexes: list[str] = []
+    from quantour.rag.index_store import _verify_and_read_artifacts
+
+    for label, idx_dir in (
+        ("rag_core", cfg.rag_index_dir),
+        ("rag_corporate", cfg.corporate_index_dir),
+        ("rag_regulatory", cfg.regulatory_rag_dir),
+    ):
+        if idx_dir is not None and (idx_dir / "manifest.json").is_file():
+            manifest, _, _, _ = _verify_and_read_artifacts(idx_dir)
+            verified_indexes.append(f"{label}:{manifest.schema_version}:{manifest.chunk_count}")
+
+    return {"db_verified": True, "verified_indexes": verified_indexes}
+
+
 def serve_stdio(
     config: QuantourMCPConfig | None = None,
     *,
@@ -1190,8 +1243,10 @@ def serve_stdio(
     """Run Quantour MCP server over stdio with stdout kept strictly clean for JSON-RPC."""
     configure_stdio_runtime_env()
     logging.basicConfig(stream=sys.stderr, level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
+    cfg = config or QuantourMCPConfig()
+    verify_mcp_datasets(cfg)
     server = create_mcp_server(
-        config=config,
+        config=cfg,
         local_market=local_market,
         local_corporate=local_corporate,
         local_regulatory=local_regulatory,
@@ -1252,6 +1307,11 @@ def add_mcp_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--regulatory", action="store_true", help="Enable Part 3 Regulatory & Macroeconomic Intelligence tools")
     parser.add_argument("--unified", action="store_true", help="Enable Part 4 unified search, timeline, cross-source, and ops tools")
     parser.add_argument("--all", action="store_true", help="Enable Market, Corporate, Regulatory, and Unified read-only suites over stdio")
+    parser.add_argument(
+        "--init-demo-if-missing",
+        action="store_true",
+        help="Automatically seed a synthetic demo workspace at the configured data root if quantour.duckdb is absent",
+    )
 
 
 def run_mcp_cli(args: argparse.Namespace) -> int:
@@ -1269,8 +1329,65 @@ def run_mcp_cli(args: argparse.Namespace) -> int:
         raise ValueError("Local market and corporate data modes require the stdio transport.")
     rag_idx = Path(args.rag_index_dir)
     rag_proc = rag_idx.parent / "processed"
+    db_path = Path(args.db_path)
+    if getattr(args, "init_demo_if_missing", False) and not db_path.is_file():
+        import shutil
+        import tempfile
+        from quantour.ingestion.licensing import build_public_deployment_bundle
+        from quantour.ops.maintenance import initialize_local_workspace
+
+        data_root = db_path.parent.parent if db_path.parent.name == "processed" else db_path.parent
+        # Create directory layout/config without mutating or cloning any existing real databases
+        initialize_local_workspace(data_dir=data_root, demo=False)
+        with tempfile.TemporaryDirectory() as stage_td:
+            stage_dir = Path(stage_td) / "demo_bundle"
+            build_public_deployment_bundle(
+                Path(stage_td) / "_empty_seed.duckdb",
+                stage_dir,
+                include_synthetic_demo_if_empty=True,
+                deployment_policy="strict_licensing",
+            )
+            demo_db = stage_dir / "quantour_public.duckdb"
+            db_path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(demo_db, db_path)
+
+            demo_rag_src = stage_dir / "rag" / "index"
+            rag_is_default = args.rag_index_dir == str(DEFAULT_RAG_INDEX_DIR)
+            if demo_rag_src.is_dir():
+                if rag_is_default and db_path.resolve() != Path(DEFAULT_DB_PATH).resolve():
+                    target_demo_rag = db_path.parent / f".{db_path.stem}_demo_rag_index"
+                    target_demo_rag.mkdir(parents=True, exist_ok=True)
+                    shutil.copytree(demo_rag_src, target_demo_rag, dirs_exist_ok=True)
+                    rag_idx = target_demo_rag
+                    rag_proc = rag_idx.parent / "processed"
+                elif not (rag_idx / "manifest.json").is_file():
+                    rag_idx.mkdir(parents=True, exist_ok=True)
+                    shutil.copytree(demo_rag_src, rag_idx, dirs_exist_ok=True)
+
+            demo_reg_db = stage_dir / "regulatory_public.duckdb"
+            if getattr(args, "regulatory_db_path", None):
+                reg_db = Path(args.regulatory_db_path)
+                if not reg_db.is_file() and demo_reg_db.is_file():
+                    reg_db.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(demo_reg_db, reg_db)
+            elif not (data_root / "provider_cache" / "regulatory_intelligence.duckdb").is_file() and demo_reg_db.is_file():
+                dest_reg = data_root / "provider_cache" / "regulatory_intelligence.duckdb"
+                dest_reg.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(demo_reg_db, dest_reg)
+
+            demo_reg_rag = stage_dir / "rag" / "regulatory_index"
+            if getattr(args, "regulatory_rag_dir", None):
+                reg_rag = Path(args.regulatory_rag_dir)
+                if not (reg_rag / "manifest.json").is_file() and demo_reg_rag.is_dir():
+                    reg_rag.mkdir(parents=True, exist_ok=True)
+                    shutil.copytree(demo_reg_rag, reg_rag, dirs_exist_ok=True)
+            elif not (data_root / "rag" / "regulatory_index" / "manifest.json").is_file() and demo_reg_rag.is_dir():
+                dest_reg_rag = data_root / "rag" / "regulatory_index"
+                dest_reg_rag.mkdir(parents=True, exist_ok=True)
+                shutil.copytree(demo_reg_rag, dest_reg_rag, dirs_exist_ok=True)
+        print(f"Initialized synthetic demo database at {db_path}", file=sys.stderr)
     cfg = QuantourMCPConfig(
-        db_path=Path(args.db_path),
+        db_path=db_path,
         rag_index_dir=rag_idx,
         rag_processed_dir=rag_proc,
         market_db_path=getattr(args, "market_db_path", None),
@@ -1282,6 +1399,11 @@ def run_mcp_cli(args: argparse.Namespace) -> int:
         rag_retrieval_mode=args.rag_mode,
         rag_embedding_device=args.device,
     )
+    try:
+        verify_mcp_datasets(cfg)
+    except Exception as exc:
+        print(f"Quantour MCP dataset check failed: {exc}", file=sys.stderr)
+        return 2
     if args.transport == "stdio":
         serve_stdio(
             cfg,

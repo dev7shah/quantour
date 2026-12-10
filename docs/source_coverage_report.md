@@ -19,17 +19,17 @@ The **TRAI mobile only** and **TRAI rural wireless** scopes and HDFC’s as-file
 
 Live local Part 2 synchronization (`quantour corporate backfill --lookback-months 24`) populates `data/provider_cache/corporate_intelligence.duckdb` without mutating `data/processed/quantour.duckdb` (`914` audited observations across `133` sources) or `data/rag/index` (`5,925` chunks):
 
-- **Aggregate Inventory (`8` Entities)**: `2,833` raw announcements, `2,807` deduplicated canonical events (`26` duplicates reconciled, preserving strict standalone vs. consolidated event isolation), `88` quarterly earnings releases (`42` `verified_in_warehouse`, `24` `extracted_needs_review`, `4` `staged_needs_review`, `17` `skipped_non_financial`, `1` `restatement_or_conflict_needs_review`; `0` pending), `544` earnings/board/AGM calendar entries, `106` validated/reconciled corporate actions, and `3,080` tracked document records (`12` indexed across `651` chunks in `data/rag/corporate_index/`, `119` registered, `2,949` discovered).
+- **Aggregate Inventory (`8` Entities)**: `2,834` raw announcements, `2,455` deduplicated canonical events (preserving strict standalone vs. consolidated event isolation), `88` quarterly earnings releases (`39` `verified_in_warehouse`, `24` `extracted_needs_review`, `5` `staged_needs_review`, `17` `skipped_non_financial`, `3` `restatement_or_conflict_needs_review`; `0` pending), `544` earnings/board/AGM calendar entries, `106` validated/reconciled corporate actions, and `3,081` tracked document records (`794` indexed across PDF, XBRL, and iXBRL HTML totaling `46,057` chunks across `797` manifest sources in `data/rag/corporate_index/`, `2,149` explicitly skipped with recorded triage reasons, `108` duplicate, `20` quarantined, `10` failed, `0` unreviewed discovered backlog).
 - **Per-Entity Live Counts**:
 
 | Entity (`entity_id`) | Announcements | Events | Actions | Earnings Releases | Latest Disclosure (UTC) |
 |---|---:|---:|---:|---:|---|
-| `airtel` | 562 | 556 | 20 | 14 | `2026-12-07T17:45:40Z` |
+| `airtel` | 563 | 557 | 20 | 14 | `2026-12-09T10:37:07Z` |
 | `axis` | 527 | 520 | 19 | 12 | `2026-12-08T13:34:28Z` |
 | `hdfc` | 403 | 396 | 21 | 15 | `2026-12-07T17:52:07Z` |
 | `icici` | 566 | 564 | 20 | 15 | `2026-12-08T05:31:37Z` |
 | `jio` (`JPL`) | 27 | 27 | 0 | 2 | `2026-12-02T17:11:47Z` |
-| `reliance` | 422 | 421 | 20 | 16 | `2026-12-01T10:53:50Z` |
+| `reliance` | 422 | 68 | 20 | 16 | `2026-12-01T10:53:50Z` |
 | `rjil` | 13 | 13 | 0 | 0 | `2026-10-29T18:30:00Z` |
 | `vi` | 313 | 310 | 6 | 14 | `2026-12-04T10:16:27Z` |
 
@@ -75,7 +75,7 @@ The original Phase 1–3 assessment follows for historical reference.
 
 ## 1. Executive Summary
 
-- **Manifest & Acquisition:** `27 / 28` official documents were downloaded (`HTTP 200`, valid `%PDF-` headers, SHA-256 verified, `1,725` total pages staged into `data/staging/telecom/`). `1 / 28` source (`trai_qpir_2026_q3`, TRAI's Jul–Sep 2026 Performance Indicators Report) is genuinely **`not_published`** as of December 1, 2026.
+- **Manifest & Acquisition:** Initially `27 / 28` Phase 2 telecom sources were downloaded (`1,725` pages), with `trai_qpir_2026_q3` (`QPIR_01122026.pdf`) pending release. Following TRAI's December 1, 2026 publication and the December 7 backfill, all `29 / 29` telecom sources are **`cached`** (`1,919` total PDF pages, including `vi_bse_transcript_2026_q2` and `trai_qpir_2026_q3`).
 - **Observation Integrity:** `186` clean observations pass all validation rules (`v_valid_observations`), `10` observations are quarantined (`v_quarantined_observations`: `8` `needs_review` + `2` superseded Vi Q3 FY26 restatement figures), and `16` non-disclosed or N/A cells are preserved explicitly as SQL `NULL` (`10` `unknown_not_disclosed` + `6` structurally `not_applicable` global consolidated ARPU cells).
 - **Validation Status:** `0` errors, `10` warnings (`8` `VAL_NEEDS_MANUAL_REVIEW` + `2` `VAL_CONFLICTING_SOURCES`), `22` informational audit notices (`16` `VAL_MISSING_DISCLOSURE`, `6` `VAL_MULTI_SCOPE_METRIC_GUARD`). See [data_quality_report.md](data_quality_report.md) for full Phase 2 profiling results.
 
@@ -111,7 +111,7 @@ The original Phase 1–3 assessment follows for historical reference.
 | `trai_qpir_2025_q4` | TRAI | `2025-Q4` | Regulator Report (QPIR) | 2026-03-03 | `cached` | 173 | 2,660,667 | `d1bb92546460` |
 | `trai_qpir_2026_q1` | TRAI | `2026-Q1` | Regulator Report (QPIR) | 2026-06-22 | `cached` | 171 | 4,826,655 | `1d826e7397a3` |
 | `trai_qpir_2026_q2` | TRAI | `2026-Q2` | Regulator Report (QPIR) | 2026-10-12 | `cached` | 177 | 4,811,275 | `fefa37efa156` |
-| `trai_qpir_2026_q3` | TRAI | `2026-Q3` | Regulator Report (QPIR) | *Pending* | `not_published` | — | — | — |
+| `trai_qpir_2026_q3` | TRAI | `2026-Q3` | Regulator Report (QPIR) | 2026-12-01 | `cached` | 180 | 2,623,328 | `1ebd9eca8522` |
 | `trai_sub_pr_2026_q3` | TRAI | `2026-Q3` | Regulator Press Release | 2026-10-29 | `cached` | 25 | 2,662,994 | `c93754524a1f` |
 
 ---
@@ -151,13 +151,13 @@ Automated extraction failed or carried unacceptable parsing risk on `26` verifie
    The two presentations label margins for June 2025, September 2025 and September 2026. The three intervening quarters have revenue and EBITDA observations, but the chart omits their margin labels.
 3. **Vodafone Idea Q1 FY27 (`2026-Q2`) CAPEX:**
    On `myvi.in`, Vi's investor portal transitioned to a client-rendered Next.js frontend and no standalone Q1 FY27 Quarterly Report or Press Release PDF was indexed on static paths or BSE. While P&L and KPI metrics for Q1 FY27 were cleanly recovered from the 5-quarter comparison table in Vi's BSE Q2 FY27 Quarterly Report (`vi_bse_qr_2026_q3.pdf` pp. 4–5), Q1 FY27 Capex is omitted from the scanned BSE Reg 33 filing (`vi_bse_fin_2026_q2.pdf`) and therefore remains `NULL` (`missing`).
-4. **TRAI Q2 FY27 (`2026-Q3`) Performance Indicators Report (`trai_qpir_2026_q3`):**
-   TRAI publishes QPIRs ~60–75 days after quarter end; as of December 1, 2026, only `Apr–Jun 2026` (`QPIR_12102026.pdf`) is released. Sector-wide financial GR/AGR/ARPU for Q2 FY27 are therefore unavailable from TRAI QPIR. Subscriber counts and shares for Sep 2026 were sourced from TRAI Press Release No. 140/2026 (`trai_sub_pr_2026_q3.pdf`).
+4. **TRAI Q2 FY27 (`2026-Q3`) Performance Indicators Report (`trai_qpir_2026_q3` — Published Dec 1, 2026):**
+   Initially pending at the time of the earlier Phase 2 capture, TRAI published the Jul–Sep 2026 QPIR (`QPIR_01122026.pdf`, `180` pages) on December 1, 2026. The December 7 warehouse backfill ingested Table 1.11 national wireless and sector-wide financial GR/AGR/ARPU observations from `trai_qpir_2026_q3` (alongside multi-quarter Tables 1.17/1.19), while keeping earlier September press release (`trai_sub_pr_2026_q3`) audit rows clearly separated in provenance.
 5. **TRAI Operator-Wise Gross Revenue / Regulatory ARPU:**
    Empirical inspection of TRAI QPIR Chapter 3 confirms TRAI publishes GR, AGR, and wireless ARPU at the **sector and circle (LSA) aggregate level**, not disaggregated by Jio, Airtel, and Vi.
 
 ### 5.2 Observations Flagged `needs_review` (`8` Warnings)
 1. **Airtel `2025-Q4` (`Dec-25`) TRAI Subscribers & Market Share (`2` rows):**
    TRAI Table 1.11 flags `*Bharti Airtel` jumping `+71.72M` (`394.73M / 33.39%` -> `466.46M / 37.06%`) due to consolidation of M2M cellular mobile connections into reported wireless subscribers. Analysts must account for this structural break before interpreting QoQ market share shifts.
-2. **All Operators `2026-Q3` (`Sep-26`) TRAI Subscribers & Market Share (`6` rows):**
-   Subscriber counts sum the applicable operator columns in `PR No. 140/2026` Annexure-II (`Wireless Mobile`, p.20), Annexure-V (`5G FWA`, p.24), and Annexure-VI (`UBR FWA`, p.25). Market share divides each count by the national total on p.6 (`1,319.19M`). An unreadable operator input leaves its count and share NULL. A missing or invalid national total leaves only shares NULL. Flagged `needs_review` until TRAI publishes the official Q2 FY27 QPIR Table 1.11.
+2. **All Operators `2026-Q3` (`Sep-26`) Preliminary TRAI Press Release Rows (`6` legacy PR rows):**
+   The preliminary press release subscriber rows sourced from `PR No. 140/2026` (`trai_sub_pr_2026_q3.pdf`, summing `Wireless Mobile` Annexure-II, `5G FWA` Annexure-V, and `UBR FWA` Annexure-VI) remain flagged `needs_review` in the audit trail alongside the finalized valid `trai_qpir_2026_q3` (`QPIR_01122026.pdf`) Table 1.11 national wireless observations added on December 7.

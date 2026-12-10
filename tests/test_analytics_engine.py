@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -356,17 +357,17 @@ def test_real_db_qoq_yoy_non_adjacent_missing_quarters() -> None:
             db_path=REPO_DB,
         )
     }
-    assert list(jio_rows.keys()) == ["2025-Q2", "2025-Q3", "2026-Q3"]
+    assert list(jio_rows) == ["2025-Q2", "2025-Q3", "2025-Q4", "2026-Q1", "2026-Q2", "2026-Q3"]
     assert jio_rows["2025-Q3"].qoq_pct == pytest.approx((56.1 - 56.0) / 56.0 * 100.0)
     assert jio_rows["2025-Q3"].qoq_pp_change == pytest.approx(0.1)
     assert jio_rows["2025-Q3"].qoq_bps_change == pytest.approx(10.0)
 
     q3_26 = jio_rows["2026-Q3"]
-    assert q3_26.prev_1q_period is None
-    assert q3_26.qoq_pct is None
-    assert q3_26.qoq_abs_change is None
-    assert q3_26.qoq_pp_change is None
-    assert any(d.code == "NON_ADJACENT_PERIOD" for d in q3_26.diagnostics)
+    assert q3_26.prev_1q_period == "2026-Q2"
+    assert q3_26.qoq_pct == pytest.approx((58.1 - 57.26) / 57.26 * 100.0)
+    assert q3_26.qoq_abs_change == pytest.approx(0.84)
+    assert q3_26.qoq_pp_change == pytest.approx(0.84)
+    assert q3_26.qoq_bps_change == pytest.approx(84.0)
     assert q3_26.prev_4q_period == "2025-Q3"
     assert q3_26.yoy_pp_change == pytest.approx(2.0)
     assert q3_26.yoy_bps_change == pytest.approx(200.0)
@@ -381,12 +382,29 @@ def test_real_db_qoq_yoy_non_adjacent_missing_quarters() -> None:
             db_path=REPO_DB,
         )
     }
-    assert list(vi_capex.keys()) == ["2025-Q2", "2025-Q3", "2025-Q4", "2026-Q1", "2026-Q3"]
-    assert vi_capex["2026-Q3"].qoq_pct is None
-    assert any(d.code == "NON_ADJACENT_PERIOD" for d in vi_capex["2026-Q3"].diagnostics)
+    assert list(vi_capex) == ["2025-Q2", "2025-Q3", "2025-Q4", "2026-Q1", "2026-Q2", "2026-Q3"]
+    assert vi_capex["2026-Q3"].prev_1q_period == "2026-Q2"
+    assert vi_capex["2026-Q3"].qoq_pct == pytest.approx((3946.0 - 1930.0) / 1930.0 * 100.0)
     assert vi_capex["2026-Q3"].yoy_pct == pytest.approx((3946.0 - 1750.0) / 1750.0 * 100.0)
     assert vi_capex["2026-Q3"].qoq_pp_change is None
     assert vi_capex["2026-Q3"].yoy_pp_change is None
+
+    airtel_share = {
+        r.period: r
+        for r in compute_growth_series(
+            metric_id="market_share",
+            company_id="airtel",
+            reporting_scope="trai_wireless_total",
+            db_path=REPO_DB,
+        )
+    }
+    assert "2025-Q4" not in airtel_share  # TRAI's December Airtel observation remains quarantined.
+    q1_26 = airtel_share["2026-Q1"]
+    assert q1_26.prev_1q_period is None
+    assert q1_26.qoq_pct is None
+    assert q1_26.qoq_abs_change is None
+    assert q1_26.qoq_pp_change is None
+    assert any(d.code == "NON_ADJACENT_PERIOD" for d in q1_26.diagnostics)
 
 
 def test_resolve_observations_preserves_calendar_gaps_even_with_period_start_date() -> None:
@@ -562,10 +580,23 @@ def test_real_db_moving_average_and_indexed_trend() -> None:
     assert ma["2025-Q2"].status == "insufficient_data" and ma["2025-Q2"].moving_average is None
     assert ma["2026-Q1"].status == "ok" and ma["2026-Q1"].points_in_window == 4
     assert ma["2026-Q1"].moving_average == pytest.approx(2184.0)
-    assert ma["2026-Q3"].status == "insufficient_data"
-    assert ma["2026-Q3"].points_in_window == 3
-    assert ma["2026-Q3"].moving_average is None
-    assert any(d.code == "MISSING_PERIOD" for d in ma["2026-Q3"].diagnostics)
+    assert ma["2026-Q3"].status == "ok" and ma["2026-Q3"].points_in_window == 4
+    assert ma["2026-Q3"].moving_average == pytest.approx((2252.0 + 2294.0 + 1930.0 + 3946.0) / 4)
+
+    share_ma = {
+        p.period: p
+        for p in compute_moving_average(
+            metric_id="market_share",
+            company_id="airtel",
+            reporting_scope="trai_wireless_total",
+            window=4,
+            db_path=REPO_DB,
+        )
+    }
+    assert share_ma["2026-Q3"].status == "insufficient_data"
+    assert share_ma["2026-Q3"].points_in_window == 3
+    assert share_ma["2026-Q3"].moving_average is None
+    assert any(d.code == "MISSING_PERIOD" for d in share_ma["2026-Q3"].diagnostics)
 
     idx = {
         p.period: p
@@ -625,12 +656,25 @@ def test_real_db_pp_bps_and_historical_comparisons() -> None:
     assert rev_comp.pp_change is None and rev_comp.bps_change is None
     assert rev_comp.abs_change == pytest.approx(30943.1 - 27396.6)
 
-    miss_ep = compare_periods(
+    capex_comp = compare_periods(
         company_id="vi",
         metric_id="capex",
         start_period_id="2026-Q1",
         end_period_id="2026-Q2",
         reporting_scope="consolidated_india",
+        db_path=REPO_DB,
+    )
+    assert capex_comp.status == "ok"
+    assert capex_comp.value_b == pytest.approx(1930.0)
+    assert capex_comp.abs_change == pytest.approx(1930.0 - 2294.0)
+    assert any(s.source_id == "vi_bse_transcript_2026_q2" for s in capex_comp.sources)
+
+    miss_ep = compare_periods(
+        company_id="airtel",
+        metric_id="market_share",
+        start_period_id="2025-Q3",
+        end_period_id="2025-Q4",
+        reporting_scope="trai_wireless_total",
         db_path=REPO_DB,
     )
     assert miss_ep.status == "insufficient_data"
@@ -1029,23 +1073,36 @@ def test_analytics_engine_enforces_readonly_db_and_preserves_db_integrity(tmp_pa
             with pytest.raises(PermissionError):
                 call()
 
+    with REPO_DB.open("rb") as handle:
+        warehouse_hash = hashlib.file_digest(handle, "sha256").digest()
+
     with open_analytics_db(REPO_DB) as ro_db:
-        obs_cnt = ro_db.query_df(
-            "SELECT COUNT(*) AS cnt FROM observations WHERE industry_id = 'telecom'"
-        ).iloc[0]["cnt"]
-        valid_cnt = ro_db.query_df(
-            "SELECT COUNT(*) AS cnt FROM v_valid_observations WHERE industry_id = 'telecom'"
-        ).iloc[0]["cnt"]
-        assert int(obs_cnt) == 212
-        assert int(valid_cnt) == 186
-        bank_obs_cnt = ro_db.query_df(
-            "SELECT COUNT(*) AS cnt FROM observations WHERE industry_id = 'banking'"
-        ).iloc[0]["cnt"]
-        bank_valid_cnt = ro_db.query_df(
-            "SELECT COUNT(*) AS cnt FROM v_valid_observations WHERE industry_id = 'banking'"
-        ).iloc[0]["cnt"]
-        assert int(bank_obs_cnt) == 591
-        assert int(bank_valid_cnt) == 561
+        coverage = ro_db.conn.execute(
+            """
+            SELECT industry_id, COUNT(*),
+                   COUNT(canonical_value) FILTER (WHERE validation_status = 'valid')
+            FROM observations
+            WHERE industry_id IN ('telecom', 'banking')
+            GROUP BY industry_id
+            """
+        ).fetchall()
+        valid_view_counts = dict(ro_db.conn.execute(
+            """
+            SELECT industry_id, COUNT(*) FROM v_valid_observations
+            WHERE industry_id IN ('telecom', 'banking')
+            GROUP BY industry_id
+            """
+        ).fetchall())
+        assert {industry for industry, _, _ in coverage} == {"telecom", "banking"}
+        for industry, total, valid in coverage:
+            assert 0 < valid < total
+            assert valid_view_counts[industry] == valid
+        assert compute_growth_series(
+            metric_id="revenue", company_id="airtel", reporting_scope="india_mobile", db=ro_db
+        )
+
+    with REPO_DB.open("rb") as handle:
+        assert hashlib.file_digest(handle, "sha256").digest() == warehouse_hash
 
 
 def test_centralized_db_wrappers_type_hints_and_json_lineage_contracts() -> None:
@@ -1070,15 +1127,15 @@ def test_centralized_db_wrappers_type_hints_and_json_lineage_contracts() -> None
     json.dumps(kpi.to_dict())
 
     missing_quarter = get_kpi_summary(
-        company_id="vi",
-        metric_id="capex",
+        company_id="airtel",
+        metric_id="market_share",
         industry_id="telecom",
-        scope_group="india_operator_reported",
-        as_of_period_id="2026-Q2",
+        scope_group="trai_regulatory_wireless",
+        as_of_period_id="2025-Q4",
         db_path=REPO_DB,
     )
     assert missing_quarter.status == "insufficient_data"
-    assert missing_quarter.period == "2026-Q2"
+    assert missing_quarter.period == "2025-Q4"
     assert missing_quarter.value is None
 
     kpi_blocked = get_kpi_summary(company_id="airtel", metric_id="revenue", db_path=REPO_DB)
@@ -1098,14 +1155,29 @@ def test_centralized_db_wrappers_type_hints_and_json_lineage_contracts() -> None
 
     scopes = get_comparable_scopes(industry_id="telecom", db_path=REPO_DB)
     assert scopes.status == "ok"
-    assert scopes.value["total_series"] == 33
+    assert {"india_operator_reported", "trai_regulatory_wireless"} <= set(scopes.value["distinct_scope_groups"])
     json.dumps(scopes.to_dict())
 
     cov = get_coverage_diagnostics(industry_id="telecom", only_gaps=True, db_path=REPO_DB)
     assert cov.status == "ok"
-    assert cov.value["total_cells"] == 42
     assert cov.sources
     json.dumps(cov.to_dict())
+
+    with open_analytics_db(REPO_DB) as ro_db:
+        (series_count,) = ro_db.conn.execute(
+            "SELECT COUNT(*) FROM v_comparable_peer_groups WHERE industry_id = 'telecom'"
+        ).fetchone()
+        gap_counts = dict(ro_db.conn.execute(
+            """
+            SELECT coverage_status, COUNT(*) FROM v_data_coverage_gaps
+            WHERE industry_id = 'telecom' AND coverage_status != 'valid'
+            GROUP BY coverage_status
+            """
+        ).fetchall())
+    assert scopes.value["total_series"] == len(scopes.value["groups"]) == series_count
+    assert cov.value["total_cells"] == len(cov.value["gaps"]) == sum(gap_counts.values())
+    assert cov.value["counts_by_status"] == gap_counts
+    assert gap_counts["quarantined"] > 0
 
     # 3. extract_source_references + NumPy/Decimal/pd.NA/tiny float JSON serialization + properties
     refs = extract_source_references(

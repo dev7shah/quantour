@@ -23,12 +23,14 @@ _REG_QUERY_RE = re.compile(
     flags=re.I,
 )
 
-# Never hijack Phase 6 qualitative/filing RAG questions asking about specific PDF disclosures or Supreme Court AGR/license fee text
 _DOC_RAG_EXCLUSION_RE = re.compile(
     r"\b(license\s+fee|press\s+release\s+no\.?|m2m\s+cellular|equity\s+infusion|aditya\s+birla|"
-    r"analyst\s+presentation|spectrum\s+availability|agr\s+resolution|agr\s+dues|state\s+about)\b",
+    r"analyst\s+presentation|spectrum\s+availability|agr\s+resolution|agr\s+dues|state\s+about|"
+    r"hhi\s+concentration|wireless\s+market\s+share\s+and\s+hhi)\b",
     flags=re.I,
 )
+_QUARTER_RE = re.compile(r"\b(?:20\d{2}-q[1-4]|q[1-4]\s+fy(?:20)?\d{2})\b", flags=re.I)
+_CONCENTRATION_RE = re.compile(r"\b(?:hhi|market\s+concentration|wireless\s+market\s+share)\b", flags=re.I)
 
 
 def is_regulatory_question(question: str, service: RegulatoryService) -> bool:
@@ -37,6 +39,9 @@ def is_regulatory_question(question: str, service: RegulatoryService) -> bool:
         return False
     q = question or ""
     if _DOC_RAG_EXCLUSION_RE.search(q):
+        return False
+    # Quarterly concentration uses the core warehouse's coverage and quarantine gates.
+    if _QUARTER_RE.search(q) and _CONCENTRATION_RE.search(q):
         return False
     return bool(_REG_QUERY_RE.search(q))
 

@@ -340,6 +340,7 @@ class MarketService:
         self.stream = stream_manager or MarketStreamManager(
             registry=self.registry,
             on_ticks_flush=self._flush_stream_payload if not read_only else None,
+            poll_fallback_fn=(lambda syms: self.refresh_quotes(symbols=syms, force=True)) if not read_only else None,
         )
         self._rate_limit_until_monotonic: float = 0.0
         self._last_error: str | None = None

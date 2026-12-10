@@ -77,6 +77,8 @@ DocumentLifecycleStatus = Literal[
     "metadata_validated",
     "chunked",
     "indexed",
+    "duplicate",
+    "skipped",
     "failed",
     "quarantined",
     "superseded",

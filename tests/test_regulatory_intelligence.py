@@ -414,13 +414,18 @@ def test_manual_csv_import_api_loopback_guard_mcp_cli_reports_analyst_terminal(
     }.issubset(reg_names)
 
     # 5) AI Analyst routes regulatory questions & still refuses investment advice
+    from quantour.ops.maintenance import initialize_local_workspace
+
+    demo_wh_dir = tmp_path / "analyst_reg_demo_wh"
+    initialize_local_workspace(data_dir=demo_wh_dir, demo=True)
+    demo_wh_db = demo_wh_dir / "processed" / "quantour.duckdb"
     orch = AnalystOrchestrator(local_regulatory_enabled=True, regulatory_db_path=svc.store.db_path)
-    adv = orch.answer("Should I buy HDFC Bank because the repo rate fell?")
+    adv = orch.answer("Should I buy HDFC Bank because the repo rate fell?", db_path=demo_wh_db)
     assert adv.status == "abstained"
-    fx_ans = orch.answer("What is the latest USD/INR official reference rate?")
+    fx_ans = orch.answer("What is the latest USD/INR official reference rate?", db_path=demo_wh_db)
     assert fx_ans.status == "answered"
     assert "94." in fx_ans.interpretation
-    trai_ans = orch.answer("Show TRAI active VLR and wireless market share across Jio and Airtel")
+    trai_ans = orch.answer("Show TRAI active VLR and wireless market share across Jio and Airtel", db_path=demo_wh_db)
     assert trai_ans.status == "answered"
 
     # 6) CLI subcommand
@@ -1184,3 +1189,59 @@ def test_clean_checkout_public_bundle_includes_explicit_synthetic_regulatory_dem
             assert fx["mpc_event_windows"][0]["t5_rate"] is not None
             doc = c.get("/api/v1/regulatory/documents/search", params={"q": "Policy Repo Rate"}).json()
             assert doc["index_ready"] is True and doc["total_indexed_chunks"] == 2
+
+
+def test_rbi_sibc_and_hbs_respect_publication_dates_no_lookahead(tmp_path: Path) -> None:
+    from unittest.mock import patch
+    import httpx
+    from quantour.regulatory.providers.rbi import RbiRegulatoryProvider, RBI_SIBC_URL, _extract_rbi_pr_date, _extract_rbi_url_date
+    from quantour.regulatory.service import RegulatoryService
+
+    # Unit check PR HTML & URL date extractors on authentic RBI filenames (2021-2026)
+    assert _extract_rbi_pr_date("<html><body>Date : Sep 30, 2026</body></html>") == date(2026, 9, 30)
+    assert _extract_rbi_url_date("https://rbidocs.rbi.org.in/rdocs/content/docs/SIBC30092026ENG.xlsx") == date(2026, 9, 30)
+    assert _extract_rbi_url_date("https://rbidocs.rbi.org.in/rdocs/content/docs/PR1000SIBC290825.xlsx") == date(2025, 8, 29)
+    assert _extract_rbi_url_date("https://rbidocs.rbi.org.in/rdocs/content/docs/PR116826022021_S1.xlsx") == date(2021, 2, 26)
+    assert _extract_rbi_url_date("https://rbidocs.rbi.org.in/rdocs/content/docs/SDC31032021FL_S1.xlsx") == date(2021, 3, 31)
+    assert _extract_rbi_url_date("https://rbidocs.rbi.org.in/rdocs/Publications/DOCs/158T_HBIE310720269B3D.XLSX") == date(2026, 7, 31)
+
+    pr_url = "https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=63697"
+    xlsx_url = "https://rbidocs.rbi.org.in/rdocs/content/docs/SIBC30092026ENG.xlsx"
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        u = str(request.url)
+        if u == RBI_SIBC_URL and request.method == "GET":
+            return httpx.Response(200, text="<html><input type='hidden' name='k' value='v'></html>")
+        if u == RBI_SIBC_URL and request.method == "POST":
+            return httpx.Response(200, text="<html><a href='BS_PressReleaseDisplay.aspx?prid=63697'>Aug 2026</a></html>")
+        if u == pr_url:
+            return httpx.Response(200, text=f"<html><body>Date : Sep 30, 2026 <a href='{xlsx_url}'>XLS</a></body></html>")
+        if u == xlsx_url:
+            return httpx.Response(200, content=b"PK\x03\x04_mock_xlsx")
+        return httpx.Response(404)
+
+    mock_sheets = {
+        "Sheet1": [
+            ["", "Oct 31, 2025", "Aug 31, 2026"],
+            ["Non-food Credit", "18000000", "22275525"],
+        ]
+    }
+    svc = RegulatoryService(
+        db_path=tmp_path / "reg.duckdb",
+        index_dir=tmp_path / "reg_idx",
+        rbi_provider=RbiRegulatoryProvider(cache_dir=tmp_path / "rbi_cache", client=httpx.Client(transport=httpx.MockTransport(_handler))),
+    )
+    svc.ensure_initialized()
+    with patch("quantour.regulatory.providers.rbi.read_xlsx_sheets", return_value=mock_sheets):
+        res = svc.rbi.fetch_sectoral_credit(years=[2026], max_releases_per_year=1)
+    aug_obs = [o for o in res.observations if o.series_id == "sectoral_non_food_credit" and o.observation_date == date(2026, 8, 31)]
+    assert len(aug_obs) == 1
+    assert aug_obs[0].publication_date == date(2026, 9, 30)
+    svc.store.upsert_observations(res.observations)
+
+    # Querying as of August 31, 2026 must NOT leak the September 30 press release!
+    pre_release, _ = svc.store.query_observations(series_id="sectoral_non_food_credit", as_of_date=date(2026, 8, 31))
+    assert all(r["observation_date"] != "2026-08-31" for r in pre_release)
+    post_release, _ = svc.store.query_observations(series_id="sectoral_non_food_credit", as_of_date=date(2026, 9, 30))
+    assert any(r["observation_date"] == "2026-08-31" and r["publication_date"] == "2026-09-30" for r in post_release)
+

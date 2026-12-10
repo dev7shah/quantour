@@ -46,7 +46,34 @@ from quantour.rag.schemas import (
 DEFAULT_BASE_RAG_INDEX_DIR = default_rag_index_dir()
 DEFAULT_CORPORATE_DOCS_DIR = default_corporate_docs_dir()
 DEFAULT_CORPORATE_INDEX_DIR = default_corporate_index_dir()
-_RETAIL_NON_FINANCIAL_EXT_RE = re.compile(r"\.(?:jpg|jpeg|png|gif|exe|bin|mp4)$", re.IGNORECASE)
+_RETAIL_NON_FINANCIAL_EXT_RE = re.compile(r"\.(?:jpg|jpeg|png|gif|exe|bin|mp4|zip|mp3)$", re.IGNORECASE)
+
+PRIORITY_CORPORATE_DOC_TYPES: tuple[str, ...] = (
+    "financial_results",
+    "earnings_release",
+    "investor_presentation",
+    "annual_report",
+    "material_disclosure",
+    "earnings_call",
+)
+
+
+def _resolve_existing_doc_path(raw_path: str | None) -> Path | None:
+    if not raw_path:
+        return None
+    p = Path(raw_path)
+    if p.is_file():
+        return p
+    if not p.is_absolute():
+        from quantour.ops.paths import resolve_data_root, resolve_repo_root
+
+        repo_root = resolve_repo_root()
+        if repo_root is not None and (repo_root / p).is_file():
+            return repo_root / p
+        data_root = resolve_data_root()
+        if (data_root.parent / p).is_file():
+            return data_root.parent / p
+    return None
 
 
 class _TextHtmlExtractor(HTMLParser):
@@ -267,21 +294,23 @@ class CorporateDocumentProcessor:
         self.index_dir = index_dir or DEFAULT_CORPORATE_INDEX_DIR
 
     def _download_one(self, doc: CorporateDocumentRecord) -> CorporateDocumentRecord:
-        if doc.local_path and Path(doc.local_path).is_file():
-            p = Path(doc.local_path)
-            sha = doc.sha256 or compute_sha256(p.read_bytes())
+        existing_p = _resolve_existing_doc_path(doc.local_path)
+        if existing_p is not None:
+            sha = doc.sha256 or compute_sha256(existing_p.read_bytes())
             return doc.model_copy(
                 update={
+                    "local_path": str(existing_p.resolve()),
                     "sha256": sha,
-                    "file_size_bytes": p.stat().st_size,
+                    "file_size_bytes": existing_p.stat().st_size,
                     "lifecycle_status": "checksum_verified",
+                    "error_message": None,
                     "acquired_at_utc": doc.acquired_at_utc or datetime.now(UTC),
                 }
             )
         if not doc.source_url:
             return doc.model_copy(update={"lifecycle_status": "failed", "error_message": "Missing source_url and local_path."})
         if _RETAIL_NON_FINANCIAL_EXT_RE.search(doc.source_url):
-            return doc.model_copy(update={"lifecycle_status": "quarantined", "error_message": "Skipped binary media extension."})
+            return doc.model_copy(update={"lifecycle_status": "quarantined", "error_message": "Skipped binary media or archive extension."})
 
         provider = self.service.providers.get(doc.provider)
         headers = {"User-Agent": DEFAULT_USER_AGENT}
@@ -296,7 +325,7 @@ class CorporateDocumentProcessor:
                 raise CorporateProviderError(f"Provider {doc.provider} unavailable for download.")
             if doc.file_format in {"xbrl", "xml"}:
                 validate_xml_no_dtd(raw_bytes)
-            if doc.file_format == "pdf" and not raw_bytes.startswith(b"%PDF-"):
+            if doc.file_format == "pdf" and b"%PDF-" not in raw_bytes[:1024]:
                 return doc.model_copy(update={"lifecycle_status": "quarantined", "error_message": "Payload failed %PDF- signature check."})
             sha = compute_sha256(raw_bytes)
             target_dir = self.docs_dir / doc.entity_id
@@ -325,44 +354,146 @@ class CorporateDocumentProcessor:
         limit: int = 20,
         download_missing: bool = True,
         rebuild_rag: bool = True,
+        retry_failed: bool = False,
+        prioritize_financial: bool = True,
+        process_earnings: bool = True,
+        mark_non_priority_skipped: bool = False,
     ) -> dict[str, Any]:
         """Download, checksum-verify, dedup, extract, chunk, and atomically update corporate RAG index."""
         self.service.ensure_initialized()
         eid = self.service.registry.require(entity_key).entity_id if entity_key else None
-        all_docs = self.service.store.query_documents(entity_id=eid, limit=500)
+        all_docs = self.service.store.query_documents(
+            entity_id=eid,
+            document_types=document_types,
+            priority_order=prioritize_financial,
+            limit=5000,
+        )
 
-        # Prioritize pending / verified / locally registered (or previously chunked if rebuilding RAG)
+        skip_statuses = {"indexed", "superseded", "duplicate", "quarantined", "skipped"}
+        if not retry_failed:
+            skip_statuses.add("failed")
+
         candidates: list[CorporateDocumentRecord] = []
         chunked_backlog: list[CorporateDocumentRecord] = []
+        skipped_by_reason: dict[str, int] = {}
+        updated_docs: list[CorporateDocumentRecord] = []
+        now_utc = datetime.now(UTC)
+
         for d in all_docs:
-            if document_types and d.document_type not in document_types:
+            if d.lifecycle_status in skip_statuses:
+                reason_k = f"status:{d.lifecycle_status}"
+                skipped_by_reason[reason_k] = skipped_by_reason.get(reason_k, 0) + 1
                 continue
-            if d.lifecycle_status in {"indexed", "superseded"}:
+            src_u = (d.source_url or "").strip()
+            resolved_p = _resolve_existing_doc_path(d.local_path)
+            if resolved_p is None and (not src_u or src_u.lower().endswith("/null") or src_u.lower() == "null"):
+                skipped_by_reason["invalid_or_missing_url"] = skipped_by_reason.get("invalid_or_missing_url", 0) + 1
+                updated_docs.append(
+                    d.model_copy(
+                        update={
+                            "lifecycle_status": "skipped",
+                            "error_message": "Skipped invalid or empty provider attachment URL.",
+                            "processed_at_utc": now_utc,
+                        }
+                    )
+                )
                 continue
-            if d.lifecycle_status == "chunked" and rebuild_rag and d.local_path and Path(d.local_path).is_file():
+            if d.document_type == "financial_results" and "INTEGRATED_FILING_GOVERNANCE" in src_u.upper():
+                skipped_by_reason["governance_non_financial_schedule"] = skipped_by_reason.get("governance_non_financial_schedule", 0) + 1
+                updated_docs.append(
+                    d.model_copy(
+                        update={
+                            "lifecycle_status": "skipped",
+                            "error_message": "Skipped SEBI Integrated Filing Governance disclosure (non-financial compliance schedule).",
+                            "processed_at_utc": now_utc,
+                        }
+                    )
+                )
+                continue
+            if mark_non_priority_skipped and d.document_type not in PRIORITY_CORPORATE_DOC_TYPES:
+                skipped_by_reason[f"non_priority_category:{d.document_type}"] = skipped_by_reason.get(f"non_priority_category:{d.document_type}", 0) + 1
+                updated_docs.append(
+                    d.model_copy(
+                        update={
+                            "lifecycle_status": "skipped",
+                            "error_message": f"Deferred non-priority corporate category '{d.document_type}' to preserve high-signal financial RAG index.",
+                            "processed_at_utc": now_utc,
+                        }
+                    )
+                )
+                continue
+            if d.lifecycle_status == "chunked" and rebuild_rag and resolved_p is not None:
                 chunked_backlog.append(d)
                 continue
-            if not download_missing and not (d.local_path and Path(d.local_path).is_file()):
+            if not download_missing and resolved_p is None:
+                skipped_by_reason["awaiting_network_download"] = skipped_by_reason.get("awaiting_network_download", 0) + 1
                 continue
             candidates.append(d)
 
         candidates = (chunked_backlog + candidates)[: max(limit, len(chunked_backlog))]
+        cand_by_id = {d.document_id: d for d in candidates}
 
-        # Seed seen checksums from already indexed documents in store so SHA-256 duplicates aren't re-chunked
+        def _rev_chain_depth(d: CorporateDocumentRecord) -> int:
+            depth = 0
+            cur = d.supersedes_document_id
+            seen: set[str] = {d.document_id}
+            while cur and cur in cand_by_id and cur not in seen and depth < len(candidates):
+                seen.add(cur)
+                depth += 1
+                cur = cand_by_id[cur].supersedes_document_id
+            return depth
+
+        def _candidate_sort_key(d: CorporateDocumentRecord) -> tuple[int, int, str, str]:
+            is_new = 0 if d.lifecycle_status == "chunked" else 1
+            has_rev_tok = any(tok in d.title.lower() for tok in ("revis", "corrigend", "addendum", "restated"))
+            depth = _rev_chain_depth(d)
+            if depth == 0 and (d.supersedes_document_id or has_rev_tok):
+                depth = 1
+            return (is_new, depth, str(d.publication_date or d.acquired_at_utc or ""), d.document_id)
+
+        candidates.sort(key=_candidate_sort_key)
+
+        # Seed seen checksums from all already-indexed documents across entities/providers so identical attachments dedup cleanly.
         seen_checksums: dict[str, str] = {}
-        existing_indexed = self.service.store.query_documents(entity_id=eid, lifecycle_status="indexed", limit=500)
+        existing_indexed = self.service.store.query_documents(lifecycle_status="indexed", limit=5000)
         for idx_doc in existing_indexed:
             if idx_doc.sha256:
                 seen_checksums[idx_doc.sha256] = idx_doc.document_id
 
-        # Track existing active documents by (entity_id, reporting_period, document_type) for revision supersession
-        prior_by_slot: dict[tuple[str, str, str], str] = {}
+        def _effective_revision_scope(d: Any) -> str:
+            raw_scope = str(getattr(d, "reporting_scope", "") or "").strip().lower()
+            if raw_scope and raw_scope not in {"unknown", "unspecified", "none", "all"}:
+                if "consolidat" in raw_scope:
+                    return "consolidated"
+                if "standalone" in raw_scope:
+                    return "standalone"
+                return raw_scope
+            title_l = str(getattr(d, "title", "") or "").strip().lower()
+            has_cons = "consolidat" in title_l
+            has_std = "standalone" in title_l
+            if has_cons and not has_std:
+                return "consolidated"
+            if has_std and not has_cons:
+                return "standalone"
+            return "unspecified"
+
+        def _scopes_compatible_for_supersession(prior_scope: str, new_scope: str) -> bool:
+            if prior_scope == new_scope:
+                return True
+            if prior_scope != "unspecified" and new_scope != "unspecified":
+                return False
+            return True
+
+        # Track existing active documents by (entity_id, reporting_period, document_type, scope) for revision supersession
+        prior_by_slot: dict[tuple[str, str, str, str], str] = {}
         for d in all_docs:
             if d.reporting_period and d.lifecycle_status == "indexed":
-                prior_by_slot[(d.entity_id, d.reporting_period, d.document_type)] = d.document_id
+                prior_by_slot[(d.entity_id, d.reporting_period, d.document_type, _effective_revision_scope(d))] = d.document_id
 
-        updated_docs: list[CorporateDocumentRecord] = []
+        updated_by_id: dict[str, CorporateDocumentRecord] = {d.document_id: d for d in updated_docs}
         new_chunks: list[DocumentChunk] = []
+        newly_indexed_ids: list[str] = []
+        pre_supersession_priors: dict[str, CorporateDocumentRecord] = {}
         chunker_cfg = ChunkerConfig(tokenizer_mode="heuristic")
 
         downloaded_cnt = 0
@@ -370,35 +501,46 @@ class CorporateDocumentProcessor:
         duplicate_cnt = 0
         superseded_cnt = 0
         failed_cnt = 0
+        failure_reasons: dict[str, int] = {}
 
         for raw_doc in candidates:
             ent = self.service.registry.require(raw_doc.entity_id)
-            doc = self._download_one(raw_doc) if download_missing else raw_doc
+            doc = self._download_one(raw_doc) if (download_missing or _resolve_existing_doc_path(raw_doc.local_path) is not None) else raw_doc
             if doc.lifecycle_status == "checksum_verified":
                 downloaded_cnt += 1
             elif doc.lifecycle_status in {"failed", "quarantined"}:
                 failed_cnt += 1
-                updated_docs.append(doc)
+                msg = (doc.error_message or doc.lifecycle_status)[:120]
+                failure_reasons[msg] = failure_reasons.get(msg, 0) + 1
+                updated_by_id[doc.document_id] = doc
                 continue
 
-            assert doc.local_path is not None
-            local_p = Path(doc.local_path)
-            if not local_p.is_file():
+            local_p = _resolve_existing_doc_path(doc.local_path)
+            if local_p is None:
                 failed_cnt += 1
-                updated_docs.append(doc.model_copy(update={"lifecycle_status": "failed", "error_message": "Local file missing."}))
+                failure_reasons["Local file missing."] = failure_reasons.get("Local file missing.", 0) + 1
+                updated_by_id[doc.document_id] = doc.model_copy(update={"lifecycle_status": "failed", "error_message": "Local file missing."})
                 continue
 
-            # Revision supersession detection when title explicitly flags corrigendum/revised filing
+            # Revision supersession detection: defer marking prior_doc as superseded until
+            # the new filing extracts and produces chunks cleanly (failed/duplicate/scope-mismatched revisions never demote valid evidence).
+            doc_scope = _effective_revision_scope(doc)
             supersedes_id = doc.supersedes_document_id
-            if not supersedes_id and doc.reporting_period:
+            supersession_slot: tuple[str, str, str, str] | None = None
+            if supersedes_id:
+                explicit_prior = updated_by_id.get(supersedes_id) or next(
+                    (x for x in all_docs if x.document_id == supersedes_id), None
+                )
+                if explicit_prior is not None and not _scopes_compatible_for_supersession(
+                    _effective_revision_scope(explicit_prior), doc_scope
+                ):
+                    supersedes_id = None
+            if not supersedes_id and not doc.supersedes_document_id and doc.reporting_period:
                 is_rev = any(tok in doc.title.lower() for tok in ("revis", "corrigend", "addendum", "restated"))
-                slot = (doc.entity_id, doc.reporting_period, doc.document_type)
+                slot = (doc.entity_id, doc.reporting_period, doc.document_type, doc_scope)
                 if is_rev and slot in prior_by_slot and prior_by_slot[slot] != doc.document_id:
                     supersedes_id = prior_by_slot[slot]
-                    prior_doc = next((x for x in all_docs if x.document_id == supersedes_id), None)
-                    if prior_doc is not None:
-                        updated_docs.append(prior_doc.model_copy(update={"lifecycle_status": "superseded"}))
-                        superseded_cnt += 1
+                    supersession_slot = slot
 
             try:
                 proc, page_count, has_pages = _doc_to_processed(
@@ -410,110 +552,185 @@ class CorporateDocumentProcessor:
                 )
             except Exception as exc:
                 failed_cnt += 1
-                updated_docs.append(doc.model_copy(update={"lifecycle_status": "failed", "error_message": f"Extract error: {exc}"[:280]}))
+                err_msg = f"Extract error: {exc}"[:280]
+                failure_reasons[err_msg[:120]] = failure_reasons.get(err_msg[:120], 0) + 1
+                updated_by_id[doc.document_id] = doc.model_copy(update={"lifecycle_status": "failed", "error_message": err_msg})
                 continue
 
             if proc.extraction_status == "duplicate":
                 duplicate_cnt += 1
-                updated_docs.append(
-                    doc.model_copy(
-                        update={
-                            "lifecycle_status": "superseded" if supersedes_id else "registered",
-                            "sha256": proc.sha256_checksum or doc.sha256,
-                            "file_size_bytes": proc.file_size_bytes or doc.file_size_bytes,
-                            "page_count": page_count,
-                            "has_page_numbers": has_pages,
-                            "error_message": f"Duplicate SHA-256 of {proc.duplicate_of_source_id}",
-                            "processed_at_utc": datetime.now(UTC),
-                        }
-                    )
+                updated_by_id[doc.document_id] = doc.model_copy(
+                    update={
+                        "lifecycle_status": "duplicate",
+                        "sha256": proc.sha256_checksum or doc.sha256,
+                        "file_size_bytes": proc.file_size_bytes or doc.file_size_bytes,
+                        "page_count": page_count,
+                        "has_page_numbers": has_pages,
+                        "supersedes_document_id": None,
+                        "error_message": f"Duplicate SHA-256 of {proc.duplicate_of_source_id}",
+                        "processed_at_utc": datetime.now(UTC),
+                    }
                 )
                 continue
 
             if proc.extraction_status == "inaccessible" or not proc.pages:
                 failed_cnt += 1
-                updated_docs.append(
-                    doc.model_copy(
-                        update={
-                            "lifecycle_status": "failed",
-                            "error_message": "Empty or inaccessible document content.",
-                            "processed_at_utc": datetime.now(UTC),
-                        }
-                    )
+                failure_reasons["Empty or inaccessible document content."] = failure_reasons.get("Empty or inaccessible document content.", 0) + 1
+                updated_by_id[doc.document_id] = doc.model_copy(
+                    update={
+                        "lifecycle_status": "failed",
+                        "error_message": "Empty or inaccessible document content.",
+                        "processed_at_utc": datetime.now(UTC),
+                    }
                 )
                 continue
 
             chunks = chunk_document(proc, config=chunker_cfg)
-            extracted_cnt += 1
-            new_chunks.extend(chunks)
-            updated_docs.append(
-                doc.model_copy(
+            if not chunks:
+                failed_cnt += 1
+                failure_reasons["Zero chunks generated after text extraction."] = failure_reasons.get("Zero chunks generated after text extraction.", 0) + 1
+                updated_by_id[doc.document_id] = doc.model_copy(
                     update={
-                        "sha256": proc.sha256_checksum or doc.sha256,
-                        "file_size_bytes": proc.file_size_bytes or doc.file_size_bytes,
-                        "page_count": page_count,
-                        "has_page_numbers": has_pages,
-                        "lifecycle_status": "indexed" if (rebuild_rag and chunks) else "chunked",
-                        "chunk_count": len(chunks),
-                        "supersedes_document_id": supersedes_id,
-                        "error_message": None,
+                        "lifecycle_status": "failed",
+                        "error_message": "Zero chunks generated after text extraction.",
                         "processed_at_utc": datetime.now(UTC),
                     }
                 )
+                continue
+
+            if supersedes_id:
+                prior_doc = updated_by_id.get(supersedes_id) or next(
+                    (x for x in all_docs if x.document_id == supersedes_id), None
+                )
+                if (
+                    prior_doc is not None
+                    and prior_doc.lifecycle_status != "superseded"
+                    and _scopes_compatible_for_supersession(_effective_revision_scope(prior_doc), doc_scope)
+                ):
+                    pre_supersession_priors.setdefault(prior_doc.document_id, prior_doc)
+                    updated_by_id[prior_doc.document_id] = prior_doc.model_copy(
+                        update={"lifecycle_status": "superseded"}
+                    )
+                    superseded_cnt += 1
+                    if supersession_slot is not None:
+                        prior_by_slot[supersession_slot] = doc.document_id
+                else:
+                    supersedes_id = None
+            elif doc.reporting_period:
+                prior_by_slot[(doc.entity_id, doc.reporting_period, doc.document_type, doc_scope)] = doc.document_id
+
+            extracted_cnt += 1
+            new_chunks.extend(chunks)
+            will_index = bool(rebuild_rag and chunks)
+            if will_index:
+                newly_indexed_ids.append(doc.document_id)
+            updated_by_id[doc.document_id] = doc.model_copy(
+                update={
+                    "local_path": str(local_p.resolve()),
+                    "sha256": proc.sha256_checksum or doc.sha256,
+                    "file_size_bytes": proc.file_size_bytes or doc.file_size_bytes,
+                    "page_count": page_count,
+                    "has_page_numbers": has_pages,
+                    "lifecycle_status": "indexed" if will_index else "chunked",
+                    "chunk_count": len(chunks),
+                    "supersedes_document_id": supersedes_id,
+                    "error_message": None,
+                    "processed_at_utc": datetime.now(UTC),
+                }
             )
+
+        updated_docs = list(updated_by_id.values())
+        inactive_source_ids = {
+            d.document_id
+            for d in updated_docs
+            if d.lifecycle_status in {"superseded", "duplicate", "failed", "quarantined", "skipped"}
+        }
+        active_new_chunks = [c for c in new_chunks if c.source_id not in inactive_source_ids]
+
+        newly_indexed_set = set(newly_indexed_ids)
+        has_existing_artifacts = any(
+            (self.index_dir / fname).is_file()
+            for fname in ("manifest.json", "chunks.jsonl", "chunk_mapping.json", "faiss.index")
+        )
+        prior_indexed_in_db = any(
+            d.lifecycle_status == "indexed" and d.document_id not in newly_indexed_set
+            for d in all_docs
+        )
 
         rag_summary: dict[str, Any] = {"index_updated": False, "total_corporate_chunks": 0, "new_chunks_added": 0}
-        if rebuild_rag and new_chunks:
+        if rebuild_rag and (active_new_chunks or inactive_source_ids):
             existing_chunks: list[DocumentChunk] = []
-            if (self.index_dir / "manifest.json").is_file():
+            had_index = has_existing_artifacts or prior_indexed_in_db
+            index_read_error: Exception | None = None
+            if had_index:
                 try:
                     loaded = load_index(self.index_dir, load_vectors=False)
-                    # Filter out chunks belonging to superseded documents or newly re-chunked docs
-                    remove_sources = {
-                        d.document_id
-                        for d in updated_docs
-                        if d.lifecycle_status == "superseded" or d.document_id in {c.source_id for c in new_chunks}
-                    }
+                    # Filter out chunks belonging to superseded/inactive documents or newly re-chunked active docs
+                    remove_sources = inactive_source_ids | {c.source_id for c in active_new_chunks}
                     existing_chunks = [c for c in loaded.chunks if c.source_id not in remove_sources]
-                except Exception:
-                    existing_chunks = []
+                except Exception as exc:
+                    index_read_error = exc
 
-            merged_by_id: dict[str, DocumentChunk] = {c.chunk_id: c for c in existing_chunks}
-            for c in new_chunks:
-                merged_by_id[c.chunk_id] = c
-            merged_chunks = list(merged_by_id.values())
+            if index_read_error is not None:
+                # Fail closed: never overwrite an unreadable or incomplete existing index with only the new batch
+                rag_summary = {
+                    "index_updated": False,
+                    "index_dir": str(self.index_dir),
+                    "error": f"Refused to overwrite unreadable corporate RAG index ({type(index_read_error).__name__}: {str(index_read_error)[:160]}).",
+                }
+                for doc_id in newly_indexed_ids:
+                    if doc_id in updated_by_id:
+                        updated_by_id[doc_id] = updated_by_id[doc_id].model_copy(
+                            update={
+                                "lifecycle_status": "chunked",
+                                "error_message": f"Deferred RAG indexing: existing index unreadable ({type(index_read_error).__name__}).",
+                            }
+                        )
+                for prior_id, prior_rec in pre_supersession_priors.items():
+                    if prior_id not in newly_indexed_set:
+                        updated_by_id[prior_id] = prior_rec
+                superseded_cnt = 0
+                updated_docs = list(updated_by_id.values())
+            elif active_new_chunks or (
+                had_index and any(d.lifecycle_status in {"superseded", "duplicate"} for d in updated_docs)
+            ):
+                merged_by_id: dict[str, DocumentChunk] = {c.chunk_id: c for c in existing_chunks}
+                for c in active_new_chunks:
+                    merged_by_id[c.chunk_id] = c
+                merged_chunks = list(merged_by_id.values())
 
-            build_and_save_index(
-                self.index_dir,
-                merged_chunks,
-                embedding_config=EmbeddingConfig(backend="disabled", model_id="disabled", model_version="0"),
-                chunking_config=chunker_cfg,
-                dataset_version="corporate-part2-v1",
-                index_version="corporate-bm25-v1",
-            )
-            rag_summary = {
-                "index_updated": True,
-                "index_dir": str(self.index_dir),
-                "total_corporate_chunks": len(merged_chunks),
-                "new_chunks_added": len(new_chunks),
-            }
+                build_and_save_index(
+                    self.index_dir,
+                    merged_chunks,
+                    embedding_config=EmbeddingConfig(backend="disabled", model_id="disabled", model_version="0"),
+                    chunking_config=chunker_cfg,
+                    dataset_version="corporate-part2-v1",
+                    index_version="corporate-bm25-v1",
+                )
+                rag_summary = {
+                    "index_updated": True,
+                    "index_dir": str(self.index_dir),
+                    "total_corporate_chunks": len(merged_chunks),
+                    "new_chunks_added": len(active_new_chunks),
+                }
 
         if updated_docs:
             self.service.store.upsert_documents(updated_docs)
 
         earnings_summary: dict[str, Any] = {"evaluated": 0, "updated": 0}
-        try:
-            from quantour.corporate.earnings import process_earnings_releases
+        if process_earnings:
+            try:
+                from quantour.corporate.earnings import process_earnings_releases
 
-            earnings_summary = process_earnings_releases(
-                self.service,
-                entity_key=eid,
-                download_xbrl=download_missing,
-                limit=50,
-                only_pending=False if updated_docs else True,
-            )
-        except Exception as exc:
-            earnings_summary = {"error": str(exc)[:200]}
+                earnings_summary = process_earnings_releases(
+                    self.service,
+                    entity_key=eid,
+                    download_xbrl=download_missing,
+                    limit=50,
+                    only_pending=False if updated_docs else True,
+                )
+            except Exception as exc:
+                earnings_summary = {"error": str(exc)[:200]}
 
         return {
             "candidates_evaluated": len(candidates),
@@ -522,9 +739,74 @@ class CorporateDocumentProcessor:
             "duplicates_skipped": duplicate_cnt,
             "superseded_documents": superseded_cnt,
             "failed_documents": failed_cnt,
+            "skipped_by_reason": skipped_by_reason,
+            "failure_reasons": failure_reasons,
             "rag": rag_summary,
             "earnings_releases": earnings_summary,
         }
+
+    def process_documents_resumable(
+        self,
+        *,
+        entity_key: str | None = None,
+        document_types: list[str] | None = None,
+        batch_size: int = 25,
+        max_batches: int = 8,
+        download_missing: bool = True,
+        retry_failed: bool = False,
+        prioritize_financial: bool = True,
+        mark_non_priority_skipped: bool = False,
+    ) -> dict[str, Any]:
+        """Run resumable multi-batch document ingestion & single final BM25 index rebuild."""
+        agg = {
+            "batches_executed": 0,
+            "candidates_evaluated": 0,
+            "downloaded_or_verified": 0,
+            "extracted_documents": 0,
+            "duplicates_skipped": 0,
+            "superseded_documents": 0,
+            "failed_documents": 0,
+            "skipped_by_reason": {},
+            "failure_reasons": {},
+        }
+        for batch_idx in range(max_batches):
+            res = self.process_documents(
+                entity_key=entity_key,
+                document_types=document_types,
+                limit=batch_size,
+                download_missing=download_missing,
+                rebuild_rag=True,
+                retry_failed=retry_failed,
+                prioritize_financial=prioritize_financial,
+                process_earnings=False,
+                mark_non_priority_skipped=mark_non_priority_skipped and batch_idx == 0,
+            )
+            agg["batches_executed"] += 1
+            for k in ("candidates_evaluated", "downloaded_or_verified", "extracted_documents", "duplicates_skipped", "superseded_documents", "failed_documents"):
+                agg[k] += int(res.get(k, 0))
+            for k, v in (res.get("failure_reasons") or {}).items():
+                agg["failure_reasons"][k] = agg["failure_reasons"].get(k, 0) + int(v)
+            agg["skipped_by_reason"] = res.get("skipped_by_reason") or {}
+            agg["rag"] = res.get("rag")
+            if int(res.get("candidates_evaluated", 0)) < batch_size or (int(res.get("extracted_documents", 0)) == 0 and int(res.get("duplicates_skipped", 0)) == 0 and int(res.get("failed_documents", 0)) == 0):
+                break
+        return agg
+
+
+_RAG_INDEX_CACHE: dict[str, tuple[tuple[int, int], LoadedRAGIndex]] = {}
+
+
+def _load_cached_corporate_index(index_dir: Path, manifest_path: Path) -> LoadedRAGIndex:
+    """Cache LoadedRAGIndex in-process by manifest (size, mtime_ns) to avoid rebuilding 25k+ chunk BM25 per query."""
+    st = manifest_path.stat()
+    fp = (int(st.st_size), int(st.st_mtime_ns))
+    key = str(index_dir.resolve())
+    hit = _RAG_INDEX_CACHE.get(key)
+    if hit is not None and hit[0] == fp:
+        return hit[1]
+    loaded = load_index(index_dir, load_vectors=False)
+    _RAG_INDEX_CACHE[key] = (fp, loaded)
+    return loaded
 
 
 def _search_corporate_bm25_index(
@@ -589,9 +871,10 @@ def search_corporate_and_base_rag(
     base_dir = base_index_dir or DEFAULT_BASE_RAG_INDEX_DIR
 
     matches: list[tuple[RetrievedEvidenceChunk, str, str]] = []
-    if (corp_dir / "manifest.json").is_file():
+    corp_manifest = corp_dir / "manifest.json"
+    if corp_manifest.is_file():
         try:
-            corp_idx = load_index(corp_dir, load_vectors=False)
+            corp_idx = _load_cached_corporate_index(corp_dir, corp_manifest)
             batch = _search_corporate_bm25_index(
                 corp_idx,
                 query,
@@ -603,9 +886,10 @@ def search_corporate_and_base_rag(
         except Exception:
             pass
 
-    if (base_dir / "manifest.json").is_file() and (ent is None or ent.fundamental_company_id is not None):
+    base_manifest = base_dir / "manifest.json"
+    if base_manifest.is_file() and (ent is None or ent.fundamental_company_id is not None):
         try:
-            base_idx = load_index(base_dir, load_vectors=False)
+            base_idx = _load_cached_corporate_index(base_dir, base_manifest)
             retriever = HybridRetriever(base_idx)
             target_ind = ent.industry if ent else ("banking" if any(w in query.lower() for w in ("hdfc", "icici", "axis", "bank", "nim", "gnpa")) else "telecom")
             filters = RetrievalFilters(

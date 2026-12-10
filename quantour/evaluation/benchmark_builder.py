@@ -17,7 +17,11 @@ from quantour.evaluation.schemas import (
     GoldenBenchmarkDataset,
     compute_benchmark_version,
 )
-from quantour.intelligence.benchmark import BENCHMARK_CASES
+from quantour.intelligence.benchmark import (
+    BENCHMARK_CASES,
+    LATEST_TRAI_WIRELESS_COVERAGE_ORACLE,
+    SEPTEMBER_2026_TRAI_WIRELESS_HHI_ORACLE,
+)
 from quantour.intelligence.semantic_catalog import _compute_dataset_fingerprint
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -555,7 +559,7 @@ def _raw_case_specs() -> list[dict[str, Any]]:
         {
             "benchmark_id": "Q7-022",
             "split": "dev",
-            "leakage_group": "dev_trai_2026_q2_hhi",
+            "leakage_group": "dev_trai_2026_q3_hhi",
             "category": "market_share_hhi",
             "difficulty": "medium",
             "question": "What is the latest TRAI wireless market share and HHI concentration?",
@@ -564,10 +568,11 @@ def _raw_case_specs() -> list[dict[str, Any]]:
             "expected_route": "analytical_tool",
             "expected_intent": "market_share_hhi",
             "expected_tool_or_path": "analyze_market_share_and_hhi",
-            "period_ids": ["2026-Q2"],
+            "period_ids": ["2026-Q3"],
             "expected_scope_group": "trai_regulatory_wireless",
-            "oracle_sql": "SELECT ROUND(SUM(canonical_value), 2) FROM observations WHERE metric_id='market_share' AND scope_group='trai_regulatory_wireless' AND period_id='2026-Q2' AND validation_status='valid'",
+            "oracle_sql": LATEST_TRAI_WIRELESS_COVERAGE_ORACLE,
             "oracle_field_in_response": "summary:covered_top3_share_pct",
+            "tolerance_abs": 0.005,
             "expects_uncertainty_note": True,
             "require_citations": True,
             "annotation_methodology": _METHODOLOGY_SQL,
@@ -576,20 +581,22 @@ def _raw_case_specs() -> list[dict[str, Any]]:
         {
             "benchmark_id": "Q7-023",
             "split": "dev",
-            "leakage_group": "dev_trai_2026_q3_quarantined",
+            "leakage_group": "dev_trai_2026_q3_hhi",
             "category": "market_share_hhi",
             "difficulty": "hard",
             "question": "What was TRAI wireless market share in 2026-Q3?",
-            "answerability": "abstention_required",
-            "expected_status": ["abstained"],
+            "answerability": "answerable",
+            "expected_status": ["partial"],
             "expected_route": "analytical_tool",
             "expected_intent": "market_share_hhi",
             "expected_tool_or_path": "analyze_market_share_and_hhi",
             "period_ids": ["2026-Q3"],
             "expected_scope_group": "trai_regulatory_wireless",
+            "oracle_sql": SEPTEMBER_2026_TRAI_WIRELESS_HHI_ORACLE,
+            "oracle_field_in_response": "summary:hhi_lower_bound",
             "expects_uncertainty_note": True,
             "require_citations": True,
-            "annotation_methodology": _METHODOLOGY_POLICY,
+            "annotation_methodology": _METHODOLOGY_SQL,
             "applicable_systems": ["llm_no_tools", "sql_and_tools_only", "full_sql_rag"],
         },
         {

@@ -51,6 +51,8 @@ _FUNDAMENTAL_STATEMENT_CUE_RE = re.compile(
     r"market\s+share|hhi|ind\s+as\s+116|trai|rbi|net\s+debt|debt\s+to\s+equity|ev/ebitda|roce|roe|roa|"
     r"deposits?|advances|loans?|net\s+profit|pat|credit\s+cost|slippage|cagr|qoq|yoy|"
     r"free\s+cash\s+flow|fcf|standalone|consolidated|q[1-4]\s*fy\d{2,4}|202[0-9]-q[1-4]|"
+    r"banking_standalone|banking_consolidated|india_operator_reported|jpl_digital_consolidated|"
+    r"quarterly\s+(?:financial\s+)?results|income\s+statement|balance\s+sheet|"
     r"filing|filings|press\s+release|annual\s+report|management\s+commentary|md&a|quarantined?"
     r")\b",
     re.IGNORECASE,

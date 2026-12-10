@@ -239,8 +239,9 @@ def test_rag_fastapi_endpoints_contracts_errors_and_rate_limits() -> None:
         cov = client.get("/api/v1/rag/coverage?industry_id=telecom")
         assert cov.status_code == 200
         cov_json = cov.json()
-        assert cov_json["total_manifest_sources"] == 28
-        assert cov_json["inaccessible_sources"] >= 1
+        assert cov_json["total_manifest_sources"] == 29
+        assert cov_json["inaccessible_sources"] == 0
+        assert cov_json["total_chunks"] == 3370
 
         assert client.get("/api/v1/rag/coverage?industry_id=banking").status_code == 200
         assert client.get("/api/v1/rag/coverage?industry_id=it_services").status_code == 404

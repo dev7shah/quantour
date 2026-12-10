@@ -9,7 +9,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 import yaml
 
-from quantour.ops.paths import default_ops_config_path
+from quantour.ops.paths import default_ops_config_path, default_writable_ops_config_path
 
 OpsProfileName = Literal[
     "full",
@@ -111,7 +111,24 @@ class QuantourOpsConfig(BaseModel):
         default_factory=lambda: ["bse_corporate", "fbil_reference_rate"]
     )
     watchlist_symbols: list[str] = Field(
-        default_factory=lambda: ["BHARTIARTL.NS", "HDFCBANK.NS", "ICICIBANK.NS", "AXISBANK.NS", "RELIANCE.NS", "IDEA.NS", "^NSEI", "^NSEBANK"]
+        default_factory=lambda: [
+            "JPL.NS",
+            "BHARTIARTL.NS",
+            "IDEA.NS",
+            "RELIANCE.NS",
+            "HDFCBANK.NS",
+            "ICICIBANK.NS",
+            "AXISBANK.NS",
+            "SBIN.NS",
+            "^NSEI",
+            "^NSEBANK",
+            "^BSESN",
+            "^INDIAVIX",
+            "^GSPC",
+            "USDINR=X",
+            "GC=F",
+            "BZ=F",
+        ]
     )
     tracked_companies: list[str] = Field(
         default_factory=lambda: ["airtel", "reliance", "jio", "rjil", "vi", "hdfc", "icici", "axis"]
@@ -258,7 +275,7 @@ def write_default_ops_config(
     overwrite: bool = False,
 ) -> Path:
     """Persist an external user-editable YAML config file with documented defaults."""
-    resolved = (config_path or default_ops_config_path()).expanduser().resolve()
+    resolved = (config_path or default_writable_ops_config_path()).expanduser().resolve()
     if resolved.exists() and not overwrite:
         return resolved
     resolved.parent.mkdir(parents=True, exist_ok=True)

@@ -112,6 +112,27 @@ def test_prose_numerals_must_match_the_named_company_even_when_the_value_is_smal
         assert not verify_financial_prose(claim, **evidence).passed
 
 
+def test_quarterly_trai_hhi_uses_the_requested_quarter_with_regulatory_store_present(tmp_path: Path) -> None:
+    from quantour.regulatory.storage import RegulatoryStore
+
+    regulatory_db = tmp_path / "regulatory.duckdb"
+    RegulatoryStore(db_path=regulatory_db).ensure_initialized()
+    analyst = AnalystOrchestrator(regulatory_db_path=regulatory_db, local_regulatory_enabled=True)
+
+    withheld = analyst.answer("Calculate TRAI wireless market share HHI for 2025-Q4", db_path=REPO_DB)
+    assert withheld.tool_invocation.tool_name == "analyze_market_share_and_hhi"
+    assert withheld.tool_invocation.arguments["period_id"] == "2025-Q4"
+    assert withheld.status == "abstained"
+    assert any(d["code"] == "QUARANTINED_DATA_EXCLUDED" for d in withheld.diagnostics)
+    assert all(row["hhi_lower_bound"] is None for row in withheld.results)
+
+    verified = analyst.answer("Compute TRAI wireless HHI and top-3 share for 2025-Q2", db_path=REPO_DB)
+    assert verified.tool_invocation.tool_name == "analyze_market_share_and_hhi"
+    assert verified.tool_invocation.arguments["period_id"] == "2025-Q2"
+    assert verified.status == "answered"
+    assert verified.summary_metrics["hhi_lower_bound"] == pytest.approx(3131.5)
+
+
 @pytest.mark.parametrize(("company", "verified"), [("Reliance Jio", True), ("Vodafone Idea", False)])
 def test_synthesis_binds_peer_revenue_to_its_company(company: str, verified: bool) -> None:
     narrative = f"{company} reported INR 35,307.00 Cr of operating revenue in 2026-Q3."

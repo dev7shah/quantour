@@ -31,14 +31,22 @@ disabled_providers:
   - bse_corporate
   - fbil_reference_rate
 watchlist_symbols:
+  - JPL.NS
   - BHARTIARTL.NS
+  - IDEA.NS
+  - RELIANCE.NS
   - HDFCBANK.NS
   - ICICIBANK.NS
   - AXISBANK.NS
-  - RELIANCE.NS
-  - IDEA.NS
+  - SBIN.NS
   - ^NSEI
   - ^NSEBANK
+  - ^BSESN
+  - ^INDIAVIX
+  - ^GSPC
+  - USDINR=X
+  - GC=F
+  - BZ=F
 tracked_companies:
   - airtel
   - reliance

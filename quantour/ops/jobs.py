@@ -601,6 +601,16 @@ class OpsStore:
             conn.execute("BEGIN IMMEDIATE")
             # 1. Check waiting_for_dependency jobs
             waiting = conn.execute("SELECT * FROM ops_jobs WHERE state = 'waiting_for_dependency'").fetchall()
+            _active_dep_states = {
+                "pending",
+                "scheduled",
+                "queued",
+                "running",
+                "waiting_for_dependency",
+                "retrying",
+                "rate_limited",
+                "waiting_for_source_publication",
+            }
             for wrow in waiting:
                 deps = json.loads(wrow["dependency_job_ids_json"] or "[]")
                 if not deps:
@@ -611,7 +621,23 @@ class OpsStore:
                     deps,
                 ).fetchall()
                 states = {d["job_id"]: d["state"] for d in dep_rows}
-                if any(states.get(did) in {"failed", "cancelled"} for did in deps):
+                payload_meta = json.loads(wrow["payload_json"] or "{}")
+                allow_partial = bool(payload_meta.get("allow_partial_deps"))
+                if allow_partial:
+                    if any(states.get(did) in _active_dep_states for did in deps):
+                        continue
+                    has_ok = any(states.get(did) in {"completed", "partially_successful", "requires_review"} for did in deps)
+                    if has_ok or wrow["job_type"] == "analytical_refresh":
+                        conn.execute(
+                            "UPDATE ops_jobs SET state = 'queued', updated_at_utc = ? WHERE job_id = ?",
+                            [now, wrow["job_id"]],
+                        )
+                    else:
+                        conn.execute(
+                            "UPDATE ops_jobs SET state = 'failed', error_category = 'internal_error', error_message = 'All upstream dependencies failed or cancelled.', ended_at_utc = ?, updated_at_utc = ? WHERE job_id = ?",
+                            [now, now, wrow["job_id"]],
+                        )
+                elif any(states.get(did) in {"failed", "cancelled"} for did in deps):
                     conn.execute(
                         "UPDATE ops_jobs SET state = 'failed', error_category = 'internal_error', error_message = 'Upstream dependency failed or cancelled.', ended_at_utc = ?, updated_at_utc = ? WHERE job_id = ?",
                         [now, now, wrow["job_id"]],
@@ -731,6 +757,7 @@ class OpsStore:
         now = now_dt.isoformat()
         recovered: list[OpsJobRecord] = []
         with self.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
             rows = conn.execute("SELECT * FROM ops_jobs WHERE state = 'running'").fetchall()
             for row in rows:
                 exp = _parse_iso(row["lease_expires_at_utc"])
@@ -928,6 +955,28 @@ class OpsStore:
         with self.connect() as conn:
             rows = conn.execute("SELECT * FROM ops_schedules ORDER BY schedule_id").fetchall()
             return {r["schedule_id"]: dict(r) for r in rows}
+
+    def record_schedule_run_outcome(
+        self,
+        schedule_id: str,
+        *,
+        last_status: str,
+        last_run_utc: str | None = None,
+        last_job_id: str | None = None,
+    ) -> None:
+        now = utc_now_iso()
+        with self.connect() as conn:
+            conn.execute(
+                """
+                UPDATE ops_schedules
+                SET last_run_utc = COALESCE(?, last_run_utc),
+                    last_job_id = COALESCE(?, last_job_id),
+                    last_status = ?,
+                    updated_at_utc = ?
+                WHERE schedule_id = ?
+                """,
+                [last_run_utc or now, last_job_id, last_status, now, schedule_id],
+            )
 
     def save_dataset_manifest(self, manifest: dict[str, Any]) -> str:
         manifest_id = str(manifest.get("manifest_id") or f"manifest_{uuid.uuid4().hex[:10]}")
