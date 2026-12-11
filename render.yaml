@@ -51,9 +51,9 @@ services:
       - key: QUANTOUR_DUCKDB_THREADS
         value: "1"
       - key: QUANTOUR_DUCKDB_MEMORY_LIMIT
-        value: 64MB
+        value: 128MB
       - key: QUANTOUR_ANALYST_SQL_MEMORY_LIMIT
-        value: 96MB
+        value: 128MB
       - key: QUANTOUR_ANALYST_SQL_MAX_CONCURRENCY
         value: "2"
       - key: QUANTOUR_CORS_ORIGINS

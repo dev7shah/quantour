@@ -273,14 +273,46 @@ CREATE OR REPLACE VIEW v_analytics_observations AS
 WITH period_calendar AS (
     SELECT
         period_id,
+        fiscal_period_code,
         period_start_date,
+        period_end_date,
         fiscal_year,
         duration_days,
         DENSE_RANK() OVER (ORDER BY period_start_date) AS period_seq
     FROM reporting_periods
 )
 SELECT
-    v.*,
+    o.observation_id,
+    o.industry_id,
+    c.company_name,
+    o.company_id,
+    o.period_id,
+    COALESCE(efp.fiscal_period_code, pc.fiscal_period_code) AS fiscal_period_code,
+    COALESCE(ioc.source_period_end, efp.fiscal_end_date, pc.period_end_date) AS period_end_date,
+    m.metric_name,
+    o.metric_id,
+    o.canonical_value,
+    o.canonical_unit,
+    o.raw_value,
+    o.raw_unit,
+    o.transformation_factor,
+    o.transformation_note,
+    o.null_reason_type,
+    o.reporting_scope,
+    o.scope_group,
+    o.accounting_standard,
+    o.extraction_method,
+    o.confidence_score,
+    o.review_status,
+    o.validation_status,
+    o.review_reason,
+    s.source_id,
+    s.source_type,
+    s.title AS source_title,
+    s.document_url,
+    o.source_page_number,
+    o.evidence_snippet,
+    o.ingested_at,
     i.default_currency,
     m.aggregation_method,
     m.category AS metric_category,
@@ -294,13 +326,15 @@ SELECT
     s.publication_date,
     s.sha256_checksum,
     s.landing_page_url
-FROM v_valid_observations v
-JOIN industries i ON v.industry_id = i.industry_id
-JOIN metrics m ON v.industry_id = m.industry_id AND v.metric_id = m.metric_id
-JOIN period_calendar pc ON v.period_id = pc.period_id
-LEFT JOIN entity_fiscal_periods efp ON v.company_id = efp.company_id AND v.period_id = efp.period_id
-JOIN companies c ON v.company_id = c.company_id
-JOIN sources s ON v.source_id = s.source_id
+FROM observations o
+JOIN industries i ON o.industry_id = i.industry_id
+JOIN companies c ON o.company_id = c.company_id
+JOIN metrics m ON o.industry_id = m.industry_id AND o.metric_id = m.metric_id
+JOIN period_calendar pc ON o.period_id = pc.period_id
+LEFT JOIN entity_fiscal_periods efp ON o.company_id = efp.company_id AND o.period_id = efp.period_id
+LEFT JOIN ingestion_observation_context ioc ON o.observation_id = ioc.observation_id
+JOIN sources s ON o.source_id = s.source_id
+WHERE o.validation_status = 'valid' AND o.canonical_value IS NOT NULL
 """.strip(),
     ),
     (

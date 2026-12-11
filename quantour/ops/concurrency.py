@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 import errno
 import os
@@ -27,6 +27,9 @@ except ImportError:  # pragma: no cover - POSIX path
 _THREAD_LOCKS: dict[str, threading.RLock] = {}
 _LOCK_GUARD = threading.Lock()
 _DUCKDB_COORDINATORS: dict[str, "_ProcessDuckDBCoordinator"] = {}
+_READ_SLOT_SEMAPHORES: dict[str, threading.BoundedSemaphore] = {}
+_READ_SLOT_TLS = threading.local()
+_DEFAULT_READ_CONCURRENCY = 2
 
 
 def is_process_alive(pid: int) -> bool:
@@ -411,6 +414,58 @@ def duckdb_connection_config(
     return config
 
 
+def _get_read_slot_semaphore(
+    resolved: Path, max_concurrent: int = _DEFAULT_READ_CONCURRENCY
+) -> threading.BoundedSemaphore:
+    key = str(resolved)
+    with _LOCK_GUARD:
+        sem = _READ_SLOT_SEMAPHORES.get(key)
+        if sem is None:
+            sem = threading.BoundedSemaphore(max(1, int(max_concurrent)))
+            _READ_SLOT_SEMAPHORES[key] = sem
+        return sem
+
+
+@contextmanager
+def duckdb_read_slot(
+    target_path: Path | str,
+    *,
+    max_concurrent: int = _DEFAULT_READ_CONCURRENCY,
+    timeout_seconds: float = 20.0,
+) -> Iterator[None]:
+    """Bound concurrent in-process read-only DuckDB queries per database file cleanly and re-entrantly."""
+    resolved = Path(target_path).expanduser().resolve()
+    key = str(resolved)
+    depths: dict[str, int] | None = getattr(_READ_SLOT_TLS, "depths", None)
+    if depths is None:
+        depths = {}
+        _READ_SLOT_TLS.depths = depths
+    cur = depths.get(key, 0)
+    if cur > 0:
+        depths[key] = cur + 1
+        try:
+            yield
+        finally:
+            remaining_depth = depths.get(key, 1) - 1
+            if remaining_depth <= 0:
+                depths.pop(key, None)
+            else:
+                depths[key] = remaining_depth
+        return
+
+    sem = _get_read_slot_semaphore(resolved, max_concurrent=max_concurrent)
+    if not sem.acquire(timeout=max(0.25, float(timeout_seconds))):
+        raise TimeoutError(
+            f"Timed out waiting {timeout_seconds:.1f}s for read slot on {resolved.name}."
+        )
+    depths[key] = 1
+    try:
+        yield
+    finally:
+        depths.pop(key, None)
+        sem.release()
+
+
 @contextmanager
 def duckdb_connection(
     db_path: Path | str,
@@ -424,19 +479,25 @@ def duckdb_connection(
     """Open a DuckDB connection safely under thread + cross-process locks and bounded retries.
 
     Writers take an exclusive sidecar flock and hold the DuckDB handle only for the bounded
-    transaction. Readers take a shared flock (when the file already exists) so they wait cleanly
-    until an active cross-process writer closes its DuckDB lock instead of failing immediately.
+    transaction. Readers acquire a per-DB bounded read slot and shared flock so concurrent
+    requests stay inside strict memory budgets while waiting cleanly on cross-process writers.
     """
     resolved = Path(db_path).expanduser().resolve()
     if not read_only:
         resolved.parent.mkdir(parents=True, exist_ok=True)
     config = duckdb_connection_config(thread_limit=thread_limit, memory_limit=memory_limit)
 
-    with process_duckdb_lock(
-        resolved,
-        exclusive=not read_only,
-        timeout_seconds=lock_timeout_seconds,
-    ):
+    stack = ExitStack()
+    try:
+        if read_only:
+            stack.enter_context(duckdb_read_slot(resolved, timeout_seconds=lock_timeout_seconds))
+        stack.enter_context(
+            process_duckdb_lock(
+                resolved,
+                exclusive=not read_only,
+                timeout_seconds=lock_timeout_seconds,
+            )
+        )
         last_exc: Exception | None = None
         conn: duckdb.DuckDBPyConnection | None = None
         attempts = max(1, int(retries))
@@ -460,6 +521,8 @@ def duckdb_connection(
                 conn.close()
             except Exception:
                 pass
+    finally:
+        stack.close()
 
 
 @dataclass(frozen=True)

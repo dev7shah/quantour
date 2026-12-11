@@ -864,3 +864,81 @@ def test_owner_full_data_public_bundle_full_parity(tmp_path: Path) -> None:
         tampered = client.get("/api/v1/ready")
         assert tampered.status_code == 503
         assert tampered.json()["error"]["code"] == "PUBLIC_BUNDLE_UNAVAILABLE"
+
+
+def test_public_concurrent_burst_under_constrained_memory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify v_kpi_timeseries at 64MB and cold concurrent multi-DB requests at 128MB succeed cleanly."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    import duckdb
+
+    bundle_dir = tmp_path / "constrained_bundle"
+    res = build_public_deployment_bundle(
+        tmp_path / "absent.duckdb",
+        bundle_dir,
+        web_public_dir=None,
+        include_synthetic_demo_if_empty=True,
+    )
+
+    # 1) Optimized v_analytics_observations / v_kpi_timeseries fits inside 64MB single-thread DuckDB.
+    con = duckdb.connect(
+        str(res.output_db_path),
+        read_only=True,
+        config={"threads": 1, "memory_limit": "64MB"},
+    )
+    try:
+        kpi_df = con.execute("SELECT * FROM v_kpi_timeseries WHERE industry_id = 'banking'").df()
+        assert not kpi_df.empty
+    finally:
+        con.close()
+
+    # 2) Cold concurrent burst across analytics + evidence + regulatory + health stays 200 under 128MB/1 thread.
+    monkeypatch.setenv("QUANTOUR_DUCKDB_THREADS", "1")
+    monkeypatch.setenv("QUANTOUR_DUCKDB_MEMORY_LIMIT", "128MB")
+    monkeypatch.setenv("QUANTOUR_ANALYST_SQL_MEMORY_LIMIT", "128MB")
+
+    reg_db = Path(res.regulatory_db_path) if getattr(res, "regulatory_db_path", None) else (bundle_dir / "regulatory_public.duckdb")
+    reg_rag = bundle_dir / "rag" / "regulatory_index"
+    settings = ApiSettings(
+        environment="production",
+        deployment_mode="public",
+        deployment_policy="owner_full_data",
+        db_path=Path(res.output_db_path),
+        regulatory_db_path=reg_db,
+        regulatory_rag_index_dir=reg_rag,
+        rag_index_dir=bundle_dir / "rag" / "index",
+        rag_retrieval_mode="bm25_only",
+        llm_provider="disabled",
+        public_snapshot_manifest_path=Path(res.manifest_path),
+    )
+    app = create_app(settings)
+    clear_ro_cache()
+
+    paths = [
+        "/api/v1/analytics/timeseries?industry_id=telecom&metric_id=revenue&scope_group=india_operator_reported",
+        "/api/v1/analytics/timeseries?industry_id=banking&metric_id=deposits&scope_group=banking_standalone",
+        "/api/v1/analytics/banking/deposits-advances?scope_group=banking_standalone",
+        "/api/v1/analytics/banking/nii-nim?scope_group=banking_standalone",
+        "/api/v1/analytics/banking/capital-adequacy?scope_group=banking_standalone",
+        "/api/v1/evidence/observations?industry_id=banking&limit=500&offset=0",
+        "/api/v1/evidence/sources?industry_id=banking",
+        "/api/v1/regulatory/overview",
+        "/api/v1/macro/fx?series_id=fx_usd_inr_ref",
+        "/api/v1/macro/context",
+        "/api/v1/macro/policy",
+        "/api/v1/macro/liquidity",
+        "/api/v1/macro/yields",
+        "/api/v1/health",
+    ]
+
+    with TestClient(app) as client:
+        def _hit(p: str) -> tuple[str, int]:
+            resp = client.get(p)
+            return p, resp.status_code
+
+        with ThreadPoolExecutor(max_workers=14) as ex:
+            results = list(ex.map(_hit, paths))
+        assert all(code == 200 for _, code in results), results
+        assert client.get("/api/v1/health").json()["database_ready"] is True

@@ -290,66 +290,67 @@ class RegulatoryService:
     # Cadence-Aware Freshness & Provider Health
     # ------------------------------------------------------------------
     def get_freshness(self) -> list[RegulatoryFreshnessRecord]:
-        summary = self.store.coverage_summary()
-        cat_map = {c["category"]: c for c in summary.get("by_category", [])}
-        prov_map = {(p["provider_id"], p["category"]): p for p in summary.get("by_provider", [])}
-        today = date.today()
+        with self.store.read_session():
+            summary = self.store.coverage_summary()
+            cat_map = {c["category"]: c for c in summary.get("by_category", [])}
+            prov_map = {(p["provider_id"], p["category"]): p for p in summary.get("by_provider", [])}
+            today = date.today()
 
-        categories_cfg = [
-            ("fx", "rbi_fx", "Official FX Reference Rates (FBIL / RBI)", "daily", 4, 8),
-            ("monetary_policy", "rbi_policy", "RBI Monetary Policy & MPC Decisions", "event_driven", 75, 130),
-            ("liquidity", "rbi_liquidity", "Banking System Liquidity (RBI MMO / LAF)", "daily", 5, 12),
-            ("money_market", "rbi_liquidity", "Overnight Money Markets (WACR / TREPS / Repo)", "daily", 5, 12),
-            ("yields", "rbi_yields", "G-Sec & T-Bill Benchmark Yields", "weekly", 14, 35),
-            ("banking_system", "rbi_wss", "SCB Banking System Deposits & Credit (WSS / HBS)", "fortnightly", 35, 65),
-            ("sectoral_credit", "rbi_sectoral", "Sectoral Deployment of Bank Credit (SIBC)", "monthly", 55, 85),
-            ("monetary_aggregates", "rbi_wss", "Monetary Aggregates (M0/M3) & FX Reserves", "weekly", 21, 50),
-            ("macro_context", "rbi_macro", "CPI, WPI, IIP, GDP & Trade Context (HBS)", "monthly", 180, 380),
-            ("telecom_regulatory", "trai_monthly", "TRAI Monthly Telecom Subscribers & QPIR", "monthly", 60, 95),
-        ]
-        out: list[RegulatoryFreshnessRecord] = []
-        for cat, prov, dname, freq, ok_lag, warn_lag in categories_cfg:
-            cinfo = cat_map.get(cat, {})
-            pinfo = prov_map.get((prov, cat), {})
-            latest_d_str = cinfo.get("latest_date")
-            latest_d = date.fromisoformat(latest_d_str) if latest_d_str else None
-            latest_pub_str = cinfo.get("latest_publication_date")
-            latest_pub = date.fromisoformat(latest_pub_str) if latest_pub_str else None
-            lag = (today - latest_d).days if latest_d else None
-            cnt = int(cinfo.get("observations") or 0)
-            if pinfo.get("last_error") and cnt == 0:
-                state = "error"
-            elif cnt == 0 or latest_d is None:
-                state = "unavailable"
-            elif lag <= ok_lag:
-                state = "recently_updated"
-            elif lag <= warn_lag:
-                state = "awaiting_scheduled_publication"
-            elif lag <= warn_lag * 2:
-                state = "delayed_publication"
-            else:
-                state = "stale"
-            out.append(
-                RegulatoryFreshnessRecord(
-                    category=cat,
-                    provider_id=prov,
-                    display_name=dname,
-                    latest_observation_date=latest_d,
-                    latest_publication_date=latest_pub,
-                    expected_publication_frequency=freq,  # type: ignore[arg-type]
-                    observed_lag_days=lag,
-                    observation_count=cnt,
-                    valid_count=int(cinfo.get("valid_count") or 0),
-                    quarantined_count=int(cinfo.get("quarantined_count") or 0),
-                    freshness_state=state,  # type: ignore[arg-type]
-                    note=(
-                        f"Latest observation {latest_d_str} ({lag}d ago vs {freq} cadence)."
-                        if latest_d_str
-                        else "No observations cached yet for this dataset."
-                    ),
+            categories_cfg = [
+                ("fx", "rbi_fx", "Official FX Reference Rates (FBIL / RBI)", "daily", 4, 8),
+                ("monetary_policy", "rbi_policy", "RBI Monetary Policy & MPC Decisions", "event_driven", 75, 130),
+                ("liquidity", "rbi_liquidity", "Banking System Liquidity (RBI MMO / LAF)", "daily", 5, 12),
+                ("money_market", "rbi_liquidity", "Overnight Money Markets (WACR / TREPS / Repo)", "daily", 5, 12),
+                ("yields", "rbi_yields", "G-Sec & T-Bill Benchmark Yields", "weekly", 14, 35),
+                ("banking_system", "rbi_wss", "SCB Banking System Deposits & Credit (WSS / HBS)", "fortnightly", 35, 65),
+                ("sectoral_credit", "rbi_sectoral", "Sectoral Deployment of Bank Credit (SIBC)", "monthly", 55, 85),
+                ("monetary_aggregates", "rbi_wss", "Monetary Aggregates (M0/M3) & FX Reserves", "weekly", 21, 50),
+                ("macro_context", "rbi_macro", "CPI, WPI, IIP, GDP & Trade Context (HBS)", "monthly", 180, 380),
+                ("telecom_regulatory", "trai_monthly", "TRAI Monthly Telecom Subscribers & QPIR", "monthly", 60, 95),
+            ]
+            out: list[RegulatoryFreshnessRecord] = []
+            for cat, prov, dname, freq, ok_lag, warn_lag in categories_cfg:
+                cinfo = cat_map.get(cat, {})
+                pinfo = prov_map.get((prov, cat), {})
+                latest_d_str = cinfo.get("latest_date")
+                latest_d = date.fromisoformat(latest_d_str) if latest_d_str else None
+                latest_pub_str = cinfo.get("latest_publication_date")
+                latest_pub = date.fromisoformat(latest_pub_str) if latest_pub_str else None
+                lag = (today - latest_d).days if latest_d else None
+                cnt = int(cinfo.get("observations") or 0)
+                if pinfo.get("last_error") and cnt == 0:
+                    state = "error"
+                elif cnt == 0 or latest_d is None:
+                    state = "unavailable"
+                elif lag <= ok_lag:
+                    state = "recently_updated"
+                elif lag <= warn_lag:
+                    state = "awaiting_scheduled_publication"
+                elif lag <= warn_lag * 2:
+                    state = "delayed_publication"
+                else:
+                    state = "stale"
+                out.append(
+                    RegulatoryFreshnessRecord(
+                        category=cat,
+                        provider_id=prov,
+                        display_name=dname,
+                        latest_observation_date=latest_d,
+                        latest_publication_date=latest_pub,
+                        expected_publication_frequency=freq,  # type: ignore[arg-type]
+                        observed_lag_days=lag,
+                        observation_count=cnt,
+                        valid_count=int(cinfo.get("valid_count") or 0),
+                        quarantined_count=int(cinfo.get("quarantined_count") or 0),
+                        freshness_state=state,  # type: ignore[arg-type]
+                        note=(
+                            f"Latest observation {latest_d_str} ({lag}d ago vs {freq} cadence)."
+                            if latest_d_str
+                            else "No observations cached yet for this dataset."
+                        ),
+                    )
                 )
-            )
-        return out
+            return out
 
     def get_provider_health(self) -> list[RegulatoryProviderHealth]:
         return [*self.rbi.provider_health(), *self.trai.provider_health()]
@@ -358,63 +359,64 @@ class RegulatoryService:
     # Query & Analytical Facades (Read-Only Safe in Hosted & Local Modes)
     # ------------------------------------------------------------------
     def get_overview(self, *, as_of_date: date | None = None) -> dict[str, Any]:
-        fx = analyze_fx_reference(self.store, base_series="fx_usd_inr_ref", as_of_date=as_of_date, market_service=self.market_service)
-        policy = analyze_monetary_policy(self.store, as_of_date=as_of_date, warehouse_db_path=self.warehouse_db_path)
-        liq = analyze_banking_liquidity(self.store, as_of_date=as_of_date)
-        yields = analyze_gsec_yields(self.store, as_of_date=as_of_date)
-        banking = analyze_banking_system(self.store, as_of_date=as_of_date, warehouse_db_path=self.warehouse_db_path)
-        sectoral = analyze_sectoral_credit(self.store, as_of_date=as_of_date)
-        reserves = analyze_monetary_and_reserves(self.store, as_of_date=as_of_date)
-        telecom = analyze_telecom_regulatory(self.store, as_of_date=as_of_date, warehouse_db_path=self.warehouse_db_path)
-        synth_domains = [
-            name
-            for name, part in (
-                ("fx", fx),
-                ("monetary_policy", policy),
-                ("liquidity", liq),
-                ("yields", yields),
-                ("banking_system", banking),
-                ("sectoral_credit", sectoral),
-                ("telecom_regulatory", telecom),
-            )
-            if part.get("is_synthetic_demo")
-        ]
-        is_synth = bool(synth_domains)
-        return {
-            "is_synthetic_demo": is_synth,
-            "data_origin": "synthetic_demo" if is_synth else ("official_regulatory_cache" if self.store.exists() else "unavailable"),
-            **(
-                {
-                    "synthetic_demo_warning": (
-                        "SYNTHETIC DEMONSTRATION DATA — NOT OFFICIAL RBI/FBIL/TRAI STATISTICS."
-                    )
-                }
-                if is_synth
-                else {}
-            ),
-            "coverage": self.store.coverage_summary(),
-            "freshness": [f.model_dump(mode="json") for f in self.get_freshness()],
-            "provider_health": [h.model_dump(mode="json") for h in self.get_provider_health()],
-            "headlines": {
-                "usd_inr_ref": fx.get("latest"),
-                "policy_corridor": policy.get("corridor"),
-                "repo_rate": policy.get("latest_rates", {}).get("policy_repo_rate"),
-                "crr_ratio": policy.get("latest_rates", {}).get("crr_ratio"),
-                "net_liquidity": liq.get("headline_liquidity"),
-                "money_market_spreads": liq.get("money_market_spreads"),
-                "yield_benchmarks": yields.get("latest_benchmarks"),
-                "scb_aggregate_deposits": banking.get("latest", {}).get("scb_aggregate_deposits"),
-                "scb_bank_credit": banking.get("latest", {}).get("scb_bank_credit"),
-                "scb_cd_ratio": banking.get("latest", {}).get("scb_cd_ratio"),
-                "fx_reserves_total_usd": reserves.get("latest", {}).get("fx_reserves_total_usd"),
-                "broad_money_m3": reserves.get("latest", {}).get("broad_money_m3"),
-                "sectoral_as_of_date": sectoral.get("as_of_date"),
-                "telecom_total_telephone": telecom.get("national", {}).get("trai_total_telephone_subs"),
-                "telecom_wireless": telecom.get("national", {}).get("trai_wireless_subs"),
-                "telecom_broadband": telecom.get("national", {}).get("trai_broadband_total_subs"),
-                "telecom_active_vlr_pct": telecom.get("national", {}).get("trai_active_vlr_pct"),
-            },
-        }
+        with self.store.read_session():
+            fx = analyze_fx_reference(self.store, base_series="fx_usd_inr_ref", as_of_date=as_of_date, market_service=self.market_service)
+            policy = analyze_monetary_policy(self.store, as_of_date=as_of_date, warehouse_db_path=self.warehouse_db_path)
+            liq = analyze_banking_liquidity(self.store, as_of_date=as_of_date)
+            yields = analyze_gsec_yields(self.store, as_of_date=as_of_date)
+            banking = analyze_banking_system(self.store, as_of_date=as_of_date, warehouse_db_path=self.warehouse_db_path)
+            sectoral = analyze_sectoral_credit(self.store, as_of_date=as_of_date)
+            reserves = analyze_monetary_and_reserves(self.store, as_of_date=as_of_date)
+            telecom = analyze_telecom_regulatory(self.store, as_of_date=as_of_date, warehouse_db_path=self.warehouse_db_path)
+            synth_domains = [
+                name
+                for name, part in (
+                    ("fx", fx),
+                    ("monetary_policy", policy),
+                    ("liquidity", liq),
+                    ("yields", yields),
+                    ("banking_system", banking),
+                    ("sectoral_credit", sectoral),
+                    ("telecom_regulatory", telecom),
+                )
+                if part.get("is_synthetic_demo")
+            ]
+            is_synth = bool(synth_domains)
+            return {
+                "is_synthetic_demo": is_synth,
+                "data_origin": "synthetic_demo" if is_synth else ("official_regulatory_cache" if self.store.exists() else "unavailable"),
+                **(
+                    {
+                        "synthetic_demo_warning": (
+                            "SYNTHETIC DEMONSTRATION DATA — NOT OFFICIAL RBI/FBIL/TRAI STATISTICS."
+                        )
+                    }
+                    if is_synth
+                    else {}
+                ),
+                "coverage": self.store.coverage_summary(),
+                "freshness": [f.model_dump(mode="json") for f in self.get_freshness()],
+                "provider_health": [h.model_dump(mode="json") for h in self.get_provider_health()],
+                "headlines": {
+                    "usd_inr_ref": fx.get("latest"),
+                    "policy_corridor": policy.get("corridor"),
+                    "repo_rate": policy.get("latest_rates", {}).get("policy_repo_rate"),
+                    "crr_ratio": policy.get("latest_rates", {}).get("crr_ratio"),
+                    "net_liquidity": liq.get("headline_liquidity"),
+                    "money_market_spreads": liq.get("money_market_spreads"),
+                    "yield_benchmarks": yields.get("latest_benchmarks"),
+                    "scb_aggregate_deposits": banking.get("latest", {}).get("scb_aggregate_deposits"),
+                    "scb_bank_credit": banking.get("latest", {}).get("scb_bank_credit"),
+                    "scb_cd_ratio": banking.get("latest", {}).get("scb_cd_ratio"),
+                    "fx_reserves_total_usd": reserves.get("latest", {}).get("fx_reserves_total_usd"),
+                    "broad_money_m3": reserves.get("latest", {}).get("broad_money_m3"),
+                    "sectoral_as_of_date": sectoral.get("as_of_date"),
+                    "telecom_total_telephone": telecom.get("national", {}).get("trai_total_telephone_subs"),
+                    "telecom_wireless": telecom.get("national", {}).get("trai_wireless_subs"),
+                    "telecom_broadband": telecom.get("national", {}).get("trai_broadband_total_subs"),
+                    "telecom_active_vlr_pct": telecom.get("national", {}).get("trai_active_vlr_pct"),
+                },
+            }
 
     def get_fx_analytics(
         self,
@@ -424,38 +426,47 @@ class RegulatoryService:
         end_date: date | None = None,
         as_of_date: date | None = None,
     ) -> dict[str, Any]:
-        return analyze_fx_reference(
-            self.store,
-            base_series=series_id,
-            start_date=start_date,
-            end_date=end_date,
-            as_of_date=as_of_date,
-            market_service=self.market_service,
-        )
+        with self.store.read_session():
+            return analyze_fx_reference(
+                self.store,
+                base_series=series_id,
+                start_date=start_date,
+                end_date=end_date,
+                as_of_date=as_of_date,
+                market_service=self.market_service,
+            )
 
     def get_monetary_policy_analytics(self, *, as_of_date: date | None = None) -> dict[str, Any]:
-        return analyze_monetary_policy(self.store, as_of_date=as_of_date, warehouse_db_path=self.warehouse_db_path)
+        with self.store.read_session():
+            return analyze_monetary_policy(self.store, as_of_date=as_of_date, warehouse_db_path=self.warehouse_db_path)
 
     def get_liquidity_analytics(self, *, as_of_date: date | None = None) -> dict[str, Any]:
-        return analyze_banking_liquidity(self.store, as_of_date=as_of_date)
+        with self.store.read_session():
+            return analyze_banking_liquidity(self.store, as_of_date=as_of_date)
 
     def get_yield_analytics(self, *, as_of_date: date | None = None) -> dict[str, Any]:
-        return analyze_gsec_yields(self.store, as_of_date=as_of_date)
+        with self.store.read_session():
+            return analyze_gsec_yields(self.store, as_of_date=as_of_date)
 
     def get_banking_system_analytics(self, *, as_of_date: date | None = None) -> dict[str, Any]:
-        return analyze_banking_system(self.store, as_of_date=as_of_date, warehouse_db_path=self.warehouse_db_path)
+        with self.store.read_session():
+            return analyze_banking_system(self.store, as_of_date=as_of_date, warehouse_db_path=self.warehouse_db_path)
 
     def get_sectoral_credit_analytics(self, *, as_of_date: date | None = None) -> dict[str, Any]:
-        return analyze_sectoral_credit(self.store, as_of_date=as_of_date)
+        with self.store.read_session():
+            return analyze_sectoral_credit(self.store, as_of_date=as_of_date)
 
     def get_monetary_aggregates_analytics(self, *, as_of_date: date | None = None) -> dict[str, Any]:
-        return analyze_monetary_and_reserves(self.store, as_of_date=as_of_date)
+        with self.store.read_session():
+            return analyze_monetary_and_reserves(self.store, as_of_date=as_of_date)
 
     def get_macro_context_analytics(self, *, as_of_date: date | None = None) -> dict[str, Any]:
-        return analyze_macro_context(self.store, as_of_date=as_of_date)
+        with self.store.read_session():
+            return analyze_macro_context(self.store, as_of_date=as_of_date)
 
     def get_telecom_regulatory_analytics(self, *, as_of_date: date | None = None) -> dict[str, Any]:
-        return analyze_telecom_regulatory(self.store, as_of_date=as_of_date, warehouse_db_path=self.warehouse_db_path)
+        with self.store.read_session():
+            return analyze_telecom_regulatory(self.store, as_of_date=as_of_date, warehouse_db_path=self.warehouse_db_path)
 
     def get_series_observations(
         self,
@@ -471,29 +482,30 @@ class RegulatoryService:
         limit: int = 1000,
     ) -> dict[str, Any]:
         spec = self.registry.require(series_id)
-        rows, total = self.store.query_observations(
-            series_id=series_id,
-            operator_id=operator_id,
-            reporting_scope=reporting_scope,
-            start_date=start_date,
-            end_date=end_date,
-            as_of_date=as_of_date,
-            limit=limit,
-            ascending=True,
-        )
-        # Diagnose missing dates and resample across the complete selected window (not truncated by page `limit`).
-        diag_rows = rows
-        if total > len(rows):
-            diag_rows, _ = self.store.query_observations(
+        with self.store.read_session():
+            rows, total = self.store.query_observations(
                 series_id=series_id,
                 operator_id=operator_id,
                 reporting_scope=reporting_scope,
                 start_date=start_date,
                 end_date=end_date,
                 as_of_date=as_of_date,
-                limit=max(limit, min(total, 50000)),
+                limit=limit,
                 ascending=True,
             )
+            # Diagnose missing dates and resample across the complete selected window (not truncated by page `limit`).
+            diag_rows = rows
+            if total > len(rows):
+                diag_rows, _ = self.store.query_observations(
+                    series_id=series_id,
+                    operator_id=operator_id,
+                    reporting_scope=reporting_scope,
+                    start_date=start_date,
+                    end_date=end_date,
+                    as_of_date=as_of_date,
+                    limit=max(limit, min(total, 50000)),
+                    ascending=True,
+                )
         resampled = None
         if target_frequency and target_frequency != spec.observation_frequency:
             resampled = resample_series(

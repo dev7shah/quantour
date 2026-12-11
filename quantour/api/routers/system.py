@@ -98,26 +98,43 @@ def get_health(
     db: QuantourDatabase = Depends(get_ro_db),
 ) -> HealthResponse:
     """Verify read-only DuckDB availability and return dataset fingerprint."""
-    execute_readonly_sql("SELECT 1 AS ok", db=db)
-    dataset_version = compute_dataset_version(db, settings.db_path)
-    data_origin, is_synthetic, _ = _detect_data_origin(db, settings)
-    return HealthResponse(
-        status="ok",
-        api_title=settings.api_title,
-        api_version=settings.api_version,
-        database_ready=True,
-        read_only=db.read_only,
-        db_path=_safe_db_label(settings),
-        dataset_version=dataset_version,
-        supported_industries=list_supported_industries(),
-        environment=settings.environment,
-        deployment_mode=settings.deployment_mode,
-        deployment_policy=settings.deployment_policy,
-        policy_selected_by=_policy_selector(settings, is_synthetic),
-        data_origin=data_origin,
-        is_synthetic_demo=is_synthetic,
-        rag_retrieval_mode=settings.rag_retrieval_mode,
-    )
+
+    def _build() -> HealthResponse:
+        execute_readonly_sql("SELECT 1 AS ok", db=db)
+        dataset_version = compute_dataset_version(db, settings.db_path)
+        data_origin, is_synthetic, _ = _detect_data_origin(db, settings)
+        return HealthResponse(
+            status="ok",
+            api_title=settings.api_title,
+            api_version=settings.api_version,
+            database_ready=True,
+            read_only=db.read_only,
+            db_path=_safe_db_label(settings),
+            dataset_version=dataset_version,
+            supported_industries=list_supported_industries(),
+            environment=settings.environment,
+            deployment_mode=settings.deployment_mode,
+            deployment_policy=settings.deployment_policy,
+            policy_selected_by=_policy_selector(settings, is_synthetic),
+            data_origin=data_origin,
+            is_synthetic_demo=is_synthetic,
+            rag_retrieval_mode=settings.rag_retrieval_mode,
+        )
+
+    if settings.deployment_mode == "public":
+        probe_revision = settings.db_path.stat().st_ctime_ns
+        return get_ro_cache().get_or_compute_for_db(
+            db,
+            namespace="system.health",
+            key=(
+                settings.deployment_mode,
+                settings.deployment_policy,
+                settings.environment,
+                probe_revision,
+            ),
+            builder=_build,
+        )
+    return _build()
 
 
 @router.get(

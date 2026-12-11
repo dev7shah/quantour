@@ -143,9 +143,10 @@ def _find_comparable_period_prior(
     return None, None
 
 
-def _resolve_warehouse_db_path(explicit_path: Path | None = None) -> Path | None:
+def _resolve_warehouse_db_path(explicit_path: Path | str | None = None) -> Path | None:
     if explicit_path is not None:
-        return explicit_path if explicit_path.is_file() else None
+        p = Path(explicit_path)
+        return p if p.is_file() else None
     env_db = os.getenv("QUANTOUR_DB_PATH")
     if env_db:
         p = Path(env_db)
@@ -161,7 +162,7 @@ def _query_warehouse_kpis(
     *,
     scopes: list[str] | None = None,
     as_of_date: date | None = None,
-    warehouse_db_path: Path | None = None,
+    warehouse_db_path: Path | str | None = None,
 ) -> list[dict[str, Any]]:
     db_path = _resolve_warehouse_db_path(warehouse_db_path)
     if db_path is None or not db_path.is_file():

@@ -115,17 +115,47 @@ OPENAPI_TAGS = [
 
 
 async def _warm_public_caches(application: FastAPI, prefix: str) -> None:
-    paths = ["/meta/dataset", "/industries"]
+    paths = ["/meta/dataset", "/health", "/industries"]
     for industry in ("telecom", "banking"):
         paths.extend(
             f"/industries/{industry}/{catalog}"
             for catalog in ("periods", "companies", "metrics", "scopes")
         )
-    paths.extend(("/analytics/market-overview", "/analytics/banking/overview"))
+    paths.extend(
+        (
+            "/analytics/market-overview",
+            "/analytics/banking/overview",
+            "/analytics/banking/nii-nim?scope_group=banking_standalone",
+            "/analytics/banking/deposits-advances?scope_group=banking_standalone",
+            "/analytics/banking/funding-casa?scope_group=banking_standalone",
+            "/analytics/banking/asset-quality?scope_group=banking_standalone",
+            "/analytics/banking/profitability?scope_group=banking_standalone",
+            "/analytics/banking/capital-adequacy?scope_group=banking_standalone",
+            "/analytics/timeseries?industry_id=telecom&metric_id=revenue&scope_group=india_operator_reported",
+            "/analytics/timeseries?industry_id=banking&metric_id=deposits&scope_group=banking_standalone",
+            "/evidence/observations?industry_id=telecom&limit=250&offset=0",
+            "/evidence/observations?industry_id=banking&limit=500&offset=0",
+        )
+    )
     for industry in ("telecom", "banking"):
         paths.extend(
             f"{path}?industry_id={industry}"
             for path in ("/insights", "/evidence/sources", "/quality/overview")
+        )
+    app_settings = getattr(application.state, "settings", None)
+    if app_settings is not None and app_settings.regulatory_db_path.is_file():
+        paths.extend(
+            (
+                "/regulatory/overview",
+                "/macro/fx?series_id=fx_usd_inr_ref",
+                "/macro/policy",
+                "/macro/liquidity",
+                "/macro/yields",
+                "/macro/context",
+                "/banking/system",
+                "/banking/sectoral-credit",
+                "/telecom/regulatory",
+            )
         )
 
     logger = logging.getLogger("quantour.api")

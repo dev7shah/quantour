@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import asyncio
 from datetime import date
-from typing import Any, Literal
+from typing import Any, Callable, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from quantour.api.cache import database_file_fingerprint, get_ro_cache
 from quantour.api.config import get_settings
 from quantour.api.public_bundle import read_public_manifest, require_public_bundle
 from quantour.api.routers.local_market import is_loopback_request
@@ -101,6 +102,34 @@ def _mark_private_if_market(response: Response, svc: RegulatoryService) -> None:
         response.headers["Cache-Control"] = "private, no-store"
 
 
+async def _run_cached_reg(
+    request: Request,
+    svc: RegulatoryService,
+    *,
+    namespace: str,
+    key: Any,
+    builder: Callable[[], dict[str, Any]],
+    uses_warehouse: bool = False,
+    allow_market_aware: bool = False,
+) -> dict[str, Any]:
+    if allow_market_aware and svc.allow_market_cache:
+        return await asyncio.to_thread(builder)
+    wh_fp = (
+        database_file_fingerprint(svc.warehouse_db_path)
+        if uses_warehouse and svc.warehouse_db_path is not None
+        else None
+    )
+    full_key = (key, wh_fp, svc.allow_market_cache)
+    return await asyncio.to_thread(
+        lambda: get_ro_cache().get_or_compute(
+            db_path=svc.store.db_path,
+            namespace=namespace,
+            key=full_key,
+            builder=builder,
+        )
+    )
+
+
 @router.get("/regulatory/overview", summary="Unified RBI & TRAI regulatory intelligence overview")
 async def get_regulatory_overview(
     request: Request,
@@ -109,7 +138,16 @@ async def get_regulatory_overview(
 ) -> dict[str, Any]:
     svc = _get_service(request, read_only=True)
     _mark_private_if_market(response, svc)
-    return await asyncio.to_thread(svc.get_overview, as_of_date=as_of_date)
+    as_of_key = as_of_date.isoformat() if as_of_date else None
+    return await _run_cached_reg(
+        request,
+        svc,
+        namespace="regulatory.overview",
+        key=(as_of_key, date.today().isoformat()),
+        builder=lambda: svc.get_overview(as_of_date=as_of_date),
+        uses_warehouse=True,
+        allow_market_aware=True,
+    )
 
 
 @router.get("/regulatory/series", summary="List registered regulatory & macroeconomic time series definitions")
@@ -137,17 +175,32 @@ async def get_regulatory_series_data(
 ) -> dict[str, Any]:
     svc = _get_service(request, read_only=True)
     try:
-        return await asyncio.to_thread(
-            svc.get_series_observations,
-            series_id=series_id,
-            target_frequency=target_frequency,
-            rate_method=rate_method,
-            operator_id=operator_id,
-            reporting_scope=reporting_scope,
-            start_date=start_date,
-            end_date=end_date,
-            as_of_date=as_of_date,
-            limit=limit,
+        return await _run_cached_reg(
+            request,
+            svc,
+            namespace="regulatory.series_data",
+            key=(
+                series_id,
+                target_frequency,
+                rate_method,
+                operator_id,
+                reporting_scope,
+                start_date.isoformat() if start_date else None,
+                end_date.isoformat() if end_date else None,
+                as_of_date.isoformat() if as_of_date else None,
+                limit,
+            ),
+            builder=lambda: svc.get_series_observations(
+                series_id=series_id,
+                target_frequency=target_frequency,
+                rate_method=rate_method,
+                operator_id=operator_id,
+                reporting_scope=reporting_scope,
+                start_date=start_date,
+                end_date=end_date,
+                as_of_date=as_of_date,
+                limit=limit,
+            ),
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -156,14 +209,18 @@ async def get_regulatory_series_data(
 @router.get("/regulatory/freshness", summary="Inspect publication cadence freshness states and provider health")
 async def get_regulatory_freshness(request: Request) -> dict[str, Any]:
     svc = _get_service(request, read_only=True)
-    fresh = await asyncio.to_thread(svc.get_freshness)
-    health = await asyncio.to_thread(svc.get_provider_health)
-    return {
-        "freshness": [f.model_dump(mode="json") for f in fresh],
-        "provider_health": [h.model_dump(mode="json") for h in health],
-        "quality_events": await asyncio.to_thread(svc.store.query_quality_events, limit=50),
-        "revisions": await asyncio.to_thread(svc.store.query_revisions, limit=50),
-    }
+    return await _run_cached_reg(
+        request,
+        svc,
+        namespace="regulatory.freshness",
+        key=date.today().isoformat(),
+        builder=lambda: {
+            "freshness": [f.model_dump(mode="json") for f in svc.get_freshness()],
+            "provider_health": [h.model_dump(mode="json") for h in svc.get_provider_health()],
+            "quality_events": svc.store.query_quality_events(limit=50),
+            "revisions": svc.store.query_revisions(limit=50),
+        },
+    )
 
 
 @router.get("/regulatory/documents", summary="List acquired RBI MPC and TRAI regulatory PDFs & lifecycle status")
@@ -228,12 +285,23 @@ async def get_macro_fx(
     svc = _get_service(request, read_only=True)
     _mark_private_if_market(response, svc)
     try:
-        return await asyncio.to_thread(
-            svc.get_fx_analytics,
-            series_id=series_id,
-            start_date=start_date,
-            end_date=end_date,
-            as_of_date=as_of_date,
+        return await _run_cached_reg(
+            request,
+            svc,
+            namespace="regulatory.macro_fx",
+            key=(
+                series_id,
+                start_date.isoformat() if start_date else None,
+                end_date.isoformat() if end_date else None,
+                as_of_date.isoformat() if as_of_date else None,
+            ),
+            builder=lambda: svc.get_fx_analytics(
+                series_id=series_id,
+                start_date=start_date,
+                end_date=end_date,
+                as_of_date=as_of_date,
+            ),
+            allow_market_aware=True,
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -242,46 +310,96 @@ async def get_macro_fx(
 @router.get("/macro/policy", summary="RBI Monetary Policy rates, LAF corridor, MPC events, and covered bank NIM context")
 async def get_macro_policy(request: Request, as_of_date: date | None = None) -> dict[str, Any]:
     svc = _get_service(request, read_only=True)
-    return await asyncio.to_thread(svc.get_monetary_policy_analytics, as_of_date=as_of_date)
+    return await _run_cached_reg(
+        request,
+        svc,
+        namespace="regulatory.macro_policy",
+        key=as_of_date.isoformat() if as_of_date else None,
+        builder=lambda: svc.get_monetary_policy_analytics(as_of_date=as_of_date),
+        uses_warehouse=True,
+    )
 
 
 @router.get("/macro/liquidity", summary="RBI Banking System Liquidity (MMO) and overnight money market spreads")
 async def get_macro_liquidity(request: Request, as_of_date: date | None = None) -> dict[str, Any]:
     svc = _get_service(request, read_only=True)
-    return await asyncio.to_thread(svc.get_liquidity_analytics, as_of_date=as_of_date)
+    return await _run_cached_reg(
+        request,
+        svc,
+        namespace="regulatory.macro_liquidity",
+        key=as_of_date.isoformat() if as_of_date else None,
+        builder=lambda: svc.get_liquidity_analytics(as_of_date=as_of_date),
+    )
 
 
 @router.get("/macro/yields", summary="RBI G-Sec SGL yield curve, FBIL 10Y par yield, and T-Bill auction cutoffs")
 async def get_macro_yields(request: Request, as_of_date: date | None = None) -> dict[str, Any]:
     svc = _get_service(request, read_only=True)
-    return await asyncio.to_thread(svc.get_yield_analytics, as_of_date=as_of_date)
+    return await _run_cached_reg(
+        request,
+        svc,
+        namespace="regulatory.macro_yields",
+        key=as_of_date.isoformat() if as_of_date else None,
+        builder=lambda: svc.get_yield_analytics(as_of_date=as_of_date),
+    )
 
 
 @router.get("/macro/context", summary="RBI monetary aggregates (M0/M3), FX reserves, and NSO/DPIIT macro indicators")
 async def get_macro_context(request: Request, as_of_date: date | None = None) -> dict[str, Any]:
     svc = _get_service(request, read_only=True)
-    reserves = await asyncio.to_thread(svc.get_monetary_aggregates_analytics, as_of_date=as_of_date)
-    macro = await asyncio.to_thread(svc.get_macro_context_analytics, as_of_date=as_of_date)
-    return {"monetary_and_reserves": reserves, "macro_indicators": macro}
+
+    def _build() -> dict[str, Any]:
+        with svc.store.read_session():
+            reserves = svc.get_monetary_aggregates_analytics(as_of_date=as_of_date)
+            macro = svc.get_macro_context_analytics(as_of_date=as_of_date)
+            return {"monetary_and_reserves": reserves, "macro_indicators": macro}
+
+    return await _run_cached_reg(
+        request,
+        svc,
+        namespace="regulatory.macro_context",
+        key=as_of_date.isoformat() if as_of_date else None,
+        builder=_build,
+    )
 
 
 @router.get("/banking/system", summary="RBI Scheduled Commercial Bank system deposits, credit, CD ratio, and covered bank share")
 async def get_banking_system(request: Request, as_of_date: date | None = None) -> dict[str, Any]:
     svc = _get_service(request, read_only=True)
-    return await asyncio.to_thread(svc.get_banking_system_analytics, as_of_date=as_of_date)
+    return await _run_cached_reg(
+        request,
+        svc,
+        namespace="regulatory.banking_system",
+        key=as_of_date.isoformat() if as_of_date else None,
+        builder=lambda: svc.get_banking_system_analytics(as_of_date=as_of_date),
+        uses_warehouse=True,
+    )
 
 
 @router.get("/banking/sectoral-credit", summary="Hierarchical RBI Sectoral Deployment of Bank Credit (SIBC & HBS)")
 async def get_sectoral_credit(request: Request, as_of_date: date | None = None) -> dict[str, Any]:
     svc = _get_service(request, read_only=True)
-    return await asyncio.to_thread(svc.get_sectoral_credit_analytics, as_of_date=as_of_date)
+    return await _run_cached_reg(
+        request,
+        svc,
+        namespace="regulatory.sectoral_credit",
+        key=as_of_date.isoformat() if as_of_date else None,
+        builder=lambda: svc.get_sectoral_credit_analytics(as_of_date=as_of_date),
+    )
 
 
 @router.get("/telecom/subscribers", summary="TRAI monthly telecom subscriber & operator market share analytics")
 @router.get("/telecom/regulatory", summary="TRAI monthly & quarterly telecom regulatory intelligence")
 async def get_telecom_regulatory(request: Request, as_of_date: date | None = None) -> dict[str, Any]:
     svc = _get_service(request, read_only=True)
-    return await asyncio.to_thread(svc.get_telecom_regulatory_analytics, as_of_date=as_of_date)
+    return await _run_cached_reg(
+        request,
+        svc,
+        namespace="regulatory.telecom",
+        key=as_of_date.isoformat() if as_of_date else None,
+        builder=lambda: svc.get_telecom_regulatory_analytics(as_of_date=as_of_date),
+        uses_warehouse=True,
+    )
 
 
 # ------------------------------------------------------------------

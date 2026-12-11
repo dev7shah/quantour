@@ -243,14 +243,38 @@ class RegulatoryStore:
         self.read_only = read_only
         self.registry = registry or get_regulatory_registry()
         self._schema_ready = False
+        self._thread_local = threading.local()
+        self._rev_col_cache: dict[tuple[str, int, int], bool] = {}
 
     def exists(self) -> bool:
         return self.db_path.is_file()
 
     @contextmanager
+    def read_session(self) -> Iterator[duckdb.DuckDBPyConnection | None]:
+        """Reuse a single read-only DuckDB connection across sequential queries on the same thread."""
+        existing = getattr(self._thread_local, "ro_conn", None)
+        if existing is not None:
+            yield existing
+            return
+        if not self.exists():
+            yield None
+            return
+        with self._connect(write=False) as conn:
+            self._thread_local.ro_conn = conn
+            try:
+                yield conn
+            finally:
+                self._thread_local.ro_conn = None
+
+    @contextmanager
     def _connect(self, *, write: bool = False) -> Iterator[duckdb.DuckDBPyConnection]:
         if write and self.read_only:
             raise PermissionError("RegulatoryStore is opened read-only; write rejected.")
+        if not write:
+            cached = getattr(self._thread_local, "ro_conn", None)
+            if cached is not None:
+                yield cached
+                return
         if not self.read_only and not self.db_path.is_file():
             with duckdb_connection(self.db_path, read_only=False, retries=8) as init_conn:
                 init_conn.execute(_SCHEMA_SQL)
@@ -862,11 +886,22 @@ class RegulatoryStore:
         where_sql = " AND ".join(clauses)
         order_dir = "ASC" if ascending else "DESC"
         with self._connect(write=False) as conn:
+            fetch_limit = max(1, int(limit)) + 1
             if as_of_date:
-                rev_cols = {
-                    str(r[1]) for r in conn.execute("PRAGMA table_info('regulatory_observation_revisions')").fetchall()
-                }
-                if "previous_publication_date" in rev_cols:
+                try:
+                    st = self.db_path.stat()
+                    cache_key = (str(self.db_path), int(st.st_size), int(st.st_mtime_ns))
+                except OSError:
+                    cache_key = None
+                has_prev_pub = self._rev_col_cache.get(cache_key) if cache_key is not None else None
+                if has_prev_pub is None:
+                    rev_cols = {
+                        str(r[1]) for r in conn.execute("PRAGMA table_info('regulatory_observation_revisions')").fetchall()
+                    }
+                    has_prev_pub = "previous_publication_date" in rev_cols
+                    if cache_key is not None:
+                        self._rev_col_cache[cache_key] = has_prev_pub
+                if has_prev_pub:
                     cte_sql = f"""
                     WITH base AS (
                         SELECT *
@@ -944,7 +979,6 @@ class RegulatoryStore:
                     )
                     """
                     pit_params = [*params, as_of_date, as_of_date, as_of_date, as_of_date]
-                    total = int(conn.execute(f"{cte_sql} SELECT COUNT(*) FROM resolved", pit_params).fetchone()[0])
                     cur = conn.execute(
                         f"""
                         {cte_sql}
@@ -953,17 +987,20 @@ class RegulatoryStore:
                         ORDER BY observation_date {order_dir}, series_id ASC, operator_id ASC NULLS FIRST
                         LIMIT ? OFFSET ?
                         """,
-                        [*pit_params, limit, offset],
+                        [*pit_params, fetch_limit, offset],
+                    )
+                    cols = [c[0] for c in cur.description]
+                    fetched_rows = cur.fetchall()
+                    has_more = len(fetched_rows) > limit
+                    rows = fetched_rows[:limit]
+                    total = (
+                        int(conn.execute(f"{cte_sql} SELECT COUNT(*) FROM resolved", pit_params).fetchone()[0])
+                        if (has_more or offset > 0)
+                        else len(rows)
                     )
                 else:
                     fallback_where = f"{where_sql} AND COALESCE(publication_date, observation_date) <= ?"
                     fallback_params = [*params, as_of_date]
-                    total = int(
-                        conn.execute(
-                            f"SELECT COUNT(*) FROM regulatory_observations WHERE {fallback_where}",
-                            fallback_params,
-                        ).fetchone()[0]
-                    )
                     cur = conn.execute(
                         f"""
                         SELECT *
@@ -972,10 +1009,23 @@ class RegulatoryStore:
                         ORDER BY observation_date {order_dir}, series_id ASC, operator_id ASC NULLS FIRST
                         LIMIT ? OFFSET ?
                         """,
-                        [*fallback_params, limit, offset],
+                        [*fallback_params, fetch_limit, offset],
+                    )
+                    cols = [c[0] for c in cur.description]
+                    fetched_rows = cur.fetchall()
+                    has_more = len(fetched_rows) > limit
+                    rows = fetched_rows[:limit]
+                    total = (
+                        int(
+                            conn.execute(
+                                f"SELECT COUNT(*) FROM regulatory_observations WHERE {fallback_where}",
+                                fallback_params,
+                            ).fetchone()[0]
+                        )
+                        if (has_more or offset > 0)
+                        else len(rows)
                     )
             else:
-                total = int(conn.execute(f"SELECT COUNT(*) FROM regulatory_observations WHERE {where_sql}", params).fetchone()[0])
                 cur = conn.execute(
                     f"""
                     SELECT *
@@ -984,11 +1034,19 @@ class RegulatoryStore:
                     ORDER BY observation_date {order_dir}, series_id ASC, operator_id ASC NULLS FIRST
                     LIMIT ? OFFSET ?
                     """,
-                    [*params, limit, offset],
+                    [*params, fetch_limit, offset],
                 )
-            cols = [c[0] for c in cur.description]
+                cols = [c[0] for c in cur.description]
+                fetched_rows = cur.fetchall()
+                has_more = len(fetched_rows) > limit
+                rows = fetched_rows[:limit]
+                total = (
+                    int(conn.execute(f"SELECT COUNT(*) FROM regulatory_observations WHERE {where_sql}", params).fetchone()[0])
+                    if (has_more or offset > 0)
+                    else len(rows)
+                )
             items = []
-            for row in cur.fetchall():
+            for row in rows:
                 rec = dict(zip(cols, row, strict=True))
                 rec["metadata"] = json.loads(rec.pop("metadata_json") or "{}")
                 if isinstance(rec.get("observation_date"), date):

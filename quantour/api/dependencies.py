@@ -193,50 +193,28 @@ def validate_catalog_ids(
     reporting_scope: str | None = None,
 ) -> None:
     """Validate requested metric, period, company, and scope IDs against DB/adapter catalogs."""
-    if metric_id is not None:
+
+    def _load_sets() -> tuple[list[str], list[str], list[str], set[str], set[str]]:
         m_df = execute_readonly_sql(
             "SELECT metric_id FROM metrics WHERE industry_id = ?",
             [industry_id],
             db=db,
         )
         valid_metrics = sorted(str(v) for v in m_df["metric_id"].tolist()) if not m_df.empty else []
-        if metric_id not in valid_metrics:
-            raise ResourceNotFoundError(
-                f"Metric '{metric_id}' does not exist for industry '{industry_id}'.",
-                code="UNKNOWN_METRIC",
-                details={"industry_id": industry_id, "metric_id": metric_id, "available_metrics": valid_metrics},
-            )
 
-    if period_ids:
         p_df = execute_readonly_sql(
             "SELECT period_id FROM reporting_periods ORDER BY period_start_date",
             db=db,
         )
         valid_periods = [str(v) for v in p_df["period_id"].tolist()] if not p_df.empty else []
-        for pid in period_ids:
-            if pid not in valid_periods:
-                raise ResourceNotFoundError(
-                    f"Period '{pid}' does not exist in reporting_periods.",
-                    code="UNKNOWN_PERIOD",
-                    details={"industry_id": industry_id, "period_id": pid, "available_periods": valid_periods},
-                )
 
-    if company_ids:
         c_df = execute_readonly_sql(
             "SELECT company_id FROM companies WHERE industry_id = ? ORDER BY company_id",
             [industry_id],
             db=db,
         )
         valid_companies = [str(v) for v in c_df["company_id"].tolist()] if not c_df.empty else []
-        for cid in company_ids:
-            if cid not in valid_companies:
-                raise ResourceNotFoundError(
-                    f"Company '{cid}' does not exist for industry '{industry_id}'.",
-                    code="UNKNOWN_COMPANY",
-                    details={"industry_id": industry_id, "company_id": cid, "available_companies": valid_companies},
-                )
 
-    if scope_group is not None or reporting_scope is not None:
         obs_scopes_df = execute_readonly_sql(
             "SELECT DISTINCT scope_group, reporting_scope FROM observations WHERE industry_id = ?",
             [industry_id],
@@ -258,24 +236,59 @@ def validate_catalog_ids(
             valid_groups.update(cfg_groups.keys())
             for scope_list in cfg_groups.values():
                 valid_scopes.update(scope_list)
+        return valid_metrics, valid_periods, valid_companies, valid_groups, valid_scopes
 
-        if scope_group is not None and scope_group not in valid_groups:
-            raise ResourceNotFoundError(
-                f"Scope group '{scope_group}' does not exist for industry '{industry_id}'.",
-                code="UNKNOWN_SCOPE_GROUP",
-                details={
-                    "industry_id": industry_id,
-                    "scope_group": scope_group,
-                    "available_scope_groups": sorted(valid_groups),
-                },
-            )
-        if reporting_scope is not None and reporting_scope not in valid_scopes:
-            raise ResourceNotFoundError(
-                f"Reporting scope '{reporting_scope}' does not exist for industry '{industry_id}'.",
-                code="UNKNOWN_REPORTING_SCOPE",
-                details={
-                    "industry_id": industry_id,
-                    "reporting_scope": reporting_scope,
-                    "available_reporting_scopes": sorted(valid_scopes),
-                },
-            )
+    valid_metrics, valid_periods, valid_companies, valid_groups, valid_scopes = (
+        get_ro_cache().get_or_compute_for_db(
+            db,
+            namespace="catalog.validation",
+            key=industry_id,
+            builder=_load_sets,
+        )
+    )
+
+    if metric_id is not None and metric_id not in valid_metrics:
+        raise ResourceNotFoundError(
+            f"Metric '{metric_id}' does not exist for industry '{industry_id}'.",
+            code="UNKNOWN_METRIC",
+            details={"industry_id": industry_id, "metric_id": metric_id, "available_metrics": valid_metrics},
+        )
+
+    if period_ids:
+        for pid in period_ids:
+            if pid not in valid_periods:
+                raise ResourceNotFoundError(
+                    f"Period '{pid}' does not exist in reporting_periods.",
+                    code="UNKNOWN_PERIOD",
+                    details={"industry_id": industry_id, "period_id": pid, "available_periods": valid_periods},
+                )
+
+    if company_ids:
+        for cid in company_ids:
+            if cid not in valid_companies:
+                raise ResourceNotFoundError(
+                    f"Company '{cid}' does not exist for industry '{industry_id}'.",
+                    code="UNKNOWN_COMPANY",
+                    details={"industry_id": industry_id, "company_id": cid, "available_companies": valid_companies},
+                )
+
+    if scope_group is not None and scope_group not in valid_groups:
+        raise ResourceNotFoundError(
+            f"Scope group '{scope_group}' does not exist for industry '{industry_id}'.",
+            code="UNKNOWN_SCOPE_GROUP",
+            details={
+                "industry_id": industry_id,
+                "scope_group": scope_group,
+                "available_scope_groups": sorted(valid_groups),
+            },
+        )
+    if reporting_scope is not None and reporting_scope not in valid_scopes:
+        raise ResourceNotFoundError(
+            f"Reporting scope '{reporting_scope}' does not exist for industry '{industry_id}'.",
+            code="UNKNOWN_REPORTING_SCOPE",
+            details={
+                "industry_id": industry_id,
+                "reporting_scope": reporting_scope,
+                "available_reporting_scopes": sorted(valid_scopes),
+            },
+        )

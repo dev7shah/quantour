@@ -154,8 +154,16 @@ def _metric_block(
     include_indexed: bool = False,
     raise_on_incompatible: bool = True,
 ) -> tuple[dict[str, Any], list[SourceReference], list[DiagnosticMessage]]:
+    metric_df = query_valid_observations(
+        db=ro_db,
+        industry_id=BANKING_INDUSTRY_ID,
+        metric_id=metric_id,
+        scope_group=scope_group,
+        company_id=company_id,
+    )
     growth = compute_growth_series(
         metric_id=metric_id,
+        observations_df=metric_df,
         db=ro_db,
         industry_id=BANKING_INDUSTRY_ID,
         company_id=company_id,
@@ -172,6 +180,7 @@ def _metric_block(
     indexed = (
         compute_indexed_trend(
             metric_id=metric_id,
+            observations_df=metric_df,
             db=ro_db,
             industry_id=BANKING_INDUSTRY_ID,
             company_id=company_id,
@@ -215,12 +224,14 @@ def _metric_block(
     extra_diags = _audit_non_valid_diagnostics(audit_df, metric_label=metric_label)
 
     for pid in target_periods:
+        pid_df = metric_df[metric_df["period_id"] == pid] if not metric_df.empty else metric_df
         ranks = compute_peer_ranking(
             metric_id=metric_id,
             period_id=pid,
             scope_group=scope_group,
             company_id=company_id,
             higher_is_better=higher_is_better,
+            observations_df=pid_df,
             db=ro_db,
             industry_id=BANKING_INDUSTRY_ID,
             raise_on_incompatible=raise_on_incompatible,
@@ -232,11 +243,13 @@ def _metric_block(
 
         ranked_companies = {r.company_id for r in ranks}
         resolved_weight: str | None = None
+        pid_weight_df: pd.DataFrame | None = None
         if weight_metric_id and not weight_df.empty and ranked_companies:
             p_w = weight_df[weight_df["period_id"] == pid]
             w_companies = {str(c) for c in p_w["company_id"].tolist()}
             if ranked_companies.issubset(w_companies):
                 resolved_weight = weight_metric_id
+                pid_weight_df = p_w
 
         agg = compute_peer_aggregates(
             metric_id=metric_id,
@@ -245,6 +258,8 @@ def _metric_block(
             company_id=company_id,
             weight_metric_id=resolved_weight,
             include_sum=include_sum,
+            observations_df=pid_df,
+            weights_df=pid_weight_df,
             db=ro_db,
             industry_id=BANKING_INDUSTRY_ID,
             raise_on_incompatible=raise_on_incompatible,
