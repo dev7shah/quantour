@@ -91,9 +91,11 @@ docker build -t quantour-demo .
 # Builds and runs the strict policy with a synthetic fallback when needed
 docker build --build-arg QUANTOUR_DEPLOYMENT_POLICY=strict_licensing -t quantour-strict .
 
-# Requires real data from data/processed/quantour.duckdb in the build workspace
+# Requires the fundamentals, regulatory and corporate databases in the build workspace
 docker build --build-arg QUANTOUR_REQUIRE_REAL_DATA=1 -t quantour-real .
 ```
+
+For the Corporate page, build on the machine with the populated `data/provider_cache/corporate_intelligence.duckdb`. The owner build exports a read-only `corporate_public.duckdb` with its own checksum. The corporate document index and market price cache stay local. Check the build log for a positive `corporate_events_included` count before publishing. A clean Git checkout lacks the ignored databases.
 
 ---
 
@@ -105,21 +107,23 @@ Push the reviewed changes to the GitHub branch you intend to deploy. Import that
 
 ### 2. Publish private GHCR image & deploy the API on Render
 
-Before syncing `render.yaml`, publish the locally built real-data image (`quantour-verified-real:6790234`) to GitHub Container Registry under `ghcr.io/dev7shah/quantour` (new GHCR packages are **private** by default):
+Before syncing `render.yaml`, publish the locally verified real-data image (`quantour-real` from the build above) to the private GitHub Container Registry package `ghcr.io/dev7shah/quantour`.
 
 1. Create a GitHub Personal Access Token (PAT classic with `write:packages` and `read:packages` for pushing from CLI, plus a read-only `read:packages` token for Render).
 2. Log in locally, tag the verified real-data image, and push to GHCR:
    ```bash
    echo "$GHCR_WRITE_PAT" | docker login ghcr.io -u dev7shah --password-stdin
-   docker tag quantour-verified-real:6790234 ghcr.io/dev7shah/quantour:owner_full_data
-   docker tag quantour-verified-real:6790234 ghcr.io/dev7shah/quantour:6790234
+   docker tag quantour-real ghcr.io/dev7shah/quantour:owner_full_data
+   docker tag quantour-real "ghcr.io/dev7shah/quantour:$(git rev-parse --short HEAD)"
    docker push ghcr.io/dev7shah/quantour:owner_full_data
-   docker push ghcr.io/dev7shah/quantour:6790234
+   docker push "ghcr.io/dev7shah/quantour:$(git rev-parse --short HEAD)"
    ```
 3. In Render **Workspace Settings → Container Registry Credentials**, add a GitHub Container Registry credential named **`ghcr-dev7shah`** (matching `fromRegistryCreds.name` in `render.yaml`) using `dev7shah` and a read-only `read:packages` token.
 4. Update/replace the Render Web Service (`plan: free`) with `runtime: image` pointing to `ghcr.io/dev7shah/quantour:owner_full_data` via Blueprint sync (`render.yaml`) or Dashboard **Settings → Build > Source → Existing Image**; set `QUANTOUR_CORS_ORIGINS=https://quantour.vercel.app`. [Render Blueprint configuration](https://render.com/docs/blueprint-spec) · [Image-backed services](https://render.com/docs/deploying-an-image)
 
 After deployment, check that `/api/v1/ready` returns `200` and that `/api/v1/health` reports `data_origin: "owner_full_data"`, `deployment_policy: "owner_full_data"`, and `is_synthetic_demo: false`.
+
+Verify `/api/v1/corporate/entities` and `/api/v1/corporate/events?limit=1` return `200` with populated results. If both return `404` while health succeeds, check the image digest running on Render and manually deploy the updated image. If `/api/v1/corporate/providers/status?live_probe=false` reports `coverage.storage_ready: false`, check the archive input and manifest in the deployed image.
 
 ### 3. Connect the frontend to the API
 

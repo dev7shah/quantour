@@ -52,12 +52,14 @@ RUN --mount=type=bind,target=/build-input \
     esac; \
     if [ "$QUANTOUR_REQUIRE_REAL_DATA" = "1" ] && [ "$QUANTOUR_DEPLOYMENT_POLICY" = "owner_full_data" ]; then \
         test -f data/provider_cache/regulatory_intelligence.duckdb || { echo 'Missing data/provider_cache/regulatory_intelligence.duckdb for real owner_full_data build' >&2; exit 1; }; \
+        test -f data/provider_cache/corporate_intelligence.duckdb || { echo 'Missing data/provider_cache/corporate_intelligence.duckdb for real owner_full_data build' >&2; exit 1; }; \
     fi; \
     quantour build-public-bundle \
       --source-db data/processed/quantour.duckdb \
       --output-dir /app/data/public_bundle \
       --regulatory-db data/provider_cache/regulatory_intelligence.duckdb \
       --regulatory-rag-dir data/rag/regulatory_index \
+      --corporate-db data/provider_cache/corporate_intelligence.duckdb \
       --policy "$QUANTOUR_DEPLOYMENT_POLICY" \
       "$fallback"
 

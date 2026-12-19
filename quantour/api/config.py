@@ -11,6 +11,7 @@ from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from quantour.core.public_bundle import (
+    PUBLIC_CORPORATE_DB,
     PUBLIC_DB,
     PUBLIC_EVALUATION_DIR,
     PUBLIC_RAG_INDEX,
@@ -502,7 +503,11 @@ class ApiSettings(BaseSettings):
                 if "regulatory_rag_index_dir" not in self.model_fields_set:
                     self.regulatory_rag_index_dir = root / PUBLIC_REGULATORY_RAG_INDEX
                 if "corporate_db_path" not in self.model_fields_set:
-                    self.corporate_db_path = root / "_public_no_corporate.duckdb"
+                    self.corporate_db_path = (
+                        root / PUBLIC_CORPORATE_DB
+                        if self.deployment_policy == "owner_full_data"
+                        else root / "_public_no_corporate.duckdb"
+                    )
                 if "corporate_rag_index_dir" not in self.model_fields_set:
                     self.corporate_rag_index_dir = root / "_public_no_corporate_rag"
             else:

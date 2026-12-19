@@ -780,6 +780,19 @@ def test_owner_full_data_public_bundle_full_parity(tmp_path: Path) -> None:
         assert any(s["source_id"] == "trai_qpir_2026_q3" and s["valid_count"] == 21 for s in srcs["items"])
         assert all(s["local_path"] is None for s in srcs["items"])
 
+        # Corporate Intelligence owner_full_data parity + local_path & yahoo filtering
+        if (repo_root / "data" / "provider_cache" / "corporate_intelligence.duckdb").is_file():
+            corp_ev = client.get("/api/v1/corporate/events?limit=10").json()
+            assert corp_ev["total"] > 0 and corp_ev["items"]
+            corp_docs = client.get("/api/v1/corporate/documents?entity_id=hdfc&limit=20").json()
+            assert all(doc["local_path"] is None for doc in corp_docs["items"])
+            corp_acts = client.get("/api/v1/corporate/actions?limit=200").json()
+            assert all("yahoo" not in str(a["primary_provider"]).lower() for a in corp_acts["items"])
+            corp_prov = client.get("/api/v1/corporate/providers/status").json()
+            assert corp_prov["coverage"]["storage_ready"] is True
+            assert corp_prov["coverage"]["counts"]["entities"] >= 8
+            assert corp_prov["coverage"]["counts"]["events"] > 0
+
         # Data Integrity preserves all validation issues
         qual = client.get("/api/v1/quality/overview?industry_id=telecom").json()
         assert qual["counts"]["missing_count"] == 12
@@ -942,3 +955,187 @@ def test_public_concurrent_burst_under_constrained_memory(
             results = list(ex.map(_hit, paths))
         assert all(code == 200 for _, code in results), results
         assert client.get("/api/v1/health").json()["database_ready"] is True
+
+
+def test_corporate_public_bundle_owner_vs_strict_licensing(tmp_path: Path) -> None:
+    """Verify corporate_public.duckdb packages cleanly in owner_full_data and is rejected in strict_licensing."""
+    from datetime import date, datetime, timezone
+
+    from quantour.corporate.models import CorporateActionRecord, CorporateAnnouncementRecord, CorporateDocumentRecord, CorporateEventRecord
+    from quantour.corporate.storage import CorporateStore
+
+    corp_src = tmp_path / "corp_src.duckdb"
+    cstore = CorporateStore(db_path=corp_src)
+    cstore.initialize()
+    now = datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc)
+    cstore.upsert_announcements(
+        [
+            CorporateAnnouncementRecord(
+                announcement_id="ann_pub_1",
+                entity_id="hdfc",
+                company_id="hdfc",
+                provider="nse_corporate",
+                exchange="NSE",
+                original_source_id="nse_1",
+                original_title="HDFC Bank Q3 Results",
+                normalized_title="hdfc bank q3 results",
+                original_category="Financial Results",
+                normalized_category="financial_results",
+                multi_label_categories=["financial_results"],
+                publication_timestamp_utc=now,
+                publication_timestamp_exchange=now.isoformat(),
+                source_timezone="Asia/Kolkata",
+                first_discovered_at_utc=now,
+                acquired_at_utc=now,
+                last_updated_at_utc=now,
+                canonical_event_id="ev_pub_1",
+                source_url="https://nsearchives.nseindia.com/corporate/test.pdf",
+            )
+        ]
+    )
+    cstore.replace_entity_events(
+        "hdfc",
+        [
+            CorporateEventRecord(
+                event_id="ev_pub_1",
+                entity_id="hdfc",
+                company_id="hdfc",
+                event_type="financial_results",
+                primary_category="financial_results",
+                categories=["financial_results"],
+                materiality="financial_results",
+                canonical_title="HDFC Bank Q3 Results",
+                publication_timestamp_utc=now,
+                publication_timestamp_exchange=now.isoformat(),
+                providers=["nse_corporate"],
+            )
+        ],
+        [],
+    )
+    cstore.upsert_actions(
+        [
+            CorporateActionRecord(
+                action_id="act_nse_1",
+                entity_id="hdfc",
+                company_id="hdfc",
+                action_type="dividend",
+                original_description="Dividend Rs 13",
+                ex_date=date(2026, 6, 19),
+                dividend_amount=13.0,
+                primary_provider="nse_corporate",
+            ),
+            CorporateActionRecord(
+                action_id="act_yahoo_1",
+                entity_id="hdfc",
+                company_id="hdfc",
+                action_type="dividend",
+                original_description="Yahoo dividend",
+                ex_date=date(2026, 6, 19),
+                dividend_amount=13.0,
+                primary_provider="yahoo_actions",
+            ),
+        ]
+    )
+    cstore.upsert_documents(
+        [
+            CorporateDocumentRecord(
+                document_id="doc_pub_1",
+                entity_id="hdfc",
+                company_id="hdfc",
+                provider="nse_corporate",
+                document_type="financial_results",
+                file_format="pdf",
+                title="HDFC Result PDF",
+                local_path="/tmp/secret/host/hdfc.pdf",
+                lifecycle_status="indexed",
+                acquired_at_utc=now,
+            )
+        ]
+    )
+
+    fixtures = _create_restricted_source_fixture(tmp_path)
+    owner_dir = tmp_path / "owner_corp"
+    owner_res = build_public_deployment_bundle(
+        fixtures["db"],
+        owner_dir,
+        source_rag_index_dir=fixtures["rag"],
+        source_processed_dir=None,
+        source_raw_dir=None,
+        source_reports_dir=None,
+        source_eval_dir=None,
+        source_benchmark_dir=None,
+        source_regulatory_db_path=None,
+        source_regulatory_rag_dir=None,
+        source_corporate_db_path=corp_src,
+        web_public_dir=None,
+        fail_if_empty=True,
+        deployment_policy="owner_full_data",
+    )
+    assert owner_res.corporate_data_origin == "owner_full_data"
+    assert owner_res.corporate_events_included == 1
+
+    pub_settings = ApiSettings(
+        environment="production",
+        deployment_mode="public",
+        deployment_policy="owner_full_data",
+        public_snapshot_manifest_path=Path(owner_res.manifest_path),
+    )
+    with TestClient(create_app(pub_settings)) as client:
+        entities = client.get("/api/v1/corporate/entities")
+        assert entities.status_code == 200
+        assert any(entity["entity_id"] == "hdfc" for entity in entities.json()["items"])
+        events = client.get("/api/v1/corporate/events?limit=60")
+        assert events.status_code == 200
+        assert [event["event_id"] for event in events.json()["items"]] == ["ev_pub_1"]
+        acts = client.get("/api/v1/corporate/actions").json()["items"]
+        assert [a["action_id"] for a in acts] == ["act_nse_1"]
+        docs = client.get("/api/v1/corporate/documents").json()["items"]
+        assert docs[0]["local_path"] is None
+        prov = client.get("/api/v1/corporate/providers/status").json()
+        assert prov["coverage"]["storage_ready"] is True
+        assert prov["coverage"]["counts"]["events"] == 1
+
+        wal = owner_dir / "corporate_public.duckdb.wal"
+        wal.touch()
+        assert client.get("/api/v1/corporate/events").status_code == 503
+        wal.unlink()
+
+    # A public API must never fall back to an unverified local provider cache.
+    with TestClient(create_app(pub_settings.model_copy(update={"corporate_db_path": corp_src}))) as client:
+        assert client.get("/api/v1/corporate/entities").status_code == 503
+
+    strict_dir = tmp_path / "strict_corp"
+    strict_res = build_public_deployment_bundle(
+        fixtures["db"],
+        strict_dir,
+        source_rag_index_dir=fixtures["rag"],
+        source_processed_dir=None,
+        source_raw_dir=None,
+        source_reports_dir=None,
+        source_eval_dir=None,
+        source_benchmark_dir=None,
+        source_regulatory_db_path=None,
+        source_regulatory_rag_dir=None,
+        source_corporate_db_path=corp_src,
+        web_public_dir=None,
+        include_synthetic_demo_if_empty=True,
+        deployment_policy="strict_licensing",
+    )
+    assert strict_res.corporate_data_origin == "excluded"
+    assert not (strict_dir / "corporate_public.duckdb").exists()
+
+    # Copying corporate_public.duckdb into a strict_licensing bundle must fail closed with 503
+    import shutil as _shutil
+
+    strict_settings = ApiSettings(
+        environment="production",
+        deployment_mode="public",
+        deployment_policy="strict_licensing",
+        public_snapshot_manifest_path=Path(strict_res.manifest_path),
+    )
+    with TestClient(create_app(strict_settings)) as strict_client:
+        assert strict_client.get("/api/v1/ready").status_code == 200
+        coverage = strict_client.get("/api/v1/corporate/providers/status").json()["coverage"]
+        assert coverage["storage_ready"] is False
+        _shutil.copy2(owner_dir / "corporate_public.duckdb", strict_dir / "corporate_public.duckdb")
+        assert strict_client.get("/api/v1/ready").status_code == 503

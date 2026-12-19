@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import asyncio
 from datetime import date, timedelta
-from typing import Any
+from pathlib import Path
+from typing import Any, Callable
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
+from quantour.api.cache import database_file_fingerprint, get_ro_cache
 from quantour.api.config import ApiSettings, get_settings
 from quantour.api.routers.local_market import is_loopback_request
 from quantour.api.schemas_corporate import (
@@ -83,6 +85,60 @@ def _get_service(request: Request, *, read_only: bool = True) -> CorporateServic
     return svc
 
 
+def _is_public_mode(settings: ApiSettings) -> bool:
+    return settings.deployment_mode == "public" or settings.environment == "production"
+
+
+def _redact_corporate_paths(payload: Any, settings: ApiSettings) -> Any:
+    if not _is_public_mode(settings):
+        return payload
+    if isinstance(payload, list):
+        for item in payload:
+            if isinstance(item, dict) and "local_path" in item:
+                item["local_path"] = None
+            elif hasattr(item, "local_path"):
+                item.local_path = None
+    elif isinstance(payload, dict):
+        if "local_path" in payload:
+            payload["local_path"] = None
+        if "db_path" in payload and isinstance(payload["db_path"], str):
+            payload["db_path"] = Path(payload["db_path"]).name
+        if isinstance(payload.get("documents"), list):
+            for d in payload["documents"]:
+                if isinstance(d, dict) and "local_path" in d:
+                    d["local_path"] = None
+                elif hasattr(d, "local_path"):
+                    d.local_path = None
+    return payload
+
+
+async def _run_cached_corp(
+    request: Request,
+    svc: CorporateService,
+    *,
+    namespace: str,
+    key: Any,
+    builder: Callable[[], Any],
+    uses_warehouse: bool = False,
+    allow_market_aware: bool = False,
+) -> Any:
+    settings: ApiSettings = getattr(request.app.state, "settings", None) or get_settings()
+    is_pub = _is_public_mode(settings)
+    if allow_market_aware and svc.allow_market_cache:
+        return _redact_corporate_paths(await asyncio.to_thread(builder), settings)
+    wh_fp = database_file_fingerprint(settings.db_path) if uses_warehouse else None
+    full_key = (key, wh_fp, svc.allow_market_cache, is_pub)
+    res = await asyncio.to_thread(
+        lambda: get_ro_cache().get_or_compute(
+            db_path=svc.store.db_path,
+            namespace=namespace,
+            key=full_key,
+            builder=builder,
+        )
+    )
+    return _redact_corporate_paths(res, settings)
+
+
 @router.get("/entities", response_model=CorporateEntitiesResponse, summary="List covered corporate entities, IDs, relationships & stats")
 async def list_corporate_entities(
     request: Request,
@@ -92,7 +148,14 @@ async def list_corporate_entities(
 ) -> CorporateEntitiesResponse:
     svc = _get_service(request, read_only=True)
     _mark_private_if_market(response, svc)
-    items = await asyncio.to_thread(svc.list_entities, industry=industry, listed_only=listed_only)
+    items = await _run_cached_corp(
+        request,
+        svc,
+        namespace="corporate.entities",
+        key=(industry, listed_only),
+        builder=lambda: svc.list_entities(industry=industry, listed_only=listed_only),
+        allow_market_aware=True,
+    )
     return CorporateEntitiesResponse(total=len(items), items=items)
 
 
@@ -157,19 +220,36 @@ async def list_corporate_events(
 ) -> CorporateEventsResponse:
     svc = _get_service(request, read_only=True)
     try:
-        payload = await asyncio.to_thread(
-            svc.list_events,
-            entity_key=entity_id,
-            industry=industry,
-            category=category,
-            provider=provider,
-            materiality=materiality,
-            reporting_period=reporting_period,
-            start_date=start_date,
-            end_date=end_date,
-            search=search,
-            limit=limit,
-            offset=offset,
+        payload = await _run_cached_corp(
+            request,
+            svc,
+            namespace="corporate.events",
+            key=(
+                entity_id,
+                industry,
+                category,
+                provider,
+                materiality,
+                reporting_period,
+                start_date.isoformat() if start_date else None,
+                end_date.isoformat() if end_date else None,
+                search.strip().lower() if search else None,
+                limit,
+                offset,
+            ),
+            builder=lambda: svc.list_events(
+                entity_key=entity_id,
+                industry=industry,
+                category=category,
+                provider=provider,
+                materiality=materiality,
+                reporting_period=reporting_period,
+                start_date=start_date,
+                end_date=end_date,
+                search=search,
+                limit=limit,
+                offset=offset,
+            ),
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -178,10 +258,11 @@ async def list_corporate_events(
 
 @router.get("/events/{event_id}", response_model=CorporateEventDetailResponse, summary="Get single canonical corporate event with all source links & market reaction")
 async def get_corporate_event_detail(request: Request, response: Response, event_id: str) -> CorporateEventDetailResponse:
+    settings: ApiSettings = getattr(request.app.state, "settings", None) or get_settings()
     svc = _get_service(request, read_only=True)
     _mark_private_if_market(response, svc)
     try:
-        detail = await asyncio.to_thread(svc.get_event_detail, event_id)
+        detail = _redact_corporate_paths(await asyncio.to_thread(svc.get_event_detail, event_id), settings)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -235,13 +316,18 @@ async def get_corporate_earnings_calendar(
 ) -> CorporateCalendarResponse:
     svc = _get_service(request, read_only=True)
     try:
-        payload = await asyncio.to_thread(
-            build_earnings_calendar,
+        payload = await _run_cached_corp(
+            request,
             svc,
-            entity_key=entity_id,
-            industry=industry,
-            upcoming_only=upcoming_only,
-            limit=limit,
+            namespace="corporate.earnings_calendar",
+            key=(entity_id, industry, upcoming_only, limit, date.today().isoformat()),
+            builder=lambda: build_earnings_calendar(
+                svc,
+                entity_key=entity_id,
+                industry=industry,
+                upcoming_only=upcoming_only,
+                limit=limit,
+            ),
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -258,12 +344,17 @@ async def list_corporate_earnings_releases(
 ) -> CorporateEarningsReleasesResponse:
     svc = _get_service(request, read_only=True)
     try:
-        items = await asyncio.to_thread(
-            svc.list_earnings_releases,
-            entity_key=entity_id,
-            reporting_period=reporting_period,
-            reporting_scope=reporting_scope,
-            limit=limit,
+        items = await _run_cached_corp(
+            request,
+            svc,
+            namespace="corporate.earnings_releases",
+            key=(entity_id, reporting_period, reporting_scope, limit),
+            builder=lambda: svc.list_earnings_releases(
+                entity_key=entity_id,
+                reporting_period=reporting_period,
+                reporting_scope=reporting_scope,
+                limit=limit,
+            ),
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -279,12 +370,20 @@ async def get_corporate_earnings_digest(
 ) -> dict[str, Any]:
     svc = _get_service(request, read_only=True)
     try:
-        return await asyncio.to_thread(
-            build_earnings_digest,
+        return await _run_cached_corp(
+            request,
             svc,
-            entity_id,
-            reporting_scope=reporting_scope,
-            fundamental_db_path=settings.db_path,
+            namespace="corporate.earnings_digest",
+            key=(entity_id, reporting_scope),
+            builder=lambda: build_earnings_digest(
+                svc,
+                entity_id,
+                reporting_scope=reporting_scope,
+                fundamental_db_path=settings.db_path,
+                corporate_index_dir=settings.corporate_rag_index_dir,
+                base_index_dir=settings.rag_index_dir,
+            ),
+            uses_warehouse=True,
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -302,14 +401,27 @@ async def list_corporate_actions(
 ) -> CorporateActionsResponse:
     svc = _get_service(request, read_only=True)
     try:
-        items = await asyncio.to_thread(
-            svc.list_actions,
-            entity_key=entity_id,
-            action_type=action_type,
-            start_date=start_date,
-            end_date=end_date,
-            upcoming_only=upcoming_only,
-            limit=limit,
+        items = await _run_cached_corp(
+            request,
+            svc,
+            namespace="corporate.actions",
+            key=(
+                entity_id,
+                action_type,
+                start_date.isoformat() if start_date else None,
+                end_date.isoformat() if end_date else None,
+                upcoming_only,
+                limit,
+                date.today().isoformat() if upcoming_only else None,
+            ),
+            builder=lambda: svc.list_actions(
+                entity_key=entity_id,
+                action_type=action_type,
+                start_date=start_date,
+                end_date=end_date,
+                upcoming_only=upcoming_only,
+                limit=limit,
+            ),
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -321,7 +433,14 @@ async def get_corporate_action_analytics(request: Request, response: Response, e
     svc = _get_service(request, read_only=True)
     _mark_private_if_market(response, svc)
     try:
-        return await asyncio.to_thread(svc.get_action_analytics, entity_id)
+        return await _run_cached_corp(
+            request,
+            svc,
+            namespace="corporate.action_analytics",
+            key=entity_id,
+            builder=lambda: svc.get_action_analytics(entity_id),
+            allow_market_aware=True,
+        )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -362,14 +481,19 @@ async def list_corporate_documents(
 ) -> CorporateDocumentsResponse:
     svc = _get_service(request, read_only=True)
     try:
-        items = await asyncio.to_thread(
-            svc.list_documents,
-            entity_key=entity_id,
-            lifecycle_status=lifecycle_status,
-            provider=provider,
-            reporting_period=reporting_period,
-            document_type=document_type,
-            limit=limit,
+        items = await _run_cached_corp(
+            request,
+            svc,
+            namespace="corporate.documents",
+            key=(entity_id, lifecycle_status, provider, reporting_period, document_type, limit),
+            builder=lambda: svc.list_documents(
+                entity_key=entity_id,
+                lifecycle_status=lifecycle_status,
+                provider=provider,
+                reporting_period=reporting_period,
+                document_type=document_type,
+                limit=limit,
+            ),
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -400,9 +524,19 @@ async def search_corporate_documents_endpoint(
 @router.get("/coverage", summary="Corporate database telemetry, entity counts, provider cursors, runs, and quality events")
 async def get_corporate_coverage(request: Request) -> dict[str, Any]:
     svc = _get_service(request, read_only=True)
-    cov = await asyncio.to_thread(svc.coverage_summary)
-    cov["quality_events"] = await asyncio.to_thread(svc.store.query_quality_events, limit=30)
-    return cov
+
+    def _build() -> dict[str, Any]:
+        cov = svc.coverage_summary()
+        cov["quality_events"] = svc.store.query_quality_events(limit=30)
+        return cov
+
+    return await _run_cached_corp(
+        request,
+        svc,
+        namespace="corporate.coverage",
+        key=None,
+        builder=_build,
+    )
 
 
 @router.get("/providers/status", response_model=CorporateProvidersStatusResponse, summary="Provider capabilities, HTTP 403 blocks, and acquisition coverage")
@@ -411,9 +545,20 @@ async def get_corporate_providers_status(
     live_probe: bool = False,
 ) -> CorporateProvidersStatusResponse:
     svc = _get_service(request, read_only=True)
-    providers = await asyncio.to_thread(svc.health_status, live_probe=live_probe)
-    cov = await asyncio.to_thread(svc.coverage_summary)
-    return CorporateProvidersStatusResponse(providers=providers, coverage=cov)
+    if live_probe:
+        settings: ApiSettings = getattr(request.app.state, "settings", None) or get_settings()
+        providers = await asyncio.to_thread(svc.health_status, live_probe=True)
+        cov = _redact_corporate_paths(await asyncio.to_thread(svc.coverage_summary), settings)
+        return CorporateProvidersStatusResponse(providers=providers, coverage=cov)
+
+    payload = await _run_cached_corp(
+        request,
+        svc,
+        namespace="corporate.providers_status",
+        key=False,
+        builder=lambda: {"providers": svc.health_status(live_probe=False), "coverage": svc.coverage_summary()},
+    )
+    return CorporateProvidersStatusResponse(providers=payload["providers"], coverage=payload["coverage"])
 
 
 @router.get("/reports/templates", summary="List Corporate Intelligence Research Studio report templates")

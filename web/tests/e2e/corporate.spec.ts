@@ -193,6 +193,50 @@ function mockCorporateRoutes(page: Page) {
 }
 
 test.describe("Corporate Intelligence Workspace (/corporate)", () => {
+  test("a healthy warehouse with missing Corporate routes offers recovery without false totals", async ({ page }) => {
+    await mockCorporateRoutes(page)();
+    const requests: string[] = [];
+    await page.route("**/api/v1/corporate/**", async (route) => {
+      requests.push(new URL(route.request().url()).pathname);
+      await route.fulfill({ status: 404, json: { detail: "Not Found" } });
+    });
+    await page.goto("/corporate");
+    await expect(page.getByRole("alert").filter({ hasText: "Corporate disclosures are unavailable" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "View sources" })).toHaveAttribute("href", "/evidence");
+    await expect(page.getByText("Canonical Events", { exact: true })).toHaveCount(0);
+    await expect(page.getByText(/Canonical Events Feed/)).toHaveCount(0);
+    expect(requests).toEqual(["/api/v1/corporate/entities"]);
+
+    await page.unroute("**/api/v1/corporate/**");
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect(page.getByText("HDFC Bank Q2 FY27 Integrated Financial Results")).toBeVisible();
+    await expect(page.getByText("Corporate disclosures are unavailable")).toHaveCount(0);
+  });
+
+  test("the public page distinguishes a missing archive from an empty feed", async ({ page }) => {
+    await mockCorporateRoutes(page)();
+    await page.route("**/api/v1/system/capabilities*", (route) =>
+      route.fulfill({ json: { deployment_mode: "public", local_corporate_enabled: false } }),
+    );
+    await page.route("**/api/v1/corporate/providers/status*", (route) =>
+      route.fulfill({ json: { providers: [], coverage: { storage_ready: false, counts: {} } } }),
+    );
+    await page.goto("/corporate");
+    await expect(page.getByText(/has no corporate disclosure archive/)).toBeVisible();
+    await expect(page.getByText(/Canonical Events Feed/)).toHaveCount(0);
+    await expect(page.getByText("Raw Disclosures")).toHaveCount(0);
+  });
+
+  test("an unavailable provider summary leaves the disclosure feed usable", async ({ page }) => {
+    await mockCorporateRoutes(page)();
+    await page.route("**/api/v1/corporate/providers/status*", (route) =>
+      route.fulfill({ status: 404, json: { detail: "Not Found" } }),
+    );
+    await page.goto("/corporate");
+    await expect(page.getByText("Coverage totals are unavailable.")).toBeVisible();
+    await expect(page.getByText("HDFC Bank Q2 FY27 Integrated Financial Results")).toBeVisible();
+  });
+
   test("renders feed, detail drawer, earnings calendar, actions chart, event study, RAG search, BSE 403 status & reports cleanly", async ({
     page,
   }) => {

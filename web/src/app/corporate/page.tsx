@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import Link from "next/link";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   AlertTriangle,
@@ -38,16 +40,8 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  type CorporateActionAnalyticsResponse,
-  type CorporateActionItem,
-  type CorporateCalendarResponse,
-  type CorporateDocumentItem,
   type CorporateDocumentSearchResponse,
-  type CorporateEntitySummary,
   type CorporateEventDetailResponse,
-  type CorporateEventItem,
-  type CorporateMarketReactionsResponse,
-  type CorporateProvidersStatusResponse,
   fetchCorporateActionAnalytics,
   fetchCorporateActions,
   fetchCorporateCalendar,
@@ -66,7 +60,8 @@ import {
   searchCorporateDocuments,
   syncLocalCorporateEntity,
 } from "@/lib/corporate";
-import { useLocalMarketBrowser } from "@/lib/localMarket";
+import { QuantourApiError } from "@/lib/api/client";
+import { useSystemCapabilities } from "@/lib/localMarket";
 
 type CorpTab =
   | "feed"
@@ -102,7 +97,7 @@ const CATEGORY_OPTIONS = [
 ];
 
 export default function CorporatePage() {
-  const isLocal = useLocalMarketBrowser();
+  const { localCorporateEnabled: isLocal } = useSystemCapabilities();
   const [activeTab, setActiveTab] = useState<CorpTab>("feed");
   const [selectedEntity, setSelectedEntity] = useState<string>("hdfc");
   const [feedEntityFilter, setFeedEntityFilter] = useState<string>("all");
@@ -111,33 +106,16 @@ export default function CorporatePage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Loaded data stores
-  const [entities, setEntities] = useState<CorporateEntitySummary[]>([]);
-  const [eventsTotal, setEventsTotal] = useState<number>(0);
-  const [events, setEvents] = useState<CorporateEventItem[]>([]);
+  const queryClient = useQueryClient();
+  const [submittedSearch, setSubmittedSearch] = useState("");
   const [selectedEventDetail, setSelectedEventDetail] =
     useState<CorporateEventDetailResponse | null>(null);
 
-  const [calendarData, setCalendarData] = useState<CorporateCalendarResponse | null>(null);
-  const [releases, setReleases] = useState<Array<Record<string, unknown>>>([]);
-  const [digestData, setDigestData] = useState<Record<string, unknown> | null>(null);
-
-  const [actionsList, setActionsList] = useState<CorporateActionItem[]>([]);
-  const [actionAnalytics, setActionAnalytics] =
-    useState<CorporateActionAnalyticsResponse | null>(null);
-
-  const [reactionsData, setReactionsData] =
-    useState<CorporateMarketReactionsResponse | null>(null);
-
-  const [documentsList, setDocumentsList] = useState<CorporateDocumentItem[]>([]);
   const [docSearchQuery, setDocSearchQuery] = useState<string>(
     "Jio Platforms consolidated standalone results",
   );
   const [docSearchResult, setDocSearchResult] =
     useState<CorporateDocumentSearchResponse | null>(null);
-
-  const [providersStatus, setProvidersStatus] =
-    useState<CorporateProvidersStatusResponse | null>(null);
 
   // Manual BSE CSV/JSON import form state
   const [bseJsonText, setBseJsonText] = useState<string>(
@@ -158,69 +136,83 @@ export default function CorporatePage() {
   const [bseImportStatus, setBseImportStatus] = useState<string | null>(null);
 
   // Reports studio state
-  const [reportTemplates, setReportTemplates] = useState<
-    Array<{ report_type: string; title: string; description: string; requires_entity: boolean }>
-  >([]);
   const [selectedReportType, setSelectedReportType] = useState<string>(
     "corporate_earnings_digest",
   );
   const [generatedReport, setGeneratedReport] = useState<Record<string, unknown> | null>(null);
 
-  const refreshFeedAndEntities = useCallback(async () => {
-    try {
-      const [entRes, evRes, provRes] = await Promise.all([
-        fetchCorporateEntities(),
-        fetchCorporateEvents({
-          entity_id: feedEntityFilter === "all" ? undefined : feedEntityFilter,
-          category: categoryFilter === "all" ? undefined : categoryFilter,
-          search: searchQuery.trim() || undefined,
-          limit: 60,
-        }),
-        fetchCorporateProvidersStatus(false),
-      ]);
-      setEntities(entRes.items);
-      setEventsTotal(evRes.total);
-      setEvents(evRes.items);
-      setProvidersStatus(provRes);
-      setErrorMsg(null);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Failed loading corporate feed.");
-    }
-  }, [feedEntityFilter, categoryFilter, searchQuery]);
+  const entitiesQuery = useQuery({
+    queryKey: ["corporate", "entities"],
+    queryFn: () => fetchCorporateEntities(),
+  });
+  const entities = entitiesQuery.data?.items ?? [];
+  const providersQuery = useQuery({
+    queryKey: ["corporate", "providers"],
+    queryFn: () => fetchCorporateProvidersStatus(false),
+    enabled: !!entitiesQuery.data,
+  });
+  const providersStatus = providersQuery.data;
+  const archiveMissing = providersStatus?.coverage.storage_ready === false;
+  const canLoad = !!entitiesQuery.data && !providersQuery.isPending && !archiveMissing;
 
-  const refreshEntityTabs = useCallback(async () => {
-    try {
-      const [cal, rel, dig, actList, actAna, rx, docs] = await Promise.all([
-        fetchCorporateCalendar({ entity_id: selectedEntity, limit: 40 }),
-        fetchCorporateReleases({ entity_id: selectedEntity, limit: 30 }),
-        fetchCorporateDigest(selectedEntity),
-        fetchCorporateActions({ entity_id: selectedEntity, limit: 40 }),
-        fetchCorporateActionAnalytics(selectedEntity),
-        fetchCorporateMarketReactions(selectedEntity, { limit: 20 }),
-        fetchCorporateDocuments({ entity_id: selectedEntity, limit: 40 }),
-      ]);
-      setCalendarData(cal);
-      setReleases(rel.items);
-      setDigestData(dig);
-      setActionsList(actList.items);
-      setActionAnalytics(actAna);
-      setReactionsData(rx);
-      setDocumentsList(docs.items);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Failed loading entity corporate data.");
-    }
-  }, [selectedEntity]);
+  const feed = useQuery({
+    queryKey: ["corporate", "events", feedEntityFilter, categoryFilter, submittedSearch],
+    queryFn: () => fetchCorporateEvents({
+      entity_id: feedEntityFilter === "all" ? undefined : feedEntityFilter,
+      category: categoryFilter === "all" ? undefined : categoryFilter,
+      search: submittedSearch || undefined,
+      limit: 60,
+    }),
+    enabled: canLoad && activeTab === "feed",
+  });
+  const events = feed.data?.items ?? [];
+  const earnings = useQuery({
+    queryKey: ["corporate", "earnings", selectedEntity],
+    queryFn: () => Promise.all([
+      fetchCorporateCalendar({ entity_id: selectedEntity, limit: 40 }),
+      fetchCorporateReleases({ entity_id: selectedEntity, limit: 30 }),
+      fetchCorporateDigest(selectedEntity),
+    ]),
+    enabled: canLoad && activeTab === "earnings",
+  });
+  const [calendarData, releaseData, digestData] = earnings.data ?? [];
+  const releases = releaseData?.items ?? [];
+  const actions = useQuery({
+    queryKey: ["corporate", "actions", selectedEntity],
+    queryFn: () => Promise.all([
+      fetchCorporateActions({ entity_id: selectedEntity, limit: 40 }),
+      fetchCorporateActionAnalytics(selectedEntity),
+    ]),
+    enabled: canLoad && activeTab === "actions",
+  });
+  const [actionData, actionAnalytics] = actions.data ?? [];
+  const actionsList = actionData?.items ?? [];
+  const reactions = useQuery({
+    queryKey: ["corporate", "reactions", selectedEntity],
+    queryFn: () => fetchCorporateMarketReactions(selectedEntity, { limit: 20 }),
+    enabled: canLoad && activeTab === "reactions",
+  });
+  const reactionsData = reactions.data;
+  const documents = useQuery({
+    queryKey: ["corporate", "documents", selectedEntity],
+    queryFn: () => fetchCorporateDocuments({ entity_id: selectedEntity, limit: 40 }),
+    enabled: canLoad && activeTab === "documents",
+  });
+  const documentsList = documents.data?.items ?? [];
+  const reports = useQuery({
+    queryKey: ["corporate", "templates"],
+    queryFn: fetchCorporateReportTemplates,
+    enabled: canLoad && activeTab === "reports",
+  });
+  const reportTemplates = reports.data?.templates ?? [];
+  const tabQuery = { feed, earnings, actions, reactions, documents, coverage: providersQuery, reports }[activeTab];
 
-  useEffect(() => {
-    void refreshFeedAndEntities();
-    void fetchCorporateReportTemplates()
-      .then((res) => setReportTemplates(res.templates))
-      .catch(() => {});
-  }, [refreshFeedAndEntities]);
-
-  useEffect(() => {
-    void refreshEntityTabs();
-  }, [refreshEntityTabs]);
+  const refreshCorporate = () => queryClient.invalidateQueries({ queryKey: ["corporate"] });
+  const submitSearch = () => {
+    const next = searchQuery.trim();
+    if (next === submittedSearch) void feed.refetch();
+    else setSubmittedSearch(next);
+  };
 
   const handleOpenEvent = async (eventId: string) => {
     try {
@@ -255,7 +247,7 @@ export default function CorporatePage() {
     setBusy("sync");
     try {
       await syncLocalCorporateEntity({ entity_id: selectedEntity, lookback_days: 30 });
-      await Promise.all([refreshFeedAndEntities(), refreshEntityTabs()]);
+      await refreshCorporate();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Local sync failed.");
     } finally {
@@ -267,7 +259,7 @@ export default function CorporatePage() {
     setBusy("proc-docs");
     try {
       await processLocalCorporateDocuments({ entity_id: selectedEntity, limit: 5 });
-      await refreshEntityTabs();
+      await refreshCorporate();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Document processing failed.");
     } finally {
@@ -287,7 +279,7 @@ export default function CorporatePage() {
       setBseImportStatus(
         `Imported ${String(res.announcements_imported ?? 0)} BSE row(s); events reconciled: ${String(res.events_reconciled ?? 0)}.`,
       );
-      await refreshFeedAndEntities();
+      await refreshCorporate();
     } catch (err) {
       setBseImportStatus(
         `Import error: ${err instanceof Error ? err.message : "Invalid JSON array"}`,
@@ -313,10 +305,14 @@ export default function CorporatePage() {
     }
   };
 
-  const counts = providersStatus?.coverage?.counts ?? {};
+  const counts = archiveMissing ? {} : providersStatus?.coverage.counts ?? {};
+  const missingRoutes = entitiesQuery.error instanceof QuantourApiError && entitiesQuery.error.statusCode === 404;
+  const showArchive = !!entitiesQuery.data && !entitiesQuery.isError && (!archiveMissing || isLocal);
+  const activeError = tabQuery.error ?? providersQuery.error;
+  const canShowTab = !!tabQuery.data || archiveMissing;
 
-  return (
-    <div className="space-y-6">
+  const header = (
+    <>
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#e2e8f0] pb-4">
         <div>
           <div className="flex items-center gap-2 text-[#1D4ED8]">
@@ -332,38 +328,86 @@ export default function CorporatePage() {
             Unified NSE announcements, Ind-AS & Banking XBRL releases, dividends/splits, issuer IR, SEC EDGAR, and Part 1 event-window reactions.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Select value={selectedEntity} onValueChange={setSelectedEntity}>
-            <SelectTrigger className="w-[190px] border-[#cbd5e1] bg-white">
-              <SelectValue placeholder="Active company" />
-            </SelectTrigger>
-            <SelectContent>
-              {entities.map((e) => (
-                <SelectItem key={e.entity_id} value={e.entity_id}>
-                  {e.display_name} {e.nse_symbol ? `(${e.nse_symbol})` : ""}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {isLocal && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleLocalSync}
-              disabled={busy === "sync"}
-              className="border-blue-300 text-[#1D4ED8]"
-            >
-              <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${busy === "sync" ? "animate-spin" : ""}`} />
-              Sync {selectedEntity.toUpperCase()}
-            </Button>
-          )}
-        </div>
+        {entities.length > 0 && showArchive && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={selectedEntity} onValueChange={(entity) => {
+              setSelectedEntity(entity);
+              setGeneratedReport(null);
+              setErrorMsg(null);
+            }}>
+              <SelectTrigger className="w-[190px] border-[#cbd5e1] bg-white">
+                <SelectValue placeholder="Active company" />
+              </SelectTrigger>
+              <SelectContent>
+                {entities.map((e) => (
+                  <SelectItem key={e.entity_id} value={e.entity_id}>
+                    {e.display_name} {e.nse_symbol ? `(${e.nse_symbol})` : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {isLocal && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleLocalSync}
+                disabled={busy === "sync"}
+                className="border-blue-300 text-[#1D4ED8]"
+              >
+                <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${busy === "sync" ? "animate-spin" : ""}`} />
+                Sync {selectedEntity.toUpperCase()}
+              </Button>
+            )}
+          </div>
+        )}
       </div>
+
+      {entitiesQuery.isPending && <p role="status">Loading corporate disclosures…</p>}
+      {entitiesQuery.isError && (
+        <Card role="alert" className="border-slate-200 shadow-none">
+          <CardHeader>
+            <CardTitle>Corporate disclosures are unavailable</CardTitle>
+            <CardDescription>
+              {missingRoutes
+                ? "The connected API doesn’t include the Corporate service. You can still browse filings in Sources."
+                : "The company list could not be loaded. Check your connection and try again."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center gap-4">
+            <Button variant="outline" onClick={() => void entitiesQuery.refetch()}>Retry</Button>
+            <Link className="text-sm font-medium text-blue-700 hover:underline" href="/evidence">View sources</Link>
+          </CardContent>
+        </Card>
+      )}
 
       {errorMsg && (
         <div className="flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-50 px-4 py-2.5 text-sm text-rose-800">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {archiveMissing && (
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg border bg-white p-4 text-sm">
+          <span>This deployment includes company profiles but has no corporate disclosure archive.</span>
+          <Button variant="outline" onClick={() => void refreshCorporate()}>Retry</Button>
+          <Link className="font-medium text-blue-700 hover:underline" href="/evidence">View sources</Link>
+        </div>
+      )}
+
+    </>
+  );
+
+  if (!showArchive) return <div className="space-y-6">{header}</div>;
+
+  return (
+    <div className="space-y-6">
+      {header}
+      {activeError && (
+        <div role="alert" className="flex items-center gap-3 rounded-lg border bg-white p-4 text-sm">
+          <AlertTriangle className="size-4 text-amber-600" />
+          {tabQuery.error ? "This corporate section could not be loaded." : "Coverage totals are unavailable."}
+          <Button variant="outline" onClick={() => void refreshCorporate()}>Retry</Button>
         </div>
       )}
 
@@ -373,7 +417,7 @@ export default function CorporatePage() {
           <CardHeader className="pb-1">
             <CardDescription>Entities</CardDescription>
             <CardTitle className="font-mono text-xl text-[#111d31]">
-              {counts.entities ?? entities.length}
+              {counts.entities && counts.entities > 0 ? counts.entities : entities.length}
             </CardTitle>
           </CardHeader>
         </Card>
@@ -381,7 +425,7 @@ export default function CorporatePage() {
           <CardHeader className="pb-1">
             <CardDescription>Canonical Events</CardDescription>
             <CardTitle className="font-mono text-xl text-[#1D4ED8]">
-              {counts.events ?? eventsTotal}
+              {counts.events ?? "—"}
             </CardTitle>
           </CardHeader>
         </Card>
@@ -389,7 +433,7 @@ export default function CorporatePage() {
           <CardHeader className="pb-1">
             <CardDescription>Raw Disclosures</CardDescription>
             <CardTitle className="font-mono text-xl text-slate-800">
-              {counts.announcements ?? 0}
+              {counts.announcements ?? "—"}
             </CardTitle>
           </CardHeader>
         </Card>
@@ -397,7 +441,7 @@ export default function CorporatePage() {
           <CardHeader className="pb-1">
             <CardDescription>Earnings Releases</CardDescription>
             <CardTitle className="font-mono text-xl text-emerald-700">
-              {counts.earnings_releases ?? 0}
+              {counts.earnings_releases ?? "—"}
             </CardTitle>
           </CardHeader>
         </Card>
@@ -405,7 +449,7 @@ export default function CorporatePage() {
           <CardHeader className="pb-1">
             <CardDescription>Corporate Actions</CardDescription>
             <CardTitle className="font-mono text-xl text-amber-700">
-              {counts.corporate_actions ?? 0}
+              {counts.corporate_actions ?? "—"}
             </CardTitle>
           </CardHeader>
         </Card>
@@ -413,14 +457,20 @@ export default function CorporatePage() {
           <CardHeader className="pb-1">
             <CardDescription>Indexed Docs (Corp)</CardDescription>
             <CardTitle className="font-mono text-xl text-purple-700">
-              {counts.documents_indexed ?? 0} / {counts.documents_total ?? 0}
+              {counts.documents_indexed ?? "—"} / {counts.documents_total ?? "—"}
             </CardTitle>
           </CardHeader>
         </Card>
       </div>
 
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as CorpTab)}>
-        <TabsList className="flex h-auto flex-wrap gap-1 bg-slate-100 p-1">
+      <Tabs
+        value={archiveMissing ? "coverage" : activeTab}
+        onValueChange={(v) => {
+          setActiveTab(v as CorpTab);
+          setErrorMsg(null);
+        }}
+      >
+        {!archiveMissing && <TabsList className="flex h-auto flex-wrap gap-1 bg-slate-100 p-1">
           <TabsTrigger value="feed">Disclosure Feed</TabsTrigger>
           <TabsTrigger value="earnings">Earnings & Calendar</TabsTrigger>
           <TabsTrigger value="actions">Actions & Yield</TabsTrigger>
@@ -428,13 +478,14 @@ export default function CorporatePage() {
           <TabsTrigger value="documents">Documents & RAG</TabsTrigger>
           <TabsTrigger value="coverage">Providers & BSE Import</TabsTrigger>
           <TabsTrigger value="reports">Corporate Reports</TabsTrigger>
-        </TabsList>
+        </TabsList>}
 
+        {tabQuery.isPending && !archiveMissing && <p role="status">Loading corporate data…</p>}
         {/* 1. DISCLOSURE FEED */}
-        <TabsContent value="feed" className="mt-4 space-y-4">
+        {!archiveMissing && <TabsContent value="feed" className="mt-4 space-y-4">
           <Card className="border-[#e2e8f0] bg-white shadow-none">
             <CardHeader>
-              <CardTitle className="text-base">Canonical Events Feed ({eventsTotal})</CardTitle>
+              <CardTitle className="text-base">Canonical Events Feed{feed.data && ` (${feed.data.total})`}</CardTitle>
               <CardDescription>
                 Deduplicated multi-provider timeline. Click any event row to inspect linked raw announcements, documents & market reaction.
               </CardDescription>
@@ -470,13 +521,16 @@ export default function CorporatePage() {
                   <Input
                     placeholder="Search announcements or keywords…"
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      if (!e.target.value.trim()) setSubmittedSearch("");
+                    }}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter") void refreshFeedAndEntities();
+                      if (e.key === "Enter") submitSearch();
                     }}
                     className="border-[#cbd5e1] bg-white"
                   />
-                  <Button variant="secondary" onClick={refreshFeedAndEntities}>
+                  <Button variant="secondary" aria-label="Search announcements" onClick={submitSearch}>
                     <Search className="h-4 w-4" />
                   </Button>
                 </div>
@@ -495,6 +549,9 @@ export default function CorporatePage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
+                    {feed.data && events.length === 0 && (
+                      <tr><td colSpan={6} className="py-6 text-center text-slate-600">No disclosures match these filters.</td></tr>
+                    )}
                     {events.map((ev) => (
                       <tr
                         key={ev.event_id}
@@ -524,10 +581,10 @@ export default function CorporatePage() {
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
+        </TabsContent>}
 
         {/* 2. EARNINGS & CALENDAR */}
-        <TabsContent value="earnings" className="mt-4 space-y-4">
+        {canShowTab && <TabsContent value="earnings" className="mt-4 space-y-4">
           <div className="grid gap-4 lg:grid-cols-2">
             <Card className="border-[#e2e8f0] bg-white shadow-none">
               <CardHeader>
@@ -619,10 +676,10 @@ export default function CorporatePage() {
               </CardContent>
             </Card>
           </div>
-        </TabsContent>
+        </TabsContent>}
 
         {/* 3. ACTIONS & YIELD */}
-        <TabsContent value="actions" className="mt-4 space-y-4">
+        {canShowTab && <TabsContent value="actions" className="mt-4 space-y-4">
           <div className="grid gap-4 lg:grid-cols-3">
             <Card className="border-[#e2e8f0] bg-white shadow-none">
               <CardHeader>
@@ -713,10 +770,10 @@ export default function CorporatePage() {
               </table>
             </CardContent>
           </Card>
-        </TabsContent>
+        </TabsContent>}
 
         {/* 4. EVENT STUDY REACTIONS */}
-        <TabsContent value="reactions" className="mt-4 space-y-4">
+        {canShowTab && <TabsContent value="reactions" className="mt-4 space-y-4">
           <Card className="border-[#e2e8f0] bg-white shadow-none">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
@@ -767,10 +824,10 @@ export default function CorporatePage() {
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
+        </TabsContent>}
 
         {/* 5. DOCUMENTS & RAG */}
-        <TabsContent value="documents" className="mt-4 space-y-4">
+        {canShowTab && <TabsContent value="documents" className="mt-4 space-y-4">
           <Card className="border-[#e2e8f0] bg-white shadow-none">
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -857,10 +914,10 @@ export default function CorporatePage() {
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
+        </TabsContent>}
 
         {/* 6. PROVIDERS & BSE IMPORT */}
-        <TabsContent value="coverage" className="mt-4 space-y-4">
+        {canShowTab && <TabsContent value="coverage" className="mt-4 space-y-4">
           <div className="grid gap-4 lg:grid-cols-2">
             <Card className="border-[#e2e8f0] bg-white shadow-none">
               <CardHeader>
@@ -930,10 +987,10 @@ export default function CorporatePage() {
               </CardContent>
             </Card>
           </div>
-        </TabsContent>
+        </TabsContent>}
 
         {/* 7. CORPORATE REPORTS */}
-        <TabsContent value="reports" className="mt-4 space-y-4">
+        {canShowTab && <TabsContent value="reports" className="mt-4 space-y-4">
           <Card className="border-[#e2e8f0] bg-white shadow-none">
             <CardHeader>
               <CardTitle className="text-base">Corporate Research Studio Presets</CardTitle>
@@ -985,7 +1042,7 @@ export default function CorporatePage() {
               )}
             </CardContent>
           </Card>
-        </TabsContent>
+        </TabsContent>}
       </Tabs>
 
       <EventDetailDrawer

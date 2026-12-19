@@ -5,6 +5,7 @@ from pathlib import Path
 
 PUBLIC_DB = Path("quantour_public.duckdb")
 PUBLIC_REGULATORY_DB = Path("regulatory_public.duckdb")
+PUBLIC_CORPORATE_DB = Path("corporate_public.duckdb")
 PUBLIC_RAG_INDEX = Path("rag/index")
 PUBLIC_REGULATORY_RAG_INDEX = Path("rag/regulatory_index")
 PUBLIC_RAG_PROCESSED = Path("rag/processed")

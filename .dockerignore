@@ -12,6 +12,7 @@ data/processed/*
 !data/provider_cache/
 data/provider_cache/*
 !data/provider_cache/regulatory_intelligence.duckdb
+!data/provider_cache/corporate_intelligence.duckdb
 !data/rag/
 data/rag/*
 !data/rag/index/

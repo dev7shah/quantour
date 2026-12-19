@@ -11,6 +11,7 @@ from quantour.api.config import ApiSettings, get_settings
 from quantour.api.errors import QuantourApiError
 from quantour.core.public_bundle import (
     PUBLIC_BUNDLE_FILES,
+    PUBLIC_CORPORATE_DB,
     PUBLIC_DB,
     PUBLIC_RAG_INDEX,
     PUBLIC_RAG_PROCESSED,
@@ -43,7 +44,9 @@ def _verify_manifest(manifest: Path, expected_policy: str) -> None:
     ):
         raise ValueError("Expected a deployable bundle manifest")
     if expected_policy == "strict_licensing" and (
-        data_origin == "owner_full_data" or payload.get("regulatory_data_origin") == "owner_full_data"
+        data_origin == "owner_full_data"
+        or payload.get("regulatory_data_origin") == "owner_full_data"
+        or payload.get("corporate_data_origin") == "owner_full_data"
     ):
         raise ValueError("Strict licensing mode cannot serve an owner_full_data bundle")
     expected = payload.get("artifact_sha256")
@@ -118,6 +121,26 @@ def require_public_bundle(settings: ApiSettings = Depends(get_settings)) -> None
         manifest = root / manifest.name
         _verify_manifest(manifest, settings.deployment_policy)
         payload = _read_public_json(manifest, _file_key(manifest))
+        corporate_db = root / PUBLIC_CORPORATE_DB
+        corporate_wal = root / f"{PUBLIC_CORPORATE_DB}.wal"
+        corporate_packaged = PUBLIC_CORPORATE_DB.as_posix() in (payload.get("optional_artifact_sha256") or {})
+        if corporate_wal.exists() or corporate_wal.is_symlink():
+            raise ValueError("Unexpected corporate database sidecar")
+        if corporate_packaged:
+            if (
+                settings.deployment_policy != "owner_full_data"
+                or payload.get("data_origin") != "owner_full_data"
+                or payload.get("corporate_data_origin") != "owner_full_data"
+                or settings.corporate_db_path.resolve() != corporate_db
+            ):
+                raise ValueError("Invalid corporate snapshot configuration")
+        elif (
+            payload.get("corporate_data_origin") == "owner_full_data"
+            or corporate_db.exists()
+            or corporate_db.is_symlink()
+            or settings.corporate_db_path.exists()
+        ):
+            raise ValueError("Corporate database missing from the verified inventory")
         if settings.deployment_policy == "strict_licensing":
             reg_is_synth = (
                 isinstance(payload, dict)
@@ -129,12 +152,6 @@ def require_public_bundle(settings: ApiSettings = Depends(get_settings)) -> None
                     reg_path = root / reg_rel
                     if reg_path.exists() or reg_path.is_symlink():
                         raise ValueError("Unapproved regulatory artifact present under strict_licensing policy")
-        elif (
-            settings.deployment_policy == "owner_full_data"
-            and isinstance(payload, dict)
-            and payload.get("regulatory_data_origin") in ("owner_full_data", "synthetic_demo")
-        ):
-            pass
     except (OSError, ValueError, RuntimeError) as exc:
         raise QuantourApiError(
             "The public deployment bundle is unavailable or failed integrity verification.",

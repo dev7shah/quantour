@@ -27,6 +27,7 @@ from quantour.core.models import (
 )
 from quantour.core.public_bundle import (
     PUBLIC_BUNDLE_FILES,
+    PUBLIC_CORPORATE_DB,
     PUBLIC_DB,
     PUBLIC_EVALUATION_DIR,
     PUBLIC_OVERVIEWS,
@@ -945,6 +946,8 @@ class PublicDeploymentBundleResult:
     regulatory_rag_chunks_included: int = 0
     regulatory_data_origin: str = "absent"
     is_synthetic_regulatory: bool = False
+    corporate_events_included: int = 0
+    corporate_data_origin: str = "absent"
 
 
 def _build_explicit_synthetic_demo_db(output_db_path: Path) -> tuple[int, dict[str, int]]:
@@ -1665,6 +1668,19 @@ def seed_synthetic_demo_workspace(
     }
 
 
+def _shared_attached_cols(conn: Any, catalog: str, table: str) -> list[str]:
+    """Return ordered column names shared between `main.<table>` and `<catalog>.<table>`."""
+    dst_cols = [r[1] for r in conn.execute(f"PRAGMA table_info('{table}')").fetchall()]
+    src_cols = {
+        r[0]
+        for r in conn.execute(
+            "SELECT column_name FROM information_schema.columns WHERE table_catalog = ? AND table_name = ?",
+            [catalog, table],
+        ).fetchall()
+    }
+    return [c for c in dst_cols if c in src_cols]
+
+
 def _package_regulatory_public_artifacts(
     *,
     policy: DeploymentPolicyLiteral,
@@ -1702,22 +1718,12 @@ def _package_regulatory_public_artifacts(
             conn.execute(_SCHEMA_SQL)
             conn.execute(f"ATTACH '{str(src_reg_db).replace(chr(39), chr(39) * 2)}' AS reg_src (READ_ONLY)")
             try:
-                def _shared_cols(table: str) -> list[str]:
-                    dst_cols = [r[1] for r in conn.execute(f"PRAGMA table_info('{table}')").fetchall()]
-                    src_cols = {
-                        r[0]
-                        for r in conn.execute(
-                            f"SELECT column_name FROM information_schema.columns WHERE table_catalog = 'reg_src' AND table_name = '{table}'"
-                        ).fetchall()
-                    }
-                    return [c for c in dst_cols if c in src_cols]
-
-                series_cols = _shared_cols("regulatory_series")
+                series_cols = _shared_attached_cols(conn, "reg_src", "regulatory_series")
                 if series_cols:
                     sc = ", ".join(series_cols)
                     conn.execute(f"INSERT INTO main.regulatory_series ({sc}) SELECT {sc} FROM reg_src.regulatory_series")
 
-                obs_cols = _shared_cols("regulatory_observations")
+                obs_cols = _shared_attached_cols(conn, "reg_src", "regulatory_observations")
                 if obs_cols:
                     oc = ", ".join(obs_cols)
                     conn.execute(
@@ -1732,7 +1738,7 @@ def _package_regulatory_public_artifacts(
                         """
                     )
 
-                rev_cols = _shared_cols("regulatory_observation_revisions")
+                rev_cols = _shared_attached_cols(conn, "reg_src", "regulatory_observation_revisions")
                 if rev_cols:
                     rc = ", ".join(rev_cols)
                     conn.execute(
@@ -1744,19 +1750,19 @@ def _package_regulatory_public_artifacts(
                         """
                     )
 
-                ev_cols = _shared_cols("monetary_policy_events")
+                ev_cols = _shared_attached_cols(conn, "reg_src", "monetary_policy_events")
                 if ev_cols:
                     ec = ", ".join(ev_cols)
                     conn.execute(f"INSERT INTO main.monetary_policy_events ({ec}) SELECT {ec} FROM reg_src.monetary_policy_events")
 
-                doc_cols = _shared_cols("regulatory_documents")
+                doc_cols = _shared_attached_cols(conn, "reg_src", "regulatory_documents")
                 if doc_cols:
                     dc = ", ".join(doc_cols)
                     sel_doc = ", ".join("NULL AS local_path" if c == "local_path" else c for c in doc_cols)
                     conn.execute(f"INSERT INTO main.regulatory_documents ({dc}) SELECT {sel_doc} FROM reg_src.regulatory_documents")
 
                 for tbl in ("regulatory_acquisition_cursors", "regulatory_acquisition_runs", "regulatory_quality_events"):
-                    tcols = _shared_cols(tbl)
+                    tcols = _shared_attached_cols(conn, "reg_src", tbl)
                     if tcols:
                         tc = ", ".join(tcols)
                         conn.execute(f"INSERT INTO main.{tbl} ({tc}) SELECT {tc} FROM reg_src.{tbl}")
@@ -1818,6 +1824,107 @@ def _package_regulatory_public_artifacts(
     return 0, 0, "absent"
 
 
+def _package_corporate_public_artifacts(
+    *,
+    policy: str,
+    is_synthetic: bool,
+    source_corporate_db_path: Path | None,
+    out_dir: Path,
+    exclusion_reasons: dict[str, int],
+    optional_artifact_sha256: dict[str, str],
+) -> tuple[int, str]:
+    """Package sanitized Part 2 Corporate DuckDB snapshot strictly under `owner_full_data`."""
+    import duckdb
+    from quantour.corporate.storage import _SCHEMA_SQL
+
+    corp_db_out = out_dir / PUBLIC_CORPORATE_DB
+    if corp_db_out.exists():
+        corp_db_out.unlink()
+    for sidecar in (Path(f"{corp_db_out}.wal"), Path(f"{corp_db_out}.tmp")):
+        if sidecar.exists():
+            sidecar.unlink()
+
+    src_corp_db = Path(source_corporate_db_path).expanduser().resolve() if source_corporate_db_path else None
+    has_real_corp_db = bool(src_corp_db and src_corp_db.is_file())
+
+    if policy == "owner_full_data" and not is_synthetic and has_real_corp_db:
+        corp_db_out.parent.mkdir(parents=True, exist_ok=True)
+        conn = duckdb.connect(str(corp_db_out))
+        try:
+            conn.execute(_SCHEMA_SQL)
+            conn.execute(f"ATTACH '{str(src_corp_db).replace(chr(39), chr(39) * 2)}' AS corp_src (READ_ONLY)")
+            try:
+                for tbl in (
+                    "corporate_entities",
+                    "entity_relationships",
+                    "entity_identity_revisions",
+                    "corporate_events",
+                    "earnings_calendar",
+                    "earnings_releases",
+                ):
+                    cols = _shared_attached_cols(conn, "corp_src", tbl)
+                    if cols:
+                        cs = ", ".join(cols)
+                        conn.execute(f"INSERT INTO main.{tbl} ({cs}) SELECT {cs} FROM corp_src.{tbl}")
+
+                for tbl, prov_col in (
+                    ("corporate_announcements", "provider"),
+                    ("corporate_actions", "primary_provider"),
+                    ("disclosure_acquisition_cursors", "provider"),
+                    ("disclosure_acquisition_runs", "provider"),
+                    ("corporate_data_quality_events", "provider"),
+                ):
+                    cols = _shared_attached_cols(conn, "corp_src", tbl)
+                    if cols:
+                        cs = ", ".join(cols)
+                        conn.execute(
+                            f"INSERT INTO main.{tbl} ({cs}) SELECT {cs} FROM corp_src.{tbl} "
+                            f"WHERE LOWER({prov_col}) NOT LIKE '%yahoo%'"
+                        )
+
+                es_cols = _shared_attached_cols(conn, "corp_src", "corporate_event_sources")
+                if es_cols:
+                    cs = ", ".join(es_cols)
+                    conn.execute(
+                        f"INSERT INTO main.corporate_event_sources ({cs}) SELECT {cs} FROM corp_src.corporate_event_sources "
+                        f"WHERE LOWER(provider) NOT LIKE '%yahoo%'"
+                    )
+
+                doc_cols = _shared_attached_cols(conn, "corp_src", "source_documents")
+                if doc_cols:
+                    dc = ", ".join(doc_cols)
+                    sel_doc = ", ".join("NULL AS local_path" if c == "local_path" else c for c in doc_cols)
+                    conn.execute(
+                        f"INSERT INTO main.source_documents ({dc}) SELECT {sel_doc} FROM corp_src.source_documents "
+                        f"WHERE LOWER(provider) NOT LIKE '%yahoo%'"
+                    )
+
+                ev_row = conn.execute("SELECT COUNT(*) FROM main.corporate_events").fetchone()
+                corp_ev_inc = int(ev_row[0]) if ev_row else 0
+            finally:
+                conn.execute("DETACH corp_src")
+        finally:
+            conn.close()
+        optional_artifact_sha256[PUBLIC_CORPORATE_DB.as_posix()] = public_file_sha256(corp_db_out)
+        return corp_ev_inc, "owner_full_data"
+
+    if policy == "strict_licensing" and has_real_corp_db:
+        try:
+            ro = connect_readonly(src_corp_db)
+            try:
+                cnt_row = ro.execute("SELECT COUNT(*) FROM corporate_events").fetchone()
+                cnt = int(cnt_row[0]) if cnt_row else 0
+            finally:
+                ro.close()
+            if cnt > 0:
+                exclusion_reasons["excluded_corporate_events_unresolved_licensing"] = cnt
+        except Exception:
+            pass
+        return 0, "excluded"
+
+    return 0, "absent"
+
+
 def build_public_deployment_bundle(
     source_db_path: Path,
     output_dir: Path,
@@ -1830,6 +1937,7 @@ def build_public_deployment_bundle(
     source_benchmark_dir: Path | None = Path("tests/data"),
     source_regulatory_db_path: Path | None = Path("data/provider_cache/regulatory_intelligence.duckdb"),
     source_regulatory_rag_dir: Path | None = Path("data/rag/regulatory_index"),
+    source_corporate_db_path: Path | None = Path("data/provider_cache/corporate_intelligence.duckdb"),
     web_public_dir: Path | None = Path("web/public"),
     static_overview_out: Path | None = None,
     include_synthetic_demo_if_empty: bool = False,
@@ -2018,6 +2126,16 @@ def build_public_deployment_bundle(
         exclusion_reasons=exclusion_reasons,
         optional_artifact_sha256=optional_artifact_sha256,
         warnings=warnings,
+    )
+
+    # 2c. Part 2 Corporate Disclosures DuckDB packaging (owner_full_data real data only; corporate RAG index stays local)
+    corp_ev_inc, corp_origin = _package_corporate_public_artifacts(
+        policy=policy,
+        is_synthetic=is_synthetic,
+        source_corporate_db_path=source_corporate_db_path,
+        out_dir=out_dir,
+        exclusion_reasons=exclusion_reasons,
+        optional_artifact_sha256=optional_artifact_sha256,
     )
 
     # 3. Research reports packaging
@@ -2243,6 +2361,8 @@ def build_public_deployment_bundle(
         regulatory_rag_chunks_included=reg_rag_inc,
         regulatory_data_origin=reg_origin,
         is_synthetic_regulatory=(reg_origin == "synthetic_demo"),
+        corporate_events_included=corp_ev_inc,
+        corporate_data_origin=corp_origin,
     )
     if policy == "owner_full_data" and not is_synthetic:
         source_eligibility_summary: dict[str, Any] = {

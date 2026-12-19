@@ -181,6 +181,7 @@ def add_ingestion_commands(subparsers: argparse._SubParsersAction) -> None:
     bnd.add_argument("--output-dir", required=True)
     bnd.add_argument("--regulatory-db", default="data/provider_cache/regulatory_intelligence.duckdb")
     bnd.add_argument("--regulatory-rag-dir", default="data/rag/regulatory_index")
+    bnd.add_argument("--corporate-db", default="data/provider_cache/corporate_intelligence.duckdb")
     bnd.add_argument("--static-overview-out", default=None)
     bnd.add_argument(
         "--policy",
@@ -386,6 +387,7 @@ def _run_ingestion_command(args: argparse.Namespace) -> int:
             Path(args.output_dir),
             source_regulatory_db_path=Path(args.regulatory_db) if args.regulatory_db else None,
             source_regulatory_rag_dir=Path(args.regulatory_rag_dir) if args.regulatory_rag_dir else None,
+            source_corporate_db_path=Path(args.corporate_db) if args.corporate_db else None,
             static_overview_out=Path(args.static_overview_out) if args.static_overview_out else None,
             include_synthetic_demo_if_empty=args.synthetic_demo_if_empty,
             fail_if_empty=args.fail_if_empty,

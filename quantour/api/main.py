@@ -157,6 +157,15 @@ async def _warm_public_caches(application: FastAPI, prefix: str) -> None:
                 "/telecom/regulatory",
             )
         )
+    if app_settings is not None and app_settings.corporate_db_path.is_file():
+        paths.extend(
+            (
+                "/corporate/entities",
+                "/corporate/events?limit=60",
+                "/corporate/providers/status?live_probe=false",
+                "/corporate/reports/templates",
+            )
+        )
 
     logger = logging.getLogger("quantour.api")
     # Use the same parameter parsing, bundle checks and DB teardown as live traffic.
